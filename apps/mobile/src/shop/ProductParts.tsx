@@ -1,15 +1,17 @@
+import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   ABOUT_SHOWN,
   ProductsResponse,
   callDeskText,
-  familyOptions,
+  familyDims,
   familyQuery,
   formatPhone,
   productsPath,
   rupees,
+  shownFamilyValues,
   topHighlights,
-  type FamilyOption,
+  type FamilyDim,
   type Product,
   type TeamCard,
 } from '@mygronext/shared';
@@ -24,40 +26,85 @@ import { fontFamily, t } from '../theme';
  * box's desk line. The views are hook-free (tests call them); the reads sit in thin wrappers.
  */
 
-/** Amazon's option buttons: what sets each apart and its price (price roles) under it. */
-export function FamilyView({
-  options,
+/** One row, Amazon's Size / Style: "Memory: 8 GB" over its buttons (the web's same design). */
+function FamilyRow({
+  dim,
+  price,
+  all,
+  onToggle,
   onOpen,
 }: {
-  options: readonly FamilyOption[];
+  dim: FamilyDim;
+  price: boolean;
+  all: boolean;
+  onToggle: () => void;
   onOpen: (id: string) => void;
 }) {
-  if (options.length < 2) return null;
-  const current = options.find((o) => o.current);
+  const shown = shownFamilyValues(dim, all);
+  const more = dim.values.length - shown.length;
   return (
-    <View style={f.wrap} accessibilityLabel="Other models in this family">
+    <View style={f.row}>
       <Text style={f.title} accessibilityRole="header">
-        Other models in this family{current ? ': ' : ''}
-        {current && <Text style={f.titleOn}>{current.label}</Text>}
+        {dim.label}: <Text style={f.titleOn}>{dim.current}</Text>
       </Text>
       <View style={f.list}>
-        {options.map((o) => (
+        {shown.map((v) => (
           <Pressable
-            key={o.id}
-            accessibilityRole={o.current ? undefined : 'link'}
-            accessibilityState={o.current ? { selected: true } : undefined}
-            accessibilityLabel={[o.label, o.price ? `${rupees(o.price)} incl. GST` : null]
+            key={v.value}
+            accessibilityRole={v.current ? undefined : 'link'}
+            accessibilityState={v.current ? { selected: true } : undefined}
+            accessibilityLabel={[
+              `${dim.label} ${v.value}`,
+              price && v.price ? `${rupees(v.price)} incl. GST` : null,
+              v.exact || v.current ? null : 'also changes another option',
+            ]
               .filter(Boolean)
               .join(', ')}
-            disabled={o.current}
-            onPress={() => onOpen(o.id)}
-            style={[f.opt, o.current && f.optOn]}
+            disabled={v.current}
+            onPress={() => onOpen(v.id)}
+            style={[f.opt, !v.exact && !v.current && f.optDim, v.current && f.optOn]}
           >
-            <Text style={f.label}>{o.label}</Text>
-            {o.price !== null && <Text style={f.price}>{rupees(o.price)}</Text>}
+            <Text style={[f.val, v.current && f.valOn, !v.exact && !v.current && f.valDim]}>
+              {v.value}
+            </Text>
+            {price && v.price !== null && <Text style={f.price}>{rupees(v.price)}</Text>}
           </Pressable>
         ))}
+        {dim.values.length > shown.length || all ? (
+          <Pressable accessibilityRole="button" onPress={onToggle} style={[f.opt, f.optMore]}>
+            <Text style={f.moreChip}>{all ? 'Show fewer' : `+${more} more`}</Text>
+          </Pressable>
+        ) : null}
       </View>
+    </View>
+  );
+}
+
+export function FamilyView({
+  dims,
+  onOpen,
+  openRows = [],
+  onToggleRow,
+}: {
+  dims: readonly FamilyDim[];
+  onOpen: (id: string) => void;
+  /** The rows (by key) showing all their buttons (the picker holds the state). */
+  openRows?: readonly string[];
+  onToggleRow?: (key: string) => void;
+}) {
+  if (dims.length === 0) return null;
+  return (
+    <View style={f.wrap} accessibilityLabel="Other models in this family">
+      {dims.map((d) => (
+        <FamilyRow
+          key={d.key}
+          dim={d}
+          price={dims.length === 1}
+          all={openRows.includes(d.key)}
+          onToggle={() => onToggleRow?.(d.key)}
+          onOpen={onOpen}
+        />
+      ))}
     </View>
   );
 }
@@ -66,8 +113,18 @@ export function FamilyView({
 export function FamilyPicker({ p, onOpen }: { p: Product; onOpen: (id: string) => void }) {
   const q = familyQuery(p);
   const r = useAccountQuery(q ? productsPath({ group: p.group.slug, q }) : null, ProductsResponse);
-  const options = r.state === 'ok' ? familyOptions(p, r.data?.items ?? []) : [];
-  return <FamilyView options={options} onOpen={onOpen} />;
+  const dims = r.state === 'ok' ? familyDims(p, r.data?.items ?? []) : [];
+  const [openRows, setOpenRows] = useState<string[]>([]);
+  return (
+    <FamilyView
+      dims={dims}
+      onOpen={onOpen}
+      openRows={openRows}
+      onToggleRow={(k) =>
+        setOpenRows((rows) => (rows.includes(k) ? rows.filter((x) => x !== k) : [...rows, k]))
+      }
+    />
+  );
 }
 
 /** "Top highlights": ✓ lines from the real specs only; nothing with fewer than 2. */
@@ -161,29 +218,35 @@ export function DeskLine({ category }: { category: Product['category'] }) {
 }
 
 const f = StyleSheet.create({
-  wrap: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: t.line200 },
-  title: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  wrap: { marginTop: 16, paddingTop: 14, gap: 14, borderTopWidth: 1, borderTopColor: t.line200 },
+  row: { gap: 8 },
+  title: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink600 },
   titleOn: { fontFamily: fontFamily.bold, color: t.ink900 },
-  list: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  list: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   opt: {
-    minWidth: 112,
-    maxWidth: '100%',
-    minHeight: 52,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 2,
+    minWidth: 56,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: t.btnSecondaryEdge,
     borderRadius: 8,
     backgroundColor: t.surface,
   },
-  optOn: { borderWidth: 2, borderColor: '#2162A1', backgroundColor: '#EDFDFF' },
-  label: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18, color: t.ink900 },
+  optOn: { borderWidth: 2, borderColor: t.ink900, backgroundColor: t.band },
+  optDim: { borderStyle: 'dashed' },
+  optMore: { borderStyle: 'dashed' },
+  val: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  valOn: { fontFamily: fontFamily.bold },
+  valDim: { fontFamily: fontFamily.regular, color: t.ink600 },
+  moreChip: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.link },
   price: {
     fontFamily: fontFamily.regular,
-    fontSize: 13,
-    lineHeight: 18,
-    color: t.ink700,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.ink600,
     fontVariant: ['tabular-nums'],
   },
   sub: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 16, color: t.ink900 },

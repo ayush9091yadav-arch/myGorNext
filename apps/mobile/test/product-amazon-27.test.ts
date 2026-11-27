@@ -107,20 +107,15 @@ const product = (over: Partial<Product> = {}): Product => ({
 describe('app product page as Amazon (owner 27-11)', () => {
   it('phone order: title, price, family, highlights, About, then the specifications', () => {
     const fam = createElement(parts.FamilyView, {
-      options: [
+      dims: [
         {
-          id: id(1),
-          label: 'Ryzen 5 · 8 GB',
-          model: 'NX1504FA-A1',
-          price: '72265.00',
-          current: true,
-        },
-        {
-          id: id(2),
-          label: 'Ryzen 5 · 16 GB',
-          model: 'NX1504FA-B2',
-          price: '81815.00',
-          current: false,
+          key: 'ram',
+          label: 'Memory',
+          current: '8 GB',
+          values: [
+            { value: '8 GB', id: id(1), current: true, exact: true, price: '72265.00' },
+            { value: '16 GB', id: id(2), current: false, exact: true, price: '81815.00' },
+          ],
         },
       ],
       onOpen: vi.fn(),
@@ -142,7 +137,7 @@ describe('app product page as Amazon (owner 27-11)', () => {
     const order = [
       'Nova Laptop NX1504FA-A1',
       '72,265',
-      'Other models in this family',
+      'Memory: 8 GB',
       'Top highlights',
       'About this item',
       'Report',
@@ -157,23 +152,33 @@ describe('app product page as Amazon (owner 27-11)', () => {
     expect(text).not.toMatch(/MRP|% off|in stock|Buy now/i);
   });
 
-  it('family buttons: this one selected (not a link), the others open their product', () => {
+  it('family rows: "Memory: 8 GB" over its buttons; this one selected (not a link), the others open their product', () => {
     const onOpen = vi.fn();
-    const tree = render(parts.FamilyView, {
-      options: [
-        { id: id(1), label: 'Ryzen 5 · 8 GB', model: 'A', price: '72265.00', current: true },
-        { id: id(2), label: 'Ryzen 5 · 16 GB', model: 'B', price: null, current: false },
-      ],
-      onOpen,
-    });
+    const dims = [
+      {
+        key: 'ram' as const,
+        label: 'Memory',
+        current: '8 GB',
+        values: [
+          { value: '8 GB', id: id(1), current: true, exact: true, price: '72265.00' },
+          { value: '16 GB', id: id(2), current: false, exact: false, price: null },
+        ],
+      },
+    ];
+    const tree = render(parts.FamilyView, { dims, onOpen });
+    expect(textOf(tree)).toContain('Memory: 8 GB');
     const btns = all(tree).filter((e) => e.type === 'Pressable');
+    expect(btns).toHaveLength(2);
     expect(btns[0]!.props['disabled']).toBe(true);
     expect(btns[0]!.props['accessibilityState']).toEqual({ selected: true });
     expect(btns[1]!.props['accessibilityRole']).toBe('link');
-    expect(textOf(btns[1])).toBe('Ryzen 5 · 16 GB');
+    // one row: the button says the value and its price (a price role)
+    expect(textOf(btns[0])).toBe('8 GB₹72,265');
+    expect(textOf(btns[1])).toBe('16 GB');
+    expect(String(btns[1]!.props['accessibilityLabel'])).toContain('also changes another option');
     (btns[1]!.props['onPress'] as () => void)();
     expect(onOpen).toHaveBeenCalledWith(id(2));
-    expect(render(parts.FamilyView, { options: [], onOpen })).toBeNull();
+    expect(render(parts.FamilyView, { dims: [], onOpen })).toBeNull();
   });
 
   it('About this item folds after 5 points with See more / See less', () => {

@@ -1,10 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import {
-  FAMILY_MAX,
+  FAMILY_VALUES_SHOWN,
   callDeskText,
   colourOf,
   familyKey,
-  familyOptions,
+  colourTail,
+  familyDims,
+  familyFacts,
+  shownFamilyValues,
   softwareOf,
   topHighlights,
   type ProductCard,
@@ -51,7 +54,7 @@ describe('familyKey', () => {
   test('no model, no family', () => expect(familyKey(null)).toBeNull());
 });
 
-describe('familyOptions', () => {
+describe('familyDims', () => {
   const me = asus(1, 'E1504FA-IN5293WS', 'Ryzen 5 · 8 GB · 512 GB · 15.6"', 'Silver', '72265.00');
   const sibs = [
     asus(2, 'E1504FA-IN2816WS', 'Ryzen 5 · 16 GB · 512 GB · 15.6"', 'Silver', '81815.00'),
@@ -59,50 +62,113 @@ describe('familyOptions', () => {
     asus(4, 'X1504VAP-IN005WS', 'Core 3 · 8 GB · 512 GB · 15.6"', 'Silver', '61761.00'),
     card(5, { brand: 'HP', model: 'E1504FA-ZZ1', specLine: 'Core 3' }),
   ];
+  const vals = (d: { values: { value: string }[] }) => d.values.map((v) => v.value);
 
-  test('only real siblings of the same brand and family, cheapest first, this one marked', () => {
-    const o = familyOptions(me, sibs);
-    expect(o.map((x) => x.id)).toEqual([id(3), id(1), id(2)]);
-    expect(o.find((x) => x.current)?.id).toBe(id(1));
-    expect(o.map((x) => x.price)).toEqual(['64625.00', '72265.00', '81815.00']);
+  test('rows are what differs (never the whole name); shared facts (storage, size) are left out', () => {
+    const d = familyDims(me, sibs);
+    expect(d.map((x) => x.key)).toEqual(['cpu', 'ram', 'colour']);
+    expect(d.map((x) => x.label)).toEqual(['Processor', 'Memory', 'Colour']);
+    expect(vals(d[0]!)).toEqual(['Ryzen 3', 'Ryzen 5']);
+    expect(vals(d[1]!)).toEqual(['8 GB', '16 GB']);
+    expect(vals(d[2]!)).toEqual(['Grey Green', 'Silver']);
+    expect(d.map((x) => x.current)).toEqual(['Ryzen 5', '8 GB', 'Silver']);
   });
 
-  test('each button says what sets it apart (the screen size they share is left out)', () => {
-    const o = familyOptions(me, sibs);
-    expect(o.map((x) => x.label)).toEqual([
-      'Ryzen 3 · 8 GB · Grey Green',
-      'Ryzen 5 · 8 GB · Silver',
-      'Ryzen 5 · 16 GB · Silver',
+  test('only real siblings (same brand and family); this value is marked, not a link', () => {
+    const d = familyDims(me, sibs);
+    expect(d[0]!.values.map((v) => v.current)).toEqual([false, true]);
+    expect(d[0]!.values.find((v) => v.current)!.id).toBe(id(1));
+    expect(JSON.stringify(d)).not.toContain(id(4));
+    expect(JSON.stringify(d)).not.toContain(id(5));
+  });
+
+  test("a button opens the model with that value and the most of this product's other values", () => {
+    const d = familyDims(me, sibs);
+    // 16 GB: only model 2 (Ryzen 5 / Silver, as this one but the memory)
+    expect(d[1]!.values.find((v) => v.value === '16 GB')).toMatchObject({ id: id(2), exact: true });
+    // Ryzen 3: only model 3, which is Grey Green, so not this product's colour (dimmed)
+    expect(d[0]!.values.find((v) => v.value === 'Ryzen 3')).toMatchObject({
+      id: id(3),
+      exact: false,
+    });
+  });
+
+  test('numbers sort ascending (GB before TB), words cheapest first', () => {
+    const a = asus(10, 'X9999AA-1', 'Core 5 · 8 GB · 1 TB', 'Silver', '90000.00');
+    const d = familyDims(a, [
+      asus(11, 'X9999AA-2', 'Core 5 · 8 GB · 512 GB', 'Silver', '80000.00'),
+      asus(12, 'X9999AA-3', 'Core 5 · 8 GB · 256 GB', 'Silver', '70000.00'),
     ]);
+    expect(d.map((x) => x.key)).toEqual(['storage']);
+    expect(vals(d[0]!)).toEqual(['256 GB', '512 GB', '1 TB']);
   });
 
-  test('a lone product, or one without a family, has no buttons', () => {
-    expect(familyOptions(me, [sibs[3]!])).toEqual([]);
-    expect(familyOptions({ ...me, model: '43QG520' }, sibs)).toEqual([]);
+  test('at most three rows, the most useful kept', () => {
+    const a = card(20, {
+      model: 'MRD190D2A',
+      name: 'Fridge MRD190D2A DC-190L Wine',
+      specLine: 'Core 3 · 8 GB · 256 GB · 190 L · 1 Star',
+    });
+    const b = card(21, {
+      model: 'MRD190D2B',
+      name: 'Fridge MRD190D2B DC-215L Blue',
+      specLine: 'Ryzen 5 · 16 GB · 512 GB · 215 L · 2 Star',
+    });
+    expect(familyDims(a, [b]).map((x) => x.key)).toEqual(['cpu', 'ram', 'storage']);
   });
 
-  test('identical specs read their model codes', () => {
-    const a = asus(10, 'X1504VAP-IN005WS', 'Core 3 · 8 GB', 'Silver', '61761.00');
-    const b = asus(11, 'X1504VAP-IN006WS', 'Core 3 · 8 GB', 'Silver', '61761.00');
-    expect(familyOptions(a, [b]).map((x) => x.label)).toEqual([
-      'X1504VAP-IN005WS',
-      'X1504VAP-IN006WS',
-    ]);
+  test('identical specs: one Model row with the model codes', () => {
+    const a = asus(30, 'X1504VAP-IN005WS', 'Core 3 · 8 GB', 'Silver', '61761.00');
+    const b = asus(31, 'X1504VAP-IN006WS', 'Core 3 · 8 GB', 'Silver', '61761.00');
+    const d = familyDims(a, [b]);
+    expect(d.map((x) => x.key)).toEqual(['model']);
+    expect(vals(d[0]!)).toEqual(['X1504VAP-IN005WS', 'X1504VAP-IN006WS']);
   });
 
-  test('no figure for a withheld price; no figure sorts last', () => {
+  test('a lone product, or one without a family, has no rows', () => {
+    expect(familyDims(me, [sibs[3]!])).toEqual([]);
+    expect(familyDims({ ...me, model: '43QG520' }, sibs)).toEqual([]);
+  });
+
+  test('no figure for a withheld price; no figure sorts after the priced ones', () => {
     const w = { ...sibs[0]!, priceWithheld: 'stale' as const };
-    const o = familyOptions(me, [w]);
-    expect(o.at(-1)).toMatchObject({ id: id(2), price: null });
+    const d = familyDims(me, [w]);
+    expect(d[0]!.values.at(-1)).toMatchObject({ id: id(2), price: null });
   });
 
-  test('never more than FAMILY_MAX, this product kept', () => {
-    const many = Array.from({ length: 20 }, (_, i) =>
-      asus(100 + i, `E1504FA-Q${i}`, `Ryzen 3 · ${i} GB`, 'Silver', String(1000 + i)),
+  test('a row shows FAMILY_VALUES_SHOWN buttons then "+N more", this value always among them', () => {
+    const many = Array.from({ length: 10 }, (_, i) =>
+      asus(100 + i, `E1504FA-Q${i}`, `Ryzen 3 · ${i + 2} GB`, 'Silver', String(1000 + i)),
     );
-    const o = familyOptions(me, many);
-    expect(o).toHaveLength(FAMILY_MAX);
-    expect(o.some((x) => x.current)).toBe(true);
+    const d = familyDims(asus(99, 'E1504FA-ME', 'Ryzen 3 · 64 GB', 'Silver', '5000'), many)[0]!;
+    expect(d.values).toHaveLength(11);
+    const shown = shownFamilyValues(d, false);
+    expect(shown).toHaveLength(FAMILY_VALUES_SHOWN);
+    expect(shown.some((v) => v.current)).toBe(true);
+    expect(shownFamilyValues(d, true)).toHaveLength(11);
+  });
+});
+
+describe('familyFacts / colourTail', () => {
+  test('reads the rows from the spec line and the name', () => {
+    const f = familyFacts({
+      name: 'Refrigerator Midea 2 Star MRD190D3CBDB C Flower DC-190L Blue',
+      model: 'MRD190D3CBDB@Y2310100060025',
+      specLine: '190 L · DC · 2 Star · Single door',
+    });
+    expect(Object.fromEntries(f)).toEqual({
+      capacity: '190 L',
+      stars: '2 Star',
+      type: 'DC · Single door',
+      colour: 'Blue',
+      model: 'MRD190D3CBDB',
+    });
+  });
+  test('the colour a name ends with after its litres', () => {
+    expect(colourTail('Refrigerator Midea MRD190D2GDMRF DC-190L Orange Cosmos')).toBe(
+      'Orange Cosmos',
+    );
+    expect(colourTail('Washing Machine Toshiba 9.0KG T06 Series Silver')).toBeNull();
   });
 });
 

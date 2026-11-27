@@ -46,32 +46,107 @@ export function colourOf(name: string): string | null {
   return last;
 }
 
-/** One "Other models in this family" button. */
-export interface FamilyOption {
+/** What a family's models can differ by, in the order the rows are shown. */
+export type FamilyDimKey =
+  'cpu' | 'ram' | 'storage' | 'capacity' | 'size' | 'stars' | 'gpu' | 'type' | 'colour' | 'model';
+
+const DIM_LABEL: Record<FamilyDimKey, string> = {
+  cpu: 'Processor',
+  ram: 'Memory',
+  storage: 'Storage',
+  capacity: 'Capacity',
+  size: 'Screen size',
+  stars: 'Star rating',
+  gpu: 'Graphics',
+  type: 'Type',
+  colour: 'Colour',
+  model: 'Model',
+};
+const DIM_ORDER = Object.keys(DIM_LABEL) as FamilyDimKey[];
+
+/** At most this many rows (the most useful first); the rest are not offered. */
+export const FAMILY_DIMS_MAX = 3;
+/** A row shows this many values, then "+N more" (the chosen one is always among them). */
+export const FAMILY_VALUES_SHOWN = 8;
+
+/** One button of a row: a value, and the model that has it (the nearest to this product's). */
+export interface FamilyValue {
+  value: string;
+  /** The product the button opens (this product for the chosen value). */
   id: string;
-  /** What sets it apart from the others ("Ryzen 5 · 16 GB · 512 GB"), else its model code. */
-  label: string;
-  model: string | null;
-  /** The figure a price role sees (incl. GST), else null (no figure under the button). */
-  price: string | null;
-  /** This product (outlined, not a link). */
+  /** This product's own value (marked, not a link). */
   current: boolean;
+  /** False when no model has this value together with this product's other values (dimmed). */
+  exact: boolean;
+  /** The figure a price role sees (incl. GST) for that model, else null. */
+  price: string | null;
 }
 
-/** At most this many buttons (this product always among them). */
-export const FAMILY_MAX = 12;
+/** One row ("Processor: Core 3" and its buttons). */
+export interface FamilyDim {
+  key: FamilyDimKey;
+  label: string;
+  /** This product's value in this row. */
+  current: string;
+  values: FamilyValue[];
+}
 
 const figureOf = (c: ProductCard): string | null =>
   c.priceWithheld === undefined ? (c.price?.amountInclGst ?? null) : null;
 
+/** The colour a refrigerator-style name ends with ("…DC-190L Orchid Blue"), or null. */
+export function colourTail(name: string): string | null {
+  const m = /\b\d+(?:\.\d+)?\s?L\b[\s-]*([A-Za-z]+(?:\s[A-Za-z]+){0,2})\s*$/i.exec(name.trim());
+  return m?.[1] ?? null;
+}
+
+/** One model's differentiating facts by row, read from its key-spec line and name. */
+export function familyFacts(
+  c: Pick<ProductCard, 'name' | 'model' | 'specLine'>,
+): Map<FamilyDimKey, string> {
+  const out = new Map<FamilyDimKey, string>();
+  const types: string[] = [];
+  let gb = 0;
+  for (const part of (c.specLine ?? '')
+    .split('·')
+    .map((x) => x.trim())
+    .filter(Boolean)) {
+    if (/^\d+(?:\.\d+)? ?(?:L|kg)$/i.test(part)) out.set('capacity', part);
+    else if (/^\d+ Star$/i.test(part)) out.set('stars', part);
+    else if (/^\d+(?:\.\d+)?"$/.test(part)) out.set('size', part);
+    else if (/^\d+ ?(?:GB|TB)$/i.test(part)) out.set(gb++ === 0 ? 'ram' : 'storage', part);
+    else if (/\b(?:RTX|GTX|Radeon|Arc)\b/i.test(part)) out.set('gpu', part);
+    else if (
+      /^(?:Core|Ryzen|Celeron|Pentium|Athlon|MediaTek|Snapdragon|Apple|Intel|AMD|M\d)/i.test(part)
+    )
+      out.set('cpu', part);
+    else types.push(part);
+  }
+  if (types.length > 0) out.set('type', types.join(' · '));
+  const colour = colourOf(c.name) ?? colourTail(c.name);
+  if (colour) out.set('colour', colour);
+  const model = modelText(c.model);
+  if (model) out.set('model', model);
+  return out;
+}
+
+/** A sortable number from "512 GB", "1 TB", "9 kg", "15.6\"" ("2 Star"); null for words. */
+function magnitude(v: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\s?(GB|TB|L|kg|Star|")?/i.exec(v);
+  if (!m) return null;
+  return Number(m[1]) * (m[2]?.toUpperCase() === 'TB' ? 1024 : 1);
+}
+
 /**
- * "Other models in this family" (owner 27-11): this product and the catalogue's other items of
- * the same brand whose model has the same family (`familyKey`). Each button reads what sets it
- * apart: the key specs (and colour) not shared by every one of them; when they share them all,
- * the model code. Cheapest first (no figure last), this product included. Fewer than 2: none.
- * `cards` are the same item group's (the screen's search is held to the group).
+ * "Other models in this family" (owner 27-11, Amazon's Size / Style buttons): this product and the
+ * catalogue's other items of the same brand and series (`familyKey`), as rows by what really
+ * differs between them (Processor, Memory, Storage, Capacity, Colour …; never the whole SAP name).
+ * A row holds each value once, in order (numbers ascending, words cheapest first); its button
+ * opens the model that has that value and, of this product's other values, as many as possible.
+ * Only the three most useful differing rows; when the specs are all alike, one Model row.
+ * Fewer than 2 models: none. `cards` are the same item group's (the screen's search is held to it).
  */
-export function familyOptions(p: ProductCard, cards: readonly ProductCard[]): FamilyOption[] {
+export function familyDims(p: ProductCard, cards: readonly ProductCard[]): FamilyDim[] {
   const key = familyKey(p.model);
   if (key === null) return [];
   const brand = p.brand.trim().toLowerCase();
@@ -84,39 +159,56 @@ export function familyOptions(p: ProductCard, cards: readonly ProductCard[]): Fa
     members.push(c);
   }
   if (members.length < 2) return [];
-  const partsOf = (c: ProductCard) => {
-    const parts = (c.specLine ?? '')
-      .split('·')
-      .map((x) => x.trim())
-      .filter(Boolean);
-    const colour = colourOf(c.name);
-    return colour ? [...parts, colour] : parts;
-  };
-  const all = members.map(partsOf);
-  const common = new Set(all[0]!.filter((x) => all.every((ps) => ps.includes(x))));
-  const opts = members.map((c, i): FamilyOption => {
-    const own = all[i]!.filter((x) => !common.has(x)).join(' · ');
-    const model = modelText(c.model);
-    return {
-      id: c.id,
-      label: own || model || c.name,
-      model,
-      price: figureOf(c),
-      current: c.id === p.id,
-    };
+  const facts = new Map(members.map((c) => [c.id, familyFacts(c)]));
+  const mine = facts.get(p.id)!;
+  const differs = (k: FamilyDimKey) =>
+    mine.has(k) &&
+    members.every((c) => facts.get(c.id)!.has(k)) &&
+    new Set(members.map((c) => facts.get(c.id)!.get(k))).size > 1;
+  let keys = DIM_ORDER.filter((k) => k !== 'model' && differs(k)).slice(0, FAMILY_DIMS_MAX);
+  if (keys.length === 0) keys = differs('model') ? ['model'] : [];
+  const num = (c: ProductCard) => (figureOf(c) === null ? Infinity : Number(figureOf(c)));
+  return keys.map((k): FamilyDim => {
+    const others = keys.filter((o) => o !== k);
+    const byValue = new Map<string, ProductCard[]>();
+    for (const c of members) {
+      const v = facts.get(c.id)!.get(k)!;
+      byValue.set(v, [...(byValue.get(v) ?? []), c]);
+    }
+    const matches = (c: ProductCard) =>
+      others.reduce(
+        (n, o, i) => n + (facts.get(c.id)!.get(o) === mine.get(o) ? 2 ** (others.length - i) : 0),
+        0,
+      );
+    const values = [...byValue.entries()].map(([value, group]): FamilyValue => {
+      const isCurrent = value === mine.get(k);
+      const best = isCurrent
+        ? p
+        : [...group].sort((a, b) => matches(b) - matches(a) || num(a) - num(b))[0]!;
+      return {
+        value,
+        id: best.id,
+        current: isCurrent,
+        exact: others.every((o) => facts.get(best.id)!.get(o) === mine.get(o)),
+        price: figureOf(best),
+      };
+    });
+    const cheapest = (v: FamilyValue) => Math.min(...byValue.get(v.value)!.map(num));
+    values.sort((a, b) => {
+      const [x, y] = [magnitude(a.value), magnitude(b.value)];
+      if (x !== null && y !== null && x !== y) return x - y;
+      return cheapest(a) - cheapest(b) || a.value.localeCompare(b.value);
+    });
+    return { key: k, label: DIM_LABEL[k], current: mine.get(k)!, values };
   });
-  // two buttons that would read the same: each says its model code too
-  const count = new Map<string, number>();
-  for (const o of opts) count.set(o.label, (count.get(o.label) ?? 0) + 1);
-  for (const o of opts)
-    if ((count.get(o.label) ?? 0) > 1 && o.model && o.label !== o.model)
-      o.label = `${o.label} · ${o.model}`;
-  const num = (o: FamilyOption) => (o.price === null ? Infinity : Number(o.price));
-  const sorted = opts.sort((a, b) => num(a) - num(b) || a.label.localeCompare(b.label));
-  if (sorted.length <= FAMILY_MAX) return sorted;
-  const kept = sorted.slice(0, FAMILY_MAX);
-  if (!kept.some((o) => o.current)) kept[FAMILY_MAX - 1] = sorted.find((o) => o.current)!;
-  return kept.sort((a, b) => num(a) - num(b) || a.label.localeCompare(b.label));
+}
+
+/** The row's buttons shown: all when `all` or few, else the first few with the chosen one kept. */
+export function shownFamilyValues(dim: FamilyDim, all: boolean): FamilyValue[] {
+  if (all || dim.values.length <= FAMILY_VALUES_SHOWN) return dim.values;
+  const head = dim.values.slice(0, FAMILY_VALUES_SHOWN);
+  if (head.some((v) => v.current)) return head;
+  return [...head.slice(0, FAMILY_VALUES_SHOWN - 1), dim.values.find((v) => v.current)!];
 }
 
 /** The words the screen searches the item group with to find the family (its key), or null. */

@@ -2,6 +2,7 @@ import { EmptyState } from '../account/EmptyState';
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type CSSProperties,
@@ -22,8 +23,10 @@ import {
   brandSlugOf,
   callDeskText,
   can,
-  familyOptions,
+  FAMILY_VALUES_SHOWN,
+  familyDims,
   familyQuery,
+  shownFamilyValues,
   formatPhone,
   gstLine,
   modelText,
@@ -34,6 +37,7 @@ import {
   specValue,
   topHighlights,
   visitStoreLabel,
+  type FamilyDim,
   type Product,
   type ProductCard as Card,
   type SimilarProduct,
@@ -419,54 +423,79 @@ export function ProductRails({ p }: { p: Product }) {
 }
 
 /**
- * Owner 27-11 (Amazon's Size / Style buttons): "Other models in this family": the catalogue's
- * real items of the same brand and series (familyOptions), each button saying what sets it apart
- * and its price incl. GST (price roles only) under it; this product outlined, the others links.
- * Nothing when the model has no family or no sibling.
+ * Owner 27-11 (Amazon's Size / Style buttons): "Other models in this family": one row for each
+ * thing that really differs between the catalogue's models of the same brand and series
+ * (Processor, Memory, Storage, Capacity, Colour), "Memory: 8 GB" over its buttons. A button
+ * opens the model with that value (and as many of this product's other values as exist); one
+ * that needs a change elsewhere too is dimmed. The prices stay in the buy box, except when one
+ * thing differs (then each button says its price). Nothing when there is no family.
  */
-function FamilyPicker({ p }: { p: Product }) {
-  const q = familyQuery(p);
-  const r = useCatalogueQuery(
-    q ? productsPath({ group: p.group.slug, q }) : null,
-    ProductsResponse,
-  );
-  const opts = r.state === 'ok' ? familyOptions(p, r.data?.items ?? []) : [];
-  if (opts.length < 2) return null;
-  const current = opts.find((o) => o.current);
+function FamilyRow({ dim, price }: { dim: FamilyDim; price: boolean }) {
+  const [all, setAll] = useState(false);
+  const shown = shownFamilyValues(dim, all);
+  const more = dim.values.length - shown.length;
+  const lid = useId();
   return (
-    <section className="pp-fam" aria-labelledby="h-fam">
-      <h2 id="h-fam" className="pp-fam-title">
-        Other models in this family{current ? ': ' : ''}
-        {current && <b>{current.label}</b>}
-      </h2>
+    <div className="pp-fam-row" role="group" aria-labelledby={lid}>
+      <div id={lid} className="pp-fam-label">
+        {dim.label}: <b>{dim.current}</b>
+      </div>
       <ul className="pp-fam-list">
-        {opts.map((o) => {
+        {shown.map((v) => {
           const body = (
             <>
-              <span className="pp-fam-label">{o.label}</span>
-              {o.price !== null && (
+              <span className="pp-fam-val">{v.value}</span>
+              {price && v.price !== null && (
                 <span className="pp-fam-price">
-                  {rupees(o.price)}
+                  {rupees(v.price)}
                   <span className="sr-only"> incl. GST</span>
                 </span>
               )}
             </>
           );
           return (
-            <li key={o.id}>
-              {o.current ? (
-                <span className="pp-fam-opt on" aria-current="true" title={o.model ?? undefined}>
+            <li key={v.value}>
+              {v.current ? (
+                <span className="pp-fam-opt on" aria-current="true">
                   {body}
                 </span>
               ) : (
-                <a className="pp-fam-opt" href={productHash(o.id)} title={o.model ?? undefined}>
+                <a
+                  className={cx('pp-fam-opt', !v.exact && 'dim')}
+                  href={productHash(v.id)}
+                  title={v.exact ? undefined : 'Also changes another option'}
+                >
                   {body}
                 </a>
               )}
             </li>
           );
         })}
+        {dim.values.length > FAMILY_VALUES_SHOWN && (
+          <li>
+            <button type="button" className="pp-fam-more" onClick={() => setAll(!all)}>
+              {all ? 'Show fewer' : `+${more} more`}
+            </button>
+          </li>
+        )}
       </ul>
+    </div>
+  );
+}
+
+function FamilyPicker({ p }: { p: Product }) {
+  const q = familyQuery(p);
+  const r = useCatalogueQuery(
+    q ? productsPath({ group: p.group.slug, q }) : null,
+    ProductsResponse,
+  );
+  const dims = r.state === 'ok' ? familyDims(p, r.data?.items ?? []) : [];
+  if (dims.length === 0) return null;
+  return (
+    <section className="pp-fam" aria-label="Other models in this family">
+      {dims.map((d) => (
+        <FamilyRow key={d.key} dim={d} price={dims.length === 1} />
+      ))}
     </section>
   );
 }

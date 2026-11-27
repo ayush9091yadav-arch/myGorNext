@@ -86,7 +86,7 @@ function product(over: Record<string, unknown> = {}) {
 }
 
 describe('product page as Amazon (owner 27-11)', () => {
-  it('other models in this family: real siblings, cheapest first, each with its price; this one outlined', async () => {
+  it('other models in this family: a row for what differs, its values in order; this one outlined', async () => {
     f.api({
       'GET /cart': [EMPTY_CART],
       'GET /team': [team()],
@@ -102,16 +102,27 @@ describe('product page as Amazon (owner 27-11)', () => {
     });
     await open(`#product/${PID(1)}`);
     const sec = await screen.findByRole('region', { name: /Other models in this family/ });
-    const items = within(sec).getAllByRole('listitem');
-    expect(items.map((li) => li.textContent)).toEqual([
-      'Ryzen 3 · 8 GB · 256 GB₹58,896 incl. GST',
-      'Ryzen 5 · 8 GB · 512 GB₹72,265 incl. GST',
-      'Ryzen 5 · 16 GB · 512 GB₹81,815 incl. GST',
+    const rows = within(sec).getAllByRole('group');
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'Processor: Ryzen 5Ryzen 3Ryzen 5',
+      'Memory: 8 GB8 GB16 GB',
+      'Storage: 512 GB256 GB512 GB',
     ]);
-    // this product: outlined, not a link; the others link to their own pages
-    expect(within(items[1]!).queryByRole('link')).toBeNull();
-    expect(items[1]!.querySelector('[aria-current="true"]')).not.toBeNull();
-    expect(within(items[0]!).getByRole('link')).toHaveAttribute('href', `#product/${PID(3)}`);
+    // this value: outlined, not a link; the others link to the model that has them
+    const cpu = within(rows[0]!);
+    expect(
+      cpu.getByText('Ryzen 5', { selector: '.pp-fam-val' }).closest('[aria-current="true"]'),
+    ).not.toBeNull();
+    expect(cpu.getByRole('link', { name: 'Ryzen 3' })).toHaveAttribute(
+      'href',
+      `#product/${PID(3)}`,
+    );
+    // the same-model button that would also change storage is dimmed
+    expect(cpu.getByRole('link', { name: 'Ryzen 3' })).toHaveClass('dim');
+    expect(within(rows[1]!).getByRole('link', { name: '16 GB' })).not.toHaveClass('dim');
+    // no raw model code, no price when several rows (the buy box has it)
+    expect(sec).not.toHaveTextContent('NX1504FA');
+    expect(sec).not.toHaveTextContent('₹');
     expect(sec).not.toHaveTextContent('QX1504VA');
   });
 
