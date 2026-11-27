@@ -26,6 +26,7 @@ cropped and resized only. GroNext can replace any of them per brand without a re
 | logo-carrier.svg/.png | carrier | commons | https://commons.wikimedia.org/wiki/File:Logo_of_the_Carrier_Corporation.svg | https://upload.wikimedia.org/wikipedia/commons/8/8f/Logo_of_the_Carrier_Corporation.svg | Public domain (trademarked) | 2026-11-24 | Carrier oval. carrier.com brand-portal PNG is a slightly different navy (#2A2E6E-ish); shape identical. |
 | logo-lenovo.svg/.png | lenovo | commons | https://commons.wikimedia.org/wiki/File:Lenovo_logo_2015.svg | https://upload.wikimedia.org/wikipedia/commons/b/b8/Lenovo_logo_2015.svg | Public domain (trademarked) | 2026-11-24 | Nice-to-have. |
 | logo-acer.svg/.png | acer | commons | https://commons.wikimedia.org/wiki/File:Acer_2011.svg | https://upload.wikimedia.org/wikipedia/commons/0/00/Acer_2011.svg | Public domain (trademarked) | 2026-11-24 | Nice-to-have. |
+| logo-wyzr.svg/.png | wyzr | brand | https://www.wyzrindia.com | https://cdn.jiostore.online/v2/jmd-asp/jdprod/wrkr/company/5/applications/650ac35b5601aad4abbc3f23/application/pictures/free-logo/original/lS9uPz1Fd-Ic_UT_Aj_-WYZR.png | Brand's own logo (trademarked) | 2026-11-27 | Site header logo is a white wordmark on a purple box; traced to a purple wordmark on transparent for light backgrounds. |
 
 ## Pictures
 

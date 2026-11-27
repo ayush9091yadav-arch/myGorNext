@@ -22,6 +22,7 @@ export const BRAND_LOGOS: readonly string[] = [
   'msi',
   'toshiba',
   'voltas',
+  'wyzr',
 ];
 
 /** Each logo file's width / height, and whether it is drawn in white (it sits on a dark strip). */
@@ -40,6 +41,7 @@ export const LOGO_FACTS: Readonly<Record<string, { aspect: number; onDark: boole
   'msi': { aspect: 3.581, onDark: false },
   'toshiba': { aspect: 5.406, onDark: false },
   'voltas': { aspect: 4.647, onDark: false },
+  'wyzr': { aspect: 3.180, onDark: false },
 };
 
 export const BRAND_ART: readonly ArtEntry[] = [
