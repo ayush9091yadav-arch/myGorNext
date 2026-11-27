@@ -98,7 +98,8 @@ describe('review P1 point 59: the You rows', () => {
   const rows = () =>
     within(screen.getByRole('list', { name: 'Shortcuts' }))
       .getAllByRole('link')
-      .map((a) => [a.textContent, a.getAttribute('href')]);
+      // owner 27-11: each row also carries a short line under its label (shown on a computer)
+      .map((a) => [a.querySelector('.you-label')?.firstChild?.textContent, a.getAttribute('href')]);
 
   it('Orders, Wish List, Letters, Deliveries, Message settings, Devices, Report a problem', async () => {
     await open('#account', me({ features: ORDERING }));

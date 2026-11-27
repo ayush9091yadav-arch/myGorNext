@@ -1,0 +1,93 @@
+/* Owner 27-11 ("looks empty"; Amazon's "Your Account" and the app's "You"). The shortcut words
+   stay the row on a phone; on a computer each cell is a tile with a line saying what is behind
+   it, three across. Under the page: Your orders as photo tiles, Buy again and the recent rows. */
+.you-tile-sub {
+  display: none;
+}
+.you-or-rail {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.you-or-rail > li {
+  flex: none;
+  width: 132px;
+}
+.you-or-rail a {
+  display: grid;
+  gap: 4px;
+  color: var(--color-text);
+}
+.you-or-rail .ph-box {
+  width: 100%;
+  border-radius: 8px;
+}
+.you-or-state {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.you-or-day {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.page.you .rail-mod {
+  margin-top: 12px;
+}
+@media (min-width: 1024px) {
+  .you-links > li,
+  .you-links > li:nth-child(n) {
+    flex-basis: 33.333%;
+  }
+  .you-link {
+    align-items: flex-start;
+    min-height: 88px;
+    padding: 18px 16px 18px 20px;
+  }
+  .you-label {
+    display: grid;
+    gap: 4px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .you-tile-sub {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+  .you-or-rail > li {
+    width: 160px;
+  }
+}
+/* the modules beside the devices list: one stacked column on the left (no gap under a short
+   module) */
+.you-col {
+  display: contents;
+}
+@media (min-width: 1024px) {
+  .you-grid.you-grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .you-grid-2 > .you-col {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .page.you .you-grid.you-grid-2 > *,
+  .you-grid.you-grid-2 > .you-col > * {
+    grid-column: auto;
+    margin: 0;
+  }
+  .page.you .you-col .rail-mod {
+    margin-top: 0;
+  }
+}
