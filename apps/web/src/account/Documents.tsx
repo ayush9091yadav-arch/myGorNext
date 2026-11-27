@@ -22,6 +22,8 @@ import { Icon } from './icons';
 import { DOC_GLYPH, HelpCard, StatusBadge, TypeChip, Skeleton, cx } from './ui';
 import { DeliveryChip, DocumentDetail } from './DocumentDetail';
 import { useAccountQuery } from './useAccountQuery';
+import { Photo } from '../catalogue/ProductCard';
+import './docs-fill.css';
 
 type DocType = 'IN' | 'CN' | 'GR';
 /** `label` is the full name (desktop, accessible name); `short` fits one row on a phone. */
@@ -55,6 +57,26 @@ function listPath(
   if (q) p.set('q', q);
   if (status) p.set('status', status);
   return `/documents?${p.toString()}`;
+}
+
+/**
+ * Owner 27-11 ("looks empty"): what the document was for, as Amazon names what was bought: the
+ * first line's photo (when the product is in the catalogue) and name, then "+N more".
+ */
+function DocPreview({ p }: { p: NonNullable<DocumentRow['preview']> }) {
+  return (
+    <span className="doc-pv">
+      {p.photoId && (
+        <span className="doc-pv-art" aria-hidden="true">
+          <Photo id={p.photoId} alt="" />
+        </span>
+      )}
+      <span className="doc-pv-name">
+        {p.name}
+        {p.lines > 1 && <span className="doc-pv-more"> +{p.lines - 1} more</span>}
+      </span>
+    </span>
+  );
 }
 
 /** Pages fetched by "Load more", for one list path. */
@@ -243,41 +265,70 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
       </div>
 
       <div className="split split-rail">
-        <nav className="type-rail" aria-label="Document type">
-          <ul>
-            {TYPES.map((t) => {
-              const n = typeCount(t.value);
-              const tot = typeTotal(t.value);
-              return (
-                <li key={t.short}>
-                  <button
-                    type="button"
-                    aria-pressed={type === t.value}
-                    aria-label={t.label}
-                    onClick={() => setType(t.value)}
-                  >
-                    <span className="tr-ic" aria-hidden="true">
-                      <Icon
-                        name={t.value ? (DOC_GLYPH[t.value] ?? 'documents') : 'documents'}
-                        size={20}
-                      />
-                    </span>
-                    <span className="tr-text" aria-hidden="true">
-                      <span className="tr-full">{t.label}</span>
-                      <span className="tr-short">{t.short}</span>
-                      {tot !== null && <span className="tr-total">{formatAmount(tot)}</span>}
-                    </span>
-                    {n !== null && (
-                      <span className="tr-n" aria-hidden="true">
-                        {n}
+        <div className="doc-side">
+          <nav className="type-rail" aria-label="Document type">
+            <ul>
+              {TYPES.map((t) => {
+                const n = typeCount(t.value);
+                const tot = typeTotal(t.value);
+                return (
+                  <li key={t.short}>
+                    <button
+                      type="button"
+                      aria-pressed={type === t.value}
+                      aria-label={t.label}
+                      onClick={() => setType(t.value)}
+                    >
+                      <span className="tr-ic" aria-hidden="true">
+                        <Icon
+                          name={t.value ? (DOC_GLYPH[t.value] ?? 'documents') : 'documents'}
+                          size={20}
+                        />
                       </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+                      <span className="tr-text" aria-hidden="true">
+                        <span className="tr-full">{t.label}</span>
+                        <span className="tr-short">{t.short}</span>
+                        {tot !== null && <span className="tr-total">{formatAmount(tot)}</span>}
+                      </span>
+                      {n !== null && (
+                        <span className="tr-n" aria-hidden="true">
+                          {n}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          {/* owner 27-11 ("looks empty"): on a computer the status filter sits in the left rail,
+            under the types, as Amazon's left filters; the chips stay on smaller screens */}
+          {statusOn && (
+            <nav className="status-rail" aria-label="Status filter">
+              <h2 className="status-rail-title">Status</h2>
+              <ul>
+                {STATUSES.map((st) => {
+                  const n = statusCount(st.value);
+                  return (
+                    <li key={st.label}>
+                      <button
+                        type="button"
+                        aria-pressed={status === st.value}
+                        onClick={() => setStatus(st.value)}
+                      >
+                        <span>{st.label}</span>
+                        {n !== null && <span className="tr-n">{n}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+          )}
+          <div className="doc-side-help">
+            <HelpCard lead="A document is missing?" text="Call your GroNext team" />
+          </div>
+        </div>
 
         <div className="split-main">
           {statusOn && (
@@ -383,6 +434,7 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
                               {d.code === 'IN' && !d.cancelled && (
                                 <DeliveryChip delivery={d.delivery} />
                               )}
+                              {d.preview && <DocPreview p={d.preview} />}
                             </td>
                             <td role="cell" className="c-date inv-date">
                               {formatDmy(d.date)}

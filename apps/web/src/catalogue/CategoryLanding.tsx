@@ -149,7 +149,7 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
     <div className="lp">
       {/* review P1 point 28: one light band for every category (was dark for IT and TV, a tint
           for the rest): a white card, the title, the real counts and the yellow "See all" */}
-      <header className="lp-band is-plain" aria-labelledby="h-shop-cat">
+      <header className="lp-band is-plain lp-hero" aria-labelledby="h-shop-cat">
         <div className="lp-band-text">
           <h2 className="lp-band-title" id="h-shop-cat">
             {cat.name}
@@ -164,16 +164,15 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
             {bundles && <BundleLinks category={category} categoryName={cat.name} />}
           </div>
         </div>
-      </header>
-
-      <section className="lp-mod lp-types" aria-labelledby="h-lp-types">
-        <div className="lp-mod-head">
-          <h2 id="h-lp-types" className="lp-mod-title">
+        {/* owner 27-11 ("looks empty"): "Shop by type" fills the band beside the title (Amazon's
+            category header with its department tiles), not a near-empty card under it */}
+        <section className="lp-types" aria-labelledby="h-lp-types">
+          <h2 id="h-lp-types" className="lp-types-title">
             Shop by type
           </h2>
-        </div>
-        <CategoryGrid variant="shop" label={`Types in ${cat.name}`} groups={groups} />
-      </section>
+          <CategoryGrid variant="shop" label={`Types in ${cat.name}`} groups={groups} />
+        </section>
+      </header>
 
       {(brands.length > 0 || bands.length > 0) && (
         <div className={cx('lp-pair', (brands.length === 0 || bands.length === 0) && 'lp-solo')}>
@@ -229,6 +228,53 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
             ) : null;
           })}
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Owner 27-11 ("looks empty"; Amazon's left filter column on a category page): under the
+ * category list on a computer, the open category's types and brands with their real counts,
+ * each a link to the list. From the category's own read
+ * (the landing page asks for the same path, so it is one request).
+ */
+export function CategoryFilters({ cat }: { cat: CategoryTile }) {
+  const category: CategoryCode = cat.code;
+  const q = useCatalogueQuery(productsPath({ category }), ProductsResponse);
+  const d = q.state === 'ok' ? q.data : undefined;
+  if (!d) return null;
+  return (
+    <div className="shop-filters">
+      {cat.groups.length > 0 && (
+        <nav className="shop-brands" aria-label={`Types in ${cat.name}`}>
+          <h2 className="shop-brands-head">Type</h2>
+          <ul>
+            {cat.groups.map((g) => (
+              <li key={g.slug}>
+                <a href={listHash({ category, group: g.slug })}>
+                  <span>{g.name}</span>
+                  <span className="shop-brands-n">{g.count}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {d.facets.brands.length > 0 && (
+        <nav className="shop-brands" aria-label={`Brands in ${cat.name}`}>
+          <h2 className="shop-brands-head">Brand</h2>
+          <ul>
+            {d.facets.brands.map((b) => (
+              <li key={b.slug}>
+                <a href={listHash({ category, brand: b.slug })}>
+                  <span>{b.name}</span>
+                  <span className="shop-brands-n">{b.count}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
     </div>
   );

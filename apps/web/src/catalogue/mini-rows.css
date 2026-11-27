@@ -1,0 +1,44 @@
+/* Owner 27-11: small product rows for a side column (Amazon's "Buy it again" on Your Orders). */
+.mini-list {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mini-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+}
+.mini-row + .mini-row {
+  border-top: 1px solid var(--line-200);
+}
+.mini-art .ph-box {
+  width: 72px;
+  border-radius: 6px;
+}
+.mini-what {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.mini-name {
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 18px;
+}
+@media (hover: hover) {
+  .mini-name:hover {
+    color: var(--link, #007185);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+.mini-what .pc-price {
+  font-size: 17px;
+}
+.mini-what .atc {
+  justify-self: start;
+}

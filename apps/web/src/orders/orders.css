@@ -1901,3 +1901,239 @@
     margin: 0;
   }
 }
+
+/* ---------------- orders, owner 27-11 ("looks empty"; Amazon's "Your Orders") ----------------
+   One markup per order, two layouts from the same atoms (state chip, photo box, buttons):
+   phone: a simple row that opens the order (photo, state and day, the first product's name and
+   "+N more", the reference and total, a chevron) with Buy again under it;
+   768 and up: Amazon's order card: a grey header strip, the named lines with their photos, and
+   the actions in a column on the right. */
+.or-count {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.or-first {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 19px;
+}
+.or-more {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.or-phone .or-photos .ph-box {
+  width: 72px;
+}
+.or-phone {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+.or.no-photo .or-phone {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.or-phone .or-top {
+  margin-top: 2px;
+}
+.or-phone .or-ref {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.or-again {
+  padding-left: 84px;
+}
+.ocard {
+  display: none;
+}
+.or-rail {
+  margin-top: 8px;
+}
+
+@media (min-width: 768px) {
+  .or-phone,
+  .or-again {
+    display: none;
+  }
+  .orders .or-list {
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .orders .or + .or {
+    border-top: 0;
+  }
+  .ocard {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  .ocard-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px 32px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line-300);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .ocard-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 40px;
+    margin: 0;
+  }
+  .ocard-facts dt {
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .ocard-facts dd {
+    margin: 2px 0 0;
+    color: var(--color-text-2);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .ocard-total {
+    font-variant-numeric: tabular-nums;
+  }
+  .ocard-ref {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+  }
+  .ocard-ref-no {
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .ocard-ref-link,
+  .ocard-rest {
+    color: var(--link);
+    font-size: 14px;
+  }
+  .ocard-ref-link:hover,
+  .ocard-rest:hover {
+    color: var(--link-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ocard-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 24px;
+    padding: 16px 20px 20px;
+  }
+  .ocard-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin: 0 0 12px;
+  }
+  .ocard-state .or-chip[data-tone] {
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 700;
+  }
+  .ocard-note {
+    color: var(--color-text-muted);
+    font-size: 14px;
+  }
+  .ocard-items {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ocard-item {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+  .ocard-art .ph-box {
+    width: 96px;
+    border-radius: 6px;
+  }
+  .ocard-what {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .ocard-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--link);
+    font-size: 15px;
+    line-height: 20px;
+  }
+  a.ocard-name:hover {
+    color: var(--link-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  span.ocard-name {
+    color: var(--color-text);
+  }
+  .ocard-sub {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+  .ocard-rest {
+    display: inline-block;
+    margin-top: 12px;
+  }
+  .ocard-shots {
+    display: flex;
+    gap: 12px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .ocard-shots .ph-box {
+    width: 96px;
+    border-radius: 6px;
+  }
+  .ocard-acts {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+  }
+  .ocard-acts .btn,
+  .ocard-acts .again,
+  .ocard-acts .again .btn {
+    width: 100%;
+  }
+  .ocard-acts .btn {
+    justify-content: center;
+  }
+}
+/* the side column ("Buy again" rows, help) only beside the list on a computer; the rail under
+   the list carries Buy again on smaller screens */
+.or-split > .split-side .mini {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .or-split > .split-side .mini {
+    display: block;
+  }
+  .orders .or-rail {
+    display: none;
+  }
+  /* taller than a screen: it scrolls with the page */
+  .orders .split > .split-side {
+    position: static;
+  }
+}

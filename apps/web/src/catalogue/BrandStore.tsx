@@ -60,6 +60,7 @@ import { CATEGORY_GLYPH } from './CategoryGrid';
 import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
 import { listHash, productsPath, useBrandStore, useCatalogueQuery } from './useCatalogue';
 import './brand-store.css';
+import './brand-identity.css';
 
 /**
  * Ruling 418: a section the person followed, once per section and visit (a usage event on
@@ -723,7 +724,9 @@ export function BrandStorePage({ slug }: { slug: string }) {
       ref={page}
       className={cx('page bs', q.state === 'loading' && 'is-busy')}
       aria-labelledby="t-brand"
-      style={{ '--bs-top': `${top}px` } as CSSProperties}
+      // owner 27-11 ("stores look generic"): the brand's colours reach the whole store (bar,
+      // section marks, rail panels), not the hero alone
+      style={{ ...lookVars(look), '--bs-top': `${top}px` } as CSSProperties}
     >
       <StoreHero
         d={d}

@@ -1,0 +1,118 @@
+/* Owner 27-11 ("looks empty"): Outstanding's side column under "By due date": how to pay (no
+   gateway, no made-up account), the newest invoices with what they were for, and the team. */
+.htp-ways {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.htp-ways li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--color-text-2);
+  font-size: 14px;
+  line-height: 20px;
+}
+.htp-ways svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ink-700);
+}
+.htp-ways b {
+  display: block;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.htp-general .htp-lead {
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.htp-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.recent-in .sec-head {
+  margin-bottom: 4px;
+}
+.recent-in .card-title {
+  margin: 0;
+}
+.ri-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ri-list li + li {
+  border-top: 1px solid var(--line-200);
+}
+.ri-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ri-art .ph-box {
+  width: 48px;
+  border-radius: 6px;
+}
+.ri-art .ph-glyph {
+  width: 22px;
+  height: 22px;
+}
+.ri-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ri-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.ri-amt {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ri-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  color: var(--color-text-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.ri-more,
+.ri-date {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+@media (hover: hover) {
+  .ri-row:hover .ri-no {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+/* the side column is taller than a screen now: it scrolls with the page (a sticky column would
+   hide its lower cards) */
+@media (min-width: 1024px) {
+  .outst .split > .split-side {
+    position: static;
+  }
+}

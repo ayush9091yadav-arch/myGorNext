@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  DocumentsResponse,
   OutstandingResponse,
   ageingOf,
   daysBetween,
@@ -25,12 +26,16 @@ import { Amount } from './Amount';
 import { AccountNotice, AsOf } from './AsOf';
 import { formatAmount, formatInr } from './format';
 import { Icon } from './icons';
-import { HowToPay } from './HowToPay';
-import { AgeingBar, BigAmount, HelpCard, Short, Skeleton, StatusBadge, TypeChip, cx } from './ui';
+import { HowToPay, HowToPayGeneral } from './HowToPay';
+import { TeamModule } from './Team';
+import { Photo } from '../catalogue/ProductCard';
+import { thisFinancialYear } from './DateRange';
+import { AgeingBar, BigAmount, Short, Skeleton, StatusBadge, TypeChip, cx } from './ui';
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
 import { useUsageView } from '../usage';
 import './phase4.css';
+import './outst-fill.css';
 
 /**
  * Ruling R15: the email-identical total, named for what it holds: "Total outstanding (incl.
@@ -166,6 +171,86 @@ function AtAGlance({ o, today }: { o: OutstandingData; today: string }) {
  * no ledger balance or "= Ledger balance" line (pending TDS or JE entries could make it look
  * wrong), and no link to a ledger.
  */
+/** Owner 27-11: how many of the newest invoices the side column lists. */
+const RECENT_INVOICES = 4;
+
+/**
+ * Owner 27-11 ("looks empty"): the side column's "Recent invoices": the newest invoices of the
+ * financial year with what they were for (the first line's photo and name), the date and the
+ * total, each opening its document. Nothing while the list loads or fails.
+ */
+function RecentInvoices({
+  onOpen,
+  mayOpen,
+}: {
+  onOpen: (d: { id: string; code: string; number: string }) => void;
+  mayOpen: boolean;
+}) {
+  const fy = thisFinancialYear();
+  const q = useAccountQuery(`/documents?type=IN&from=${fy.from}&to=${fy.to}`, DocumentsResponse);
+  const rows = q.state === 'ok' ? (q.data?.items ?? []).filter((d) => !d.cancelled) : [];
+  if (rows.length === 0) return null;
+  return (
+    <section className="card recent-in" aria-labelledby="h-recent-in">
+      <div className="sec-head">
+        <h2 id="h-recent-in" className="card-title">
+          Recent invoices
+        </h2>
+        <a className="see-all" href="#documents">
+          See all
+          <Icon name="chevron" size={16} />
+        </a>
+      </div>
+      <ul className="ri-list">
+        {rows.slice(0, RECENT_INVOICES).map((d) => {
+          const body = (
+            <>
+              <span className="ri-art" aria-hidden="true">
+                <Photo id={d.preview?.photoId} alt="" glyph="invoice" />
+              </span>
+              <span className="ri-what">
+                <span className="ri-top">
+                  <span className="ri-no">
+                    <TypeChip code="IN" /> {d.number}
+                  </span>
+                  <b className="ri-amt">{formatInr(d.total)}</b>
+                </span>
+                {d.preview && (
+                  <span className="ri-name">
+                    {d.preview.name}
+                    {d.preview.lines > 1 && (
+                      <span className="ri-more"> +{d.preview.lines - 1} more</span>
+                    )}
+                  </span>
+                )}
+                <span className="ri-date">{formatDmy(d.date)}</span>
+              </span>
+            </>
+          );
+          return (
+            <li key={d.id}>
+              {mayOpen ? (
+                <button
+                  type="button"
+                  className="ri-row"
+                  aria-label={`Open IN ${d.number}`}
+                  onClick={() => onOpen(d)}
+                >
+                  {body}
+                </button>
+              ) : (
+                <a className="ri-row" href="#documents">
+                  {body}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 export function Outstanding() {
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
   useUsageView('outstanding_view');
@@ -427,7 +512,9 @@ export function Outstanding() {
                   </section>
                   {/* Ruling 433 (review point 55): only when the firm's account or UPI ID is known */}
                   <HowToPay payTo={o.payTo} />
-                  <HelpCard />
+                  <HowToPayGeneral payTo={o.payTo} />
+                  <RecentInvoices onOpen={(d) => void doc.open(d, d.id)} mayOpen={doc.mayDetail} />
+                  <TeamModule />
                 </aside>
               </div>
             )}

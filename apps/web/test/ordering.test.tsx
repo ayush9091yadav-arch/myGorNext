@@ -551,6 +551,74 @@ describe('#orders and #order/<id>', () => {
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
   });
 
+  it('owner 27-11: a row names its products with photos; the wide card has the strip and actions', async () => {
+    const d = detail({ state: 'approved' });
+    const summary = Object.fromEntries(
+      Object.entries(d).filter(
+        ([k]) =>
+          ![
+            'lines',
+            'shipTo',
+            'remarks',
+            'partnerRef',
+            'invoices',
+            'requests',
+            'canRequest',
+            'history',
+          ].includes(k),
+      ),
+    );
+    const PID = '7b7b7b7b-0000-4000-8000-000000000001';
+    const PH = '7b7b7b7b-0000-4000-8000-0000000000aa';
+    f.api({
+      'GET /cart': [EMPTY_CART],
+      'GET /orders': [
+        ok({
+          data: {
+            items: [
+              {
+                ...summary,
+                lineCount: 4,
+                preview: [
+                  {
+                    name: 'Synth Laptop 14',
+                    brand: 'SYNTH',
+                    productId: PID,
+                    photoId: PH,
+                    units: 2,
+                  },
+                  { name: 'Synth Bag', brand: 'SYNTH', productId: null, photoId: null, units: 1 },
+                ],
+              },
+            ],
+          },
+          asOf: AS_OF,
+        }),
+      ],
+    });
+    await open('#orders');
+    const row = await screen.findByRole('link', { name: /MG-3D000000/ });
+    // phone row: the first product's name and how many more
+    expect(row).toHaveTextContent('Synth Laptop 14');
+    expect(row).toHaveTextContent('+3 more');
+    // wide card (hidden on the test's phone width): the header strip, the named lines (a catalogue product links to its page), the
+    // lines not named, and Track order to the order page
+    const items = screen.getByRole('list', { name: 'Products in MG-3D000000', hidden: true });
+    expect(
+      within(items).getByRole('link', { name: 'Synth Laptop 14', hidden: true }),
+    ).toHaveAttribute('href', `#product/${PID}`);
+    expect(items).toHaveTextContent('Synth Bag');
+    expect(items).toHaveTextContent('2 units');
+    expect(screen.getByText('+2 products more in this order')).toBeInTheDocument();
+    expect(screen.getByText('Order # MG-3D000000')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Track order', hidden: true })).toHaveAttribute(
+      'href',
+      `#order/${OID}`,
+    );
+    // never a price per line
+    expect(items).not.toHaveTextContent('₹');
+  });
+
   it('detail: past steps, outcomes without a reason, invoices, cancel request, buy again', async () => {
     const changed = detail({
       state: 'part_billed',

@@ -2,7 +2,7 @@ import type { CategoryCode } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { HelpCard } from '../account/ui';
 import { CATEGORY_GLYPH } from './CategoryGrid';
-import { CategoryLanding } from './CategoryLanding';
+import { CategoryFilters, CategoryLanding } from './CategoryLanding';
 import { CatalogueAsOf, CatalogueNotice } from './ProductCard';
 import { listHash, offersHash, useCatalogueHome } from './useCatalogue';
 import './catalogue.css';
@@ -55,6 +55,7 @@ export function Shop({ code }: { code?: string }) {
                 ))}
               </ul>
             </nav>
+            <CategoryFilters key={open.code} cat={open} />
           </div>
           <div className="shop-panel">
             <CategoryLanding key={open.code} cat={open} bundles={bundles > 0} />

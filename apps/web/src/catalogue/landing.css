@@ -464,3 +464,61 @@
     padding: 20px 24px;
   }
 }
+
+/* ---------------- owner 27-11 ("looks empty") ----------------
+   The band carries "Shop by type": the title, counts and See all, then the type tiles (beside
+   the title on a computer), so the header is never a big empty card. The left column under the
+   categories lists the category's types, brands and price ranges with their counts. */
+.lp-hero {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+.lp-hero .lp-types {
+  min-width: 0;
+}
+.lp-types-title {
+  margin: 0 0 10px;
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 700;
+}
+.shop-brands ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shop-brands-n {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.shop-filters {
+  display: none;
+}
+@media (min-width: 768px) {
+  .shop-filters {
+    display: block;
+    border-top: 1px solid var(--line-300);
+    background: var(--surface);
+  }
+  .shop-filters .shop-brands + .shop-brands {
+    border-top: 1px solid var(--line-200);
+  }
+}
+@media (min-width: 1024px) {
+  .lp-hero {
+    display: grid;
+    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
+    padding: 20px 24px;
+  }
+  .lp-hero .cg-shop {
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+    gap: 16px 12px;
+  }
+  .lp-hero .cg-shop .ph-box {
+    width: min(100%, 120px);
+  }
+}

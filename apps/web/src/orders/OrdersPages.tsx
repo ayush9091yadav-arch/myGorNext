@@ -22,6 +22,7 @@ import {
   type ChangeRequestState,
   type ChangeRequestType,
   type OrderDetail,
+  type OrderPreviewLine,
   type OrderState,
   type OrderSummary,
   type OrderTone,
@@ -33,8 +34,10 @@ import { ErrorState } from '../account/EmptyState';
 import { Icon } from '../account/icons';
 import { HelpCard, SectionHeader, Skeleton, cx } from '../account/ui';
 import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
-import { Photo } from '../catalogue/ProductCard';
-import { productHash } from '../catalogue/useCatalogue';
+import { MiniRows } from '../catalogue/MiniRows';
+import { Photo, ProductCard } from '../catalogue/ProductCard';
+import { RecentRows } from '../catalogue/RecentRows';
+import { productHash, useCatalogueHome } from '../catalogue/useCatalogue';
 import { useMe } from '../session';
 import { BuyAgainButton } from './BuyAgain';
 import { byName, useOrdering } from './cart';
@@ -159,40 +162,160 @@ function Notice({
   return <ErrorState what={what} code={q.code} onRetry={q.retry} />;
 }
 
+const unitsText = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`;
+const productsText = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
+
+/** The order's lines as the list names them; an older API sends none (photos only then). */
+function previewOf(o: OrderSummary): readonly OrderPreviewLine[] {
+  return o.preview ?? [];
+}
+
 /**
- * One order in the list (Ruling 452, after Amazon's "Your Orders"): a row of one white list, not a
- * card with a coloured edge. The first product's photo when there is one (never a blank box); the
- * reference and the total on the first line (the total right-aligned, tabular figures); the state
- * as a dot and words with the day sent; then how many products and units and who sent it.
+ * One order in the list (owner 27-11, "looks empty"; Amazon's "Your Orders"). Ruling 452 still
+ * holds: a white card, the state as a dot and words, no coloured edge, yellow only on buttons.
+ *
+ * Wide screens: a grey header strip (sent on, total, delivery or pickup and who sent it, the
+ * reference with "View order details"), then the state and its note, each named line with its
+ * photo, name and units, and the actions on the right (Track order, Buy again).
+ * Phone: one row that opens the order: the first photo, the state with the day, the first
+ * product's name and "+N more", and a chevron; Buy again under it.
  */
 function OrderRow({ o }: { o: OrderSummary }) {
-  const photo = o.photos[0];
+  const lines = previewOf(o);
+  const photo = lines.find((l) => l.photoId)?.photoId ?? o.photos[0]?.id;
+  const first = lines[0];
+  const more = o.lineCount - (first ? 1 : 0);
+  const named = lines.length > 0;
+  const rest = o.lineCount - lines.length;
+  const by = byName(o.placedBy).trim();
   return (
     <li className={cx('or', !photo && 'no-photo')}>
-      <a className="or-link" href={orderHash(o.id)}>
+      {/* phone: the simple row */}
+      <a className="or-link or-phone" href={orderHash(o.id)}>
         {photo && (
           <span className="or-photos" aria-hidden="true">
-            <Photo id={photo.id} alt="" />
+            <Photo id={photo} alt="" />
           </span>
         )}
         <span className="or-body">
+          <span className="or-state">
+            <StateChip state={o.state} />
+            <span className="or-meta">{day(o.createdAt)}</span>
+          </span>
+          {first ? (
+            <span className="or-first">
+              <span className="or-first-name">{first.name}</span>
+              {more > 0 && <span className="or-more"> +{more} more</span>}
+            </span>
+          ) : (
+            <span className="or-meta">
+              {productsText(o.lineCount)} · {unitsText(o.units)}
+              {by && ` · ${by}`}
+            </span>
+          )}
           <span className="or-top">
             <b className="or-ref">{o.ref}</b>
             <b className="or-total">{rupees(o.totalInclGst)}</b>
           </span>
-          <span className="or-state">
-            <StateChip state={o.state} />
-            <span className="or-meta">Sent {day(o.createdAt)}</span>
-          </span>
-          <span className="or-meta">
-            {o.lineCount} {o.lineCount === 1 ? 'product' : 'products'} · {o.units}{' '}
-            {o.units === 1 ? 'unit' : 'units'}
-            {byName(o.placedBy) && ` · ${byName(o.placedBy).trim()}`}
-          </span>
         </span>
         <Icon name="chevron" size={18} className="or-go" />
       </a>
-      {/* Ruling 406: beside the row's link, never inside it */}
+
+      {/* wide: Amazon's order card */}
+      <div className="ocard">
+        <div className="ocard-head">
+          <dl className="ocard-facts">
+            <div>
+              <dt>Order sent</dt>
+              <dd>{day(o.createdAt)}</dd>
+            </div>
+            <div>
+              <dt>Total</dt>
+              <dd className="ocard-total">{rupees(o.totalInclGst)}</dd>
+            </div>
+            <div>
+              <dt>{o.fulfilment === 'pickup' ? 'Self-pickup' : 'Delivery'}</dt>
+              <dd>{by ? by.replace(/^by /, 'Sent by ') : productsText(o.lineCount)}</dd>
+            </div>
+          </dl>
+          <div className="ocard-ref">
+            <span className="ocard-ref-no">Order # {o.ref}</span>
+            <a className="ocard-ref-link" href={orderHash(o.id)}>
+              View order details
+            </a>
+          </div>
+        </div>
+        <div className="ocard-body">
+          <div className="ocard-main">
+            <p className="ocard-state">
+              <StateChip state={o.state} />
+              <span className="ocard-note">{ORDER_STATE_NOTES[o.state]}</span>
+            </p>
+            {named ? (
+              <ul className="ocard-items" aria-label={`Products in ${o.ref}`}>
+                {lines.map((l, i) => (
+                  <li key={i} className="ocard-item">
+                    {l.productId ? (
+                      <a
+                        className="ocard-art"
+                        href={productHash(l.productId)}
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        <Photo id={l.photoId} alt="" />
+                      </a>
+                    ) : (
+                      <span className="ocard-art" aria-hidden="true">
+                        <Photo id={l.photoId} alt="" />
+                      </span>
+                    )}
+                    <span className="ocard-what">
+                      {l.productId ? (
+                        <a className="ocard-name" href={productHash(l.productId)}>
+                          {l.name}
+                        </a>
+                      ) : (
+                        <span className="ocard-name">{l.name}</span>
+                      )}
+                      <span className="ocard-sub">
+                        {l.brand} · {unitsText(l.units)}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              o.photos.length > 0 && (
+                <ul className="ocard-shots" aria-hidden="true">
+                  {o.photos.map((ph) => (
+                    <li key={ph.id}>
+                      <Photo id={ph.id} alt="" />
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+            {named && rest > 0 && (
+              <a className="ocard-rest" href={orderHash(o.id)}>
+                +{productsText(rest)} more in this order
+              </a>
+            )}
+            {!named && (
+              <p className="or-meta">
+                {productsText(o.lineCount)} · {unitsText(o.units)}
+              </p>
+            )}
+          </div>
+          <div className="ocard-acts">
+            <a className="btn primary ocard-track" href={orderHash(o.id)}>
+              <span className="btn-label">Track order</span>
+            </a>
+            <BuyAgainButton body={{ orderId: o.id }} name={`Buy order ${o.ref} again`} />
+          </div>
+        </div>
+      </div>
+
+      {/* Ruling 406: beside the row's link, never inside it (phone) */}
       <BuyAgainButton
         body={{ orderId: o.id }}
         look="small"
@@ -203,36 +326,67 @@ function OrderRow({ o }: { o: OrderSummary }) {
   );
 }
 
-/** `#orders` (Ruling 255): the firm's order requests of the last 180 days, newest first. */
+/**
+ * `#orders` (Ruling 255): the firm's order requests of the last 180 days, newest first. Owner
+ * 27-11 ("looks empty"): on a computer Amazon's side column, "Buy again" as small rows and the
+ * help card; under the list, the products bought before and the person's recent rows, so the
+ * page never ends in a grey field.
+ */
 export function OrdersPage() {
   const q = useAccountQuery('/orders', OrdersResponse);
   const items = q.state === 'ok' ? (q.data?.items ?? []) : [];
+  const home = useCatalogueHome();
+  const again = home.state === 'ok' ? (home.data?.boughtBefore ?? []) : [];
   return (
     <section className="page orders" aria-labelledby="t-orders">
       <div className="page-head">
         <h1 id="t-orders" className="page-title" tabIndex={-1}>
-          Orders
+          Your orders
         </h1>
+        {q.state === 'ok' && items.length > 0 && (
+          <p className="or-count">
+            {items.length} {items.length === 1 ? 'order' : 'orders'} in the last{' '}
+            {ORDER_LIST_DAYS / 30} months
+          </p>
+        )}
       </div>
-      <Notice q={q} what="Your orders" list />
-      {q.state === 'ok' &&
-        (items.length === 0 ? (
-          <div className="mod">
-            <p className="empty">
-              Your firm has not sent an order request in the last {ORDER_LIST_DAYS / 30} months.
-            </p>
-            <a className="btn primary cart-go" href="#shop">
-              <span className="btn-label">Go to Shop</span>
-            </a>
-          </div>
-        ) : (
-          <ul className="mod or-list" aria-label="Your order requests">
-            {items.map((o) => (
-              <OrderRow key={o.id} o={o} />
+      <div className="split or-split">
+        <div className="split-main">
+          <Notice q={q} what="Your orders" list />
+          {q.state === 'ok' &&
+            (items.length === 0 ? (
+              <div className="mod">
+                <p className="empty">
+                  Your firm has not sent an order request in the last {ORDER_LIST_DAYS / 30} months.
+                </p>
+                <a className="btn primary cart-go" href="#shop">
+                  <span className="btn-label">Go to Shop</span>
+                </a>
+              </div>
+            ) : (
+              <ul className="mod or-list" aria-label="Your order requests">
+                {items.map((o) => (
+                  <OrderRow key={o.id} o={o} />
+                ))}
+              </ul>
+            ))}
+        </div>
+        <aside className="split-side" aria-label="More for you">
+          <MiniRows id="h-or-again" title="Buy again" href="#bought" items={again} />
+          <HelpCard lead="Questions about an order?" text="Call your GroNext team" />
+        </aside>
+      </div>
+      {again.length > 0 && (
+        <section className="mod rail-mod or-rail" aria-labelledby="h-or-bought">
+          <SectionHeader id="h-or-bought" title="Buy again" href="#bought" />
+          <ul className="prail" aria-label="Buy again">
+            {again.map((p) => (
+              <ProductCard key={p.id} p={p} />
             ))}
           </ul>
-        ))}
-      <HelpCard lead="Questions about an order?" text="Call your GroNext team" />
+        </section>
+      )}
+      <RecentRows />
     </section>
   );
 }

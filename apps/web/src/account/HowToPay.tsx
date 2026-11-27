@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { payToLines, type PayTo } from '@mygronext/shared';
+import { callUrl, payToLines, type PayTo } from '@mygronext/shared';
 import { Icon } from './icons';
 
 /**
@@ -44,6 +44,41 @@ export function HowToPay({ payTo }: { payTo: PayTo | null | undefined }) {
           </div>
         ))}
       </dl>
+    </section>
+  );
+}
+
+/**
+ * Owner 27-11 ("looks empty"): while no firm-level account or UPI ID is known (the API sends
+ * null), the side column still says how GroNext is paid: from the firm's own bank or UPI app,
+ * never through a gateway, with GroNext's details from the team. No account number is made up.
+ */
+export function HowToPayGeneral({ payTo }: { payTo: PayTo | null | undefined }) {
+  if (payToLines(payTo).length > 0) return null;
+  return (
+    <section className="card how-to-pay htp-general" aria-labelledby="h-how-pay-g">
+      <h2 id="h-how-pay-g" className="card-title">
+        How to pay
+      </h2>
+      <ul className="htp-ways">
+        <li>
+          <Icon name="building" size={20} />
+          <span>
+            <b>Bank transfer</b> NEFT, RTGS or IMPS from your bank
+          </span>
+        </li>
+        <li>
+          <Icon name="devices" size={20} />
+          <span>
+            <b>UPI</b> from your UPI app
+          </span>
+        </li>
+      </ul>
+      <p className="htp-lead">For GroNext&apos;s account or UPI details, call your GroNext team.</p>
+      <a className="btn act htp-call" href={callUrl()}>
+        <Icon name="phone" size={18} />
+        Call GroNext
+      </a>
     </section>
   );
 }
