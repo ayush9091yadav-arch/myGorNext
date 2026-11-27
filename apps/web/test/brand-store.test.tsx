@@ -96,7 +96,7 @@ describe('the brand store page (Ruling 418)', () => {
       'GET /letters': [LETTERS],
     });
     await open('#brand/nimbus', as('owner'));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nimbus' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome to Nimbus' })).toBeInTheDocument();
     // Ruling 421: real counts in place of the tagline; no "Brand store" kicker
     // Fable 24-11: one subtitle at every width
     expect(screen.getByText('12 products · 2 categories')).toBeInTheDocument();
@@ -121,14 +121,15 @@ describe('the brand store page (Ruling 418)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open search' })).toBeInTheDocument();
     await screen.findByRole('heading', { name: /All products/ });
-    // Ruling 440 (as amazon.in/stores/HP): Shop by category, Bestsellers, New launches, then the
+    // Amazon-v2 (as amazon.in/stores/HP, owner 27-11): Bestsellers under the big picture, then
+    // the range banners (none in this small store), Shop by category, New launches, then the
     // grid and the letters; no offers block, no Bundles row, no "About" range
     await waitFor(() =>
       expect(
         screen
           .getAllByRole('heading', { level: 2 })
           .map((h) => h.textContent?.replace(/\s*\d+ products?$/, '')),
-      ).toEqual(['Shop by category', 'Bestsellers', 'New launches', 'All products', 'Letters']),
+      ).toEqual(['Bestsellers', 'Shop by category', 'New launches', 'All products', 'Letters']),
     );
     for (const gone of ['Customer offers', 'Bundles'])
       expect(screen.queryByRole('region', { name: gone })).toBeNull();
@@ -171,7 +172,7 @@ describe('the brand store page (Ruling 418)', () => {
       'GET /catalogue/products?brand=nimbus&sort=newest': [all(false)],
     });
     await open('#brand/nimbus', as('viewer'));
-    await screen.findByRole('heading', { level: 1, name: 'Nimbus' });
+    await screen.findByRole('heading', { level: 1, name: 'Welcome to Nimbus' });
     await screen.findByRole('heading', { name: /All products/ });
     for (const gone of ['Customer offers', 'New launches', 'Bundles', 'Letters'])
       expect(screen.queryByRole('region', { name: gone })).toBeNull();
@@ -301,7 +302,7 @@ describe('the brand store page (Ruling 418)', () => {
         .getAllByRole('tab')
         .map((t) => t.textContent),
     ).toEqual(['All']);
-    const panel = screen.getByRole('banner', { name: 'Nimbus' });
+    const panel = document.querySelector<HTMLElement>('.sf-welcome')!;
     expect(within(panel).queryByRole('searchbox', { hidden: true })).toBeNull();
     expect(
       within(bar).getByRole('searchbox', { name: 'Search Nimbus products', hidden: true }),
@@ -333,7 +334,7 @@ describe('the brand store page (Ruling 418)', () => {
     f.api({ 'GET /catalogue/brands/nobody': [ok({ code: 'not_found' }, 404)] });
     await open('#brand/nobody');
     await waitFor(() => expect(f.sent('GET', '/catalogue/brands/nobody')).toHaveLength(1));
-    expect(screen.queryByRole('heading', { level: 1, name: 'Nimbus' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Welcome to Nimbus' })).toBeNull();
     cleanup();
     await open('#brand/Not_A_Slug');
     expect(f.sent('GET', '/catalogue/brands/Not_A_Slug')).toHaveLength(0);

@@ -1,0 +1,490 @@
+/* Amazon-v2 (owner 27-11): the brand store as amazon.in/stores/HP and the Amazon app's store
+   (owner photos 5-7). The same parts on a phone and a computer, laid out for each:
+   - "Welcome to <Brand>": a white header, the mark in a circle, two slanted bars in the brand's
+     colour at the right edge;
+   - the store bar: white, the tabs in ink, the picked one underlined in the brand's colour;
+   - the big picture with "See products";
+   - range banners: picture, a block in the range's colour with its name huge in black and a black
+     "Shop Now", then its products as rows (photo at the right). On a computer the banner and its
+     rows sit side by side. */
+
+/* ---------- welcome ---------- */
+.sf-welcome {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  margin: 0 calc(-1 * var(--gut));
+  padding: 10px var(--gut);
+  overflow: hidden;
+  border-bottom: 3px solid var(--line-200);
+  background: var(--card-bg);
+}
+.sf-mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--card-bg);
+  box-shadow: 0 0 0 1px var(--line-200);
+}
+.sf-mark .blogo {
+  width: 56px;
+  height: 56px;
+}
+.sf-mark .bs-mark {
+  transform: scale(0.55);
+}
+.sf-mark .bs-mark-l {
+  display: none;
+}
+.sf-title {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  margin-right: 64px;
+  color: #0f1111;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+.sf-slash {
+  position: absolute;
+  top: 0;
+  right: -22px;
+  bottom: 0;
+  width: 110px;
+}
+.sf-slash i {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  width: 44px;
+  background: var(--bs-band);
+  transform: skewX(-16deg);
+}
+.sf-slash i:first-child {
+  right: 46px;
+  height: 70%;
+  bottom: auto;
+}
+.sf-slash i:last-child {
+  right: 0;
+  top: 28%;
+}
+
+/* ---------- the store bar: white, as Amazon's ---------- */
+.page.bs .bs-bar {
+  border-top: 0;
+  border-bottom: 1px solid var(--line-200);
+  background: var(--card-bg);
+  box-shadow: 0 2px 4px rgba(15, 17, 17, 0.06);
+}
+.page.bs .bs-tab,
+.page.bs .bs-search-open,
+.page.bs .bs-tabs-more {
+  color: #0f1111;
+}
+.page.bs .bs-tab {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.page.bs .bs-tab:hover {
+  color: #0f1111;
+  opacity: 1;
+  text-decoration: underline;
+}
+.page.bs .bs-tab[aria-selected='true'] {
+  color: var(--az-teal, #007185);
+  font-weight: 700;
+}
+.page.bs .bs-tab[aria-selected='true']::after {
+  background: var(--az-teal, #007185);
+}
+.page.bs .bs-tab:focus-visible,
+.page.bs .bs-search-open:focus-visible {
+  outline-color: #0f1111;
+}
+.page.bs .bs-tabs-more {
+  background: linear-gradient(to right, transparent, var(--card-bg) 40%);
+}
+.sf-note {
+  padding: 8px var(--gut);
+}
+
+/* ---------- the big picture ---------- */
+.sf-hero {
+  position: relative;
+  margin: 0 calc(-1 * var(--gut));
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--bs-soft, #f7f7f7);
+  padding: 0;
+}
+.sf-hero.has-art {
+  aspect-ratio: 16 / 10;
+  max-height: 560px;
+  background: #0f1111;
+}
+.sf-hero-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sf-hero-img.at-right {
+  object-position: 70% 50%;
+}
+.sf-hero-img.at-left {
+  object-position: 30% 50%;
+}
+.sf-hero.is-shelf {
+  padding: 28px 16px 64px;
+}
+.sf-hero-shots {
+  height: 200px;
+}
+.sf-hero-line {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f1111;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sf-hero-line.on-right {
+  left: auto;
+  right: 16px;
+}
+.sf-see {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  height: 40px;
+  padding: 0 20px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: rgba(15, 17, 17, 0.78);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+}
+.sf-see:hover {
+  background: #0f1111;
+}
+.sf-see:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* the product rails in the store: Amazon's tiles on light grey photo boxes */
+.page.bs .bs-rail {
+  background: var(--card-bg);
+}
+.page.bs .bs-rail .pc .ph-box,
+.page.bs .bs-all .pc .ph-box {
+  background: #f7f7f7;
+}
+
+/* ---------- range banners ---------- */
+.sf-ranges {
+  display: grid;
+  gap: 12px;
+}
+.sf-range {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--card-bg);
+}
+.sf-banner {
+  display: grid;
+  color: #0f1111;
+  text-decoration: none;
+}
+.sf-banner-pic {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--rc) 12%, #fff);
+}
+.sf-banner-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sf-banner:hover .sf-banner-pic img {
+  transform: scale(1.02);
+}
+.sf-banner-shots {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 24px 16px 12px;
+}
+.sf-banner-shots .ph-box {
+  flex: 1 1 0;
+  max-width: 46%;
+  height: 100%;
+  background: transparent;
+}
+.sf-banner-word {
+  display: block;
+  padding: 10px 18px 6px;
+  background: color-mix(in srgb, var(--rc) 62%, #fff);
+}
+.sf-banner-name {
+  display: block;
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.sf-banner-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px 14px;
+  background: color-mix(in srgb, var(--rc) 48%, #fff);
+}
+.sf-range.is-dark .sf-banner-word {
+  background: var(--rc);
+  color: #fff;
+}
+.sf-range.is-dark .sf-banner-foot {
+  background: color-mix(in srgb, var(--rc) 85%, #fff);
+  color: #fff;
+}
+.sf-banner-line {
+  font-size: 16px;
+  line-height: 21px;
+}
+.sf-banner-go {
+  flex: none;
+  padding: 8px 16px;
+  background: #0f1111;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sf-range.is-dark .sf-banner-go {
+  background: #fff;
+  color: #0f1111;
+}
+.sf-banner:hover .sf-banner-go {
+  text-decoration: underline;
+}
+.sf-banner:focus-visible {
+  outline: 3px solid #0f1111;
+  outline-offset: -3px;
+}
+
+/* rows: name, specs, price at the left; the photo at the right (owner photos 6, 7) */
+.sf-rows {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 0;
+  background: var(--card-bg);
+}
+.sf-row a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px;
+  background: #fafafa;
+  color: #0f1111;
+  text-decoration: none;
+}
+.sf-row a:hover .sf-row-name {
+  color: var(--az-teal-hover, #c7511f);
+}
+.sf-row-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sf-row-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 23px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sf-row-spec {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #333;
+  font-size: 15px;
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.sf-row-price .pf {
+  font-size: 26px;
+  font-weight: 500;
+}
+.sf-row-gst {
+  margin-left: 6px;
+  color: #565959;
+  font-size: 12px;
+}
+.sf-row .ph-box.sf-row-ph {
+  aspect-ratio: 1;
+  width: 100%;
+  background: transparent;
+}
+
+/* ---------- a computer ---------- */
+@media (min-width: 768px) {
+  .sf-welcome {
+    min-height: 200px;
+    margin: -16px calc(-1 * var(--gut)) 0;
+    padding: 20px 40px;
+    gap: 0;
+  }
+  .sf-mark {
+    width: 132px;
+    height: 132px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .sf-mark .blogo {
+    width: 128px;
+    height: 128px;
+  }
+  .sf-title {
+    flex: 1;
+    margin: 0 240px 0 24px;
+    font-size: 64px;
+    line-height: 72px;
+    text-align: center;
+  }
+  .sf-slash {
+    right: -40px;
+    width: 260px;
+  }
+  .sf-slash i {
+    width: 110px;
+  }
+  .sf-slash i:first-child {
+    right: 120px;
+  }
+  .page.bs .bs-bar {
+    margin: 0 calc(-1 * var(--gut));
+    padding-left: var(--gut);
+    padding-right: var(--gut);
+  }
+  .sf-hero {
+    margin: 0;
+  }
+  .sf-hero.has-art {
+    aspect-ratio: auto;
+    height: 520px;
+    max-height: none;
+  }
+  .sf-hero.is-shelf {
+    padding: 36px 40px 80px;
+  }
+  .sf-hero-shots {
+    height: 300px;
+  }
+  .sf-hero-line {
+    top: 24px;
+    left: 32px;
+    font-size: 15px;
+  }
+  .sf-hero-line.on-right {
+    right: 32px;
+  }
+  .sf-see {
+    bottom: 28px;
+    left: 32px;
+    height: 44px;
+    padding: 0 26px;
+    font-size: 17px;
+  }
+  .sf-ranges {
+    gap: 20px;
+  }
+  /* banner at the left half, its rows at the right half, as amazon.in/stores/HP */
+  .sf-range {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    background: transparent;
+  }
+  .sf-range.no-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sf-range:nth-child(even) .sf-banner {
+    order: 2;
+  }
+  .sf-banner {
+    grid-template-rows: 1fr auto auto;
+  }
+  .sf-banner-pic {
+    aspect-ratio: auto;
+    min-height: 300px;
+  }
+  .sf-range.no-rows .sf-banner-pic {
+    min-height: 360px;
+  }
+  .sf-banner-name {
+    font-size: 72px;
+  }
+  .sf-rows {
+    align-content: stretch;
+    gap: 12px;
+    padding: 0 0 0 12px;
+    background: transparent;
+  }
+  .sf-range:nth-child(even) .sf-rows {
+    padding: 0 12px 0 0;
+  }
+  .sf-row a {
+    height: 100%;
+    padding: 20px 24px;
+    background: var(--card-bg);
+  }
+  .sf-row-name {
+    font-size: 20px;
+    line-height: 26px;
+  }
+}
+
+/* the picture fills its box whatever the older hero rules say */
+.page.bs .sf-hero {
+  display: block;
+  grid-template-columns: none;
+}
+.sf-banner-shots .ph-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sf-banner-shots .ph-box:nth-child(3) {
+  display: none;
+}
