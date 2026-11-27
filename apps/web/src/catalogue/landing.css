@@ -874,3 +874,15 @@
     letter-spacing: 0.03em;
   }
 }
+/* a phone's narrow banner tile: the type's name may take two short lines, never cut */
+@media (max-width: 767px) {
+  .lp-banner-label {
+    left: 6px;
+    bottom: 6px;
+    max-width: calc(100% - 12px);
+    padding: 4px 6px 4px 8px;
+    font-size: 12px;
+    line-height: 15px;
+    white-space: normal;
+  }
+}
