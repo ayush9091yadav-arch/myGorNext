@@ -995,15 +995,24 @@ export const u = StyleSheet.create({
   gst: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18, color: t.ink600 },
   // Ruling 424: a product as a list row on a phone
   rows: { marginHorizontal: -16, backgroundColor: t.surface },
+  // owner 27-11 (Amazon's results): a 120 pt photo on light grey at left, tighter rows
   row: {
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
     backgroundColor: t.surface,
   },
   rowMain: { flexDirection: 'row', gap: 12 },
-  rowArt: { width: 140 },
-  rowPhoto: { width: 140, height: 140, aspectRatio: undefined },
+  rowArt: { width: 120 },
+  rowPhoto: {
+    width: 120,
+    height: 120,
+    aspectRatio: undefined,
+    borderRadius: 4,
+    backgroundColor: az.photo,
+  },
   rowBody: { flex: 1, minWidth: 0, gap: 2 },
   rowName: {
     fontFamily: fontFamily.regular,
@@ -1017,7 +1026,7 @@ export const u = StyleSheet.create({
     lineHeight: 18,
     color: t.ink900,
   },
-  rowAdd: { marginLeft: 152 },
+  rowAdd: { marginLeft: 132 },
   ask: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   held: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },

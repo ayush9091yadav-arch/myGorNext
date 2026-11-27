@@ -1,4 +1,4 @@
-import { wholeInr, type Shortcut } from '@mygronext/shared';
+import { contrast, INK, tint, wholeInr, type Shortcut } from '@mygronext/shared';
 
 /**
  * Owner 27-11-2026 ("still not close enough to Amazon"): the Amazon India app's own sizes and
@@ -82,4 +82,16 @@ export function compactInr(m: string): string {
   if (n >= 1e7) return `₹${trim(n / 1e7, 2)} Cr`;
   if (n >= 1e5) return `₹${trim(n / 1e5, 1)} L`;
   return wholeInr(m);
+}
+
+/**
+ * A category banner's block (Amazon's "Laptops" on light blue): the brand's colour lightened
+ * until the huge black word reads on it at 7:1 or more.
+ */
+export function bannerTone(color: string): string {
+  for (let a = 0.25; a < 0.95; a += 0.05) {
+    const x = tint(color, a);
+    if (contrast(x, INK) >= 7) return x;
+  }
+  return tint(color, 0.9);
 }

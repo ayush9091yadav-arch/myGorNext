@@ -1458,14 +1458,14 @@ describe('Ruling 424: results as list rows on the phone', () => {
       : s && typeof s === 'object'
         ? { ...s }
         : {};
-  it('a list shows rows: 140px photo, 3-line title, model, spec line, 22px price', () => {
+  it('a list shows rows: 120px photo, 3-line title, model, spec line, 22px price', () => {
     const tree = render(ui.ProductGrid, {
       items: [card({ price, specLine: 'Core i5 · 16 GB' }), card({ id: 'x2', price })],
       onOpen: vi.fn(),
       rows: true,
     });
     const photos = all(tree).filter((e) => e.type === ui.Photo);
-    expect(photos.map((e) => flat(e.props['style'])['width'])).toEqual([140, 140]);
+    expect(photos.map((e) => flat(e.props['style'])['width'])).toEqual([120, 120]);
     const names = all(tree).filter((e) => e.type === ui.ClampedName);
     expect(names.map((e) => e.props['lines'])).toEqual([3, 3]);
     expect(all(tree).filter((e) => e.type === ui.SpecText)).toHaveLength(1);

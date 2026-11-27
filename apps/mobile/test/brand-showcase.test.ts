@@ -13,6 +13,8 @@ vi.mock('react-native', () => ({
   ...rnMock(),
   ScrollView: 'ScrollView',
   TextInput: 'TextInput',
+  Modal: 'Modal',
+  Share: { share: vi.fn(async () => ({ action: 'sharedAction' })) },
   AccessibilityInfo: { isReduceMotionEnabled: async () => true },
   useWindowDimensions: () => ({ width: 390, height: 844 }),
 }));
@@ -66,6 +68,9 @@ const LEAVES = new Set<unknown>([
   ui.BackRow,
   ord.QuickAdd,
   bl.ArtPicture,
+  bs.ArtOr,
+  bs.GroupBanner,
+  ui.ProductGrid,
 ]);
 
 interface El {
@@ -223,11 +228,11 @@ function view(
   return { tree, nav, mark };
 }
 describe("the store header, as Amazon's (Ruling 440)", () => {
-  it('white: the official logo in its slot, the name and the count line; no stage, glow or "Welcome"', () => {
+  // owner 27-11-2026 (photo of Amazon's HP store): "Welcome to HP" with the logo in a round slot
+  it('white: the official logo in its round slot, "Welcome to HP" and the count line; no glow', () => {
     const { tree } = view();
     const text = textOf(tree);
-    expect(text).not.toContain('Welcome to');
-    expect(text).toContain('HP');
+    expect(text).toContain('Welcome to HP');
     expect(text).toContain('32 products · 2 categories');
     const logo = all(tree).find((e) => e.type === bl.ArtPicture && e.props['label'] === 'HP logo');
     expect(logo?.props['uri']).toBe('/catalogue/brand-art/logo-hp.png');
@@ -266,11 +271,12 @@ describe("the store header, as Amazon's (Ruling 440)", () => {
     expect(all(midea.tree).some((e) => e.type === bl.ArtPicture)).toBe(false);
   });
 
-  it('no brand art in the store: no slides, art bands or "About" range (Ruling 441: ranges as colour blocks)', () => {
+  it('no brand art without the demo pictures: no slides or "About" range; ranges as colour blocks', () => {
     const { tree } = view();
     const text = textOf(tree);
-    for (const gone of ['See products', "About HP's range", 'Welcome to'])
-      expect(text).not.toContain(gone);
+    for (const gone of ["About HP's range", 'Follow']) expect(text).not.toContain(gone);
+    // the hero is the real product photos, with "See products"
+    expect(text).toContain('See products');
     // Ruling 441: the ranges show as colour blocks with real counts, lines first
     expect(text).toContain('Shop by range');
     expect(text.indexOf('Shop HP Victus')).toBeLessThan(text.indexOf('Shop Laptops'));

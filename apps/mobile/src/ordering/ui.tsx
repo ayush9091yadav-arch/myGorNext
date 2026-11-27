@@ -247,6 +247,7 @@ export function QuickAdd({
       accessibilityLabel={`Add ${name} to cart`}
       accessibilityState={{ busy: state === 'busy' }}
       onPress={() => void onAdd()}
+      hitSlop={big ? undefined : { top: 4, bottom: 4 }}
       style={({ pressed }) => [
         o.quick,
         big && o.quickBig,
@@ -411,9 +412,10 @@ export const o = StyleSheet.create({
   bad: { color: t.red700 },
   link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   small: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17, color: t.ink600 },
+  // owner 27-11 (Amazon): a 36 pt yellow pill, 14 pt words; its hitSlop keeps a 44 pt target
   quick: {
-    minHeight: TARGET, // review P0 point 10: Add to cart on a card (was 36)
-    marginTop: 6,
+    minHeight: 36,
+    marginTop: 8,
     borderRadius: r.pill,
     backgroundColor: t.btnPrimary,
     alignItems: 'center',
@@ -421,9 +423,10 @@ export const o = StyleSheet.create({
   },
   quickOn: { backgroundColor: t.btnPrimaryPressed },
   quickBig: { minHeight: 44, marginTop: 0, paddingHorizontal: 20 },
+  // (the sticky bar's button stays 44)
   quickBigText: { fontSize: 15 },
   quickDone: { backgroundColor: t.green50 },
-  quickText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.btnText },
+  quickText: { fontFamily: fontFamily.regular, fontSize: 14, color: t.btnText },
   cartBtn: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
   cartBadge: {
     position: 'absolute',

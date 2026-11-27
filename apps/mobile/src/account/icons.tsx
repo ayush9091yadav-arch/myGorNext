@@ -50,6 +50,7 @@ export type IconName =
   | 'sparkle'
   | 'repeat'
   | 'brands'
+  | 'menu'
   | 'alert';
 
 interface P {
@@ -341,6 +342,9 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
         return <Path {...st} d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />;
       case 'close':
         return <Path {...st} d="M6 6l12 12M18 6 6 18" />;
+      // owner 27-11: a store's sections (three lines, Amazon's ☰)
+      case 'menu':
+        return <Path {...st} d="M4 6.5h16M4 12h16M4 17.5h16" />;
       case 'filter':
         return (
           <>
