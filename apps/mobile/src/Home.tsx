@@ -561,6 +561,7 @@ export function Home({ me }: { me: Me }) {
                           openLetter={openLetter}
                           openLetters={openLetters}
                           firmName={me.firm.name}
+                          firmCity={me.firms.find((f) => f.id === me.firm.id)?.city ?? null}
                           bundles={me.features.bundles === true}
                         />
                       )}

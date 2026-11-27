@@ -28,11 +28,13 @@ function Screen({
   role,
   nav,
   firmName,
+  firmCity,
 }: {
   route: ShopRoute;
   role: Role;
   nav: ShopNav;
   firmName: string;
+  firmCity: string | null;
 }) {
   switch (route.name) {
     case 'shop':
@@ -40,7 +42,15 @@ function Screen({
     case 'products':
       return <ListWithNames route={route} role={role} nav={nav} />;
     case 'product':
-      return <ProductScreen id={route.id} role={role} nav={nav} />;
+      return (
+        <ProductScreen
+          id={route.id}
+          role={role}
+          nav={nav}
+          firmName={firmName}
+          firmCity={firmCity}
+        />
+      );
     case 'offers':
       return <OffersScreen filter={route.filter} nav={nav} />;
     case 'offer':
@@ -69,6 +79,7 @@ export function ShopTab({
   openLetter,
   openLetters,
   firmName = '',
+  firmCity = null,
   outsideLabel,
   bundles = false,
 }: {
@@ -83,6 +94,8 @@ export function ShopTab({
   findDocument?: (n: string) => void;
   /** Ruling 416: "Ask at <firm>" on the offer explainer. */
   firmName?: string;
+  /** The selected firm's city, when the API sends one (the customer card's foot). */
+  firmCity?: string | null;
   /** Ruling 418: a brand store's letters (a letter, or the list on the brand). */
   openLetter?: (id: string) => void;
   openLetters?: (brandCode: string) => void;
@@ -109,7 +122,13 @@ export function ShopTab({
               i === 0 && from === 'home' && stack.length > 1 ? (
                 <View style={s.floor} />
               ) : (
-                <Screen route={route} role={role} nav={nav} firmName={firmName} />
+                <Screen
+                  route={route}
+                  role={role}
+                  nav={nav}
+                  firmName={firmName}
+                  firmCity={firmCity}
+                />
               );
             return { key: `${i}-${JSON.stringify(route)}`, node };
           })}

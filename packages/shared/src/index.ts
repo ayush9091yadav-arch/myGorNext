@@ -52,6 +52,7 @@ export * from './doc-refs.js';
 export * from './product-page.js';
 export * from './product-detail.js';
 export * from './product-share.js';
+export * from './share-card.js';
 export * from './shop-menu.js';
 export * from './search.js';
 export * from './unit-search.js';

@@ -1,0 +1,103 @@
+/* Share with your customer: the card preview and the dealer's two fields. The sheet is explainer.css's (.xp). */
+.xp.sc {
+  max-width: 460px;
+}
+@media (min-width: 900px) {
+  .xp.sc {
+    max-width: 880px;
+  }
+}
+.sc-body {
+  display: grid;
+  gap: 16px;
+  padding: 12px 16px 16px;
+  background: var(--page-bg);
+  overflow-y: auto;
+}
+@media (min-width: 900px) {
+  .sc-body {
+    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+  }
+}
+.sc-preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.sc-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sc-wait {
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+.sc-fields {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.sc-label {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+.sc-firm {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+.sc-input {
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-input-edge);
+  border-radius: 8px;
+  background: var(--card-bg);
+  font: inherit;
+  font-size: 16px;
+}
+.sc-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.sc-msg {
+  min-height: 18px;
+  font-size: 13px;
+  color: var(--color-text-2);
+}
+.sc-actions {
+  display: flex;
+  gap: 10px;
+}
+.app .btn.act.sc-go {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 16px;
+}
+.app .btn.act.sc-primary {
+  border-color: #111;
+  background: #111;
+  color: #fff;
+}
+.app .btn.act.sc-primary:not(:disabled):hover {
+  border-color: #2b2b28;
+  background: #2b2b28;
+}
+.app .btn.act.sc-go:disabled {
+  opacity: 0.5;
+}

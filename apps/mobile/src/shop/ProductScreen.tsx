@@ -56,6 +56,7 @@ import { WishButton } from '../wishlist/WishlistScreen';
 import { SectionHeader, Sheet } from '../account/ui';
 import { StackView } from '../nav/StackView';
 import { ReportScreen } from '../account/ReportScreen';
+import { ShareCardSheet } from './ShareCardSheet';
 import { AboutView, DeskLine, FamilyPicker, Highlights } from './ProductParts';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -590,14 +591,21 @@ async function photoUri(id: string | null, name: string): Promise<string | null>
  * Ruling 450: Share on the photo's top-right corner (Amazon's app), a white 44 pt disc with the
  * platform's own glyph (iOS's box-and-arrow, Android's three joined dots).
  */
-export function ShareProductButton({ p }: { p: ShareableProduct }) {
+export function ShareProductButton({
+  p,
+  onPress,
+}: {
+  p: ShareableProduct;
+  /** The product page opens the customer card's sheet; elsewhere the text share is kept. */
+  onPress?: () => void;
+}) {
   const s = productShare(p);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Share ${s.title}`}
       accessibilityHint="Shares the product details and photo, no price"
-      onPress={() => void shareProduct(p)}
+      onPress={onPress ?? (() => void shareProduct(p))}
       hitSlop={4}
       style={p_.share}
     >
@@ -606,7 +614,19 @@ export function ShareProductButton({ p }: { p: ShareableProduct }) {
   );
 }
 
-export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: ShopNav }) {
+export function ProductScreen({
+  id,
+  role,
+  nav,
+  firmName = '',
+  firmCity = null,
+}: {
+  id: string;
+  role: Role;
+  nav: ShopNav;
+  firmName?: string;
+  firmCity?: string | null;
+}) {
   const q = useAccountQuery(productPath(id), ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
   // Ruling 398: the screen shown is the view (a fetch ahead never is).
@@ -619,6 +639,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
   const [offersOpen, setOffersOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const v = p ? priceView(p) : null;
   const model = p ? modelText(p.model) : null;
   const page = (
@@ -668,7 +689,7 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
                 <View>
                   <Gallery p={p} />
                   <View style={p_.shareOn}>
-                    <ShareProductButton p={p} />
+                    <ShareProductButton p={p} onPress={() => setSharing(true)} />
                   </View>
                 </View>
               }
@@ -697,6 +718,14 @@ export function ProductScreen({ id, role, nav }: { id: string; role: Role; nav: 
         {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
       </ScrollView>
       {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
+      {p && sharing && (
+        <ShareCardSheet
+          product={p}
+          firmName={firmName}
+          firmCity={firmCity}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </View>
   );
   // Owner 27-11: "Report an issue with this product" opens the report screen over the product
