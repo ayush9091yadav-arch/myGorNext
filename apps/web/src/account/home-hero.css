@@ -747,3 +747,11 @@
     transition: none;
   }
 }
+
+/* Owner 27-11 ("looks empty"; Amazon's desktop quad cards span the page): on a computer the
+   cards share the whole row, no empty band to their right; a fifth or sixth card still fits. */
+@media (min-width: 1024px) {
+  .hh-card {
+    max-width: none;
+  }
+}
