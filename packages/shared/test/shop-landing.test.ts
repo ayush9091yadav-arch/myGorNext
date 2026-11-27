@@ -97,7 +97,7 @@ describe('shop landing (Ruling 373)', () => {
     expect(rails.find((r) => r.id === 'brand-hp')?.title).toBe('HP in IT');
     const one = landingRails({
       category: 'SDA',
-      categoryName: 'Home appliances',
+      categoryName: 'Small domestic appliances',
       groups: [g('heater', 7)],
       brands: [g('solo', 7)],
       total: 7,

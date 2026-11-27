@@ -46,8 +46,8 @@ describe('Ruling 429: Shop, product, cart', () => {
     expect(within(band).getByRole('link', { name: /See all 59 products/ })).toBeInTheDocument();
 
     f.api({ 'GET /catalogue/products?category=SDA': [catList([card(2)], { total: 9 })] });
-    await user.click(screen.getByRole('link', { name: 'Home appliances' }));
-    const h2 = await screen.findByRole('heading', { name: 'Home appliances', level: 2 });
+    await user.click(screen.getByRole('link', { name: 'Small domestic appliances' }));
+    const h2 = await screen.findByRole('heading', { name: 'Small domestic appliances', level: 2 });
     const light = h2.closest('header')!;
     expect(light).toHaveClass('lp-band', 'is-plain');
     expect(light.getAttribute('style')).toBeNull();

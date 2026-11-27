@@ -77,7 +77,7 @@ describe('list titles and search', () => {
     expect(m.listTitle({ has: 'bundle' })).toBe('Bundles');
     expect(m.listTitle({ offer: 'x' })).toBe('Products in this offer');
     expect(m.listTitle({ offer: 'x' }, { offer: 'Diwali cashback' })).toBe('Diwali cashback');
-    expect(m.listTitle({ category: 'SDA' })).toBe('Home appliances');
+    expect(m.listTitle({ category: 'SDA' })).toBe('Small domestic appliances');
     expect(m.listTitle({ category: 'IT', group: 'air-conditioners' })).toBe('Air conditioners');
     expect(m.listTitle({ sort: 'newest' })).toBe('Newest products');
     expect(m.listTitle({})).toBe('All products');

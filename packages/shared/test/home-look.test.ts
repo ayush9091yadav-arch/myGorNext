@@ -101,7 +101,7 @@ describe('Ruling 433 (point 77): Shop by category as cards and tiles', () => {
     },
     {
       code: 'SDA',
-      name: 'Home appliances',
+      name: 'Small domestic appliances',
       groups: [
         { slug: 'fan', name: 'Fan', count: 30, photo: null },
         { slug: 'mixer', name: 'Mixer', count: 9, photo: ph(6) },

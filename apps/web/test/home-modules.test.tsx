@@ -290,7 +290,7 @@ describe('home modules', () => {
                 g('mouse', 1, 5),
               ],
             },
-            { code: 'SDA', name: 'Home appliances', groups: [g('fan', 9, 6), g('iron', 3, null)] },
+            { code: 'SDA', name: 'Small domestic appliances', groups: [g('fan', 9, 6), g('iron', 3, null)] },
           ],
         }),
       ],

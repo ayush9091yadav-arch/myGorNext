@@ -649,3 +649,13 @@
 .pf .pf-dot {
   font-size: 0;
 }
+
+/* owner 27-11 (Documents "???"): the chosen type / status was a light-yellow block. Amazon marks
+   the chosen filter calmly: a light grey row, a dark bar on its left and bold words. */
+.type-rail button[aria-pressed='true'],
+.status-rail button[aria-pressed='true'] {
+  background: #f0f2f2;
+  box-shadow: inset 3px 0 0 var(--az-ink, #0f1111);
+  color: var(--az-ink, #0f1111);
+  font-weight: 700;
+}

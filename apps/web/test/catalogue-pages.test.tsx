@@ -59,7 +59,7 @@ describe('catalogue: shop', () => {
     const user = await open('#shop');
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument();
     const rail = within(await screen.findByRole('navigation', { name: 'Categories' }));
-    expect(rail.getAllByRole('link').map((a) => a.textContent)).toEqual(['IT', 'Home appliances']);
+    expect(rail.getAllByRole('link').map((a) => a.textContent)).toEqual(['IT', 'Small domestic appliances']);
     expect(rail.getByRole('link', { name: 'IT' })).toHaveAttribute('aria-current', 'true');
     const laptops = main().getByRole('link', { name: /Laptops/ });
     expect(laptops).toHaveAttribute('href', '#products?category=IT&group=laptops');
@@ -69,11 +69,11 @@ describe('catalogue: shop', () => {
     // the shop tab is the open one
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
 
-    await user.click(rail.getByRole('link', { name: 'Home appliances' }));
+    await user.click(rail.getByRole('link', { name: 'Small domestic appliances' }));
     await waitFor(() =>
       expect(main().getByRole('link', { name: /Refrigerators/ })).toHaveTextContent('9'),
     );
-    expect(rail.getByRole('link', { name: 'Home appliances' })).toHaveAttribute(
+    expect(rail.getByRole('link', { name: 'Small domestic appliances' })).toHaveAttribute(
       'aria-current',
       'true',
     );
@@ -611,7 +611,7 @@ describe('catalogue: copy', () => {
         '#bought',
       ]) {
         await open(hash, as(role));
-        await waitFor(() => expect(visible()).toMatch(/Nimbus|Laptops|Home appliances/));
+        await waitFor(() => expect(visible()).toMatch(/Nimbus|Laptops|Small domestic appliances/));
         expect(visible(), `${role} ${hash}`).not.toMatch(BANNED_CATALOGUE_WORDS);
         expect(visible(), `${role} ${hash}`).not.toMatch(/dealer/i);
         cleanup();

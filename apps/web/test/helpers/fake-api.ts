@@ -128,7 +128,7 @@ export const catHome = (over: Record<string, unknown> = {}, asOf = CAT_AS_OF) =>
         },
         {
           code: 'SDA',
-          name: 'Home appliances',
+          name: 'Small domestic appliances',
           groups: [{ slug: 'refrigerators', name: 'Refrigerators', count: 9, photo: null }],
         },
       ],

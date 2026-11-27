@@ -9,7 +9,7 @@ import './catalogue.css';
 
 /**
  * Shop (decision 106, study 1.18): the menu pattern. A left rail of categories (IT, Consumer
- * electronics, Home appliances, Other; the selected one white with an amber bar) and, beside it,
+ * electronics, Small domestic appliances, Other; the selected one white with an amber bar) and, beside it,
  * the open category's item groups as an icon grid with counts. `#shop/<CODE>` opens a category.
  * Ruling 373 (amends 300): the panel is the category's landing page (`CategoryLanding`): a
  * band with its counts, item groups as photo tiles, brands, price ranges for price roles, and

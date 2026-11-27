@@ -99,7 +99,7 @@ describe('the category band (review P1 point 28)', () => {
   const band = (code: 'IT' | 'SDA') =>
     render(cb.CategoryBand, {
       code,
-      name: code === 'IT' ? 'IT' : 'Home appliances',
+      name: code === 'IT' ? 'IT' : 'Small domestic appliances',
       counts: '56 products · 4 brands',
       seeAll: 'See all 56 products',
       onSeeAll: vi.fn(),
