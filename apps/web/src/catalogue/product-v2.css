@@ -821,3 +821,22 @@ a.pp-fam-opt:focus-visible,
 .pp-ostrip .bcards {
   padding-bottom: 2px;
 }
+
+/* owner 28-11 ("what is this??"): after "10+" the typed quantity sits inside the pill; the input
+   never grows past it (inputs keep a ~20ch minimum width without min-width: 0) and has no second
+   frame of its own: the pill's focus ring is the only one */
+.app .pdp .pp-buy .atc-qty .atc-qty-box {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  text-align: left;
+}
+.pdp .pp-buy .atc-qty {
+  overflow: hidden;
+}
