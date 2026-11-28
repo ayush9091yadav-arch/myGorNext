@@ -1,0 +1,36 @@
+/* owner 28-11 ("ours looks very empty"): amazon.in's middle column: the price under the title
+   with a hairline above, then a short two-column key-facts table */
+.pp-cprice {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #e7e9ec;
+}
+.pp-cprice-fig {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  color: #0f1111;
+}
+.pp-cprice-tax {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #565959;
+}
+.pp-keys {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.pp-keys th {
+  width: 38%;
+  padding: 4px 12px 4px 0;
+  font-weight: 700;
+  color: #0f1111;
+  text-align: left;
+  vertical-align: top;
+}
+.pp-keys td {
+  padding: 4px 0;
+  color: #0f1111;
+}

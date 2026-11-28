@@ -79,6 +79,7 @@ import {
 } from './useCatalogue';
 import './catalogue.css';
 import './product-v2.css';
+import './pp-fill.css';
 import { useUsageView } from '../usage';
 
 /**
@@ -726,6 +727,34 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
                 </li>
               )}
             </ul>
+          )}
+          {/* owner 28-11 ("ours looks very empty", amazon.in): the price under the title too, and
+              the product's key facts as Amazon's short table, before the offers */}
+          {priced && !p.priceWithheld && p.price?.amountInclGst != null && (
+            <div className="pp-cprice">
+              <p className="pp-cprice-fig">
+                <PriceFig amount={p.price.amountInclGst} />{' '}
+                <span className="pp-gst">incl. GST</span>
+              </p>
+              {p.gstPct ? (
+                <p className="pp-cprice-tax">{gstLine(p.price.amountInclGst, p.gstPct)}</p>
+              ) : null}
+            </div>
+          )}
+          {specs.length > 0 && (
+            <table className="pp-keys" aria-label="Key facts">
+              <tbody>
+                {specs
+                  .filter(([k]) => k !== 'Full name')
+                  .slice(0, 8)
+                  .map(([k, v]) => (
+                    <tr key={k}>
+                      <th scope="row">{k}</th>
+                      <td>{v}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
           )}
           <OfferStrip p={p} />
           <ServiceRow warranty={p.warranty} />
