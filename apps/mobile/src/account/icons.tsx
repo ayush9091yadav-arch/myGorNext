@@ -31,6 +31,17 @@ export type IconName =
   | 'tv'
   | 'appliance'
   | 'mixer'
+  | 'ac'
+  | 'cooler'
+  | 'heater'
+  | 'fan'
+  | 'iron'
+  | 'washer'
+  | 'dishwasher'
+  | 'airfryer'
+  | 'server'
+  | 'tablet'
+  | 'monitor'
   | 'box'
   | 'back'
   | 'download'
@@ -293,6 +304,87 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
           <>
             <Rect {...fl} x={3} y={4.5} width={18} height={12} rx={1.5} />
             <Path {...st} d="M8.5 20h7M12 16.5V20" />
+          </>
+        );
+      case 'ac':
+        return (
+          <>
+            <Rect {...fl} x={2} y={6} width={20} height={8} rx={2} />
+            <Path {...st} d="M5 11h14M7 17v2.5M12 17v3.5M17 17v2.5" />
+          </>
+        );
+      case 'cooler':
+        return (
+          <>
+            <Rect {...fl} x={5} y={3} width={14} height={18} rx={2} />
+            <Path {...st} d="M8 7h8M8 10h8M8 13h8M9 21v-2M15 21v-2" />
+          </>
+        );
+      case 'heater':
+        return (
+          <>
+            <Rect {...fl} x={6.5} y={2.5} width={11} height={15} rx={5.5} />
+            <Circle {...st} cx="12" cy="9" r="1.6" />
+            <Path {...st} d="M10 17.5v3.5M14 17.5v3.5" />
+          </>
+        );
+      case 'fan':
+        return (
+          <>
+            <Circle {...fl} cx="12" cy="10" r="7" />
+            <Circle {...st} cx="12" cy="10" r="1.3" />
+            <Path {...st} d="M12 8.7V4.6M13.1 10.7l3.6 2.1M10.9 10.7l-3.6 2.1M12 17v4M8 21h8" />
+          </>
+        );
+      case 'iron':
+        return (
+          <>
+            <Path {...fl} d="M3.5 18h17c0-4.4-3.4-8-8.5-8H7.5z" />
+            <Path {...st} d="M9 10V6.5h7.5M7 14.5h0" />
+          </>
+        );
+      case 'washer':
+        return (
+          <>
+            <Rect {...fl} x={4} y={3} width={16} height={18} rx={2} />
+            <Circle {...st} cx="12" cy="13.5" r="4.3" />
+            <Path {...st} d="M4 7h16M7 5h2.5" />
+          </>
+        );
+      case 'dishwasher':
+        return (
+          <>
+            <Rect {...fl} x={4} y={3} width={16} height={18} rx={2} />
+            <Path {...st} d="M4 8h16M7 5.5h3M8.5 12h7" />
+          </>
+        );
+      case 'airfryer':
+        return (
+          <>
+            <Path {...fl} d="M6 7.5h12l-1.2 12.5H7.2z" />
+            <Path {...st} d="M8 4h8M9.5 13h5" />
+          </>
+        );
+      case 'server':
+        return (
+          <>
+            <Rect {...fl} x={4} y={3} width={16} height={7.5} rx={1.5} />
+            <Rect {...fl} x={4} y={13.5} width={16} height={7.5} rx={1.5} />
+            <Path {...st} d="M7.5 6.75h1.5M7.5 17.25h1.5M12 10.5v3" />
+          </>
+        );
+      case 'tablet':
+        return (
+          <>
+            <Rect {...fl} x={5} y={2.5} width={14} height={19} rx={2} />
+            <Path {...st} d="M11 18.5h2" />
+          </>
+        );
+      case 'monitor':
+        return (
+          <>
+            <Rect {...fl} x={3} y={4} width={18} height={12} rx={1.5} />
+            <Path {...st} d="M12 16v4M8 20h8" />
           </>
         );
       case 'mixer':

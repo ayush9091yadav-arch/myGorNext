@@ -33,6 +33,13 @@ const TYPES: readonly { value: DocType | null; label: string; short: string }[] 
   { value: 'CN', label: 'Credit notes (CN)', short: 'CN' },
   { value: 'GR', label: 'Goods returns (GR)', short: 'GR' },
 ];
+
+/** What an empty type says, in Amazon's plain words ("You have no cancelled orders"). */
+const EMPTY_TYPE: Readonly<Record<DocType, string>> = {
+  IN: 'No invoices',
+  CN: 'No credit notes',
+  GR: 'No returns',
+};
 const STATUSES: readonly { value: DocumentStatusFilter | null; label: string }[] = [
   { value: null, label: 'Any status' },
   { value: 'paid', label: 'Paid' },
@@ -287,9 +294,12 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
                       <span className="tr-text" aria-hidden="true">
                         <span className="tr-full">{t.label}</span>
                         <span className="tr-short">{t.short}</span>
-                        {tot !== null && <span className="tr-total">{formatAmount(tot)}</span>}
+                        {tot !== null && n !== 0 && (
+                          <span className="tr-total">{formatAmount(tot)}</span>
+                        )}
                       </span>
-                      {n !== null && (
+                      {/* owner 28-11: like Amazon's order tabs, an empty type stays but shows no "0" */}
+                      {n !== null && n > 0 && (
                         <span className="tr-n" aria-hidden="true">
                           {n}
                         </span>
@@ -363,7 +373,9 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
                 </p>
               )}
               {items.length === 0 ? (
-                <p className="empty">No documents found</p>
+                <p className="empty">
+                  {type ? EMPTY_TYPE[type] : 'No documents'} found for this period and filter.
+                </p>
               ) : (
                 <table className={cx('rows doc-rows', !mayPdf && 'no-pdf')} role="table">
                   <caption className="sr-only">Documents</caption>

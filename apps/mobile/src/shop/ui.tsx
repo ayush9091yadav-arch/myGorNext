@@ -76,15 +76,35 @@ export const CATEGORY_GLYPH: Readonly<Record<CategoryCode, IconName>> = {
   OTHER: 'box',
 };
 
-/** Owner 28-11: a product's own outline when it has no photo (a mixer grinder or juicer gets the
- *  mixer), else its category's. */
+/** Owner 28-11: a product's own outline when it has no photo (a mixer grinder gets the mixer,
+ *  a cooler the cooler, ...), else its category's. */
 export function productGlyph(
   name: string | null | undefined,
   category?: CategoryCode | null,
 ): IconName {
-  if (/mixer|grinder|juicer|blender/i.test(name ?? '')) return 'mixer';
+  const n = name ?? '';
+  for (const [re, icon] of PRODUCT_GLYPHS) if (re.test(n)) return icon;
   return category ? CATEGORY_GLYPH[category] : 'box';
 }
+
+/** Name patterns, most specific first (dishwasher before washer, air fryer before AC). */
+const PRODUCT_GLYPHS: ReadonlyArray<readonly [RegExp, IconName]> = [
+  [/mixer|grinder|juicer|blender/i, 'mixer'],
+  [/air ?fryer/i, 'airfryer'],
+  [/dish ?washer/i, 'dishwasher'],
+  [/washing|washer/i, 'washer'],
+  [/refrigerator|fridge/i, 'appliance'],
+  [/cooler/i, 'cooler'],
+  [/heater|geyser/i, 'heater'],
+  [/\bfan\b/i, 'fan'],
+  [/\biron\b/i, 'iron'],
+  [/\bac\b|air ?condition/i, 'ac'],
+  [/server/i, 'server'],
+  [/tablet|\btab\b|ipad/i, 'tablet'],
+  [/monitor|\baio\b|all[- ]in[- ]one|desktop/i, 'monitor'],
+  [/laptop|notebook/i, 'laptop'],
+  [/\btv\b|television/i, 'tv'],
+];
 
 /**
  * The image request's headers for catalogue photos (Ruling 133): the bearer, read once by the

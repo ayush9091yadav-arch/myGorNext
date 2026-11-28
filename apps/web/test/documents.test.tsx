@@ -164,7 +164,7 @@ describe('documents', () => {
       ),
     );
     expect(f.sent('GET', '/documents?type=CN&from=2026-04-01&to=2026-11-20&q=7')).toHaveLength(0);
-    expect(await screen.findByText('No documents found')).toBeInTheDocument();
+    expect(await screen.findByText(/^No (documents|invoices|credit notes|returns) found for this period and filter\./)).toBeInTheDocument();
   });
 
   it('viewer sees no PDF button', async () => {

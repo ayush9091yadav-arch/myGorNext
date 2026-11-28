@@ -197,6 +197,77 @@ const PATHS = {
       <circle cx="12" cy="17.5" r="1.1" />
     </>
   ),
+  // owner 28-11: an outline per product type for products without a photo
+  ac: (
+    <>
+      <rect className="fl" x="2" y="6" width="20" height="8" rx="2" />
+      <path d="M5 11h14M7 17v2.5M12 17v3.5M17 17v2.5" />
+    </>
+  ),
+  cooler: (
+    <>
+      <rect className="fl" x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M8 7h8M8 10h8M8 13h8M9 21v-2M15 21v-2" />
+    </>
+  ),
+  heater: (
+    <>
+      <rect className="fl" x="6.5" y="2.5" width="11" height="15" rx="5.5" />
+      <circle cx="12" cy="9" r="1.6" />
+      <path d="M10 17.5v3.5M14 17.5v3.5" />
+    </>
+  ),
+  fan: (
+    <>
+      <circle className="fl" cx="12" cy="10" r="7" />
+      <circle cx="12" cy="10" r="1.3" />
+      <path d="M12 8.7V4.6M13.1 10.7l3.6 2.1M10.9 10.7l-3.6 2.1M12 17v4M8 21h8" />
+    </>
+  ),
+  iron: (
+    <>
+      <path className="fl" d="M3.5 18h17c0-4.4-3.4-8-8.5-8H7.5z" />
+      <path d="M9 10V6.5h7.5M7 14.5h0" />
+    </>
+  ),
+  washer: (
+    <>
+      <rect className="fl" x="4" y="3" width="16" height="18" rx="2" />
+      <circle cx="12" cy="13.5" r="4.3" />
+      <path d="M4 7h16M7 5h2.5" />
+    </>
+  ),
+  dishwasher: (
+    <>
+      <rect className="fl" x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M4 8h16M7 5.5h3M8.5 12h7" />
+    </>
+  ),
+  airfryer: (
+    <>
+      <path className="fl" d="M6 7.5h12l-1.2 12.5H7.2z" />
+      <path d="M8 4h8M9.5 13h5" />
+    </>
+  ),
+  server: (
+    <>
+      <rect className="fl" x="4" y="3" width="16" height="7.5" rx="1.5" />
+      <rect className="fl" x="4" y="13.5" width="16" height="7.5" rx="1.5" />
+      <path d="M7.5 6.75h1.5M7.5 17.25h1.5M12 10.5v3" />
+    </>
+  ),
+  tablet: (
+    <>
+      <rect className="fl" x="5" y="2.5" width="14" height="19" rx="2" />
+      <path d="M11 18.5h2" />
+    </>
+  ),
+  monitor: (
+    <>
+      <rect className="fl" x="3" y="4" width="18" height="12" rx="1.5" />
+      <path d="M12 16v4M8 20h8" />
+    </>
+  ),
   box: (
     <>
       <path className="fl" d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z" />
