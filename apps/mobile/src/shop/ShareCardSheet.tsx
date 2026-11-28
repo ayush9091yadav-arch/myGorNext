@@ -235,16 +235,19 @@ export function ShareCardSheet({
   product,
   firmName,
   firmCity = null,
+  firmPhone = '',
   onClose,
 }: {
   product: CardProduct;
   /** The firm selected ("Ordering for:") and its city when the API sends one. */
   firmName: string;
   firmCity?: string | null;
+  /** The default phone (the person's own mobile); the dealer may change it. */
+  firmPhone?: string;
   onClose: () => void;
 }) {
   const firm: CardFirm = { name: firmName, phone: '', city: firmCity };
-  const [phone, setPhone] = useState(typed.get(firmName) ?? '');
+  const [phone, setPhone] = useState(typed.get(firmName) ?? firmPhone);
   const [pics, setPics] = useState<CardPictures | null>(null);
   const [making, setMaking] = useState(false);
   const [msg, setMsg] = useState('');

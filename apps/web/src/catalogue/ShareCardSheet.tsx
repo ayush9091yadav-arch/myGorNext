@@ -41,7 +41,7 @@ export function ShareCardSheet({
   const me = useMe();
   const city = me.firms.find((f) => f.id === me.firm.id)?.city ?? null;
   const firm: CardFirm = { name: me.firm.name, phone: '', city };
-  const [phone, setPhone] = useState(() => recall(me.firm.id));
+  const [phone, setPhone] = useState(() => recall(me.firm.id) || (me.mobile ?? ''));
   const [assets, setAssets] = useState<CardAssets | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [src, setSrc] = useState<string | null>(null);

@@ -76,6 +76,7 @@ export class MeController {
     return Me.parse({
       displayName: fresh.person.displayName,
       mobileLast4: fresh.person.mobile.slice(-4),
+      mobile: fresh.person.mobile,
       firm: { id: firm.id, name: firm.name, code: firm.code },
       role: firm.role,
       // Ruling 433 (Switch firm): the card code for the "Choose firm" rows (no city: no source)

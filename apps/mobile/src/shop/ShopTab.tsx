@@ -29,12 +29,14 @@ function Screen({
   nav,
   firmName,
   firmCity,
+  firmPhone,
 }: {
   route: ShopRoute;
   role: Role;
   nav: ShopNav;
   firmName: string;
   firmCity: string | null;
+  firmPhone: string;
 }) {
   switch (route.name) {
     case 'shop':
@@ -49,6 +51,7 @@ function Screen({
           nav={nav}
           firmName={firmName}
           firmCity={firmCity}
+          firmPhone={firmPhone}
         />
       );
     case 'offers':
@@ -80,6 +83,7 @@ export function ShopTab({
   openLetters,
   firmName = '',
   firmCity = null,
+  firmPhone = '',
   outsideLabel,
   bundles = false,
 }: {
@@ -96,6 +100,8 @@ export function ShopTab({
   firmName?: string;
   /** The selected firm's city, when the API sends one (the customer card's foot). */
   firmCity?: string | null;
+  /** The default phone on the customer card (the person's own mobile). */
+  firmPhone?: string;
   /** Ruling 418: a brand store's letters (a letter, or the list on the brand). */
   openLetter?: (id: string) => void;
   openLetters?: (brandCode: string) => void;
@@ -128,6 +134,7 @@ export function ShopTab({
                   nav={nav}
                   firmName={firmName}
                   firmCity={firmCity}
+                  firmPhone={firmPhone}
                 />
               );
             return { key: `${i}-${JSON.stringify(route)}`, node };

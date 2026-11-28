@@ -620,12 +620,14 @@ export function ProductScreen({
   nav,
   firmName = '',
   firmCity = null,
+  firmPhone = '',
 }: {
   id: string;
   role: Role;
   nav: ShopNav;
   firmName?: string;
   firmCity?: string | null;
+  firmPhone?: string;
 }) {
   const q = useAccountQuery(productPath(id), ProductResponse);
   const p = q.state === 'ok' ? q.data : undefined;
@@ -723,6 +725,7 @@ export function ProductScreen({
           product={p}
           firmName={firmName}
           firmCity={firmCity}
+          firmPhone={firmPhone}
           onClose={() => setSharing(false)}
         />
       )}
