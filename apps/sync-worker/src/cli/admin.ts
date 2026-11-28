@@ -105,6 +105,7 @@ const USAGE = `usage:
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone
+  admin cache:clear-everyone
   admin usage:export --days N --out <file.csv>`;
 
 class UsageError extends Error {}
@@ -243,6 +244,9 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
       case 'sessions:logout-everyone':
         only(p, 0);
         return await logoutEveryone(deps);
+      case 'cache:clear-everyone':
+        only(p, 0);
+        return await clearEveryoneCache(deps);
       case 'usage:export': {
         only(p, 0, ['days', 'out']);
         const days = Number(p.flags.get('days'));
@@ -843,6 +847,24 @@ async function logoutEveryone(deps: AdminDeps): Promise<number> {
     return r.rowCount ?? 0;
   });
   deps.log.warn({ persons: n }, 'every session ended');
+  return 0;
+}
+
+/**
+ * Ruling 455 (owner 28-11-2026: "show from admin"): every partner's browser and app drops its
+ * held copies on its next open (GET /v1/me answers clearCache once per session). Sessions stay.
+ */
+async function clearEveryoneCache(deps: AdminDeps): Promise<number> {
+  const now = deps.now();
+  const epoch = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ e: number }>(
+      'UPDATE auth.login_control SET cache_epoch = cache_epoch + 1 WHERE id = 1 RETURNING cache_epoch AS e',
+    );
+    const e = r.rows[0]?.e ?? 0;
+    await audit(tx, now, 'admin.cache_clear', { epoch: e });
+    return e;
+  });
+  deps.log.warn({ epoch }, 'every partner cache will be cleared on its next open');
   return 0;
 }
 

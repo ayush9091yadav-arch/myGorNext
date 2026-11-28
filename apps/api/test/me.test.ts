@@ -14,6 +14,7 @@ import {
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Infra } from '../src/infra.js';
+import { MeController } from '../src/me/me.controller.js';
 import { makeApp, ORIGIN } from './helpers.js';
 import { cookieOf, LoginDriver, readIssuedCode, resetOtpState, testMobile } from './helpers/otp.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
@@ -464,45 +465,52 @@ describe('POST /v1/me/logout-all', () => {
   });
 });
 
-// Ruling 455: the web's "Clear cache".
-describe('POST /v1/me/clear-cache', () => {
-  const events = async (personId: string) =>
-    (await seed.admin.query('SELECT 1 FROM audit.event WHERE actor_person_id = $1', [personId]))
-      .rowCount;
+// Ruling 455: the admin's "clear everyone's cache" (admin cache:clear-everyone).
+describe('GET /v1/me: clearCache', () => {
+  const setEpoch = async (n: number) => {
+    await seed.admin.query('UPDATE auth.login_control SET cache_epoch = $1 WHERE id = 1', [n]);
+    app.get(MeController).forgetCacheEpoch();
+  };
+  const me = (cred: string) => call('GET', '/v1/me', cred);
+  afterAll(async () => setEpoch(0));
 
-  it('two-person leak: clear-cache reads and writes nothing of anyone', async () => {
-    const a = await person();
-    const b = await person('owner', [firmA]);
-    const sa = await session(a, await device(a));
-    const sb = await session(b, await device(b));
-    const before = [await events(a), await events(b)];
-    const res = await call('POST', '/v1/me/clear-cache', sa);
-    expect(res.statusCode).toBe(204);
-    expect(res.body).toBe('');
-    // the browser's cache only: never the cookies or the storage, so the session stays
-    expect(res.headers['clear-site-data']).toBe('"cache"');
-    expect(res.headers['set-cookie']).toBeUndefined();
-    expect((await credit(sa)).statusCode).toBe(200);
-    expect((await credit(sb)).statusCode).toBe(200);
-    expect([await events(a), await events(b)]).toEqual(before);
+  it('nothing to clear until the admin asks; then once per session, web and app', async () => {
+    await setEpoch(0);
+    const p = await person();
+    const web = await session(p, await device(p));
+    const appS = await session(p, await device(p), { transport: 'bearer' });
+    let r = await me(web);
+    expect(r.json()).not.toHaveProperty('clearCache');
+    expect(r.headers['clear-site-data']).toBeUndefined();
+
+    await setEpoch(1);
+    for (const cred of [web, appS]) {
+      r = await me(cred);
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toMatchObject({ clearCache: true });
+      // the browser's cache only: never the cookies or storage, so the session stays
+      expect(r.headers['clear-site-data']).toBe('"cache"');
+      r = await me(cred);
+      expect(r.json()).not.toHaveProperty('clearCache');
+      expect(r.headers['clear-site-data']).toBeUndefined();
+    }
+    expect((await credit(web)).statusCode).toBe(200);
+
+    // asked again: every session clears once more
+    await setEpoch(2);
+    expect((await me(web)).json()).toMatchObject({ clearCache: true });
+    expect((await me(web)).json()).not.toHaveProperty('clearCache');
   });
 
-  it('role: every role can clear its cache; no session is 401', async () => {
-    for (const role of ROLES) {
-      const p = await person(role);
-      for (const transport of ['cookie', 'bearer'] as const) {
-        const s = await session(p, await device(p), { role, transport });
-        const res = await call('POST', '/v1/me/clear-cache', s);
-        expect(res.statusCode, `${role} ${transport}`).toBe(204);
-      }
-    }
-    const anon = await app.inject({
-      method: 'POST',
-      url: '/v1/me/clear-cache',
-      headers: { 'x-portal-csrf': '1', origin: ORIGIN },
-    });
-    expect(anon.statusCode).toBe(401);
-    expect(anon.headers['clear-site-data']).toBeUndefined();
+  it('two-person leak: one session clearing does not mark another person or session', async () => {
+    await setEpoch(3);
+    const a = await person();
+    const b = await person();
+    const sa = await session(a, await device(a));
+    const sb = await session(b, await device(b));
+    expect((await me(sa)).json()).toMatchObject({ clearCache: true });
+    expect((await me(sb)).json()).toMatchObject({ clearCache: true });
+    expect((await me(sa)).json()).not.toHaveProperty('clearCache');
   });
 });
 

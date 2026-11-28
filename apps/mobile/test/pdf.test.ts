@@ -309,7 +309,7 @@ describe('opening another firm (Rulings 135, 136)', () => {
   it('the screens switch through the session, never straight through the login calls', () => {
     const read = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
     expect(read('Home.tsx')).not.toMatch(/login-api|clearPdfs/);
-    expect(read('Home.tsx')).toMatch(/switchFirm(, clearCache)? \} = useSession\(\)/);
+    expect(read('Home.tsx')).toMatch(/switchFirm \} = useSession\(\)/);
     expect(read('session.tsx')).toMatch(/openFirm\(firmId/);
     expect(read('session.tsx')).toMatch(/setState\(\{ status: 'loading' \}\)/);
   });

@@ -46,6 +46,9 @@ const unauthenticated = () =>
 const CLEARED = { ...SESSION_COOKIE_OPTIONS, maxAge: 0 } as const;
 /** Ruling 221: the screenshot counter's window, one hour from the session's first report. */
 const CAPTURE_WINDOW_SECONDS = 3600;
+/** Ruling 455: how long a session's seen clear-cache value is kept, and how long the value is cached. */
+const CACHE_SEEN_SECONDS = 40 * 24 * 3600;
+const CACHE_EPOCH_MS = 30_000;
 
 /** The signed-in partner's own account: profile, devices, firm switch, log out everywhere. */
 @Controller('me')
@@ -81,6 +84,9 @@ export class MeController {
     const banner = await this.devices.newestUnacknowledged(s.personId, s.deviceId);
     // Ruling 314: the push switch only where the caller's own channel is offered.
     const push = (await this.push.for(this.push.channelOf(s))).offered;
+    // Ruling 455: the admin's "clear everyone's cache", once for this session.
+    const clearCache = await this.cacheClearDue(req);
+    if (clearCache) void reply.header('clear-site-data', '"cache"');
     return Me.parse({
       displayName: fresh.person.displayName,
       mobileLast4: fresh.person.mobile.slice(-4),
@@ -104,7 +110,53 @@ export class MeController {
         ...(this.cfg.features.bundles ? { bundles: true } : {}),
         push,
       },
+      ...(clearCache ? { clearCache: true } : {}),
     });
+  }
+
+  private epoch: { at: number; value: number } | null = null;
+
+  /**
+   * Ruling 455: true when the admin raised `auth.login_control.cache_epoch` (`admin
+   * cache:clear-everyone`) past what this session has seen; the session is then marked as having
+   * seen it (Redis, keyed by sha256(sid), never the raw sid), so it is answered once. The value is
+   * read through the auth pool and cached 30 s. Any failure answers false (nothing is cleared).
+   */
+  private async cacheClearDue(req: FastifyRequest): Promise<boolean> {
+    try {
+      const now = Date.now();
+      if (this.epoch === null || now - this.epoch.at >= CACHE_EPOCH_MS) {
+        const r = await this.infra.authPool.query<{ e: number }>(
+          'SELECT cache_epoch AS e FROM auth.login_control WHERE id = 1',
+        );
+        this.epoch = { at: now, value: r.rows[0]?.e ?? 0 };
+      }
+      const e = this.epoch.value;
+      if (e === 0) return false;
+      const cred = requestSid(req);
+      if (cred === null) return false;
+      const key = `cache:seen:${SessionStore.hashOf(cred.sid)}`;
+      const res = await this.infra.redis
+        .multi()
+        .getset(key, String(e))
+        .expire(key, CACHE_SEEN_SECONDS)
+        .exec();
+      if (res === null) return false;
+      const [err, prev] = res[0] ?? [];
+      if (err) return false;
+      return prev !== String(e);
+    } catch (err) {
+      this.log.warn(
+        { reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'cache epoch not read',
+      );
+      return false;
+    }
+  }
+
+  /** Forget the cached epoch (tests). */
+  forgetCacheEpoch(): void {
+    this.epoch = null;
   }
 
   /** Rotates the sid: the old one stops working in the same step. */
@@ -181,18 +233,6 @@ export class MeController {
   async acknowledge(@CurrentSession() s: SessionData, @Param('id') id: string): Promise<void> {
     if (!DeviceId.safeParse(id).success) throw notFound();
     if (!(await this.devices.acknowledge(s.personId, id, s.deviceId))) throw notFound();
-  }
-
-  /**
-   * Ruling 455: "Clear cache" on the web. Answers `Clear-Site-Data: "cache"`, so the browser drops
-   * what it keeps for this site (pictures, the web's own files); the session cookie and anything
-   * else stay. The app clears its own copies and does not call this. Nothing is written or logged.
-   */
-  @Post('clear-cache')
-  @RequirePermission('self.manage')
-  @HttpCode(204)
-  clearCache(@Res({ passthrough: true }) reply: FastifyReply): void {
-    void reply.header('clear-site-data', '"cache"');
   }
 
   /** Ends every session of the person; trusted devices stay. */

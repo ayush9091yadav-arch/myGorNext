@@ -56,7 +56,6 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   // Ruling 398: usage events; every role records only its own (added 23-11-2026).
   'POST /v1/events': ALL,
   'POST /v1/issues': ALL,
-  'POST /v1/me/clear-cache': ALL,
   'POST /v1/me/devices/:id/ack': ALL,
   'POST /v1/me/firm': ALL,
   'POST /v1/me/logout-all': ALL,

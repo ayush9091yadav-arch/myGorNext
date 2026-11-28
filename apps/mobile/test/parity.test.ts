@@ -527,19 +527,6 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     expect(ac.LOGOUT_LINK.label).toBe('Log out');
   });
 
-  it('Ruling 455: Clear cache is a button row above Log out and calls back with its key', () => {
-    expect(ac.CLEAR_CACHE_LINK.label).toBe('Clear cache');
-    expect(ac.CLEAR_CACHE_LINK.sub).toMatch(/You stay signed in/);
-    for (const on of [true, false])
-      expect(ac.youLinks(on).map((x) => x.key)).not.toContain('cache');
-    const onPick = vi.fn();
-    const tree = render(ac.YouLinkList, { items: [ac.CLEAR_CACHE_LINK, ac.LOGOUT_LINK], onPick });
-    const rows = all(tree).filter((e) => e.type === 'Pressable');
-    expect(rows.map((r) => r.props['accessibilityRole'])).toEqual(['button', 'button']);
-    press(rows[0]);
-    expect(onPick).toHaveBeenCalledWith('cache');
-  });
-
   it('each row is a 44pt target that calls back with its key', () => {
     const onPick = vi.fn();
     const tree = render(ac.YouLinkList, { items: [...ac.youLinks(true), ac.LOGOUT_LINK], onPick });
@@ -569,8 +556,7 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     expect(s).not.toMatch(/switchFirmLink/);
     expect(src('Home.tsx')).toMatch(/onSwitchFirm=\{multiFirm \? /);
     // Log out is the page's last row, after the help card and before the logo only
-    // Ruling 455: Clear cache shares the last sheet, above Log out
-    const out = s.indexOf('[CLEAR_CACHE_LINK, LOGOUT_LINK] : [LOGOUT_LINK]}');
+    const out = s.indexOf('items={[LOGOUT_LINK]}');
     expect(out).toBeGreaterThan(s.indexOf('<HelpCard />'));
     expect(s.slice(out)).not.toMatch(/<Sheet|<YouLinkList|<TeamSheet|<Devices/);
   });

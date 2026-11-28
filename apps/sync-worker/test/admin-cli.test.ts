@@ -545,6 +545,32 @@ describe('sessions:logout-everyone (kill switch 2)', () => {
   });
 });
 
+describe('cache:clear-everyone (Ruling 455)', () => {
+  it('raises the cache value by one each time and audits it; sessions stay', async () => {
+    const e0 = Number(
+      (
+        await admin.query<{ e: number }>(
+          'SELECT cache_epoch AS e FROM auth.login_control WHERE id = 1',
+        )
+      ).rows[0]?.e,
+    );
+    const a = await seed.person();
+    const va = (await personRow(a.id))?.version ?? 0;
+    expect(await run(['cache:clear-everyone'])).toBe(0);
+    expect(await run(['cache:clear-everyone'])).toBe(0);
+    const e = await admin.query<{ e: number }>(
+      'SELECT cache_epoch AS e FROM auth.login_control WHERE id = 1',
+    );
+    expect(e.rows[0]?.e).toBe(e0 + 2);
+    expect((await personRow(a.id))?.version).toBe(va);
+    expect((await audits('admin.cache_clear')).map((x) => x.detail)).toEqual([
+      { epoch: e0 + 1 },
+      { epoch: e0 + 2 },
+    ]);
+    expect(await run(['cache:clear-everyone', 'x'])).toBe(2);
+  });
+});
+
 describe('usage', () => {
   it('unknown command or missing argument exits 2 and writes nothing', async () => {
     expect(await run([])).toBe(2);

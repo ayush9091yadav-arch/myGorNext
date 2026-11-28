@@ -422,6 +422,11 @@ export function Shell() {
 
   // Signed out by any route (log out, a 401 anywhere): nothing of this firm stays in memory.
   useEffect(() => () => clearAccountCache(), []);
+  // Ruling 455: the admin cleared every partner's cache. The answer's Clear-Site-Data header
+  // already emptied the browser's cache; the copies held in memory go too.
+  useEffect(() => {
+    if (me.clearCache === true) clearAccountCache();
+  }, [me]);
 
   // The account menu closes on Escape or a click outside.
   useEffect(() => {

@@ -150,6 +150,12 @@ export const Me = z.object({
     /** Ruling 314: the push switch is shown only when true. */
     push: z.boolean().default(false),
   }),
+  /**
+   * Ruling 455: the admin asked every partner's cache to be cleared and this session has not
+   * done it yet: drop every held copy now (the web's browser cache goes with the same answer's
+   * Clear-Site-Data header). Sent once a session per admin request; absent otherwise.
+   */
+  clearCache: z.literal(true).optional(),
 });
 export type Me = z.infer<typeof Me>;
 
