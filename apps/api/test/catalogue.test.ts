@@ -261,7 +261,7 @@ describe('GET /v1/catalogue/home', () => {
       },
       {
         code: 'SDA',
-        name: 'Home appliances',
+        name: 'Small domestic appliances',
         groups: [{ slug: 'mixers', name: 'Mixers', count: 1, photo: null }],
       },
       {
