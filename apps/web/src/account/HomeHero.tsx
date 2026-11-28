@@ -460,10 +460,13 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
         <span className="hh-figs">
           <span className="hh-big">{c.awaiting}</span>
           <span className="hh-note">Awaiting delivery</span>
-          <span className="hh-big2">
-            {c.out > 0 ? c.out : c.lastDispatched !== null ? dayMonth(c.lastDispatched) : '–'}
-          </span>
-          <span className="hh-note">{c.out > 0 ? 'Out for delivery' : 'Last dispatched'}</span>
+          {/* owner 28-11: no lone "–" when nothing was dispatched yet */}
+          {(c.out > 0 || c.lastDispatched !== null) && (
+            <>
+              <span className="hh-big2">{c.out > 0 ? c.out : dayMonth(c.lastDispatched!)}</span>
+              <span className="hh-note">{c.out > 0 ? 'Out for delivery' : 'Last dispatched'}</span>
+            </>
+          )}
         </span>
       );
     case 'due':
