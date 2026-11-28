@@ -1238,7 +1238,10 @@
   inset: -6px;
 }
 .wish-heart-inline {
-  position: static;
+  /* owner 28-11 ("product not opening"): relative, not static: the heart's larger tap area
+     (::before, inset -6px) is placed against it; static let it cover the whole result row and
+     swallow every click on the name, the photo and View details */
+  position: relative;
   justify-self: start;
 }
 .wish-heart:hover {
