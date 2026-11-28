@@ -236,23 +236,28 @@ export class OffersSync {
       ]);
       // Lines (and their items, by cascade) are replaced whole on every run.
       await c.query('DELETE FROM catalogue.offer_line');
-      const L = O.flatMap((o) => o.lines.map((l, ord) => ({ code: o.code, ord, l })));
+      // Owner 28-11: a line with "Show to partners" unticked never reaches the app.
+      const L = O.flatMap((o) =>
+        o.lines
+          .filter((l) => l.showToPartners !== false)
+          .map((l, ord) => ({ code: o.code, ord, l })),
+      );
       const n = (v: number | null) => (v === null ? null : String(v));
       const ids = await c.query<{ id: string; code: string; ord: number }>(
         `INSERT INTO catalogue.offer_line (offer_id, ord, applies_to, group_code, upi_cashback,
            upi_note, card_cashback, card_cashback_pct, card_label, emi_type, emi_tenures, banks,
-           min_bill, slab_cashback, max_amount, benefit_text, line_from, line_to)
+           min_bill, slab_cashback, max_amount, benefit_text, line_from, line_to, partner_only)
          SELECT o.id, v.ord, v.applies_to, v.group_code, v.upi_cashback, v.upi_note,
                 v.card_cashback, v.card_cashback_pct, v.card_label, v.emi_type, v.emi_tenures,
                 v.banks, v.min_bill, v.slab_cashback, v.max_amount, v.benefit_text, v.line_from,
-                v.line_to
+                v.line_to, v.partner_only
            FROM unnest($1::text[], $2::smallint[], $3::text[], $4::text[], $5::numeric[],
                        $6::text[], $7::numeric[], $8::numeric[], $9::text[], $10::text[],
                        $11::text[], $12::text[], $13::numeric[], $14::numeric[], $15::numeric[],
-                       $16::text[], $17::date[], $18::date[])
+                       $16::text[], $17::date[], $18::date[], $19::boolean[])
                 AS v(code, ord, applies_to, group_code, upi_cashback, upi_note, card_cashback,
                      card_cashback_pct, card_label, emi_type, emi_tenures, banks, min_bill,
-                     slab_cashback, max_amount, benefit_text, line_from, line_to)
+                     slab_cashback, max_amount, benefit_text, line_from, line_to, partner_only)
            JOIN catalogue.offer o ON o.code = v.code
          RETURNING id, (SELECT code FROM catalogue.offer WHERE id = offer_id) AS code, ord`,
         [
@@ -274,6 +279,7 @@ export class OffersSync {
           L.map((x) => x.l.benefitText),
           L.map((x) => x.l.lineFrom),
           L.map((x) => x.l.lineTo),
+          L.map((x) => x.l.showToCustomers === false),
         ],
       );
       const lineId = new Map(ids.rows.map((r) => [`${r.code}\n${r.ord}`, r.id]));

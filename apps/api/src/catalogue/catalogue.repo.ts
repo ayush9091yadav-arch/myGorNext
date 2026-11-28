@@ -40,6 +40,8 @@ export interface CardRow {
   photo_id: string | null;
   /** Ruling 433 (point 79): the photo passes the size and white-edge test (null: no photo). */
   photo_good?: boolean | null;
+  /** Owner 28-11: a similar item's photo, only when the item has none of its own. */
+  similar_photo_id?: string | null;
   nlc: string;
   nlc_from: string | null;
   is_new: boolean;
@@ -83,6 +85,14 @@ export const cardColumns = (today: string) => `
   i.id, i.name, b.name AS brand, i.model,
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
   (SELECT p.good FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_good,
+  -- owner 28-11 ("add similar product photos"): an item with no photo of its own borrows the good
+  -- first photo of a similar item: the same type, the same brand first, the newest
+  CASE WHEN NOT EXISTS (SELECT 1 FROM catalogue.photo p WHERE p.item_id = i.id) THEN
+    (SELECT sp.id FROM catalogue.item s
+       JOIN catalogue.photo sp ON sp.item_id = s.id AND sp.ord = 0 AND sp.good
+      WHERE s.group_id = i.group_id AND s.id <> i.id
+      ORDER BY (s.brand_id = i.brand_id) DESC, s.created_on DESC, s.id LIMIT 1)
+  END AS similar_photo_id,
   i.nlc_incl_gst::text AS nlc, to_char(i.nlc_from, 'YYYY-MM-DD') AS nlc_from,
   i.created_on > ${today} - ${NEW_LAUNCH_DAYS} AS is_new, i.specs AS card_specs,
   COALESCE(i.category,

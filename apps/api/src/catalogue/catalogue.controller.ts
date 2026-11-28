@@ -187,7 +187,10 @@ const cardHead = (row: CardRow, extras: Extras, bundles: boolean) => ({
   // Ruling 433 (point 79): a weak photo is marked, so Home never picks it for a card's grid
   photo:
     row.photo_id === null
-      ? null
+      ? row.similar_photo_id
+        ? // owner 28-11: a similar product's photo, marked so every screen says so
+          { id: row.similar_photo_id, weak: true as const, similar: true as const }
+        : null
       : row.photo_good === false
         ? { id: row.photo_id, weak: true as const }
         : { id: row.photo_id },
@@ -608,7 +611,10 @@ export class CatalogueController {
         category: row.category,
         group: { slug: row.group_slug, name: groupLabel(row.group_name) },
         brandSlug: row.brand_slug,
-        photos: row.photos.map((p) => ({ id: p })),
+        photos:
+          row.photos.length === 0 && row.similar_photo_id
+            ? [{ id: row.similar_photo_id, similar: true as const }]
+            : row.photos.map((p) => ({ id: p })),
         offers,
         // "Frequently bought together": 2 or 3 cards, or none (the section is hidden).
         boughtTogether: together.map(card),

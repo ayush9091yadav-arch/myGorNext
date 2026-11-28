@@ -181,6 +181,7 @@ interface LineRow {
   max_amount: string | null;
   benefit_text: string | null;
   line_to: string | null;
+  partner_only: boolean;
 }
 
 const OFFER_COLUMNS = `
@@ -211,7 +212,7 @@ async function liveLines(
             (SELECT count(DISTINCT c.item_id)::int FROM c WHERE c.line_id = l.id) AS covered,
             l.upi_cashback::text, l.upi_note, l.card_cashback::text,
             l.card_cashback_pct::text, l.card_label, l.emi_type, l.emi_tenures, l.banks,
-            l.min_bill::text, l.slab_cashback::text, l.max_amount::text, l.benefit_text,
+            l.min_bill::text, l.slab_cashback::text, l.max_amount::text, l.benefit_text, l.partner_only,
             CASE WHEN l.line_to < o.valid_to THEN to_char(l.line_to, 'YYYY-MM-DD') END AS line_to
        FROM catalogue.offer_line l
        JOIN catalogue.offer o ON o.id = l.offer_id
@@ -251,6 +252,7 @@ const benefit = (l: LineRow): OfferBenefit => ({
   maxAmount: l.max_amount,
   benefitText: l.benefit_text,
   validTo: l.line_to,
+  ...(l.partner_only ? { partnerOnly: true as const } : {}),
 });
 
 const card = (o: OfferRow, lines: readonly LineRow[]): OfferCard => ({
