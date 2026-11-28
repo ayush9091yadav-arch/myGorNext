@@ -4988,63 +4988,68 @@ button.firm-line {
   }
 }
 
-/* owner 28-11 ("these buttons are looking out of place"): View / Download PDF side by side;
-   Report and the desk calls as one "Need help?" list with hairlines, like Amazon */
-.dd-pdf2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.dd-help {
-  margin-top: 8px;
-  border: 1px solid #d5d9d9;
-  border-radius: 8px;
-  background: var(--card-bg);
-  overflow: hidden;
+/* owner 28-11 ("look at Amazon"): Amazon's Order Details action column: one stack of rounded
+   pills of one width, the first one yellow; no boxes, no icons */
+.dd-pdf2,
+.dd-help,
+.dd-help-list,
+.dd-help-list > li {
+  display: contents;
 }
 .dd-help-h {
-  margin: 0;
-  padding: 12px 14px 8px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #0f1111;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .dd-help-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.dd-help-list > li + li {
-  border-top: 1px solid #e7e9ec;
-}
+.dd-pills .dd-pill,
 .dd-help-row {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
   width: 100%;
-  min-height: 52px;
-  padding: 10px 14px;
-  border: 0;
-  background: none;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid #d5d9d9;
+  border-radius: 100px;
+  background: #fff;
+  box-shadow: 0 2px 5px 0 rgba(213, 217, 217, 0.5);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
+  line-height: 17px;
   color: #0f1111;
-  text-align: left;
+  text-align: center;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
+.dd-pills .dd-pill:hover,
 .dd-help-row:hover {
   background: #f7fafa;
 }
+.dd-pills .dd-pdf2 > .dd-pill:first-child {
+  border-color: #fcd200;
+  background: #ffd814;
+}
+.dd-pills .dd-pdf2 > .dd-pill:first-child:hover {
+  background: #f7ca00;
+}
+.dd-help-row > svg {
+  display: none;
+}
 .dd-help-row > span {
   display: grid;
-  flex: 1;
-  gap: 2px;
+  gap: 1px;
 }
 .dd-help-row small {
   font-size: 12px;
-  color: #565959;
-}
-.dd-help-row .dd-help-go {
   color: #565959;
 }
