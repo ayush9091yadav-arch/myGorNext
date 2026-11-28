@@ -268,7 +268,7 @@ export function StoreRow({ p }: { p: Card }) {
             </span>
           ) : null}
         </span>
-        <Photo id={p.photo?.id} alt="" className="sf-row-ph" />
+        <Photo id={p.photo?.id} similar={p.photo?.similar} alt="" className="sf-row-ph" />
       </a>
     </li>
   );

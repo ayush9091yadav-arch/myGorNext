@@ -52,6 +52,7 @@ export function Photo({
   eager,
   className,
   name,
+  similar,
 }: {
   id: string | null | undefined;
   alt: string;
@@ -61,11 +62,16 @@ export function Photo({
   className?: string;
   /** Ruling 394: no photo shows this name in the square (a brand: never a logo). */
   name?: string;
+  /** Owner 28-11: the photo is a similar product's (the item has none): labelled so. */
+  similar?: boolean;
 }) {
   const px = size === 'thumb' ? 400 : 1200;
   const [failed, setFailed] = useState<string | null>(null);
   return (
-    <span className={cx('ph-box', className)}>
+    <span className={cx('ph-box', className, similar && id && failed !== id && 'ph-similar')}>
+      {similar && id && failed !== id && (
+        <span className="ph-similar-tag">Similar product photo</span>
+      )}
       {id && failed !== id ? (
         <img
           onError={() => setFailed(id)}
@@ -335,6 +341,7 @@ export function ProductCard({
           {/* Ruling 440: no photo: the grey box with the category's outline icon, never a picture */}
           <Photo
             id={p.photo?.id}
+            similar={p.photo?.similar}
             alt={p.name}
             eager={eager}
             glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}

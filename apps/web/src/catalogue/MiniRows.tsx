@@ -32,7 +32,7 @@ export function MiniRows({
         {shown.map((p) => (
           <li key={p.id} className="mini-row">
             <a className="mini-art" href={productHash(p.id)} tabIndex={-1} aria-hidden="true">
-              <Photo id={p.photo?.id} alt="" />
+              <Photo id={p.photo?.id} similar={p.photo?.similar} alt="" />
             </a>
             <div className="mini-what">
               <a className="mini-name" href={productHash(p.id)}>

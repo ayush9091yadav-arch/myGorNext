@@ -53,6 +53,11 @@ const PhotoRef = z.object({
    * an older app drops it.
    */
   weak: z.literal(true).optional(),
+  /**
+   * Owner 28-11: the product has no photo of its own; this is a similar product's (the same type,
+   * the same brand first). Every screen labels it "Similar product photo". Optional.
+   */
+  similar: z.literal(true).optional(),
 });
 
 /**

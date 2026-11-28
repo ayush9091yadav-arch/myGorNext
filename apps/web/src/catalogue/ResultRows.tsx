@@ -70,7 +70,7 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
   return (
     <li className="rr">
       <a className="rr-art" href={href} tabIndex={-1} aria-hidden="true">
-        <Photo id={p.photo?.id} alt="" eager={eager} />
+        <Photo id={p.photo?.id} similar={p.photo?.similar} alt="" eager={eager} />
         <CardBadges p={p} />
       </a>
       <div className="rr-info">

@@ -436,7 +436,7 @@ function CardBody({ c }: { c: HeroCard }): ReactNode {
           <span className="hh-grid">
             {c.grid.map((p) => (
               <span key={p.id} className="hh-grid-cell">
-                <Photo id={p.photo?.id} alt="" className="hh-grid-ph" />
+                <Photo id={p.photo?.id} similar={p.photo?.similar} alt="" className="hh-grid-ph" />
                 <span className="hh-grid-name">{gridLabel(p)}</span>
               </span>
             ))}

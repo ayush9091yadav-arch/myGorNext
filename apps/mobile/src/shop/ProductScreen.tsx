@@ -90,7 +90,13 @@ function Gallery({ p }: { p: Product }) {
   if (ids.length <= 1)
     return (
       <View style={{ width: w }}>
-        <Photo id={ids[0]} size="full" glyph={glyph} label={p.name} />
+        <Photo
+          id={ids[0]}
+          size="full"
+          glyph={glyph}
+          label={p.name}
+          similar={p.photos[0]?.similar}
+        />
       </View>
     );
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
@@ -106,7 +112,13 @@ function Gallery({ p }: { p: Product }) {
       >
         {ids.map((id) => (
           <View key={id} style={{ width: w }}>
-            <Photo id={id} size="full" glyph={glyph} label={p.name} />
+            <Photo
+              id={id}
+              size="full"
+              glyph={glyph}
+              label={p.name}
+              similar={p.photos.find((x) => x.id === id)?.similar}
+            />
           </View>
         ))}
       </ScrollView>

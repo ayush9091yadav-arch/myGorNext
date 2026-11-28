@@ -183,7 +183,7 @@ function QuadCard({ q }: { q: LandingQuad }) {
         {q.items.map((p) => (
           <li key={p.id}>
             <a href={productHash(p.id)}>
-              <Photo id={p.photo?.id} alt="" />
+              <Photo id={p.photo?.id} similar={p.photo?.similar} alt="" />
               <span className="lq-name">{p.model ?? p.name}</span>
             </a>
           </li>

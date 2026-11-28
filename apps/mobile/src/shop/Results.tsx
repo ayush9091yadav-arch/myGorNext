@@ -82,7 +82,7 @@ export function ResultRowView({
         style={x.press}
       >
         <View style={x.art}>
-          <Photo id={p.photo?.id} />
+          <Photo id={p.photo?.id} similar={p.photo?.similar} />
           <CardBadges p={p} />
         </View>
         <View style={x.info}>

@@ -646,7 +646,7 @@ export function StoreRow({ p, onOpen }: { p: ProductCard; onOpen: (id: string) =
         {v?.kind === 'price' && <PriceFig fig={v.fig} size={26} />}
         {v?.kind === 'ask' && <Text style={b.srowSpec}>Price on request</Text>}
       </View>
-      <Photo id={p.photo?.id} style={b.srowPhoto} />
+      <Photo id={p.photo?.id} similar={p.photo?.similar} style={b.srowPhoto} />
     </Pressable>
   );
 }

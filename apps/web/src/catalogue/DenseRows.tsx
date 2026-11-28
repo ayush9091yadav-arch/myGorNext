@@ -42,7 +42,7 @@ export function DenseRows({ items, label }: { items: readonly Card[]; label: str
         return (
           <li key={p.id} className="dense-row">
             <a className="dense-art" href={productHash(p.id)} tabIndex={-1} aria-hidden="true">
-              <Photo id={p.photo?.id} alt="" eager={i < 8} />
+              <Photo id={p.photo?.id} similar={p.photo?.similar} alt="" eager={i < 8} />
             </a>
             <div className="dense-what">
               <a className="dense-name" href={productHash(p.id)} title={p.name}>

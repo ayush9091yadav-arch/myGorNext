@@ -97,6 +97,7 @@ export function Photo({
   style,
   name,
   blend,
+  similar,
 }: {
   /**
    * Ruling 441: the panel colour the photo melts into (multiply, like Amazon's cut-outs): the
@@ -111,6 +112,8 @@ export function Photo({
   style?: StyleProp<ViewStyle>;
   /** Ruling 394: no photo shows this name in the square (a brand: never a logo) for the glyph. */
   name?: string;
+  /** Owner 28-11: a similar product's photo (the item has none): labelled so. */
+  similar?: boolean;
 }) {
   const headers = useContext(PhotoAuth);
   const white = useContext(PhotoOnWhite);
@@ -150,6 +153,13 @@ export function Photo({
         </Text>
       ) : (
         <Icon name={glyph} size={size === 'full' ? 64 : 40} color={t.ink500} />
+      )}
+      {show && similar && (
+        <View style={u.similarTag} pointerEvents="none">
+          <Text style={u.similarText} numberOfLines={1}>
+            Similar product photo
+          </Text>
+        </View>
       )}
     </View>
   );
@@ -359,6 +369,7 @@ export function ProductTile({
         {/* Ruling 440: no photo: the grey box with the category's outline icon */}
         <Photo
           id={p.photo?.id}
+          similar={p.photo?.similar}
           style={u.cardPhoto}
           glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}
         />
@@ -424,6 +435,7 @@ export function ProductRow({
         <View style={u.rowArt}>
           <Photo
             id={p.photo?.id}
+            similar={p.photo?.similar}
             style={u.rowPhoto}
             glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}
           />
@@ -946,6 +958,17 @@ export function ExplainLink({ onPress }: { onPress: () => void }) {
 }
 
 export const u = StyleSheet.create({
+  // owner 28-11: the label on a similar product's photo
+  similarTag: {
+    position: 'absolute',
+    bottom: 6,
+    alignSelf: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: 'rgba(15,17,17,0.72)',
+  },
+  similarText: { color: '#fff', fontSize: 11, fontWeight: '600' },
   explain: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

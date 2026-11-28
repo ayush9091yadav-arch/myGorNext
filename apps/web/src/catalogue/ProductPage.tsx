@@ -266,7 +266,13 @@ function Gallery({ p }: { p: Product }) {
                 onMouseMove={aim}
                 onClick={() => setFull(i)}
               >
-                <Photo id={id} alt={p.name} size="full" eager={i === 0} />
+                <Photo
+                  id={id}
+                  alt={p.name}
+                  size="full"
+                  eager={i === 0}
+                  similar={p.photos.find((x) => x.id === id)?.similar}
+                />
               </button>
             </li>
           ))}
