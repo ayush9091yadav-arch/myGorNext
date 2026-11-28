@@ -114,8 +114,10 @@ describe('login contracts', () => {
     };
     expect(Me.safeParse(me).success).toBe(true);
     expect(Me.safeParse({ ...me, mobileLast4: '00000' }).success).toBe(false);
-    // The API sends Me through Me.parse, so a full mobile can never go out (stripped, code I4).
-    expect(Me.parse({ ...me, mobile: '9825000000' })).not.toHaveProperty('mobile');
+    // Owner 28-11 (amends I4): the person's OWN mobile may go out (the customer card's default
+    // phone); the API reads it from the session's person only (apps/api me test: never another's).
+    expect(Me.parse({ ...me, mobile: '+919825000000' })).toHaveProperty('mobile', '+919825000000');
+    expect(Me.parse(me)).not.toHaveProperty('mobile');
     const noFeatures: Partial<typeof me> = { ...me };
     delete noFeatures.features;
     expect(Me.safeParse(noFeatures).success).toBe(false);
