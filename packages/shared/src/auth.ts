@@ -115,6 +115,8 @@ export type LoginCompleteBody = z.infer<typeof LoginCompleteBody>;
 export const Me = z.object({
   displayName: z.string(),
   mobileLast4: z.string().length(4),
+  /** Owner 28-11: the person's own mobile, the default phone on the customer card (editable there). */
+  mobile: z.string().max(20).optional(),
   /** The open firm; `code` is its SAP card code, for the app's watermark (Ruling 222). */
   firm: FirmChoice.extend({ code: z.string().min(1).max(32) }),
   role: Role,

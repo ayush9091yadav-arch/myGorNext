@@ -142,6 +142,8 @@ describe('GET /v1/me', () => {
     expect(me).toEqual({
       displayName: 'Test',
       mobileLast4: mobiles.get(a)?.slice(-4),
+      // owner 28-11: the own mobile (the customer card default), never the other person's
+      mobile: `+91${mobiles.get(a)}`,
       firm: { id: firmA, name: 'Test Firm', code: expect.stringMatching(/^TST-/) as string },
       role: 'owner',
       // Ruling 433: each firm carries its card code (for "Choose firm"); no city (no source)
@@ -159,7 +161,9 @@ describe('GET /v1/me', () => {
     const raw = JSON.stringify(res.json());
     expect(raw).not.toContain(firmB);
     expect(raw).not.toContain(b);
-    expect(raw).not.toContain(mobiles.get(a) ?? '');
+    // owner 28-11: a person gets their OWN mobile (the customer card's default phone), never
+    // another person's
+    expect(raw).not.toContain(mobiles.get(b) ?? 'none');
   });
 
   it('me reports the deliveries feature', async () => {
