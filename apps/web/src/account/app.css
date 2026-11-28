@@ -5071,3 +5071,39 @@ button.firm-line {
 .inv-status .badge-overdue {
   color: #b12704;
 }
+
+/* owner 28-11 ("is this design proper???"): Report a problem as one centred column like
+   Amazon's forms: back link, then the title on its own line (not pushed to the right), the
+   form, the list and the call bar all the same width; the "What is it about?" list a real
+   48 px field with its own chevron (Safari drew a small native one) */
+@media (min-width: 768px) {
+  .app .page.report {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  .page.report .page-head {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 8px;
+  }
+  .report .mod {
+    max-width: none;
+  }
+}
+.page.report select.report-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%230f1111' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  border-color: #888c8c;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(15 17 17 / 0.15) inset;
+  cursor: pointer;
+}
+.page.report textarea.report-input {
+  border-color: #888c8c;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(15 17 17 / 0.15) inset;
+}
