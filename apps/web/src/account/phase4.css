@@ -211,9 +211,10 @@
     border-right: 1px solid var(--line-200);
     border-bottom: 1px solid var(--line-200);
   }
+  /* Ruling 455: Clear cache and Log out, one width */
   .you-out {
-    width: auto;
-    min-width: 200px;
+    width: 360px;
+    max-width: 100%;
   }
 }
 @media (min-width: 1100px) {
