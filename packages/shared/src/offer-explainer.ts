@@ -291,11 +291,12 @@ const bankKey = (bs: readonly string[]) =>
 const NO_PRICE_WORDS = /buy for|net price|effective price|after cashback|price after/i;
 
 /** Owner 28-11: dealer-only wording (finance charges, payouts) never reaches the customer. */
-const DEALER_WORDS =
+export const DEALER_WORDS =
   /processing fee|\bdbd\b|\bmdr\b|subvention|payout|\bmargin\b|\bdealer\b|\bdistributor\b|excl\.?\s*gst/i;
 
 /** Owner 28-11: a brand's internal offer name ("Dealer Scheme ... Offer Sheet") is not a customer heading. */
-const INTERNAL_TITLE = /dealer|scheme|offer sheet|pine ?labs|paytm|\bpos\b|distributor|partner|sell[- ]?in/i;
+export const INTERNAL_TITLE =
+  /dealer|scheme|offer sheet|pine ?labs|paytm|\bpos\b|distributor|partner|sell[- ]?in/i;
 
 interface Line {
   l: OfferBenefit;
@@ -612,4 +613,29 @@ export function wrapWords(text: string, max: number): string[] {
   }
   if (cur !== '') out.push(cur);
   return out;
+}
+
+/**
+ * Owner 28-11 (the Offers page showed "TOSHIBA_Dealer_Scheme_-_Pine_Labs,_Paytm Card & UPI
+ * Transaction Offer Sheet"): the title a partner sees. A file-name style title is spaced, and a
+ * title written for GroNext's books (dealer, scheme, Pine Labs, offer sheet…) becomes
+ * "<Brand> customer offer"; the brand's own titles ("ASUS Diwali Dhamaka") stay as they are.
+ */
+export function offerTitleShown(title: string, brand: string): string {
+  const t = title
+    .replace(/_+/g, ' ')
+    .replace(/\s*-\s*/g, ' - ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return t === '' || INTERNAL_TITLE.test(t) ? `${brand} customer offer` : t;
+}
+
+/** "Ends today" / "Ends tomorrow" / "Ends in 3 days" within a week of the last day (yyyy-mm-dd); else ''. */
+export function endsSoonText(validTo: string, now: Date = new Date()): string {
+  const [y, m, d] = validTo.split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((Date.UTC(y, m - 1, d) - today) / 86_400_000);
+  if (days < 0 || days > 7) return '';
+  return days === 0 ? 'Ends today' : days === 1 ? 'Ends tomorrow' : `Ends in ${days} days`;
 }

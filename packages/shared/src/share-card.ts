@@ -295,15 +295,17 @@ export interface CardFont {
 }
 
 export const CARD_FONTS = {
+  // owner 28-11 ("the text is different"): Safari's canvas drew the tight tracking squeezed;
+  // near-normal tracking reads the same on the laptop, the phone and the shared PNG
   brand: { size: 34, weight: 800, ls: 0.12 },
-  name: (size: number): CardFont => ({ size, weight: 700, ls: -0.025 }),
+  name: (size: number): CardFont => ({ size, weight: 700, ls: -0.01 }),
   model: { size: 25, weight: 500, ls: 0.01 },
-  figure: { size: 56, weight: 700, ls: -0.035 },
+  figure: { size: 56, weight: 700, ls: -0.015 },
   label: { size: 22, weight: 500, ls: 0 },
   more: { size: 26, weight: 400, ls: 0 },
   small: { size: 22, weight: 500, ls: 0.02 },
-  firm: { size: 50, weight: 800, ls: -0.03 },
-  phone: { size: 38, weight: 600, ls: -0.01 },
+  firm: { size: 50, weight: 800, ls: -0.01 },
+  phone: { size: 38, weight: 600, ls: 0 },
   offerHead: { size: 26, weight: 700, ls: 0 },
   city: { size: 26, weight: 500, ls: 0 },
 } as const;

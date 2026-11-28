@@ -262,7 +262,9 @@ describe('review P1 42, 43: the phone offer', () => {
       'Test Bank credit cardsBanks: Test BankBill ofCashback · Nova Laptop₹49,999 or more₹2,000 cashback₹89,999 or more₹4,000 cashback',
     );
     const src = readFileSync(join(import.meta.dirname, '../src/shop/OffersScreens.tsx'), 'utf8');
-    expect(src).toMatch(/accessibilityLabel=\{`Share \$\{o\.title\}`\}/);
+    expect(src).toMatch(
+      /accessibilityLabel=\{`Share \$\{offerTitleShown\(o\.title, o\.brand\.name\)\}`\}/,
+    );
     expect(src).toMatch(/Share\.share\(\{ title: s\.title, message: s\.text \}\)/);
   });
 });

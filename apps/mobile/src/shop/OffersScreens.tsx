@@ -27,6 +27,7 @@ import {
   offerLineKind,
   storeLook,
   type OfferLineKind,
+  offerTitleShown,
 } from '@mygronext/shared';
 import { Icon, type IconName } from '../account/icons';
 import { BrandLogo } from './BrandLogo';
@@ -274,12 +275,12 @@ export function OfferView({
         </Pressable>
         <View style={o_.titleRow}>
           <Text style={[o_.title, o_.titleText]} accessibilityRole="header">
-            {o.title}
+            {offerTitleShown(o.title, o.brand.name)}
           </Text>
           {/* review P1 point 42: share the offer (its words, dates and link) */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Share ${o.title}`}
+            accessibilityLabel={`Share ${offerTitleShown(o.title, o.brand.name)}`}
             onPress={() => void shareOffer(o)}
             hitSlop={4}
             style={o_.share}

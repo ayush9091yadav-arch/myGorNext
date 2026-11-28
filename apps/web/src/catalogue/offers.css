@@ -616,134 +616,194 @@ a.op-store:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* owner 28-11 ("not that great looking"): the brand's colour band with its logo on a white chip,
-   and each benefit as a card with a tinted icon by kind */
-.op-head {
-  overflow: hidden;
-  padding-top: 0;
-}
-.op-band {
-  margin: 0 calc(-1 * var(--mod-pad, 16px)) 8px;
-  padding: 18px var(--mod-pad, 16px);
-  background: var(--op-band);
-  color: var(--op-band-ink);
-}
-a.op-store {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+/* owner 28-11 ("looks like AI slop"): amazon.in's product top. Left: title, the store link
+   under it, the brand's headline, the chips. Right (laptop): a box like the buy box with the
+   dates and the one yellow action. The benefits are a details table, as "Product information". */
+.op-top {
+  display: grid;
   gap: 12px;
-  color: inherit;
-  text-decoration: none;
 }
-.op-logo {
-  display: inline-grid;
-  place-items: center;
-  min-height: 56px;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: #fff;
-  color: var(--ink-900);
-  font-size: 20px;
-}
-.op-store-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 600;
-}
-a.op-store:hover .op-store-link {
-  text-decoration: underline;
+@media (min-width: 900px) {
+  .op-top {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
 }
 .op-head .op-title {
-  font-size: 26px;
+  font-size: 24px;
   line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
 }
-.op-head .op-headline {
-  color: #b12704;
-}
-.op-head .op-dates {
+.op-head a.op-store {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
   width: fit-content;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--op-soft);
-  font-weight: 600;
-  color: var(--ink-800);
+  color: var(--link);
+  font-size: 14px;
 }
-.op-lines {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+.op-head a.op-store:hover {
+  color: var(--link-hover);
+}
+.op-head .op-headline {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-200);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.op-box {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.op-ends {
+  font-size: 15px;
+  font-weight: 700;
+  color: #cc0c39;
+}
+.op-when {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.op-when div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.op-when dt {
+  color: var(--ink-600);
+}
+.op-when dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.op-box .op-dates {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.app .op-box .btn.act.xp-open {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-weight: 500;
+}
+.app .op-box .btn.act.xp-open:hover {
+  background: var(--btn-primary-pressed);
+}
+.op-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--line-200);
+}
+.op-table th,
+.op-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-200);
+  vertical-align: top;
+  text-align: left;
+}
+.op-table th {
+  width: 220px;
+  background: #f3f3f3;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.op-lead {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-900);
+}
+.op-sub {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ink-600);
+}
+@media (max-width: 599px) {
+  .op-table th,
+  .op-table td {
+    display: block;
+    width: auto;
+    border-bottom: 0;
+  }
+  .op-table th {
+    padding: 10px 0 2px;
+    background: none;
+    font-size: 13px;
+    color: var(--ink-600);
+  }
+  .op-table td {
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--line-200);
+  }
+}
+
+/* owner 28-11: the Offers page as one grid of deal cards (amazon.in "Today's Deals"): the
+   brand's logo, the headline figure, the title, and the end date (red within a week) */
+.ogrid.oall {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
   gap: 12px;
 }
-.op-line {
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 14px;
-  align-items: start;
+.oall .oc a {
+  gap: 6px;
   padding: 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: #fff;
-  --k: #0f766e;
-  --k-soft: #e6f4f1;
+  border-radius: 8px;
 }
-.op-line-ic {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--k-soft);
-  color: var(--k);
+.oall .oc-logo {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-bottom: 6px;
 }
-.op-line-kind {
-  margin-bottom: 4px;
-  font-size: 12px;
+.oall .oc-head {
+  font-size: 19px;
+  line-height: 25px;
+}
+.oall .oc-title {
+  color: var(--ink-600);
+}
+.oall .oc-date {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-200);
+  font-size: 13px;
+  color: var(--ink-700);
+}
+.oc-ends {
+  color: #cc0c39;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--k);
 }
-.op-k-card,
-.op-k-upi {
-  --k: #b12704;
-  --k-soft: #fdecea;
+
+/* the explainer's benefit rows on the offer page: two across on a laptop */
+.op-gives .xp-list.op-xp {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 4px;
 }
-.op-k-emi,
-.op-k-finance {
-  --k: #6d28d9;
-  --k-soft: #f1eafe;
-}
-.op-k-warranty {
-  --k: #0f766e;
-  --k-soft: #e6f4f1;
-}
-.op-k-buyback {
-  --k: #c45500;
-  --k-soft: #fff1e0;
-}
-.op-k-referral {
-  --k: #be185d;
-  --k-soft: #fdeaf3;
-}
-.op-k-software,
-.op-k-gift {
-  --k: #1d4ed8;
-  --k-soft: #e8efff;
-}
-.op-k-brand {
-  --k: #8a6100;
-  --k-soft: #fff6d6;
-}
-.page.op .op-head.mod {
-  padding-top: 0;
-}
-@media (min-width: 600px) {
-  /* tablet and laptop: the band sits inside the card, rounded */
-  .op-band {
-    margin: 16px 0 8px;
-    border-radius: 10px;
+@media (min-width: 900px) {
+  .op-gives .xp-list.op-xp {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
+}
+.op-partner {
+  margin: 20px 0 8px;
+  font-size: 16px;
+  font-weight: 700;
 }

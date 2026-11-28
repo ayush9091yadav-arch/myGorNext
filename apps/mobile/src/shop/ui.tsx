@@ -46,6 +46,7 @@ import {
   type ProductCard,
   type ProductPrice,
   type PriceWithheld,
+  offerTitleShown,
 } from '@mygronext/shared';
 import { apiUrl } from '../api/client';
 import { BadgeList, CardBadges, badgeWords } from './Badges';
@@ -569,7 +570,7 @@ export function OfferTile({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${o.brand.name}: ${o.headline}. ${o.title}`}
+      accessibilityLabel={`${o.brand.name}: ${o.headline}. ${offerTitleShown(o.title, o.brand.name)}`}
       onPress={() => onOpen(o.id)}
       style={[u.oc, inStore && u.ocStore, width !== undefined ? { width } : null]}
     >
@@ -593,7 +594,7 @@ export function OfferTile({
             {o.headline}
           </Text>
           <Text style={u.ocTitle} numberOfLines={1}>
-            {o.title}
+            {offerTitleShown(o.title, o.brand.name)}
           </Text>
         </>
       ) : (
@@ -602,7 +603,7 @@ export function OfferTile({
             {o.headline}
           </ClampedName>
           <ClampedName style={u.ocTitle} lines={2}>
-            {o.title}
+            {offerTitleShown(o.title, o.brand.name)}
           </ClampedName>
         </>
       )}
@@ -622,7 +623,7 @@ export function OfferRow({ o, onOpen }: { o: OfferCard; onOpen: (id: string) => 
           {o.headline} <Text style={u.orowBrand}>{o.brand.name}</Text>
         </Text>
         <Text style={u.orowTitle} numberOfLines={2}>
-          {o.title}
+          {offerTitleShown(o.title, o.brand.name)}
         </Text>
         <Text style={u.sub}>
           {OFFER_TYPE_LABEL[o.type]} · {AUDIENCE_LABEL[o.audience]} · Valid to{' '}

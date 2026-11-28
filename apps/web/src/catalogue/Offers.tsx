@@ -117,18 +117,17 @@ export function Offers({ qs }: { qs: string }) {
           <a href={offersHash({ category: f.category })}>See all customer offers</a>
         </p>
       )}
-      {groups.map((g) => (
-        <section key={g.slug} className="mod offers-brand" aria-labelledby={`h-ob-${g.slug}`}>
-          <h2 id={`h-ob-${g.slug}`} className="sec-title">
-            {g.name}
-          </h2>
-          <ul className="ogrid" aria-label={`${g.name} offers`}>
-            {g.offers.map((o) => (
+      {/* owner 28-11: one grid of every offer, brand by brand (the brand chips filter), the
+          logo on each card; no half-empty section per brand */}
+      {groups.length > 0 && (
+        <ul className="ogrid oall" aria-label="Customer offers">
+          {groups
+            .flatMap((g) => g.offers)
+            .map((o) => (
               <OfferCard key={o.id} o={o} />
             ))}
-          </ul>
-        </section>
-      ))}
+        </ul>
+      )}
       {d && d.offers.length > 0 && (
         <HelpCard lead="Questions on an offer?" text="Call your GroNext team" />
       )}

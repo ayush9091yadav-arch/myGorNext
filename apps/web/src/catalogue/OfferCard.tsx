@@ -5,6 +5,8 @@ import {
   benefitRows,
   validText,
   type OfferCard as Card,
+  endsSoonText,
+  offerTitleShown,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
 import { offerHash } from './useCatalogue';
@@ -58,7 +60,7 @@ export function OfferCard({ o, inStore = false }: { o: Card; inStore?: boolean }
         {inStore ? (
           <>
             <span className="oc-head">{o.headline}</span>
-            <span className="oc-title">{o.title}</span>
+            <span className="oc-title">{offerTitleShown(o.title, o.brand.name)}</span>
           </>
         ) : (
           <>
@@ -66,12 +68,18 @@ export function OfferCard({ o, inStore = false }: { o: Card; inStore?: boolean }
               <WordClamp text={o.headline} lines={3} />
             </span>
             <span className="oc-title">
-              <WordClamp text={o.title} lines={2} />
+              <WordClamp text={offerTitleShown(o.title, o.brand.name)} lines={2} />
             </span>
           </>
         )}
         <OfferChips o={o} />
-        <span className="oc-date">Valid to {formatDmy(o.validTo)}</span>
+        <span className="oc-date">
+          {endsSoonText(o.validTo) ? (
+            <b className="oc-ends">{endsSoonText(o.validTo)}</b>
+          ) : (
+            <>Ends {formatDmy(o.validTo)}</>
+          )}
+        </span>
         {inStore && <span className="oc-see">See offer</span>}
       </a>
     </li>
@@ -86,7 +94,7 @@ export function OfferRow({ o }: { o: Card }) {
         <span className="orow-head">
           <b>{o.headline}</b> <span className="orow-brand">{o.brand.name}</span>
         </span>
-        <span className="orow-title">{o.title}</span>
+        <span className="orow-title">{offerTitleShown(o.title, o.brand.name)}</span>
         <span className="orow-date">
           {OFFER_TYPE_LABEL[o.type]} · {AUDIENCE_LABEL[o.audience]} · Valid to{' '}
           {formatDmy(o.validTo)}

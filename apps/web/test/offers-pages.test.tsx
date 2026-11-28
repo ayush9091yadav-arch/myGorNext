@@ -155,7 +155,7 @@ describe('offers: home and shop', () => {
 });
 
 describe('offers: pages', () => {
-  it('offers page groups by brand and filters by category', async () => {
+  it('offers page lists every offer brand by brand and filters by category', async () => {
     f.api({
       'GET /catalogue/offers': [catOffers(OFFERS)],
       'GET /catalogue/offers?category=CE': [
@@ -168,9 +168,15 @@ describe('offers: pages', () => {
     ).toBeInTheDocument();
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
     // The heading can render before the offers arrive: wait for them (flaked under a full gate).
-    const nimbus = await screen.findByRole('region', { name: 'Nimbus' });
-    expect(within(nimbus).getAllByRole('link')).toHaveLength(2);
-    expect(screen.getByRole('region', { name: 'Orbit' })).toBeInTheDocument();
+    // one grid of every offer (no section per brand), brand by brand, each card with its brand
+    const grid = await screen.findByRole('list', { name: 'Customer offers' });
+    const cards = within(grid).getAllByRole('link');
+    expect(cards).toHaveLength(3);
+    expect(cards[0]).toHaveTextContent('Nimbus');
+    expect(cards[1]).toHaveTextContent('Nimbus');
+    expect(cards[2]).toHaveTextContent('Orbit');
+    expect(cards[2]).toHaveTextContent('Ends 10-12-2026');
+    expect(screen.queryByRole('region', { name: 'Nimbus' })).toBeNull();
     const cats = within(screen.getByRole('group', { name: 'Categories' }));
     expect(cats.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'All',
@@ -178,9 +184,15 @@ describe('offers: pages', () => {
       'Consumer electronics 1',
     ]);
     await user.click(cats.getByRole('button', { name: /Consumer electronics/ }));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Nimbus' })).toBeNull());
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: 'Customer offers' })).getAllByRole('link'),
+      ).toHaveLength(1),
+    );
     expect(window.location.hash).toBe('#offers?category=CE');
-    expect(screen.getByRole('region', { name: 'Orbit' })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Customer offers' })).getByRole('link'),
+    ).toHaveTextContent('Orbit');
     expect(visible()).not.toMatch(BANNED_OFFER_WORDS);
   });
 
@@ -208,14 +220,23 @@ describe('offers: pages', () => {
     ).toBeInTheDocument();
     expect(nav().getByRole('link', { name: 'Shop' })).toHaveAttribute('aria-current', 'page');
     const m = main();
+    // dates box: Starts / Ends, and the one valid-dates line
+    const dates = m.getByRole('complementary', { name: 'Offer dates' });
+    expect(within(dates).getByText('01-11-2026')).toBeInTheDocument();
+    expect(within(dates).getByText('30-11-2026')).toBeInTheDocument();
     expect(m.getByText('Valid 01-11-2026 to 30-11-2026')).toBeInTheDocument();
-    expect(m.getByText('₹3,000 cashback on Credit cards')).toBeInTheDocument();
-    expect(m.getByText('On bills of ₹40,000 or more')).toBeInTheDocument();
-    expect(m.getByText('Banks: Bank One, Bank Two')).toBeInTheDocument();
-    expect(m.getByText('Applies to Nimbus Laptops')).toBeInTheDocument();
-    expect(m.getByText('No-cost EMI · 3, 6, 9 months')).toBeInTheDocument();
-    expect(m.getByText('This part runs to 25-11-2026')).toBeInTheDocument();
-    expect(m.getByText('Applies to 2 products')).toBeInTheDocument();
+    expect(m.getByRole('link', { name: 'Visit the Nimbus Store' })).toBeInTheDocument();
+    // what the offer gives, as the customer sees it: banks, the cashback, the bill, the EMI;
+    // the figures are the offer's own (no price after cashback)
+    const text = m.getByRole('region', { name: 'What the offer gives' }).textContent ?? '';
+    expect(text).toContain('Bank One');
+    expect(text).toContain('Bank Two');
+    expect(text).toContain('₹3,000');
+    expect(text).toContain('cashback');
+    expect(text).toContain('on bills from ₹40,000');
+    expect(text).toContain('No-cost EMI');
+    expect(text).toContain('3, 6 or 9 months');
+    expect(text).toContain('Till 25 Nov');
     expect(m.getByText('Tell customers paying by card.')).toBeInTheDocument();
     expect(m.getByText("Nimbus's offer. Nimbus's terms and dates apply.")).toBeInTheDocument();
     const products = await screen.findByRole('region', { name: 'Products in this offer' });

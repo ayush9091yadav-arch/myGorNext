@@ -221,7 +221,7 @@ function Chip({ name, upi }: { name: string; upi?: boolean }) {
 }
 
 /** One benefit as a row: bank chips, the cashback (a small table with several slabs), the end. */
-function BenefitRow({ b }: { b: ExplainView['benefits'][number] }) {
+export function BenefitRow({ b }: { b: ExplainView['benefits'][number] }) {
   const pt = b.parts;
   if (pt === null)
     return (
