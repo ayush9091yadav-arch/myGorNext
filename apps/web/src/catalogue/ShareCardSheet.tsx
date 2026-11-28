@@ -188,24 +188,26 @@ export function ShareCardSheet({
                 ? 'Your customers call this number. No price is shown on the card.'
                 : 'Type the number your customers should call.'}
             </p>
-            <p className="sc-msg" role="status">
-              {msg}
-            </p>
-            <div className="sc-actions">
-              <button
-                type="button"
-                className="btn act sc-go sc-primary"
-                disabled={!ready}
-                onClick={() => void share()}
-              >
-                <Icon name="share" size={16} />
-                Share
-              </button>
-              <button type="button" className="btn act sc-go" disabled={!ready} onClick={download}>
-                <Icon name="download" size={16} />
-                Download
-              </button>
-            </div>
+          </div>
+        </div>
+        <div className="fsheet-foot sc-foot">
+          <p className="sc-msg" role="status">
+            {msg}
+          </p>
+          <div className="sc-actions">
+            <button
+              type="button"
+              className="btn act sc-go sc-primary"
+              disabled={!ready}
+              onClick={() => void share()}
+            >
+              <Icon name="share" size={18} />
+              Share
+            </button>
+            <button type="button" className="btn act sc-go" disabled={!ready} onClick={download}>
+              <Icon name="download" size={18} />
+              Download
+            </button>
           </div>
         </div>
       </div>

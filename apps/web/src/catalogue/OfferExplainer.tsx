@@ -64,19 +64,21 @@ export function OfferExplainer({
   const [price, setPrice] = useState('');
   const [showPrice, setShowPrice] = useState(false);
   const [showFirm, setShowFirm] = useState(true);
+  // owner 28-11: the offer may go with the product or on its own
+  const [showProduct, setShowProduct] = useState(true);
   const [msg, setMsg] = useState('');
   const box = useRef<HTMLDivElement>(null);
   const v = useMemo(
     () =>
       explainOffers({
         offers,
-        product: product ? { name: product.name, photo: product.photo } : null,
+        product: product && showProduct ? { name: product.name, photo: product.photo } : null,
         sellingPrice: price,
         showPrice,
         firmName: me.firm.name,
         showFirm,
       }),
-    [offers, product, price, showPrice, showFirm, me.firm.name],
+    [offers, product, price, showPrice, showFirm, showProduct, me.firm.name],
   );
   const ids = v.offerIds.join(',');
 
@@ -149,6 +151,16 @@ export function OfferExplainer({
                   <li key={n}>{n}</li>
                 ))}
               </ul>
+            )}
+            {product && (
+              <label className="xp-tick">
+                <input
+                  type="checkbox"
+                  checked={showProduct}
+                  onChange={(e) => setShowProduct(e.target.checked)}
+                />
+                {S.showProduct}
+              </label>
             )}
             <label className="xp-tick">
               <input

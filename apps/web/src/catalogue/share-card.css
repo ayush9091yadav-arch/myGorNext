@@ -1,78 +1,139 @@
-/* Share with your customer: the card preview and the dealer's two fields. The sheet is explainer.css's (.xp). */
+/*
+ * Share with your customer: the card preview, the dealer's two fields, and Share / Download in a
+ * footer that never scrolls away. The sheet is explainer.css's (.xp).
+ * Phone: a bottom sheet, the card as large as the screen allows with the buttons still in view.
+ * Tablet (600+): a centred dialog, one column. Laptop (900+): card left, fields right.
+ */
 .xp.sc {
-  max-width: 460px;
+  max-width: 520px;
+  overflow: hidden;
+}
+@media (min-width: 600px) {
+  .xp-back:has(> .xp.sc) {
+    align-items: center;
+    padding: 24px;
+  }
+  .xp.sc {
+    border-radius: var(--r-sheet);
+    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
+  }
 }
 @media (min-width: 900px) {
   .xp.sc {
-    max-width: 880px;
+    max-width: 860px;
   }
 }
+
 .sc-body {
   display: grid;
   gap: 16px;
-  padding: 12px 16px 16px;
-  background: var(--page-bg);
+  min-height: 0;
+  padding: 16px var(--gut);
+  background: var(--surface);
   overflow-y: auto;
 }
 @media (min-width: 900px) {
   .sc-body {
-    grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
     align-items: start;
-    gap: 24px;
+    gap: 28px;
+    padding: 24px;
   }
 }
+
+/* the card sits on a soft grey mat so its white edge reads as a picture */
 .sc-preview {
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 5;
-  width: 100%;
-  max-width: 400px;
-  margin: 0 auto;
-  border: 1px solid var(--line-200);
-  border-radius: 8px;
-  background: #fff;
-  overflow: hidden;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--page-bg);
 }
-.sc-preview img {
+.sc-preview img,
+.sc-wait {
   display: block;
-  width: 100%;
-  height: auto;
+  width: auto;
+  max-width: 100%;
+  /* phone: leave room for the header, the fields and the footer */
+  max-height: 46vh;
+  max-height: 46dvh;
+  aspect-ratio: 4 / 5;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 6px 20px rgb(0 0 0 / 0.08);
+}
+@media (min-width: 600px) {
+  .sc-preview img,
+  .sc-wait {
+    max-height: 52vh;
+    max-height: 52dvh;
+  }
+}
+@media (min-width: 900px) {
+  .sc-preview {
+    padding: 16px;
+  }
+  .sc-preview img,
+  .sc-wait {
+    max-height: min(560px, calc(100dvh - 240px));
+  }
 }
 .sc-wait {
+  display: grid;
+  place-items: center;
+  width: min(100%, 300px);
   font-size: 14px;
   color: var(--color-text-muted);
 }
+
 .sc-fields {
   display: grid;
   gap: 6px;
   align-content: start;
 }
+@media (min-width: 900px) {
+  .sc-fields {
+    padding-top: 4px;
+  }
+}
 .sc-label {
-  margin-top: 6px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted);
 }
 .sc-firm {
+  margin-bottom: 12px;
   font-size: 17px;
   font-weight: 700;
   color: var(--color-text);
 }
 .sc-input {
-  height: 44px;
+  height: 48px;
   padding: 0 12px;
   border: 1px solid var(--color-input-edge);
   border-radius: 8px;
   background: var(--card-bg);
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
+  letter-spacing: 0.02em;
 }
 .sc-hint {
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.4;
   color: var(--color-text-muted);
 }
+
+.sc-foot {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  background: var(--surface);
+}
+.sc-msg:empty {
+  display: none;
+}
 .sc-msg {
-  min-height: 18px;
   font-size: 13px;
   color: var(--color-text-2);
 }
@@ -80,14 +141,34 @@
   display: flex;
   gap: 10px;
 }
+@media (min-width: 900px) {
+  .sc-foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 14px 24px;
+  }
+  .sc-msg {
+    margin-right: auto;
+  }
+  .sc-actions {
+    flex: 0 0 auto;
+  }
+  .app .btn.act.sc-go {
+    flex: 0 0 auto;
+    min-width: 150px;
+  }
+}
 .app .btn.act.sc-go {
   display: inline-flex;
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   width: auto;
-  padding: 0 16px;
+  height: 48px;
+  padding: 0 20px;
+  font-size: 16px;
 }
 .app .btn.act.sc-primary {
   border-color: #111;
@@ -99,5 +180,5 @@
   background: #2b2b28;
 }
 .app .btn.act.sc-go:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
 }

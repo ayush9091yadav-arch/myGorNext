@@ -115,6 +115,8 @@ function Explainer({
   const [price, setPrice] = useState('');
   const [showPrice, setShowPrice] = useState(false);
   const [showFirm, setShowFirm] = useState(true);
+  // owner 28-11: the offer may go with the product or on its own
+  const [showProduct, setShowProduct] = useState(true);
   const [msg, setMsg] = useState('');
   const [card, setCard] = useState<{ photo: string | null; logo: string | null } | null>(null);
   const svg = useRef<SvgShot | null>(null);
@@ -122,13 +124,13 @@ function Explainer({
     () =>
       explainOffers({
         offers: customerOffers(offers),
-        product,
+        product: showProduct ? product : null,
         sellingPrice: price,
         showPrice,
         firmName,
         showFirm,
       }),
-    [offers, product, price, showPrice, showFirm, firmName],
+    [offers, product, price, showPrice, showFirm, showProduct, firmName],
   );
   const ids = v.offerIds.join(',');
   useEffect(() => {
@@ -181,10 +183,12 @@ function Explainer({
       price={price}
       showPrice={showPrice}
       showFirm={showFirm}
+      showProduct={product ? showProduct : null}
       msg={msg}
       onPrice={setPrice}
       onShowPrice={() => setShowPrice((x) => !x)}
       onShowFirm={() => setShowFirm((x) => !x)}
+      onShowProduct={() => setShowProduct((x) => !x)}
       onShareImage={() => void shareImg()}
       onShareText={() => void shareText()}
       card={
@@ -204,10 +208,12 @@ export function ExplainBody({
   price,
   showPrice,
   showFirm,
+  showProduct = null,
   msg,
   onPrice,
   onShowPrice,
   onShowFirm,
+  onShowProduct,
   onShareImage,
   onShareText,
   card,
@@ -216,10 +222,13 @@ export function ExplainBody({
   price: string;
   showPrice: boolean;
   showFirm: boolean;
+  /** null: no product to show (the offer page). */
+  showProduct?: boolean | null;
   msg: string;
   onPrice: (s: string) => void;
   onShowPrice: () => void;
   onShowFirm: () => void;
+  onShowProduct?: () => void;
   onShareImage: () => void;
   onShareText: () => void;
   card?: React.ReactNode;
@@ -250,6 +259,9 @@ export function ExplainBody({
             {n}
           </Text>
         ))}
+        {showProduct !== null && onShowProduct && (
+          <Tick label={S.showProduct} on={showProduct} onPress={onShowProduct} />
+        )}
         <Tick label={S.showPrice} on={showPrice} onPress={onShowPrice} />
         <Tick label={S.showFirm} on={showFirm} onPress={onShowFirm} />
       </View>

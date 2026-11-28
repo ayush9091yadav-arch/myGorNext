@@ -32,6 +32,7 @@ export interface ExplainStrings {
   priceLabel: string;
   priceHint: string;
   showPrice: string;
+  showProduct: string;
   showFirm: string;
   customerView: string;
   copyText: string;
@@ -97,6 +98,7 @@ const en: ExplainStrings = {
   priceLabel: 'Your selling price ₹',
   priceHint: 'Optional. Shows which cashback applies. Not saved.',
   showPrice: 'Show my price',
+  showProduct: 'Show the product',
   showFirm: 'Add my shop name',
   customerView: 'What your customer sees',
   copyText: 'Copy text',
@@ -288,6 +290,13 @@ const bankKey = (bs: readonly string[]) =>
 /** Brand wording that must never reach the customer as an offer (owner: no "Buy for" price). */
 const NO_PRICE_WORDS = /buy for|net price|effective price|after cashback|price after/i;
 
+/** Owner 28-11: dealer-only wording (finance charges, payouts) never reaches the customer. */
+const DEALER_WORDS =
+  /processing fee|\bdbd\b|\bmdr\b|subvention|payout|\bmargin\b|\bdealer\b|\bdistributor\b|excl\.?\s*gst/i;
+
+/** Owner 28-11: a brand's internal offer name ("Dealer Scheme ... Offer Sheet") is not a customer heading. */
+const INTERNAL_TITLE = /dealer|scheme|offer sheet|pine ?labs|paytm|\bpos\b|distributor|partner|sell[- ]?in/i;
+
 interface Line {
   l: OfferBenefit;
   offerId: string;
@@ -372,11 +381,22 @@ export function explainOffers(input: ExplainInput): ExplainView {
 
   const flat = lines.filter((x) => flatOf(x.l) > 0);
   const pct = lines.filter((x) => flatOf(x.l) === 0 && pctOf(x.l) > 0);
-  const cash: Group[] = [
+  // owner 28-11: the same cashback twice (Toshiba's two UPI lines) is shown once, with its note
+  const cash: Group[] = [];
+  for (const g of [
     ...groups(flat, 'card', false, flatOf),
     ...groups(pct, 'card', true, pctOf),
     ...groups(lines, 'upi', false, (l) => paiseOf(l.upiCashback)),
-  ];
+  ]) {
+    const sig = (x: Group) =>
+      `${x.kind}|${x.pct}|${bankKey(x.banks)}|${(x.label ?? '').toLowerCase()}|${x.slabs.map((y) => `${y.bill}:${y.value}`).join(',')}`;
+    const twin = cash.find((c) => sig(c) === sig(g));
+    if (!twin) cash.push(g);
+    else {
+      if (twin.note === null) twin.note = g.note;
+      if (g.end > twin.end) twin.end = g.end;
+    }
+  }
   const ends = lines.map((x) => x.end);
   const last = ends.length > 0 ? ends.reduce((a, b) => (b > a ? b : a)) : null;
   const tillPlain = (end: string): string | null =>
@@ -504,7 +524,14 @@ export function explainOffers(input: ExplainInput): ExplainView {
     const counted =
       flatOf(l) > 0 || pctOf(l) > 0 || paiseOf(l.upiCashback) > 0 || l.emiType !== null;
     const t = (l.benefitText ?? '').trim();
-    if (counted || t === '' || NO_PRICE_WORDS.test(t) || seen.has(t.toLowerCase())) continue;
+    if (
+      counted ||
+      t === '' ||
+      NO_PRICE_WORDS.test(t) ||
+      DEALER_WORDS.test(t) ||
+      seen.has(t.toLowerCase())
+    )
+      continue;
     seen.add(t.toLowerCase());
     const text = t + tillOf(x.end);
     benefits.push({
@@ -529,7 +556,9 @@ export function explainOffers(input: ExplainInput): ExplainView {
     heading:
       input.product || offers.length !== 1
         ? s.offersFrom(brandText)
-        : (offers[0]?.title ?? s.offersFrom(brandText)),
+        : offers[0] && !INTERNAL_TITLE.test(offers[0].title)
+          ? offers[0].title
+          : s.offersFrom(brandText),
     benefits,
     valid: last !== null ? s.validTill(day(s, last, true)) : null,
     terms: s.terms(brandText),
