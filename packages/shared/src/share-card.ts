@@ -128,10 +128,11 @@ const FEATURES = [
   'Window',
 ];
 
-/** Up to 3 figures for the row ([] when fewer than 2 are known) and the one line of secondary specs. */
+/** Up to 3 figures for the row (any known one, owner 28-11) and the one line of secondary specs. */
 export function cardFacts(item: FactsItem): { figures: Figure[]; more: string } {
   const all = findFigures(item);
-  const figures = all.length >= 2 ? all.slice(0, 3) : [];
+  // owner 28-11 ("this looks empty"): one known figure is shown big too ("15 L Capacity")
+  const figures = all.slice(0, 3);
   const shown = new Set(figures.map((f) => f.key));
   const name = String(item.name || '');
   const parts: string[] = [];

@@ -76,14 +76,14 @@ describe('key figures', () => {
     expect(warrantyFigure('as per brand policy')).toBeNull();
     expect(warrantyFigure(null)).toBeNull();
   });
-  it('at most 3 figures; fewer than 2 means no figures row, specs line only', () => {
+  it('at most 3 figures; one known figure is shown too (owner 28-11), none: specs line only', () => {
     expect(cardFacts(laptop).figures.length).toBe(3);
     const few = cardFacts({ name: 'Bosch Mixer Grinder 750W', specs: ['Mixer'] });
     expect(few.figures).toEqual([]);
     expect(few.more).toBe('Mixer');
     const one = cardFacts({ name: 'Voltas Split AC 1.5 Ton', specs: ['A.C.'] });
-    expect(one.figures).toEqual([]);
-    expect(one.more).toMatch(/1\.5 Ton/);
+    expect(one.figures).toEqual([{ key: 'ton', value: '1.5 Ton', label: 'Capacity' }]);
+    expect(one.more).not.toMatch(/1\.5 Ton/);
   });
   it('secondary line: laptop bracket parts not already shown; features for the rest', () => {
     expect(cardFacts(laptop).more).toBe('Core 5-120U · Backlit Kbd · W11+Office 2024 · Silver');
