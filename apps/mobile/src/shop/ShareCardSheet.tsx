@@ -11,7 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import Svg, { Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import {
   CARD_INK,
   PHONE_ICON_PATH,
@@ -20,6 +20,7 @@ import {
   cardContent,
   cardFileName,
   cardLogo,
+  cardOfferLines,
   layoutCard,
   phoneUsable,
   productSharePhotoId,
@@ -100,10 +101,11 @@ export function shareCardLayout(
   firm: CardFirm,
   phone: string,
   pics: CardPictures,
+  withOffers = false,
 ): CardLayout {
   return layoutCard(
     {
-      ...cardContent(p, firm, phone),
+      ...cardContent(p, firm, phone, withOffers),
       photo: pics.photo ? { w: pics.photo.w, h: pics.photo.h } : null,
       logo: pics.logo ? { w: pics.logo.w, h: pics.logo.h } : null,
     },
@@ -185,7 +187,9 @@ export function ShareCardSvg({
             />
           ) : null;
         return (
-          <Svg key={i} x={it.x} y={it.y} width={it.size} height={it.size} viewBox="0 0 24 24">
+          // owner 28-11: iOS ignores x/y on a nested <Svg> (the icon sat in the corner and the phone
+          // number after it was lost), so the icon is a moved and scaled group
+          <G key={i} transform={`translate(${it.x} ${it.y}) scale(${it.size / 24})`}>
             <Path
               d={PHONE_ICON_PATH}
               stroke={CARD_INK}
@@ -194,7 +198,7 @@ export function ShareCardSvg({
               strokeLinejoin="round"
               fill="none"
             />
-          </Svg>
+          </G>
         );
       })}
     </Svg>
@@ -251,6 +255,9 @@ export function ShareCardSheet({
   const [pics, setPics] = useState<CardPictures | null>(null);
   const [making, setMaking] = useState(false);
   const [msg, setMsg] = useState('');
+  // owner 28-11: the card plain, or with the customer offers (a tick, off by default)
+  const [withOffers, setWithOffers] = useState(false);
+  const hasOffers = cardOfferLines(product.offers ?? []).length > 0;
   const svg = useRef<SvgShot | null>(null);
   const { width } = useWindowDimensions();
   const photoId = productSharePhotoId(product);
@@ -271,23 +278,26 @@ export function ShareCardSheet({
   }, [product, photoId]);
 
   const layout = useMemo(
-    () => (pics ? shareCardLayout(product, firm, phone, pics) : null),
-    [pics, product, phone, firm.name, firm.city],
+    () => (pics ? shareCardLayout(product, firm, phone, pics, withOffers && hasOffers) : null),
+    [pics, product, phone, firm.name, firm.city, withOffers, hasOffers],
   );
 
   const snap = useCallback(() => {
-    const s = svg.current;
-    if (!s) return;
-    s.toDataURL((b64) => {
-      setMaking(false);
-      // loaded on the tap, so the shop screens do not pull in the file system (as the photo share)
-      void import('../account/pdf')
-        .then((m) =>
-          m.shareImage(base64ToBytes(b64), cardFileName(product).replace(/ card\.png$/, '')),
-        )
-        .catch(() => 'failed' as const)
-        .then((res) => setMsg(res === 'ok' ? '' : 'The picture could not be shared. Try again.'));
-    });
+    // the photo and logo draw a moment after layout: take the picture once they have
+    setTimeout(() => {
+      const s = svg.current;
+      if (!s) return;
+      s.toDataURL((b64) => {
+        setMaking(false);
+        // loaded on the tap, so the shop screens do not pull in the file system (as the photo share)
+        void import('../account/pdf')
+          .then((m) =>
+            m.shareImage(base64ToBytes(b64), cardFileName(product).replace(/ card\.png$/, '')),
+          )
+          .catch(() => 'failed' as const)
+          .then((res) => setMsg(res === 'ok' ? '' : 'The picture could not be shared. Try again.'));
+      });
+    }, 700);
   }, [product]);
 
   const share = () => {
@@ -297,7 +307,8 @@ export function ShareCardSheet({
     setMaking(true); // mounts the full-size SVG; onLayout below takes the picture
   };
 
-  const prev = Math.min(width - 32, 360);
+  // the card on a grey mat (12 each side), as the web; its border never clipped
+  const prev = Math.min(width - 32 - 24, 340);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -320,17 +331,34 @@ export function ShareCardSheet({
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-            <View style={[s.preview, { width: prev }]}>
-              {pics && layout ? (
-                <ShareCardSvg layout={layout} pics={pics} size={prev} />
-              ) : (
-                <Text style={s.wait} accessibilityLiveRegion="polite">
-                  Making the card…
-                </Text>
-              )}
+            <View style={s.mat}>
+              <View
+                style={[s.preview, { width: prev, height: (prev * SHARE_CARD.h) / SHARE_CARD.w }]}
+              >
+                {pics && layout ? (
+                  <ShareCardSvg layout={layout} pics={pics} size={prev} />
+                ) : (
+                  <Text style={s.wait} accessibilityLiveRegion="polite">
+                    Making the card…
+                  </Text>
+                )}
+              </View>
             </View>
             <Text style={s.label}>Firm on the card</Text>
             <Text style={s.firm}>{firm.name}</Text>
+            {hasOffers && (
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: withOffers }}
+                onPress={() => setWithOffers((x) => !x)}
+                style={s.tick}
+              >
+                <View style={[s.box, withOffers && s.boxOn]}>
+                  {withOffers && <Icon name="check" size={16} color="#fff" />}
+                </View>
+                <Text style={s.tickText}>Add customer offers</Text>
+              </Pressable>
+            )}
             <Text style={s.label}>Phone number on the card</Text>
             <TextInput
               style={s.input}
@@ -402,13 +430,22 @@ const s = StyleSheet.create({
   title: { flex: 1, fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { gap: 8, paddingHorizontal: 16, paddingBottom: 16, alignItems: 'stretch' },
+  mat: {
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#EAEDED',
+  },
   preview: {
-    alignSelf: 'center',
-    minHeight: 160,
-    borderWidth: 1,
-    borderColor: t.line200,
+    overflow: 'hidden',
+    borderRadius: 6,
     backgroundColor: '#fff',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
   },
   wait: { textAlign: 'center', fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
   label: { marginTop: 6, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink600 },
@@ -423,6 +460,18 @@ const s = StyleSheet.create({
     fontSize: 17,
     color: t.ink900,
   },
+  tick: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginTop: 4 },
+  box: {
+    width: 22,
+    height: 22,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: t.ink600,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  boxOn: { backgroundColor: '#C45500', borderColor: '#C45500' },
+  tickText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   foot: {
     paddingHorizontal: 16,

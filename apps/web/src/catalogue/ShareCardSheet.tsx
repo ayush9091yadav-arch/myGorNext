@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   cardFileName,
+  cardOfferLines,
   phoneUsable,
   productSharePhotoId,
   type CardFirm,
@@ -46,6 +47,9 @@ export function ShareCardSheet({
   const [blob, setBlob] = useState<Blob | null>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
+  // owner 28-11: the card plain, or with the customer offers (a tick, off by default)
+  const [withOffers, setWithOffers] = useState(false);
+  const hasOffers = cardOfferLines(product.offers ?? []).length > 0;
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<string | null>(null);
   const photoId = productSharePhotoId(product);
@@ -70,7 +74,7 @@ export function ShareCardSheet({
     if (!assets) return;
     let live = true;
     const t = setTimeout(() => {
-      const c = drawShareCard(product, firm, phone, assets);
+      const c = drawShareCard(product, firm, phone, assets, withOffers && hasOffers);
       if (!c) return;
       void canvasBlob(c).then((b) => {
         if (!live || !b) return;
@@ -84,7 +88,7 @@ export function ShareCardSheet({
       live = false;
       clearTimeout(t);
     };
-  }, [assets, phone, product, me.firm.name, city]);
+  }, [assets, phone, product, me.firm.name, city, withOffers, hasOffers]);
 
   useEffect(
     () => () => {
@@ -186,6 +190,16 @@ export function ShareCardSheet({
               onChange={(e) => setPhone(e.target.value)}
               aria-describedby="sc-hint"
             />
+            {hasOffers && (
+              <label className="sc-tick">
+                <input
+                  type="checkbox"
+                  checked={withOffers}
+                  onChange={(e) => setWithOffers(e.target.checked)}
+                />
+                Add customer offers
+              </label>
+            )}
             <p id="sc-hint" className="sc-hint">
               {usable
                 ? 'Your customers call this number. No price is shown on the card.'

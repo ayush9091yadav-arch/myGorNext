@@ -43,7 +43,7 @@ import {
   type SimilarProduct,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
-import { Icon } from '../account/icons';
+import { Icon, type IconName } from '../account/icons';
 import { Report } from '../account/Report';
 import { CategoryTeamCard, useTeam } from '../account/Team';
 import { cx } from '../account/ui';
@@ -54,7 +54,7 @@ import { BrandLogo } from './BrandLogo';
 import { WishButton } from '../orders/wish';
 import { ShareButton } from './ShareButton';
 import { PageBadges } from './Badges';
-import { BundleBlock, ProductOffers } from './BundleBlock';
+import { BundleBlock, OfferStrip } from './BundleBlock';
 import { RailFetch } from './CategoryLanding';
 import { ProductCarousel } from './Carousel';
 import { CATEGORY_GLYPH } from './CategoryGrid';
@@ -598,6 +598,31 @@ function Together({ p }: { p: Product }) {
 }
 
 /**
+ * Owner 28-11 (amazon.in's icon row under the offers): what buying from GroNext gives, facts only.
+ */
+function ServiceRow({ warranty }: { warranty: string | null }) {
+  const w = specValue(warranty);
+  const items: { icon: IconName; text: string }[] = [
+    { icon: 'truck', text: 'Delivered by GroNext' },
+    { icon: 'invoice', text: 'GST invoice' },
+    { icon: 'check', text: w ? `Warranty ${w}` : 'Brand warranty' },
+    { icon: 'repeat', text: 'Service help via your sales team' },
+  ];
+  return (
+    <ul className="pp-svc" aria-label="With this product">
+      {items.map((x) => (
+        <li key={x.text}>
+          <span className="pp-svc-ic" aria-hidden="true">
+            <Icon name={x.icon} size={20} />
+          </span>
+          <span className="pp-svc-t">{x.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * `#product/<id>` as amazon.in's (owner 27-11-2026). A computer: three columns on one white
  * sheet: the photos; the store link, title, family buttons, Top highlights and About this item;
  * the buy box (price, scheme, quantity, Add to cart, Wish List, the desk's line) held in view.
@@ -684,6 +709,8 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
               in the Specifications table */}
           <h1 id="t-product" className="pp-name" tabIndex={-1} aria-label={p.name}>
             {productTitle(p)}
+            {/* owner 28-11 (amazon.in): the long title, the name's own details after the short one */}
+            {about.length > 0 && <span className="pp-name-more"> ({about.join(' / ')})</span>}
           </h1>
           {/* Ruling 408: every badge that applies. */}
           <PageBadges p={p} />
@@ -701,10 +728,19 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
               )}
             </ul>
           )}
+          <OfferStrip p={p} />
+          <ServiceRow warranty={p.warranty} />
         </div>
         {/* Ruling 424 / owner 27-11: the buy box, Amazon style */}
         <div className="pp-buy" ref={buyBox}>
           <PriceBlock p={p} priced={priced} />
+          {/* owner 28-11 (Amazon's "Ships from / Sold by"): who sends and bills it */}
+          <dl className="pp-sold">
+            <dt>Ships from</dt>
+            <dd>GroNext</dd>
+            <dt>Sold by</dt>
+            <dd>GroNext, GST invoice</dd>
+          </dl>
           {/* GroNext's scheme line: renders only with real scheme data (none is fed yet) */}
           <SchemeProgress scheme={null} />
           {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
@@ -721,7 +757,6 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           <FamilyPicker p={p} />
           <TopHighlights p={p} />
           <AboutItem points={about} />
-          <ProductOffers p={p} />
           <ProductExtras product={p} />
           <button type="button" className="pp-report" onClick={() => setReporting(true)}>
             <Icon name="help" size={16} />

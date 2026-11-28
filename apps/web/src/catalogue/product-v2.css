@@ -694,3 +694,130 @@ a.pp-fam-opt:focus-visible,
     transition: none;
   }
 }
+
+/* ---- owner 28-11 ("very plain", amazon.in): long title, offers row, service icons ---- */
+.pp-name-more {
+  color: var(--color-text);
+}
+.pp-ostrip {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.pp-ostrip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.pp-ostrip-ic {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid #c45500;
+  border-radius: 50%;
+  color: #c45500;
+}
+.pp-ostrip-cards .bcard {
+  flex-basis: 200px;
+}
+.pp-ostrip-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.pp-ostrip-foot .pp-offers-all {
+  margin: 0;
+}
+.pp-svc {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 14px;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+}
+.pp-svc li {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.pp-svc-ic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #f0f2f2;
+  color: #007185;
+}
+.pp-svc-t {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: #007185;
+}
+@media (min-width: 1180px) {
+  /* the photo column's height never stretches the title row (the empty gap under Model) */
+  .pdp .pdp-top {
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+}
+
+/* owner 28-11 ("not proper looking"): the quantity control as Amazon's: a full-width white
+   drop-down with its own chevron, the typed box a proper field (no lone underline) */
+.pdp .pp-buy .atc-qty {
+  display: flex;
+  justify-self: stretch;
+  min-height: 40px;
+  padding: 0 6px 0 14px;
+  border-color: #d5d9d9;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 5px rgb(15 17 17 / 0.12);
+  font-size: 14px;
+}
+.pdp .pp-buy .atc-qty select {
+  flex: 1;
+  min-height: 38px;
+  padding: 0 28px 0 4px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%230f1111' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+}
+.pdp .pp-buy .atc-qty .atc-qty-box {
+  flex: 1;
+  width: auto;
+  min-height: 30px;
+  margin: 4px 0;
+  padding: 0 8px;
+  border: 1px solid #d5d9d9;
+  border-radius: 6px;
+  text-align: left;
+}
+.pp-sold {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 10px 0 12px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.pp-sold dt {
+  color: var(--color-text-muted);
+}
+.pp-sold dd {
+  margin: 0;
+  color: var(--color-text);
+}
+.pp-ostrip .bcards {
+  padding-bottom: 2px;
+}

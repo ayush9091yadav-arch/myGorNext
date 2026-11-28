@@ -12,6 +12,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('react-native-svg', () => ({
   default: 'Svg',
+  G: 'G',
   Path: 'Path',
   Rect: 'Rect',
   Image: 'SvgImage',

@@ -105,26 +105,22 @@ describe('review P0 62: a page refused as busy waits and asks once more', () => 
 });
 
 describe('review P0 37: customer offers on the product page', () => {
-  it('one closed row in the middle column, never in the buy box (owner 27-11: specifications below)', async () => {
+  it('owner 28-11: an open offers row in the info column, never in the buy box', async () => {
     f.api({
       [`GET /catalogue/products/${PID(1)}`]: [catProduct({ offers: [offerCard(1)] })],
       'GET /catalogue/home': [catHome()],
     });
-    const user = await open(`#product/${PID(1)}`);
+    await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1 });
-    const row = await screen.findByText('Offers for your customer (1)');
-    const details = row.closest('details')!;
-    expect(details.open).toBe(false);
-    // in the middle column (with About this item), outside the buy box; the specifications are
-    // their own full-width section under the sheet
-    expect(document.querySelector('.pp-mid')!.contains(details)).toBe(true);
+    const strip = await screen.findByRole('region', { name: 'Offers for your customer' });
+    expect(strip.tagName).toBe('SECTION');
+    expect(document.querySelector('.pp-info')!.contains(strip)).toBe(true);
+    expect(document.querySelector('.pp-buy')!.contains(strip)).toBe(false);
+    expect(strip.closest('details')).toBeNull();
+    expect(screen.queryByText('Offers for your customer (1)')).toBeNull();
     const specs = screen.getByRole('heading', { name: 'Specifications' });
     expect(document.querySelector('.pdp-below')!.contains(specs)).toBe(true);
-    expect(document.querySelector('.pp-buy')!.contains(details)).toBe(false);
-    expect(document.querySelector('.pp-info')!.contains(details)).toBe(false);
-    await user.click(row);
-    expect(details.open).toBe(true);
-    expect(within(details).getByRole('link', { name: /See all offers/ })).toBeInTheDocument();
-    expect(details.textContent).not.toMatch(/buy for/i);
+    expect(within(strip).getByRole('link', { name: /See all offers/ })).toBeInTheDocument();
+    expect(strip.textContent).not.toMatch(/buy for/i);
   });
 });

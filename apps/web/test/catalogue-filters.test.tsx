@@ -286,7 +286,7 @@ describe('product page offers (Ruling 344)', () => {
     ] as const) {
       f.api({ [`GET /catalogue/products/${PID}`]: [product(priced)] });
       await open(`#product/${PID}`, role === 'owner' ? as('owner') : as(role));
-      const region = within(await screen.findByRole('region', { name: 'Customer offers' }));
+      const region = within(await screen.findByRole('region', { name: 'Offers for your customer' }));
       const text = region.getByRole('list').textContent ?? '';
       expect(text).toContain('5% cashback');
       expect(text).toContain('ICICI Bank Credit Card');

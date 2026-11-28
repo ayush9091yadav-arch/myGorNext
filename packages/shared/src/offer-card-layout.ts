@@ -1,3 +1,4 @@
+import { brandKit } from './brand-kit.js';
 import { bankLogo, upiLogo } from './bank-match.js';
 import { EXPLAIN_STRINGS, type ExplainBenefit, type ExplainView } from './offer-explainer.js';
 
@@ -135,27 +136,68 @@ export function layoutExplainCard(
     return lines.length * lh;
   };
 
-  ops.push({ t: 'rect', x: 0, y: 0, w: CARD_W, h: 12, r: 0, fill: P.band, stroke: null });
-  let y = 12 + 44;
-
-  // the brand: its logo, else its name
-  if (o.brandAspect !== null) {
-    const h = 60;
-    const w = Math.min(300, Math.round(h * o.brandAspect));
-    ops.push({
-      t: 'image',
-      x: PAD,
-      y,
-      w,
-      h: Math.round(w / o.brandAspect),
-      slot: 'brand',
-      href: null,
-      alt: v.brand,
-    });
-    y += h + 28;
+  // owner 28-11 ("looks pretty bland"): a header in the brand's own colour, its logo on a white
+  // chip and its second colour as a stripe; a brand without a kit keeps the thin yellow band
+  const kit = v.brandSlug ? brandKit(v.brandSlug) : null;
+  let y: number;
+  if (kit) {
+    const HEAD = 168;
+    ops.push({ t: 'rect', x: 0, y: 0, w: CARD_W, h: HEAD, r: 0, fill: kit.color, stroke: null });
+    ops.push({ t: 'rect', x: 0, y: HEAD, w: CARD_W, h: 10, r: 0, fill: kit.accent, stroke: null });
+    const chipH = 96;
+    const chipY = Math.round((HEAD - chipH) / 2);
+    if (o.brandAspect !== null) {
+      const lh = 56;
+      const lw = Math.min(280, Math.round(lh * o.brandAspect));
+      const lh2 = Math.round(lw / o.brandAspect);
+      ops.push({
+        t: 'rect',
+        x: PAD,
+        y: chipY,
+        w: lw + 56,
+        h: chipH,
+        r: 18,
+        fill: '#ffffff',
+        stroke: null,
+      });
+      ops.push({
+        t: 'image',
+        x: PAD + 28,
+        y: chipY + Math.round((chipH - lh2) / 2),
+        w: lw,
+        h: lh2,
+        slot: 'brand',
+        href: null,
+        alt: v.brand,
+      });
+    } else {
+      const w = Math.round(o.measure(v.brand, 40, 800)) + 56;
+      ops.push({ t: 'rect', x: PAD, y: chipY, w, h: chipH, r: 18, fill: '#ffffff', stroke: null });
+      text(PAD + 28, chipY + (chipH - 40) / 2, 40, 800, kit.color, v.brand);
+    }
+    y = HEAD + 10 + 44;
   } else {
-    text(PAD, y, 42, 800, P.text, v.brand);
-    y += 42 + 24;
+    ops.push({ t: 'rect', x: 0, y: 0, w: CARD_W, h: 12, r: 0, fill: P.band, stroke: null });
+    y = 12 + 44;
+    // the brand: its logo, else its name
+    if (o.brandAspect !== null) {
+      const h = 60;
+      const w = Math.min(300, Math.round(h * o.brandAspect));
+      ops.push({
+        t: 'image',
+        x: PAD,
+        y,
+        w,
+        h: Math.round(w / o.brandAspect),
+        slot: 'brand',
+        href: null,
+        alt: v.brand,
+      });
+      y += h + 28;
+    } else {
+      text(PAD, y, 42, 800, P.text, v.brand);
+      y += 42 + 24;
+    }
   }
 
   // the product: a big photo on white, its name in a calm weight

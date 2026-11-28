@@ -114,13 +114,14 @@ export function drawShareCard(
   firm: CardFirm,
   phone: string,
   a: CardAssets,
+  withOffers = false,
 ): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   const layout = layoutCard(
     {
-      ...cardContent(p, firm, phone),
+      ...cardContent(p, firm, phone, withOffers),
       photo: a.photo ? { w: a.photo.src.w, h: a.photo.src.h } : null,
       logo: a.logo ? { w: a.logo.naturalWidth, h: a.logo.naturalHeight } : null,
     },

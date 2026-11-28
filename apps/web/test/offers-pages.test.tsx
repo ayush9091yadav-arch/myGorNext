@@ -275,7 +275,8 @@ describe('offers: product page', () => {
         .map((li) => li.textContent),
     ).toEqual(['This product', 'Laptop bag', '2 × Wireless mouse']);
     // offers from an older API (no lines): each headline, then See all offers
-    const offers = screen.getByRole('region', { name: 'Customer offers' });
+    const offers = screen.getByRole('region', { name: 'Offers for your customer' });
+    expect(document.querySelector('.pp-buy')!.contains(offers)).toBe(false);
     const rows = within(offers).getAllByRole('link');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveAttribute('href', `#offer/${OID(1)}`);
@@ -288,7 +289,7 @@ describe('offers: product page', () => {
     await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('region', { name: 'Sold as a bundle' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Customer offers' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Offers for your customer' })).toBeNull();
     expect(visible()).not.toMatch(/bundle|brand offer/i);
   });
 

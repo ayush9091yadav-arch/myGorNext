@@ -182,3 +182,19 @@
 .app .btn.act.sc-go:disabled {
   opacity: 0.45;
 }
+
+.sc-tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.sc-tick input {
+  width: 20px;
+  height: 20px;
+  accent-color: #c45500;
+}

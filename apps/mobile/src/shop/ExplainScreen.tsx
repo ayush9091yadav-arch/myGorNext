@@ -166,15 +166,19 @@ function Explainer({
   }, [v]);
 
   const snap = useCallback(() => {
-    const s = svg.current;
-    if (!s) return;
-    s.toDataURL((b64) => {
-      setCard(null);
-      void shareImage(base64ToBytes(b64), v.product?.name ?? v.heading).then((res) => {
-        if (res === 'ok') recordExplain('offer_explain_share', v.offerIds);
-        else setMsg(S.imageFailed);
+    // owner 28-11 (logos blank in the shared picture): the SVG's images draw a moment after
+    // layout, so the picture is taken once they have
+    setTimeout(() => {
+      const s = svg.current;
+      if (!s) return;
+      s.toDataURL((b64) => {
+        setCard(null);
+        void shareImage(base64ToBytes(b64), v.product?.name ?? v.heading).then((res) => {
+          if (res === 'ok') recordExplain('offer_explain_share', v.offerIds);
+          else setMsg(S.imageFailed);
+        });
       });
-    });
+    }, 700);
   }, [v]);
 
   return (
@@ -448,9 +452,39 @@ export function CustomerCard({ v }: { v: ExplainView }) {
 
 export { CARD_W };
 
-/** The phone has no text measure: an average glyph width by weight. */
+/**
+ * The phone has no text measure: Inter's glyph widths by kind (owner 28-11: "20%cashback" ran
+ * together because digits and "%" are wider than the old flat average).
+ */
+const glyph = (c: string): number =>
+  c === ' '
+    ? 0.28
+    : c === '%'
+      ? 0.86
+      : c === '₹'
+        ? 0.62
+        : /[0-9]/.test(c)
+          ? 0.64
+          : /[A-Z]/.test(c)
+            ? 0.7
+            : /[il.,:;'|!]/.test(c)
+              ? 0.28
+              : /[mwMW]/.test(c)
+                ? 0.88
+                : 0.56;
 const measure = (text: string, size: number, weight: number): number =>
-  text.length * size * (weight >= 700 ? 0.58 : 0.54);
+  [...text].reduce((a, c) => a + glyph(c), 0) *
+  size *
+  (weight >= 700 ? 1.06 : weight >= 600 ? 1.03 : 1);
+/** iOS ignores fontWeight on a custom font: each weight is its own family. */
+const familyOf = (w: number): string =>
+  w >= 700
+    ? fontFamily.bold
+    : w >= 600
+      ? fontFamily.semibold
+      : w >= 500
+        ? fontFamily.medium
+        : fontFamily.regular;
 
 const PALETTE = {
   bg: t.cardBg,
@@ -523,8 +557,7 @@ export function ExplainCardSvg({
               x={o.x}
               y={o.y}
               fontSize={o.size}
-              fontWeight={String(o.weight)}
-              fontFamily={fontFamily.regular}
+              fontFamily={familyOf(o.weight)}
               fill={o.fill}
               textAnchor={o.anchor}
             >
