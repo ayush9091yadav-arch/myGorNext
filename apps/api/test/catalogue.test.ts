@@ -454,7 +454,9 @@ describe('GET /v1/catalogue/products', () => {
     for (const c of facets.categories) expect(keys(c)).toEqual(['code', 'count']);
     for (const c of items(res)) {
       expect(keys(c)).toEqual(PRICED_KEYS);
-      if (c['photo'] !== null) expect(keys(c['photo'] as object)).toEqual(['id']);
+      // owner 28-11: an item with no photo borrows a similar item's, marked similar (and weak)
+      if (c['photo'] !== null)
+        expect([['id'], ['id', 'similar', 'weak']]).toContainEqual(keys(c['photo'] as object));
       expect(keys(c['price'] as object)).toEqual(['amountInclGst', 'from']);
     }
     expect(stockKeysIn(raw)).toEqual([]);
