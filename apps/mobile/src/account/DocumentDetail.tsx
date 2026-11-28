@@ -458,30 +458,42 @@ export function DocActions({
           accessibilityRole="button"
           accessibilityState={{ expanded: tracking === true }}
           onPress={onTrack}
-          style={[x.act, tracking === true && x.actOn]}
+          style={[x.track1, tracking === true && x.actOn]}
         >
-          <Text style={x.actText}>{tracking ? 'Hide tracking' : 'Track delivery'}</Text>
+          <Text style={x.track1Text}>{tracking ? 'Hide tracking' : 'Track delivery'}</Text>
         </Pressable>
       )}
       {tracking ? track : null}
       {pdf}
-      {onReport && (
-        <Pressable accessibilityRole="button" onPress={onReport} style={x.act}>
-          <Text style={x.actText}>{`Report a problem with this ${title.toLowerCase()}`}</Text>
-        </Pressable>
+      {/* owner 28-11 ("not looking good"): help as one list of rows (Amazon's "Need help?"),
+          not a stack of same-weight buttons */}
+      {(onReport || cards.length > 0) && (
+        <View style={x.list}>
+          {onReport && (
+            <Pressable accessibilityRole="button" onPress={onReport} style={x.listRow}>
+              <Icon name="alert" size={20} color={t.ink700} />
+              <Text style={x.listText}>{`Report a problem with this ${title.toLowerCase()}`}</Text>
+              <Icon name="chevron" size={16} color={t.ink500} />
+            </Pressable>
+          )}
+          {cards.map((c) => (
+            <Pressable
+              key={c.name + c.line.phone}
+              accessibilityRole="link"
+              accessibilityLabel={`Call ${c.name}, ${c.line.label}`}
+              onPress={() => void Linking.openURL(`tel:${c.line.phone}`)}
+              style={[x.listRow, x.listSep]}
+            >
+              <Icon name="phone" size={20} color={t.ink700} />
+              <View style={x.listMain}>
+                <Text style={x.listText}>{`Call ${c.name}`}</Text>
+                <Text style={x.actSub}>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</Text>
+              </View>
+              <Icon name="chevron" size={16} color={t.ink500} />
+            </Pressable>
+          ))}
+        </View>
       )}
-      {cards.map((c) => (
-        <Pressable
-          key={c.name + c.line.phone}
-          accessibilityRole="link"
-          accessibilityLabel={`Call ${c.name}, ${c.line.label}`}
-          onPress={() => void Linking.openURL(`tel:${c.line.phone}`)}
-          style={x.act}
-        >
-          <Text style={x.actText}>{`Call ${c.name}`}</Text>
-          <Text style={x.actSub}>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</Text>
-        </Pressable>
-      ))}
     </View>
   );
 }
@@ -953,6 +965,33 @@ const x = StyleSheet.create({
     backgroundColor: t.surface,
   },
   actOn: { backgroundColor: t.floor },
+  track1: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    borderRadius: 999,
+    backgroundColor: t.btnPrimary,
+  },
+  track1Text: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
+  list: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.tile,
+    backgroundColor: t.surface,
+    overflow: 'hidden',
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 56,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  listSep: { borderTopWidth: 1, borderTopColor: t.line200 },
+  listMain: { flex: 1, gap: 2 },
+  listText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
   actText: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900, textAlign: 'center' },
   actSub: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   rel: {
