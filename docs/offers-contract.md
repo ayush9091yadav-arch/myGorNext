@@ -62,7 +62,9 @@ All objects are strict: an unknown field anywhere makes the whole document inval
           "maxAmount": null,
           "benefitText": null,
           "lineFrom": null,
-          "lineTo": null
+          "lineTo": null,
+          "showToCustomers": true,
+          "showToPartners": true
         }
       ]
     }
@@ -114,6 +116,7 @@ Each line:
 | `cardLabel`, `upiNote`, `emiTenures`, `banks`, `benefitText`          | the text fields                     | Plain text (≤ 80 / 140 / 60 / 300 / 300) or `null`.                                                                                                            |
 | `emiType`                                                             | `emi_type`                          | `no_cost`, `low_cost` or `null` ("Not available" is sent as `null`).                                                                                           |
 | `lineFrom` / `lineTo`                                                 | `line_from` / `line_to`             | Both or neither; inside the offer's dates.                                                                                                                     |
+| `showToCustomers` / `showToPartners`                                  | `show_to_customers` / `show_to_partners` | Owner 28-11-2026: the line's two ticks, both on by default; `true`, `false` or absent (= `true`). `showToPartners: false` lines are dropped by the portal; `showToCustomers: false` lines are shown to the partner only, never in the customer explainer or share card. |
 
 A line must carry at least one benefit (a cashback, a percentage, an EMI type or a benefit text).
 

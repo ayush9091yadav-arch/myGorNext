@@ -227,6 +227,28 @@ describe('OffersSync', () => {
     expect(await codes('bundle')).toEqual(['SB-1']);
   });
 
+  it('a line with "Show to partners" off is dropped; "Show to customers" off is kept partner-only (owner 28-11)', async () => {
+    const s = setup(
+      feed([
+        offer('BO-1', {
+          lines: [
+            line({ benefitText: 'Hidden from partners', showToPartners: false }),
+            line({ benefitText: 'Dealer payout', showToCustomers: false }),
+            line({ benefitText: 'For everyone' }),
+          ],
+        }),
+      ]),
+    );
+    await s.run();
+    const r = await admin.query<{ benefit_text: string; partner_only: boolean; ord: number }>(
+      'SELECT benefit_text, partner_only, ord FROM catalogue.offer_line ORDER BY ord',
+    );
+    expect(r.rows).toEqual([
+      { benefit_text: 'Dealer payout', partner_only: true, ord: 0 },
+      { benefit_text: 'For everyone', partner_only: false, ord: 1 },
+    ]);
+  });
+
   it("a brand offer's scheme and promise wording is allowed; GroNext's own texts still refuse it (Rulings 337, 338)", async () => {
     const s = setup(
       feed(
