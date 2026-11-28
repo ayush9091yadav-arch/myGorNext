@@ -195,22 +195,16 @@ describe('document detail like Amazon Order Details (owner 27-11)', () => {
     expect(screen.getByRole('region', { name: 'Delivered to' })).toHaveTextContent('Plot 9, GIDC');
   });
 
-  it('box 2: the stage reached as the heading, one line, the tracker behind Track delivery', async () => {
-    const user = await openDoc('owner');
+  it('box 2: the stage reached as the heading, one line, the tracker always shown (owner 28-11)', async () => {
+    await openDoc('owner');
     expect(screen.getByRole('heading', { name: 'Delivered 21 November' })).toBeInTheDocument();
     expect(screen.getByText('Handed over by Mark Express Pvt Ltd · LR 5911')).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Delivery progress' })).toBeNull();
-    const track = screen.getByRole('button', { name: 'Track delivery' });
-    expect(track).toHaveAttribute('aria-expanded', 'false');
-    await user.click(track);
     expect(screen.getByRole('list', { name: 'Delivery progress' })).toBeInTheDocument();
-    const hide = screen.getByRole('button', { name: 'Hide tracking' });
-    expect(hide).toHaveAttribute('aria-expanded', 'true');
-    await user.click(hide);
-    expect(screen.queryByRole('list', { name: 'Delivery progress' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Track delivery' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hide tracking' })).toBeNull();
   });
 
-  it('the pills: Track, PDF, Report, the desk of the items; never "Go to cart"', async () => {
+  it('the pills: PDF together, Need help? with Report and the desk; never "Go to cart" (owner 28-11)', async () => {
     // the TV is CE: only the CE & SDA desk is offered
     await openDoc('owner', {
       [`GET /catalogue/products/${PID(1)}`]: [catProduct({ category: 'CE' })],
@@ -221,7 +215,18 @@ describe('document detail like Amazon Order Details (owner 27-11)', () => {
       within(pills)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Track delivery', 'View PDF', 'Download PDF', 'Report a problem with this invoice']);
+    ).toEqual(['View PDF', 'Download PDF', 'Report a problem with this invoice']);
+    const pdf = pills.querySelector('.dd-pdf2') as HTMLElement;
+    expect(
+      within(pdf)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['View PDF', 'Download PDF']);
+    const help = pills.querySelector('.dd-help') as HTMLElement;
+    expect(within(help).getByRole('heading', { name: 'Need help?' })).toBeInTheDocument();
+    expect(
+      within(help).getByRole('button', { name: 'Report a problem with this invoice' }),
+    ).toBeInTheDocument();
     expect(within(pills).queryByRole('link', { name: /IT desk/ })).toBeNull();
     expect(within(pills).queryByText('Go to cart')).toBeNull();
   });

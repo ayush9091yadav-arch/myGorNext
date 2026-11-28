@@ -472,7 +472,6 @@ export function DocumentDetail({
   // A related document opens over this one; its crumb returns to it.
   const [stack, setStack] = useState<DocumentRow[]>([row]);
   const [reporting, setReporting] = useState(false);
-  const [tracking, setTracking] = useState(false);
   // Ruling 401: the PDF shown on this page, in the shared file viewer.
   const [viewing, setViewing] = useState<string | null>(null);
   const [shareMsg, setShareMsg] = useState('');
@@ -499,7 +498,6 @@ export function DocumentDetail({
   useEffect(() => {
     if (!reporting) title.current?.focus();
   }, [current.id, reporting]);
-  useEffect(() => setTracking(false), [current.id]);
 
   const kind = TITLE[doc.code];
   const docTitle = `${kind} ${doc.number}`;
@@ -576,63 +574,62 @@ export function DocumentDetail({
 
   const pills = (
     <aside className="dd-pills" aria-label="Actions">
-      {delivery && (
-        <button
-          type="button"
-          className="dd-pill"
-          aria-expanded={tracking}
-          aria-controls="dd-track"
-          onClick={() => {
-            setTracking((t) => !t);
-            if (!tracking)
-              requestAnimationFrame(() =>
-                document
-                  .getElementById('dd-track')
-                  ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }),
-              );
-          }}
-        >
-          {tracking ? 'Hide tracking' : 'Track delivery'}
-        </button>
-      )}
+      {/* owner 28-11 ("buttons looking out of place"): the PDF pair side by side, then the help
+          as one list of links like Amazon's "Need help?" */}
       {pdf && (
-        <button
-          type="button"
-          className="dd-pill"
-          aria-expanded={showing}
-          aria-controls="dd-viewer"
-          onClick={view}
-        >
-          {showing ? 'Hide PDF' : 'View PDF'}
-        </button>
+        <div className="dd-pdf2">
+          <button
+            type="button"
+            className="dd-pill"
+            aria-expanded={showing}
+            aria-controls="dd-viewer"
+            onClick={view}
+          >
+            {showing ? 'Hide PDF' : 'View PDF'}
+          </button>
+          <button
+            type="button"
+            className="dd-pill"
+            aria-busy={busy ? 'true' : undefined}
+            disabled={busy}
+            onClick={() => onDownload(doc)}
+          >
+            Download PDF
+          </button>
+        </div>
       )}
-      {pdf && (
-        <button
-          type="button"
-          className="dd-pill"
-          aria-busy={busy ? 'true' : undefined}
-          disabled={busy}
-          onClick={() => onDownload(doc)}
-        >
-          Download PDF
-        </button>
+      {(mayReport || cards.length > 0) && (
+        <div className="dd-help">
+          <h2 className="dd-help-h">Need help?</h2>
+          <ul className="dd-help-list">
+            {mayReport && (
+              <li>
+                <button type="button" className="dd-help-row" onClick={() => setReporting(true)}>
+                  <Icon name="alert" size={20} />
+                  <span>{`Report a problem with this ${kind.toLowerCase()}`}</span>
+                  <Icon name="chevron" size={14} className="dd-help-go" />
+                </button>
+              </li>
+            )}
+            {cards.map((c) => (
+              <li key={c.name + c.line.phone}>
+                <a
+                  className="dd-help-row"
+                  href={`tel:${c.line.phone}`}
+                  aria-label={`Call ${c.name}, ${teamCardLabel(c)}, ${formatPhone(c.line.phone)}`}
+                >
+                  <Icon name="phone" size={20} />
+                  <span>
+                    {`Call ${c.name}`}
+                    <small>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</small>
+                  </span>
+                  <Icon name="chevron" size={14} className="dd-help-go" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      {mayReport && (
-        <button type="button" className="dd-pill" onClick={() => setReporting(true)}>
-          {`Report a problem with this ${kind.toLowerCase()}`}
-        </button>
-      )}
-      {cards.map((c) => (
-        <a
-          key={c.name + c.line.phone}
-          className="dd-pill call"
-          href={`tel:${c.line.phone}`}
-          aria-label={`Call ${c.name}, ${teamCardLabel(c)}, ${formatPhone(c.line.phone)}`}
-        >
-          <span>{`Call ${c.name}`}</span>
-          <small>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</small>
-        </a>
-      ))}
     </aside>
   );
 
@@ -768,9 +765,8 @@ export function DocumentDetail({
                 {lines.length === 1 ? '1 item' : lines.length > 1 ? `${lines.length} items` : kind}
               </h2>
             )}
-            {delivery && tracking && (
-              <DeliveryTrack id="dd-track" date={doc.date} delivery={delivery} />
-            )}
+            {/* owner 28-11: the delivery status is always shown, no Track button */}
+            {delivery && <DeliveryTrack id="dd-track" date={doc.date} delivery={delivery} />}
             {lines.length > 0 ? (
               <ul className="dd-lines" aria-label="Items">
                 {lines.map((l, i) => (

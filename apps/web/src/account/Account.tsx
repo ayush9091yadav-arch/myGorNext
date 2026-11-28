@@ -145,25 +145,28 @@ export function Account() {
 
   return (
     <section className="page you" aria-labelledby="t-account">
-      <div className="you-head">
-        <span className="avatar avatar-lg" aria-hidden="true">
-          {me.displayName
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((w) => w[0]?.toUpperCase() ?? '')
-            .join('')}
-        </span>
-        <div>
-          <h1 id="t-account" className="page-title" tabIndex={-1}>
-            Hello, {me.displayName}
-          </h1>
-          <p className="you-sub">
-            {!multi && `${me.firm.name}. `}Signed in with mobile ending {me.mobileLast4}.
-          </p>
+      {/* owner 28-11 ("looking out of place"): the hello and the Business Partner on one row */}
+      <div className="you-top">
+        <div className="you-head">
+          <span className="avatar avatar-lg" aria-hidden="true">
+            {me.displayName
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((w) => w[0]?.toUpperCase() ?? '')
+              .join('')}
+          </span>
+          <div>
+            <h1 id="t-account" className="page-title" tabIndex={-1}>
+              Hello, {me.displayName}
+            </h1>
+            <p className="you-sub">
+              {!multi && `${me.firm.name}. `}Signed in with mobile ending {me.mobileLast4}.
+            </p>
+          </div>
         </div>
+        {/* Ruling 446 (amends 433(i)): the Business Partner card under the hello, 2+ only */}
+        {multi && firms && <PartnerCard me={me} onOpen={firms.open} />}
       </div>
-      {/* Ruling 446 (amends 433(i)): the Business Partner card under the hello, 2+ only */}
-      {multi && firms && <PartnerCard me={me} onOpen={firms.open} />}
 
       <ul className="you-links" aria-label="Shortcuts">
         {seesOrders && (

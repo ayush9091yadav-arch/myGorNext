@@ -321,7 +321,7 @@ describe('document detail and delivery on the invoice (Rulings 345, 346)', () =>
     ewayBillDate: '2026-10-03',
   };
 
-  it('a row shows the delivery chip; opening it shows the timeline, dispatch details, lines and totals', async () => {
+  it('a row shows the delivery chip; opening it shows the timeline, dispatch details, lines and totals (owner 28-11)', async () => {
     const r = row({ number: '1234', delivery });
     const user = await open('purchaser', {
       [`GET ${BASE}`]: [page([r])],
@@ -367,9 +367,8 @@ describe('document detail and delivery on the invoice (Rulings 345, 346)', () =>
       'href',
       '#product/00000000-0000-4000-8000-000000000001',
     );
-    // the tracker opens from "Track delivery" (owner 27-11, Amazon's Track package)
-    expect(screen.queryByText('Dispatch details')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Track delivery' }));
+    // the tracker is always shown, no Track delivery button (owner 28-11)
+    expect(screen.queryByRole('button', { name: 'Track delivery' })).toBeNull();
     const body = document.body.textContent ?? '';
     for (const w of [
       'Invoiced',
@@ -394,13 +393,12 @@ describe('document detail and delivery on the invoice (Rulings 345, 346)', () =>
     await screen.findByRole('table', { name: /Documents/ });
   });
 
-  it('a viewer opens the summary and delivery but never asks for the lines', async () => {
+  it('a viewer opens the summary and delivery but never asks for the lines (owner 28-11)', async () => {
     const r = row({ number: '1234', delivery, pdf: false });
     const user = await open('viewer', { [`GET ${BASE}`]: [page([r])] });
     const table = await screen.findByRole('table', { name: /Documents/ });
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
     expect(await screen.findByText(/Handed over by Mark Express Pvt Ltd/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Track delivery' }));
     expect(screen.getByText('Mark Express Pvt Ltd')).toBeInTheDocument();
     expect(f.sent('GET', `/documents/${r.id}`)).toHaveLength(0);
   });
@@ -495,7 +493,7 @@ describe('rich document detail (Ruling 351)', () => {
     });
   const team = () => ok({ data: resolveTeam(null, DEV_DESK_LINES), asOf: FRESH });
 
-  it('status headline and bar, delivered to, payment from Outstanding, photo rows, actions, related', async () => {
+  it('status headline and bar, delivered to, payment from Outstanding, photo rows, actions, related (owner 28-11)', async () => {
     const r = row({ number: '1234', delivery: delivered, status: 'part_paid' });
     const user = await open('owner', {
       [`GET ${BASE}`]: [page([r])],
@@ -506,7 +504,6 @@ describe('rich document detail (Ruling 351)', () => {
     const table = await screen.findByRole('table', { name: /Documents/ });
     await user.click(within(table).getByRole('button', { name: 'Open IN 1234' }));
     expect(await screen.findByRole('heading', { name: 'Delivered 6 October' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Track delivery' }));
     const bar = screen.getByRole('list', { name: 'Delivery progress' });
     expect(
       within(bar)

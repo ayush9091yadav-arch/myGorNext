@@ -202,3 +202,45 @@
 .app .you-links .you-tile-sub {
   color: #565959;
 }
+
+/* owner 28-11 ("this is looking out of place"): no floating card for the Business Partner; one
+   header row like Amazon's "Your Account": hello on the left, the partner and Switch on the
+   right, plain on the page */
+.you-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+.you-top .you-head {
+  margin: 0;
+}
+.app .you-top .you-partner {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: none;
+}
+.app .you-top .you-partner .yp-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.app .you-top .you-partner .yp-label {
+  font-size: 13px;
+}
+.app .you-top .you-partner .yp-go {
+  margin-left: 16px;
+}
+@media (max-width: 599px) {
+  .app .you-top .you-partner {
+    width: 100%;
+  }
+}
