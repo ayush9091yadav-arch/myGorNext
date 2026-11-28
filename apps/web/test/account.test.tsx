@@ -150,22 +150,15 @@ describe('session', () => {
     expect(sent('POST', '/auth/logout')).toHaveLength(0);
   });
 
-  it('Log out is not in the top band; it is the last row of You and works (owner 28-11: shortcuts carry an icon box)', async () => {
+  it('owner 28-11 ("do like Amazon"): Log out is in the You & Account menu and in Devices, never a row at the bottom of You', async () => {
     const user = await signedIn();
-    expect(
-      within(screen.getByRole('banner')).queryByRole('button', { name: 'Log out' }),
-    ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     await openYou(user);
     const you = screen.getByRole('region', { name: /Hello/ });
-    expect(
-      within(screen.getByRole('banner')).queryByRole('button', { name: 'Log out' }),
-    ).toBeNull();
-    const out = within(you).getByRole('button', { name: 'Log out' });
-    const last = you.lastElementChild as HTMLElement;
-    expect(last.contains(out)).toBe(true);
-    // Ruling 452 (owner 26-11) said words and a chevron; owner 28-11 overrides it: each shortcut
-    // has a coloured icon box left of the label (the chevron still renders, CSS hides it)
+    expect(document.querySelector('.you-logout')).toBeNull();
+    // a phone width: in Devices (CSS hides it where the band has the menu)
+    const inDevices = you.querySelector('.devices-out button');
+    expect(inDevices).toHaveTextContent('Log out');
+    // owner 28-11: each shortcut has a coloured icon box left of the label
     const rows = within(screen.getByRole('list', { name: 'Shortcuts' })).getAllByRole('link');
     expect(rows.length).toBeGreaterThan(3);
     for (const r of rows) {
@@ -178,8 +171,28 @@ describe('session', () => {
       }),
     ).toBeNull();
     expect(you.textContent).not.toMatch(/credit limit|pending approval|ledger/i);
+    // a computer: the last item of the You & Account menu, as Amazon's Sign Out
+    const band = within(screen.getByRole('banner'));
+    // (hidden: the test page is phone width, where CSS hides the band's menu)
+    await user.click(band.getByRole('button', { name: 'You', hidden: true }));
+    const list = screen.getByRole('list', { name: 'You menu', hidden: true });
+    const out = within(list).getByRole('button', { name: 'Log out', hidden: true });
+    const items = list.querySelectorAll(':scope > li');
+    expect(items[items.length - 1]?.contains(out)).toBe(true);
     api({ 'POST /auth/logout': [noContent] });
     await user.click(out);
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(sent('POST', '/auth/logout')).toHaveLength(1);
+  });
+
+  it('owner 28-11: Log out in Devices works too', async () => {
+    const user = await signedIn();
+    await openYou(user);
+    const you = screen.getByRole('region', { name: /Hello/ });
+    const out = you.querySelector<HTMLButtonElement>('.devices-out button');
+    expect(out).not.toBeNull();
+    api({ 'POST /auth/logout': [noContent] });
+    await user.click(out as HTMLButtonElement);
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     expect(sent('POST', '/auth/logout')).toHaveLength(1);
   });

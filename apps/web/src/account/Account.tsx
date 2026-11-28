@@ -9,8 +9,7 @@ import {
 import { Photo, ProductCard } from '../catalogue/ProductCard';
 import { RecentRows } from '../catalogue/RecentRows';
 import { useCatalogueHome } from '../catalogue/useCatalogue';
-import { useState } from 'react';
-import { useMe, useSession } from '../session';
+import { useMe } from '../session';
 import { MyOrderIssues } from '../orders/OrderHelp';
 import { useOrdering } from '../orders/cart';
 import { Devices } from './Devices';
@@ -18,7 +17,7 @@ import { PartnerCard, useFirmSwitch } from './FirmSwitch';
 import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
-import { clearAccountCache, useAccountQuery } from './useAccountQuery';
+import { useAccountQuery } from './useAccountQuery';
 import './phase4.css';
 import './you-fill.css';
 
@@ -121,27 +120,11 @@ function YouRails() {
 export function Account() {
   const me = useMe();
   const { view: seesOrders } = useOrdering();
-  const { logout } = useSession();
   const firms = useFirmSwitch();
   const multi = me.firms.length > 1;
-  const [leaving, setLeaving] = useState(false);
-  const [logoutError, setLogoutError] = useState('');
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
   const cheques =
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
-
-  // Ruling 417: Log out lives here, at the end of You (as on the phone), not in the top band.
-  const doLogout = async () => {
-    if (leaving) return;
-    setLeaving(true);
-    setLogoutError('');
-    const out = await logout();
-    if (out) clearAccountCache();
-    else {
-      setLogoutError('You were not logged out. Try again.');
-      setLeaving(false);
-    }
-  };
 
   return (
     <section className="page you" aria-labelledby="t-account">
@@ -271,23 +254,6 @@ export function Account() {
       </div>
 
       <YouRails />
-
-      <div className="you-logout">
-        {/* Ruling 452: a plain white row, as the shortcuts above */}
-        <button
-          type="button"
-          className="you-out"
-          aria-busy={leaving ? 'true' : undefined}
-          onClick={() => void doLogout()}
-        >
-          Log out
-        </button>
-        {logoutError && (
-          <p className="msg bad" role="alert">
-            {logoutError}
-          </p>
-        )}
-      </div>
     </section>
   );
 }

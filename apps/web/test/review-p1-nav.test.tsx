@@ -137,14 +137,15 @@ describe('review P1 point 59: the You rows', () => {
     ]);
   });
 
-  it('Log out is only at the bottom of You', async () => {
+  it('owner 28-11 ("do like Amazon"): no Log out row at the bottom of You; it is in the menu and Devices', async () => {
     await open('#account', me({ features: ORDERING }));
     await screen.findByRole('heading', { level: 1, name: /Hello/ });
-    const outs = screen.getAllByRole('button', { name: /Log out$/, hidden: true });
-    expect(outs).toHaveLength(1);
+    expect(document.querySelector('.you-logout')).toBeNull();
     const page = screen.getByRole('region', { name: /Hello/ });
-    const all = within(page).getAllByRole('button');
-    expect(all[all.length - 1]).toBe(outs[0]);
+    const outs = within(page).getAllByRole('button', { name: /^Log out$/, hidden: true });
+    expect(outs).toHaveLength(1);
+    expect(outs[0]?.closest('.devices-out')).not.toBeNull();
+    // the band shows it only inside the closed-by-default You & Account menu
     expect(band()).not.toHaveTextContent('Log out');
   });
 

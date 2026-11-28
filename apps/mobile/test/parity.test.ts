@@ -555,10 +555,17 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     expect(s).toMatch(/\{onSwitchFirm && <PartnerCard me=\{me\} onPress=\{onSwitchFirm\} \/>\}/);
     expect(s).not.toMatch(/switchFirmLink/);
     expect(src('Home.tsx')).toMatch(/onSwitchFirm=\{multiFirm \? /);
-    // Log out is the page's last row, after the help card and before the logo only
-    const out = s.indexOf('items={[LOGOUT_LINK]}');
-    expect(out).toBeGreaterThan(s.indexOf('<HelpCard />'));
-    expect(s.slice(out)).not.toMatch(/<Sheet|<YouLinkList|<TeamSheet|<Devices/);
+    // Owner 28-11 ("Logout button not needed over here, do like Amazon"): no Log out row at the
+    // bottom of You; it sits in Devices, beside "Log out all devices"
+    expect(s).not.toMatch(/items=\{\[LOGOUT_LINK\]\}/);
+    expect(s).toMatch(
+      /<Devices onAllOut=\{onAllOut\} \{\.\.\.\(onLogout \? \{ onLogout \} : \{\}\)\} \/>/,
+    );
+    const dev = s.slice(s.indexOf('function Devices('), s.indexOf('export type LinkKey'));
+    expect(dev.indexOf('<Text style={a.actText}>Log out</Text>')).toBeGreaterThan(0);
+    expect(dev.indexOf('<Text style={a.actText}>Log out</Text>')).toBeLessThan(
+      dev.indexOf('Log out all devices'),
+    );
   });
 });
 

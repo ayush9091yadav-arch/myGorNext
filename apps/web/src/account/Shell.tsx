@@ -47,6 +47,7 @@ import { WishlistPage } from '../orders/wishlist';
 import { OrderPage, OrderSentPage } from '../orders/OrdersPages';
 import { OrdersPage } from '../orders/OrdersList';
 import { clearAccountCache } from './useAccountQuery';
+import { useLogOut } from './useLogOut';
 import { FirmLine, FirmSheet, FirmSwitchContext, FirmToast, showFirmToast } from './FirmSwitch';
 import { SiteFooter, StripLinks } from './SiteChrome';
 import './app.css';
@@ -247,7 +248,7 @@ const initials = (name: string) =>
 /**
  * The signed-in frame (design 22-11-2026, decision 107): a flat band with the logo, the product
  * search (a document-like number also offers "Find document"), a call to GroNext, the account
- * menu (Ruling 417: no Log out in the band; it is the last row of the You page, as on the phone); the firm strip with Switch firm
+ * menu (owner 28-11: Log out is the menu's last item, as Amazon's Sign Out; on a phone width, in Devices); the firm strip with Switch firm
  * (2+ firms); the six sections as a tab row in the band on a computer and a bottom tab bar on a
  * phone (one nav element). Account and catalogue reads go through `useAccountQuery`: held in
  * memory only and dropped on firm switch and log out.
@@ -291,6 +292,7 @@ export function Shell() {
   const page = route.page;
   const [picking, setPicking] = useState(false);
   const [menu, setMenu] = useState(false);
+  const out = useLogOut();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -735,6 +737,23 @@ export function Shell() {
                       <Icon name="phone" size={20} />
                       Call GroNext
                     </a>
+                  </li>
+                  {/* Owner 28-11: Log out here, as Amazon's Sign Out (no row on the You page) */}
+                  <li className="menu-out">
+                    <button
+                      type="button"
+                      className="menu-btn"
+                      aria-busy={out.leaving ? 'true' : undefined}
+                      onClick={() => void out.logOut()}
+                    >
+                      <Icon name="back" size={20} />
+                      Log out
+                    </button>
+                    {out.error && (
+                      <p className="msg bad" role="alert">
+                        {out.error}
+                      </p>
+                    )}
                   </li>
                 </ul>
               )}

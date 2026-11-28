@@ -48,7 +48,7 @@ import { amount } from './OutstandingScreen';
 import { istParts } from './ui';
 import { PartnerCard } from '../home/FirmSwitch';
 
-function Devices({ onAllOut }: { onAllOut: () => void }) {
+function Devices({ onAllOut, onLogout }: { onAllOut: () => void; onLogout?: () => void }) {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -131,6 +131,13 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
           {error}
         </Text>
       )}
+      {/* Owner 28-11 ("Logout button not needed over here, do like Amazon"): Log out sits with
+          the devices, not as a row at the bottom of You */}
+      {onLogout && !confirm && (
+        <Pressable accessibilityRole="button" onPress={onLogout} style={a.act}>
+          <Text style={a.actText}>Log out</Text>
+        </Pressable>
+      )}
       {devices && devices.length > 0 && !confirm && (
         <Pressable
           accessibilityRole="button"
@@ -179,7 +186,8 @@ export interface YouLink {
  * problem, in the review's order (Orders, Wish List and Letters are the tiles above; the phone
  * has no Deliveries screen). No Call GroNext (the help card under the list calls) and no Switch
  * firm (the "Deliver to" row on Home switches). Log out is not in the list: it is the last row
- * of the page (LOGOUT_LINK).
+ * of the page (LOGOUT_LINK; owner 28-11: now in Devices instead, so the constant is the list
+ * shape only).
  */
 export function youLinks(messages: boolean): YouLink[] {
   const out: YouLink[] = [];
@@ -498,7 +506,7 @@ export function AccountScreen({
           devicesAt.current = e.nativeEvent.layout.y;
         }}
       >
-        <Devices onAllOut={onAllOut} />
+        <Devices onAllOut={onAllOut} {...(onLogout ? { onLogout } : {})} />
       </View>
 
       <TeamSheet onReport={onReport} />
@@ -508,12 +516,6 @@ export function AccountScreen({
         <YouLinkList items={youLinks(onMessages !== undefined)} onPick={pickLink} />
         <HelpCard />
       </Sheet>
-      {/* Ruling 417, review P1 point 59: Log out only here, the last row of You. */}
-      {onLogout && (
-        <Sheet label="Log out" dense>
-          <YouLinkList items={[LOGOUT_LINK]} onPick={pickLink} />
-        </Sheet>
-      )}
       {/* Ruling 350: the myGroNext logo lives here (and on the login screen) only. */}
       <View style={a.foot}>
         <Image

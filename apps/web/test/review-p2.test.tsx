@@ -510,7 +510,7 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
       'Signed in with mobile ending 0000.',
     );
     expect(document.querySelector('.you-sub')).not.toHaveTextContent('Mehta Infotech');
-    expect(document.querySelector('.you-logout')).not.toHaveTextContent(/Switch/);
+    expect(document.querySelector('.you-logout')).toBeNull(); // owner 28-11: no Log out row on You
     await user.click(card);
     expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
   });

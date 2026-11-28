@@ -5137,3 +5137,22 @@ button.firm-line {
   border-radius: 8px;
   box-shadow: 0 1px 2px rgb(15 17 17 / 0.15) inset;
 }
+
+/* Owner 28-11: Log out in Devices only where the band has no "You & Account" menu (a phone width) */
+.devices-out {
+  margin: 0 0 12px;
+}
+.devices-out .btn {
+  width: auto;
+}
+.devices-out .msg {
+  margin: 8px 0 0;
+}
+@media (min-width: 768px) {
+  .devices-out {
+    display: none;
+  }
+}
+.menu-out .msg {
+  margin: 4px 12px 8px;
+}

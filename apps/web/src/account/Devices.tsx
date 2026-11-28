@@ -6,10 +6,12 @@ import { useSession } from '../session';
 import { formatWhen } from './format';
 import { Icon } from './icons';
 import { Skeleton } from './Skeleton';
+import { useLogOut } from './useLogOut';
 
 /** Where the partner is signed in: each trusted device, this one marked, any one logged out. */
 export function Devices() {
   const { signedOut } = useSession();
+  const out = useLogOut();
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -147,6 +149,22 @@ export function Devices() {
           ))}
         </ul>
       )}
+      {/* Owner 28-11: a phone width has no "You & Account" menu, so Log out sits here */}
+      <div className="devices-out">
+        <button
+          type="button"
+          className="btn act"
+          aria-busy={out.leaving ? 'true' : undefined}
+          onClick={() => void out.logOut()}
+        >
+          Log out
+        </button>
+        {out.error && (
+          <p className="msg bad" role="alert">
+            {out.error}
+          </p>
+        )}
+      </div>
       <button
         ref={allBtn}
         type="button"
