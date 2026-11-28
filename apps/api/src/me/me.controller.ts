@@ -183,6 +183,18 @@ export class MeController {
     if (!(await this.devices.acknowledge(s.personId, id, s.deviceId))) throw notFound();
   }
 
+  /**
+   * Ruling 455: "Clear cache" on the web. Answers `Clear-Site-Data: "cache"`, so the browser drops
+   * what it keeps for this site (pictures, the web's own files); the session cookie and anything
+   * else stay. The app clears its own copies and does not call this. Nothing is written or logged.
+   */
+  @Post('clear-cache')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  clearCache(@Res({ passthrough: true }) reply: FastifyReply): void {
+    void reply.header('clear-site-data', '"cache"');
+  }
+
   /** Ends every session of the person; trusted devices stay. */
   @Post('logout-all')
   @RequirePermission('self.manage')

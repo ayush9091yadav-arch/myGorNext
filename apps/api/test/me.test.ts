@@ -464,6 +464,48 @@ describe('POST /v1/me/logout-all', () => {
   });
 });
 
+// Ruling 455: the web's "Clear cache".
+describe('POST /v1/me/clear-cache', () => {
+  const events = async (personId: string) =>
+    (await seed.admin.query('SELECT 1 FROM audit.event WHERE actor_person_id = $1', [personId]))
+      .rowCount;
+
+  it('two-person leak: clear-cache reads and writes nothing of anyone', async () => {
+    const a = await person();
+    const b = await person('owner', [firmA]);
+    const sa = await session(a, await device(a));
+    const sb = await session(b, await device(b));
+    const before = [await events(a), await events(b)];
+    const res = await call('POST', '/v1/me/clear-cache', sa);
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    // the browser's cache only: never the cookies or the storage, so the session stays
+    expect(res.headers['clear-site-data']).toBe('"cache"');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await credit(sa)).statusCode).toBe(200);
+    expect((await credit(sb)).statusCode).toBe(200);
+    expect([await events(a), await events(b)]).toEqual(before);
+  });
+
+  it('role: every role can clear its cache; no session is 401', async () => {
+    for (const role of ROLES) {
+      const p = await person(role);
+      for (const transport of ['cookie', 'bearer'] as const) {
+        const s = await session(p, await device(p), { role, transport });
+        const res = await call('POST', '/v1/me/clear-cache', s);
+        expect(res.statusCode, `${role} ${transport}`).toBe(204);
+      }
+    }
+    const anon = await app.inject({
+      method: 'POST',
+      url: '/v1/me/clear-cache',
+      headers: { 'x-portal-csrf': '1', origin: ORIGIN },
+    });
+    expect(anon.statusCode).toBe(401);
+    expect(anon.headers['clear-site-data']).toBeUndefined();
+  });
+});
+
 // Ruling 221: the app's screenshot report.
 describe('POST /v1/me/screen-capture', () => {
   const shot = { screen: 'ledger', platform: 'ios' } as const;

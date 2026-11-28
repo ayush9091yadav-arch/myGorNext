@@ -108,6 +108,13 @@
 .you-out:active {
   background: var(--color-surface-2);
 }
+.you-out-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-600);
+  font-size: 13px;
+  line-height: 18px;
+}
 .you-out[aria-busy='true'] {
   color: var(--ink-600);
   cursor: progress;

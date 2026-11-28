@@ -78,7 +78,8 @@ describe('GET /v1/catalogue/photos/:id', () => {
     const thumb = await get(s, `/v1/catalogue/photos/${photoId}`);
     expect(thumb.statusCode).toBe(200);
     expect(thumb.headers['content-type']).toBe('image/webp');
-    expect(thumb.headers['cache-control']).toBe('private, max-age=86400');
+    // Ruling 455: the id changes when the bytes do, so a year
+    expect(thumb.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     expect(thumb.headers['x-content-type-options']).toBe('nosniff');
     expect(thumb.rawPayload.equals(fakeWebp('thumb:p1'))).toBe(true);
     const full = await get(s, `/v1/catalogue/photos/${photoId}?size=full`);
@@ -88,6 +89,7 @@ describe('GET /v1/catalogue/photos/:id', () => {
 
   it('Ruling 433 (point 78): fit=trim serves the card picture trimmed to the product, else the thumbnail', async () => {
     const s = await session(await seed.firm());
+    await seed.sync.query(`UPDATE catalogue.photo SET white_edge = NULL WHERE id = $1`, [photoId]);
     const plain = await get(s, `/v1/catalogue/photos/${photoId}?size=thumb&fit=trim`);
     expect(plain.statusCode).toBe(200);
     expect(plain.rawPayload.equals(fakeWebp('thumb:p1'))).toBe(true);
@@ -95,8 +97,12 @@ describe('GET /v1/catalogue/photos/:id', () => {
       photoId,
       fakeWebp('trim:p1'),
     ]);
+    // Ruling 455: not measured yet, the trimmed picture may still come: a day only
+    expect(plain.headers['cache-control']).toBe('private, max-age=86400');
+    await seed.sync.query(`UPDATE catalogue.photo SET white_edge = 0.5 WHERE id = $1`, [photoId]);
     const trimmed = await get(s, `/v1/catalogue/photos/${photoId}?fit=trim`);
     expect(trimmed.rawPayload.equals(fakeWebp('trim:p1'))).toBe(true);
+    expect(trimmed.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     // the full size is never trimmed; a bad fit is refused
     const full = await get(s, `/v1/catalogue/photos/${photoId}?size=full&fit=trim`);
     expect(full.rawPayload.equals(fakeWebp('full:p1'))).toBe(true);

@@ -40,6 +40,12 @@ interface Session {
    * comes back on the new firm (or as "could not be reached" with Try again). False when not.
    */
   switchFirm(firmId: string): Promise<boolean>;
+  /**
+   * Ruling 455: "Clear cache". Drops every saved copy (memory, the encrypted file and its key)
+   * and the PDF folder, keeps who is signed in, and remounts the signed-in tree so every screen
+   * loads fresh. The session and the trusted device stay.
+   */
+  clearCache(): Promise<void>;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -127,6 +133,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return out;
   }, [signedOut]);
 
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const clearCache = useCallback(async () => {
+    clearPdfs();
+    await wipeOffline();
+    const now = stateRef.current;
+    if (now.status === 'signed_in') queryCache.set(ME_KEY, { data: now.me });
+    setEpoch((e) => e + 1);
+  }, []);
+
   const switchFirm = useCallback(
     (firmId: string) =>
       openFirm(firmId, {
@@ -189,8 +205,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [reload, signedOut]);
 
   const value = useMemo(
-    () => ({ state, epoch, reload, logout, switchFirm }),
-    [state, epoch, reload, logout, switchFirm],
+    () => ({ state, epoch, reload, logout, switchFirm, clearCache }),
+    [state, epoch, reload, logout, switchFirm, clearCache],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

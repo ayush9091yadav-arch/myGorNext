@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SWITCH_FAILED,
@@ -85,7 +85,7 @@ import { fontFamily, t } from './theme';
  */
 export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
-  const { logout, reload, switchFirm } = useSession();
+  const { logout, reload, switchFirm, clearCache } = useSession();
   const tabs = tabsFor(me.role, mayOrder(me));
   const pages = youPagesFor(me.role);
   const [tab, setTab] = useState<Tab>('home');
@@ -446,6 +446,13 @@ export function Home({ me }: { me: Me }) {
     [me.features.push, askUnread],
   );
 
+  // Ruling 455: asks first; the app then opens fresh on Home (the signed-in tree remounts).
+  const askClearCache = () =>
+    Alert.alert('Clear cache?', 'Pages and figures load fresh. You stay signed in.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear', onPress: () => void clearCache() },
+    ]);
+
   const doLogout = async () => {
     if (busy) return;
     setBusy(true);
@@ -646,6 +653,7 @@ export function Home({ me }: { me: Me }) {
                                   onDocument={openDocument}
                                   onMessages={me.features.messages ? openNotifications : undefined}
                                   onLogout={() => void doLogout()}
+                                  onClearCache={askClearCache}
                                   onSwitchFirm={multiFirm ? () => setPicking(true) : undefined}
                                   shop={mayShop ? openShop : undefined}
                                 />

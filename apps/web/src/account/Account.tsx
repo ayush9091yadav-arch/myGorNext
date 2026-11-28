@@ -19,6 +19,7 @@ import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
 import { clearAccountCache, useAccountQuery } from './useAccountQuery';
+import { clearSiteCache, reloadPage } from './clear-cache';
 import './phase4.css';
 import './you-fill.css';
 
@@ -126,6 +127,7 @@ export function Account() {
   const multi = me.firms.length > 1;
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState('');
+  const [clearing, setClearing] = useState(false);
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
   const cheques =
     qo.state === 'ok' ? (qo.data?.items.filter((i) => i.kind === 'cheque') ?? []) : [];
@@ -141,6 +143,17 @@ export function Account() {
       setLogoutError('You were not logged out. Try again.');
       setLeaving(false);
     }
+  };
+
+  // Ruling 455: "Clear cache" drops the copies held in memory, asks the browser to drop what it
+  // keeps for this site (Clear-Site-Data from the API; the session stays) and loads the page
+  // again. Without a connection the reload still loads what it can; nothing is lost.
+  const doClear = async () => {
+    if (clearing) return;
+    setClearing(true);
+    clearAccountCache();
+    await clearSiteCache();
+    reloadPage();
   };
 
   return (
@@ -273,6 +286,18 @@ export function Account() {
       <YouRails />
 
       <div className="you-logout">
+        <button
+          type="button"
+          className="you-out"
+          aria-busy={clearing ? 'true' : undefined}
+          aria-describedby="you-clear-sub"
+          onClick={() => void doClear()}
+        >
+          {clearing ? 'Clearing…' : 'Clear cache'}
+          <span id="you-clear-sub" className="you-out-sub">
+            Loads pictures and pages fresh. You stay signed in.
+          </span>
+        </button>
         {/* Ruling 452: a plain white row, as the shortcuts above */}
         <button
           type="button"

@@ -163,7 +163,7 @@ function Devices({ onAllOut }: { onAllOut: () => void }) {
   );
 }
 
-export type LinkKey = 'devices' | 'messages' | 'report' | 'logout';
+export type LinkKey = 'devices' | 'messages' | 'report' | 'cache' | 'logout';
 
 export interface YouLink {
   key: LinkKey;
@@ -191,6 +191,14 @@ export function youLinks(messages: boolean): YouLink[] {
   return out;
 }
 
+/** Ruling 455: Clear cache, the row above Log out (as on the web). */
+export const CLEAR_CACHE_LINK: YouLink = {
+  key: 'cache',
+  label: 'Clear cache',
+  icon: 'back',
+  sub: 'Loads pages fresh. You stay signed in.',
+};
+
 /** Log out: the one place it lives, the bottom of You (Ruling 417; review P1 point 59). */
 export const LOGOUT_LINK: YouLink = { key: 'logout', label: 'Log out', icon: 'back' };
 
@@ -210,7 +218,7 @@ export function YouLinkList({
       {items.map((x, i) => (
         <Pressable
           key={x.key}
-          accessibilityRole={x.key === 'logout' ? 'button' : 'link'}
+          accessibilityRole={x.key === 'logout' || x.key === 'cache' ? 'button' : 'link'}
           onPress={() => onPick(x.key)}
           style={({ pressed }) => [a.link, pressed && a.pressed]}
         >
@@ -389,6 +397,7 @@ export function AccountScreen({
   onDocument,
   onMessages,
   onLogout,
+  onClearCache,
   onSwitchFirm,
   shop,
 }: {
@@ -409,6 +418,8 @@ export function AccountScreen({
   /** Message settings (only while messages are on). */
   onMessages?: () => void;
   onLogout?: () => void;
+  /** Ruling 455: Clear cache (asks first); absent: no row. */
+  onClearCache?: () => void;
   /** Ruling 446: 2+ Business Partners only; the card under the hello opens the sheet. */
   onSwitchFirm?: () => void;
 }) {
@@ -418,6 +429,7 @@ export function AccountScreen({
     if (k === 'devices') scroll.current?.scrollTo({ y: devicesAt.current, animated: true });
     else if (k === 'messages') onMessages?.();
     else if (k === 'report') onReport();
+    else if (k === 'cache') onClearCache?.();
     else onLogout?.();
   };
   const pickButton = (b: YouButton) => {
@@ -511,7 +523,10 @@ export function AccountScreen({
       {/* Ruling 417, review P1 point 59: Log out only here, the last row of You. */}
       {onLogout && (
         <Sheet label="Log out" dense>
-          <YouLinkList items={[LOGOUT_LINK]} onPick={pickLink} />
+          <YouLinkList
+            items={onClearCache ? [CLEAR_CACHE_LINK, LOGOUT_LINK] : [LOGOUT_LINK]}
+            onPick={pickLink}
+          />
         </Sheet>
       )}
       {/* Ruling 350: the myGroNext logo lives here (and on the login screen) only. */}

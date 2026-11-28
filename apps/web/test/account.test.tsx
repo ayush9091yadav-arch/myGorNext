@@ -10,6 +10,13 @@ import '../src/styles/tokens.css';
 import '../src/styles/base.css';
 
 vi.mock('../src/login/turnstile', () => ({ getTurnstileToken: () => Promise.resolve('tok-1') }));
+const reloads = vi.hoisted(() => ({ n: 0 }));
+vi.mock('../src/account/clear-cache', async (orig) => ({
+  ...(await orig<typeof import('../src/account/clear-cache')>()),
+  reloadPage: () => {
+    reloads.n += 1;
+  },
+}));
 
 const FIRM_A = { id: '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', name: 'Shree Traders' };
 const FIRM_B = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree Agencies' };
@@ -139,6 +146,20 @@ describe('session', () => {
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('banner')).toHaveTextContent('Shree Traders');
+  });
+
+  it('Ruling 455: Clear cache asks the API to clear the browser cache and loads the page again; the session stays', async () => {
+    const user = await signedIn();
+    await openYou(user);
+    const you = screen.getByRole('region', { name: /Hello/ });
+    const clear = within(you).getByRole('button', { name: /^Clear cache/ });
+    expect(clear).toHaveTextContent('You stay signed in.');
+    reloads.n = 0;
+    api({ 'POST /me/clear-cache': [noContent] });
+    await user.click(clear);
+    await waitFor(() => expect(reloads.n).toBe(1));
+    expect(sent('POST', '/me/clear-cache')).toHaveLength(1);
+    expect(sent('POST', '/auth/logout')).toHaveLength(0);
   });
 
   it('Log out is not in the top band; it is the last row of You and works (owner 28-11: shortcuts carry an icon box)', async () => {

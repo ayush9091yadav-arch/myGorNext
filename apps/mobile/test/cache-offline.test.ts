@@ -158,6 +158,15 @@ describe('the encrypted offline file (Ruling 396)', () => {
     );
     // A firm switch drops the old firm's tree and its saved copies.
     expect(s).toMatch(/drop: \(\) => \{[\s\S]*?void wipeOffline\(\);/);
+    // Ruling 455: Clear cache wipes the saved copies and the PDFs, keeps who is signed in and
+    // remounts the tree (the session stays: no logout call, no token change).
+    const clear =
+      /const clearCache = useCallback\(async \(\) => \{([\s\S]*?)\n {2}\}, \[\]\);/.exec(s)?.[1];
+    expect(clear).toBeDefined();
+    expect(clear).toMatch(/clearPdfs\(\);\s*await wipeOffline\(\);/);
+    expect(clear).toMatch(/queryCache\.set\(ME_KEY, \{ data: now\.me \}\)/);
+    expect(clear).toMatch(/setEpoch\(\(e\) => e \+ 1\)/);
+    expect(clear).not.toMatch(/logout|tokenStore|setState/);
     // The saved copies are loaded before `/me`, and opened offline only on a network error.
     expect(s).toMatch(/queryCache\.hydrate\(\)\.finally\(\(\) => void reload\(\)\)/);
     expect(s).toMatch(/err\.code === 'network' \? savedMe\(\) : null/);

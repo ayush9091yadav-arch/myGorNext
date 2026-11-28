@@ -49,6 +49,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: 'two-firm leak: a screenshot is logged for the session person and firm only',
     roleTest: 'role: every role can report a screenshot; a bad body is 400; no session is 401',
   },
+  // Ruling 455: the web's "Clear cache" (a header only; nothing per firm or person is read).
+  'POST /v1/me/clear-cache': {
+    leakTest: 'two-person leak: clear-cache reads and writes nothing of anyone',
+    roleTest: 'role: every role can clear its cache; no session is 401',
+  },
   // Ruling 398: the web's and the app's usage events (views), batched; INSERT only.
   'POST /v1/events': {
     leakTest:

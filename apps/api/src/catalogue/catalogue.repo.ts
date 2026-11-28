@@ -536,7 +536,11 @@ export async function productsPage(
     const offers =
       o === undefined || (o.offer === undefined && o.has === undefined)
         ? ''
-        : offerFilterSql(o, () => p.add(today, 'date'), (v, t) => p.add(v, t));
+        : offerFilterSql(
+            o,
+            () => p.add(today, 'date'),
+            (v, t) => p.add(v, t),
+          );
     const min = f.price?.min;
     const max = f.price?.max;
     const priced = min !== undefined || max !== undefined;
@@ -801,15 +805,19 @@ export async function photoBytes(
   id: string,
   size: 'thumb' | 'full',
   trim = false,
-): Promise<Buffer | null> {
+): Promise<{ bytes: Buffer; settled: boolean } | null> {
   // Ruling 433 (point 78): the card picture trimmed to the product, else the thumbnail as it is
   const col =
     size === 'full' ? 'full_webp' : trim ? 'COALESCE(trim_thumb_webp, thumb_webp)' : 'thumb_webp';
-  const r = await tx.query<{ bytes: Buffer }>(
-    `SELECT ${col} AS bytes FROM catalogue.photo WHERE id = $1`,
+  // Ruling 455: a photo's bytes never change under its id, except the trimmed card picture of a
+  // photo not measured yet (white_edge NULL), which the worker may still add: not settled.
+  const r = await tx.query<{ bytes: Buffer; settled: boolean }>(
+    `SELECT ${col} AS bytes, (white_edge IS NOT NULL) AS settled FROM catalogue.photo WHERE id = $1`,
     [id],
   );
-  return r.rows[0]?.bytes ?? null;
+  const row = r.rows[0];
+  if (!row) return null;
+  return { bytes: row.bytes, settled: !trim || size === 'full' || row.settled };
 }
 
 /** A similar-products candidate: a card plus what ranks it (never sent as such). */
