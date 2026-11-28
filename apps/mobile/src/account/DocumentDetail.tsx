@@ -615,7 +615,6 @@ function DocumentPage({
 }: DetailProps & { prev?: DocumentRow; onRelated: (rel: RelatedDocument) => void }) {
   const ordering = useContext(OrderingContext);
   const [reporting, setReporting] = useState(false);
-  const [tracking, setTracking] = useState(false);
   const [openTo, setOpenTo] = useState(false);
   const [openSum, setOpenSum] = useState(false);
   const [buy, setBuy] = useState<{ i: number; busy: boolean; ok: boolean; text: string } | null>(
@@ -746,6 +745,9 @@ function DocumentPage({
               {lines.length === 1 ? '1 item' : `${lines.length} items`}
             </Text>
           ) : null}
+          {/* owner 28-11 ("where is order dispatch etc status?"): the stepper Invoiced → Dispatched
+              → Out for delivery → Delivered and the dispatch facts always shown, under the stage */}
+          {!doc.cancelled && delivery && <DeliveryTrack date={doc.date} delivery={delivery} />}
           {d && d.lines.length > 0 && (
             <>
               {d.lines.map((l, i) => (
@@ -776,9 +778,6 @@ function DocumentPage({
           )}
           <DocActions
             title={title}
-            tracking={tracking}
-            onTrack={delivery ? () => setTracking((v) => !v) : undefined}
-            track={delivery ? <DeliveryTrack date={doc.date} delivery={delivery} /> : undefined}
             pdf={
               pdf ? (
                 <PdfButton

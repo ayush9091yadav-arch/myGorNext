@@ -198,11 +198,11 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
     expect(buttons(on)[0]?.props['accessibilityState']).toEqual({ expanded: true });
   });
 
-  it('the screen: no bottom bar, the tracker behind Track delivery, rails, the desk of the items', () => {
+  it('the screen: no bottom bar, the tracker always shown (owner 28-11), rails, the desk of the items', () => {
     const s = src('account/DocumentDetail.tsx');
     expect(s).not.toMatch(/bottomBar/);
     expect(s).toMatch(
-      /track=\{delivery \? <DeliveryTrack date=\{doc\.date\} delivery=\{delivery\} \/> : undefined\}/,
+      /!doc\.cancelled && delivery && <DeliveryTrack date=\{doc\.date\} delivery=\{delivery\} \/>/,
     );
     expect(s).toMatch(/documentHeading\(doc\.code\)/);
     expect(s).toMatch(/<RailSheet title="Buy it again"/);
