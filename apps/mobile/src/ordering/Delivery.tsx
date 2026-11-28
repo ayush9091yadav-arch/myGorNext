@@ -238,8 +238,8 @@ export function PickupBlockText({ p }: { p: PickupView }) {
 
 /**
  * An option row (Amazon checkout; owner 27-11 "looks like AI, especially the colours and the
- * selection"): no box until chosen; chosen, a light tint and a thin peach edge, the same for every
- * option (colour only says "chosen"). The edge is always there (clear), so nothing moves.
+ * selection"): every option is a card with the same grey edge and radius (owner 28-11); the
+ * chosen one gets the accent edge and the light tint. The edge is always there, so nothing moves.
  */
 export const optStyles = StyleSheet.create({
   opt: {
@@ -250,12 +250,12 @@ export const optStyles = StyleSheet.create({
     paddingVertical: 11,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 8,
+    borderColor: t.line300,
+    borderRadius: r.tile,
     backgroundColor: t.surface,
   },
   optOn: {
-    borderColor: t.selectEdge,
+    borderColor: t.selectChipEdge,
     backgroundColor: t.selectBg,
   },
 });
@@ -263,11 +263,11 @@ export const optStyles = StyleSheet.create({
 const d = StyleSheet.create({
   wrap: { gap: 10 },
   h2: { marginBottom: 2 },
-  how: { gap: 4 },
+  how: { gap: 8 },
   /** The radio sits on the title's line. */
   mark: { paddingTop: 0 },
   rule: { height: 1, marginVertical: 4, backgroundColor: t.line200 },
-  list: { gap: 4 },
+  list: { gap: 8 },
   radio: {
     width: 20,
     height: 20,

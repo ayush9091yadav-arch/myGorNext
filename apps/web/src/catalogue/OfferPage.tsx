@@ -2,12 +2,19 @@ import { useMemo } from 'react';
 import {
   ProductsResponse,
   brandHash,
+  brandKit,
   brandTerms,
   can,
   offerGives,
+  OFFER_LINE_TITLE,
+  offerLineKind,
+  storeLook,
+  type OfferLineKind,
   type SlabTable,
 } from '@mygronext/shared';
-import { Icon } from '../account/icons';
+import { Icon, type IconName } from '../account/icons';
+import type { CSSProperties } from 'react';
+import { BrandLogo } from './BrandLogo';
 import { CategoryTeamCard } from '../account/Team';
 import { useMe } from '../session';
 import { OfferChips, benefitRows, validText } from './OfferCard';
@@ -19,6 +26,23 @@ import { ShareButton } from './ShareButton';
 import { listHash, offersHash, productsPath, useCatalogueQuery, useOffer } from './useCatalogue';
 import './offers.css';
 import { useUsageView } from '../usage';
+
+/**
+ * Owner 28-11 ("this page is not that great looking"): each benefit is a card with what it is
+ * about (from the line's own fields or words), an icon in a tinted circle, then the line.
+ */
+const KIND_ICON: Record<OfferLineKind, IconName> = {
+  card: 'percent',
+  upi: 'percent',
+  emi: 'card',
+  warranty: 'shield',
+  finance: 'card',
+  buyback: 'repeat',
+  referral: 'users',
+  software: 'gift',
+  gift: 'gift',
+  brand: 'sparkle',
+};
 
 /** The products an offer covers: its first page, and the whole list behind "See all". */
 function OfferProducts({ id }: { id: string }) {
@@ -95,6 +119,7 @@ export function OfferPage({ id }: { id: string }) {
   useUsageView('offer_view', id);
   const o = q.state === 'ok' ? q.data : undefined;
   const gives = useMemo(() => (o ? offerGives(o) : null), [o]);
+  const look = storeLook(o ? brandKit(o.brand.slug) : null);
   if (!o || !gives)
     return (
       <section className="page op" aria-label="Customer offer">
@@ -118,11 +143,35 @@ export function OfferPage({ id }: { id: string }) {
         <Icon name="chevron" size={16} className="crumb-ic" />
         Customer offers
       </a>
-      <header className="mod op-head">
-        {/* Ruling 418: the offer's brand opens its store. */}
-        <a className="oc-brand op-store" href={brandHash(o.brand.slug)}>
-          {o.brand.name}
-        </a>
+      <header
+        className="mod op-head"
+        style={
+          {
+            '--op-band': look.band,
+            '--op-band-ink': look.bandInk,
+            '--op-soft': look.soft,
+          } as CSSProperties
+        }
+      >
+        <div className="op-band">
+          {/* Ruling 418: the offer's brand opens its store. */}
+          <a
+            className="op-store"
+            href={brandHash(o.brand.slug)}
+            aria-label={`${o.brand.name} store`}
+          >
+            <span className="op-logo">
+              {brandKit(o.brand.slug) ? (
+                <BrandLogo slug={o.brand.slug} box={{ w: 120, h: 40 }} decorative />
+              ) : (
+                <b>{o.brand.name}</b>
+              )}
+            </span>
+            <span className="op-store-link">
+              Visit the {o.brand.name} store <Icon name="chevron" size={14} />
+            </span>
+          </a>
+        </div>
         <div className="op-title-row">
           <h1 id="t-offer" className="op-title" tabIndex={-1}>
             {o.title}
@@ -145,15 +194,25 @@ export function OfferPage({ id }: { id: string }) {
           <SlabTableView key={i} t={t} />
         ))}
         <ol className="op-lines">
-          {gives.lines.map((l, i) => (
-            <li key={i} className="op-line">
-              <ul>
-                {benefitRows(l, o.brand.name).map((r, j) => (
-                  <li key={j}>{r}</li>
-                ))}
-              </ul>
-            </li>
-          ))}
+          {gives.lines.map((l, i) => {
+            const rows = benefitRows(l, o.brand.name);
+            const kind = offerLineKind(l, rows.join(' '));
+            return (
+              <li key={i} className={`op-line op-k-${kind}`}>
+                <span className="op-line-ic" aria-hidden="true">
+                  <Icon name={KIND_ICON[kind]} size={22} />
+                </span>
+                <div>
+                  <p className="op-line-kind">{OFFER_LINE_TITLE[kind]}</p>
+                  <ul>
+                    {rows.map((r, j) => (
+                      <li key={j}>{r}</li>
+                    ))}
+                  </ul>
+                </div>
+              </li>
+            );
+          })}
         </ol>
         {o.note && (
           <div className="op-note">

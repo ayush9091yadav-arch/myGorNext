@@ -241,7 +241,7 @@ describe('review P1 39: the price with its taxable value and GST', () => {
 });
 
 describe('review P1 47, 48 and the button rule: checkout', () => {
-  it('no "Plain text."; the next step is said above the one orange Send order request', async () => {
+  it('no "Plain text."; the next step is said above the one yellow Send order request (owner 28-11)', async () => {
     f.api({
       'GET /cart': [cartOf(two, { totalInclGst: '75800.00' })],
       'GET /orders/ship-to': [shipTo],
@@ -254,15 +254,16 @@ describe('review P1 47, 48 and the button rule: checkout', () => {
       ],
     });
     const user = await open('#checkout');
-    await screen.findByRole('radio', { name: /Godown/ });
+    await screen.findByLabelText('Deliver to');
     expect(document.body.textContent).not.toContain('Plain text');
     expect(screen.getByText('0 / 300')).toBeInTheDocument();
     const go = screen.getByRole('button', { name: 'Continue' });
     expect(go).toHaveClass('primary');
-    expect(go).not.toHaveClass('buy');
     await user.click(go);
     const send = await screen.findByRole('button', { name: 'Send order request' });
-    expect(send).toHaveClass('primary', 'buy');
+    // owner 28-11: the same yellow as Add to cart (no separate orange "buy" button)
+    expect(send).toHaveClass('primary');
+    expect(send).not.toHaveClass('buy');
     const next = screen.getByText(
       'Your salesperson confirms the order. You will see each step in Orders.',
     );
@@ -329,7 +330,7 @@ describe('review P1 11: small grey text that survives sunlight', () => {
 });
 
 describe('review P1 40: the product title', () => {
-  it('shows brand, family and model; the whole name stays for screen readers and in the table', async () => {
+  it('shows the short title with the details in brackets (owner 28-11); the whole name stays for screen readers and in the table', async () => {
     const name = 'Laptop Nimbus NB-15X (Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Silver)';
     f.api({
       'GET /cart': [EMPTY_CART],
@@ -340,7 +341,10 @@ describe('review P1 40: the product title', () => {
     });
     await open(`#product/${PID(1)}`);
     const h = await screen.findByRole('heading', { level: 1, name });
-    expect(h).toHaveTextContent(/^Nimbus Laptop NB-15X$/);
+    expect(h).toHaveTextContent(
+      /^Nimbus Laptop NB-15X \(Core 3 100U \/ 8Gb \/ 512Gb Ssd \/ 15\.6" FHD \/ Silver\)$/,
+    );
+    expect(h.querySelector('.pp-name-more')).not.toBeNull();
     const table = screen.getByRole('table', { name: 'Specifications' });
     expect(within(table).getByRole('rowheader', { name: 'Full name' })).toBeInTheDocument();
     expect(within(table).getByText(name)).toBeInTheDocument();

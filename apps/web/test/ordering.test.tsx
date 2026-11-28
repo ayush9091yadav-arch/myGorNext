@@ -266,10 +266,11 @@ describe('add to cart (Ruling 263)', () => {
     expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '#cart');
     // owner 27-11 (Amazon's buy box): "Quantity:" lists 1 to 9, then "10+" opens a box to type in
     const units = screen.getByRole('combobox', { name: /Quantity/ });
-    expect(within(units).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      ...Array.from({ length: 9 }, (_, i) => String(i + 1)),
-      '10+',
-    ]);
+    expect(
+      within(units)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([...Array.from({ length: 9 }, (_, i) => String(i + 1)), '10+']);
     expect(units).toHaveValue('1');
     await user.selectOptions(units, 'more');
     const box = screen.getByRole('textbox', { name: 'Quantity' });
@@ -388,8 +389,14 @@ describe('#checkout', () => {
       [`GET /orders/${OID}`]: [orderOf()],
     });
     const user = await open('#checkout');
-    const godown = await screen.findByRole('radio', { name: /Godown/ });
+    // owner 28-11: only the chosen address (the default first) shows, as a card with Change
+    const chosenCard = await screen.findByLabelText('Deliver to');
+    expect(chosenCard).toHaveTextContent('Godown');
+    expect(screen.queryByRole('radio', { name: /Main address/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Change the delivery address' }));
+    const godown = screen.getByRole('radio', { name: /Godown/ });
     expect(godown).toBeChecked();
+    expect(chosenCard).not.toBeInTheDocument();
     // review P0 point 46: step 1 is "Delivery", with the two-step marker under it
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Delivery');
     const steps = screen.getByRole('list', { name: 'Steps' });
@@ -397,7 +404,7 @@ describe('#checkout', () => {
       within(steps)
         .getAllByRole('listitem')
         .map((x) => x.textContent),
-    ).toEqual(['1 Delivery', '2 Review and send']);
+    ).toEqual(['1 Delivery', '2 Review']);
     expect(within(steps).getAllByRole('listitem')[0]).toHaveAttribute('aria-current', 'step');
     // Ruling 341: every SAP address line, the name tidied ("Ship To" reads "Main address"); the
     // lines read as one address under the name (Amazon checkout), not a tall stack.
@@ -409,6 +416,10 @@ describe('#checkout', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /^Main address\s*12 Market Road/ })).not.toBeChecked();
+    // choosing (even the same one) closes the list again
+    await user.click(godown);
+    expect(screen.queryByRole('radio', { name: /Main address/ })).toBeNull();
+    expect(screen.getByLabelText('Deliver to')).toHaveTextContent('Godown');
     expect(visible()).not.toMatch(/Ship To/);
     // Ruling 276: the summary column shows the cart before the review, the review with the
     // send button after; the reference's example is a hint, not a placeholder.
@@ -428,8 +439,8 @@ describe('#checkout', () => {
     expect(go.closest('.co-bar')).toHaveTextContent(/Order total.*incl\. GST · 2 units/);
     await user.type(screen.getByLabelText(/Your reference/), 'PO 77');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText('Your order request')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Review and send');
+    expect(await screen.findByText('Order summary')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Review your order');
     expect(within(steps).getAllByRole('listitem')[1]).toHaveAttribute('aria-current', 'step');
     expect(side.getByRole('button', { name: 'Send order request' })).toBeInTheDocument();
     expect(side.queryByRole('heading', { name: 'In your cart' })).toBeNull();
@@ -460,15 +471,15 @@ describe('#checkout', () => {
     // the focus goes to what the card names: the chosen way of getting it
     expect(screen.getByRole('radio', { name: /Delivery to my shop/ })).toHaveFocus();
     expect(screen.getByLabelText(/Your reference/)).toHaveValue('PO 77');
-    expect(await screen.findByRole('radio', { name: /Godown/ })).toBeChecked();
+    expect(await screen.findByLabelText('Deliver to')).toHaveTextContent('Godown');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText('Your order request')).toBeInTheDocument();
+    expect(await screen.findByText('Order summary')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     // the note's Change goes to the remarks
     await user.click(screen.getByRole('button', { name: 'Change your remarks and reference' }));
     expect(screen.getByLabelText('Remarks (if any)')).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText('Your order request')).toBeInTheDocument();
+    expect(await screen.findByText('Order summary')).toBeInTheDocument();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|payment days|cash discount/i);
     await user.click(screen.getByRole('button', { name: 'Send order request' }));
@@ -494,7 +505,7 @@ describe('#checkout', () => {
       [`GET /orders/${OID}`]: [orderOf()],
     });
     const user = await open('#checkout');
-    await screen.findByRole('radio', { name: /Godown/ });
+    await screen.findByLabelText('Deliver to');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(await screen.findByRole('button', { name: 'Send order request' }));
     expect(
@@ -517,7 +528,7 @@ describe('#checkout', () => {
       [`GET /orders/${OID}`]: [orderOf()],
     });
     const user = await open('#checkout');
-    await screen.findByRole('radio', { name: /Godown/ });
+    await screen.findByLabelText('Deliver to');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     // the review's total is above 1 lakh (109980.00) and no code is asked for
     await user.click(await screen.findByRole('button', { name: 'Send order request' }));

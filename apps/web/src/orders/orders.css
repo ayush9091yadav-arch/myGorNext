@@ -336,7 +336,10 @@
 .how-pick,
 .ship-list {
   display: grid;
-  gap: 4px;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .how,
 .ship {
@@ -345,8 +348,8 @@
   gap: 12px;
   min-height: 44px;
   padding: 11px 13px;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-tile);
   background: var(--surface);
   cursor: pointer;
 }
@@ -358,8 +361,20 @@
 .ship-on,
 .how-on:hover,
 .ship-on:hover {
-  border-color: var(--color-select-edge);
+  border-color: var(--color-select-chip-edge);
   background: var(--color-select-bg);
+}
+/* the one chosen address: a card with Change on its right (not a radio) */
+.ship-one {
+  cursor: default;
+}
+.ship-one .ship-body {
+  flex: 1;
+}
+.ship-one .co-change {
+  flex: none;
+  align-self: flex-start;
+  margin: -11px -9px -11px 0;
 }
 .how:has(:focus-visible),
 .ship:has(:focus-visible) {

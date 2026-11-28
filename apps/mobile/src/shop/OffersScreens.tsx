@@ -22,8 +22,14 @@ import {
   offerGives,
   offerShare,
   type SlabTable,
+  OFFER_LINE_TITLE,
+  brandKit,
+  offerLineKind,
+  storeLook,
+  type OfferLineKind,
 } from '@mygronext/shared';
-import { Icon } from '../account/icons';
+import { Icon, type IconName } from '../account/icons';
+import { BrandLogo } from './BrandLogo';
 import { CategoryTeam } from '../account/Team';
 import { Chip, HelpCard, SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -43,6 +49,20 @@ import {
   UpdatedLine,
 } from './ui';
 import { useUsageView } from '../usage';
+
+/** Owner 28-11: each offer line's icon and colour by its kind. */
+const KIND_TONE: Record<OfferLineKind, { icon: IconName; ink: string; soft: string }> = {
+  card: { icon: 'percent', ink: '#B12704', soft: '#FDECEA' },
+  upi: { icon: 'percent', ink: '#B12704', soft: '#FDECEA' },
+  emi: { icon: 'receipt', ink: '#6D28D9', soft: '#F1EAFE' },
+  finance: { icon: 'receipt', ink: '#6D28D9', soft: '#F1EAFE' },
+  warranty: { icon: 'check', ink: '#0F766E', soft: '#E6F4F1' },
+  buyback: { icon: 'repeat', ink: '#C45500', soft: '#FFF1E0' },
+  referral: { icon: 'account', ink: '#BE185D', soft: '#FDEAF3' },
+  software: { icon: 'box', ink: '#1D4ED8', soft: '#E8EFFF' },
+  gift: { icon: 'box', ink: '#1D4ED8', soft: '#E8EFFF' },
+  brand: { icon: 'sparkle', ink: '#8A6100', soft: '#FFF6D6' },
+};
 import { SkeletonListRows } from '../ui/Skeleton';
 
 /**
@@ -229,6 +249,7 @@ export function OfferView({
   addable?: boolean;
 }) {
   const gives = offerGives(o);
+  const look = storeLook(brandKit(o.brand.slug));
   return (
     <>
       <View style={o_.head}>
@@ -239,7 +260,17 @@ export function OfferView({
           hitSlop={8}
           onPress={() => nav.open({ name: 'brand', slug: o.brand.slug, title: o.brand.name })}
         >
-          <Text style={o_.brand}>{o.brand.name}</Text>
+          {/* owner 28-11: the brand's colour band with its logo on a white chip */}
+          <View style={[o_.band, { backgroundColor: look.band }]}>
+            <View style={o_.logoChip}>
+              {brandKit(o.brand.slug) ? (
+                <BrandLogo slug={o.brand.slug} box={{ w: 96, h: 32 }} />
+              ) : (
+                <Text style={o_.brand}>{o.brand.name}</Text>
+              )}
+            </View>
+            <Text style={[o_.storeLink, { color: look.bandInk }]}>Visit the store ›</Text>
+          </View>
         </Pressable>
         <View style={o_.titleRow}>
           <Text style={[o_.title, o_.titleText]} accessibilityRole="header">
@@ -269,15 +300,26 @@ export function OfferView({
         {gives.tables.map((tb, i) => (
           <SlabTableView key={i} t={tb} />
         ))}
-        {gives.lines.map((l, i) => (
-          <View key={i} style={o_.line}>
-            {benefitRows(l, o.brand.name).map((row, j) => (
-              <Text key={j} style={j === 0 ? o_.rowLead : o_.row}>
-                {row}
-              </Text>
-            ))}
-          </View>
-        ))}
+        {gives.lines.map((l, i) => {
+          const rows = benefitRows(l, o.brand.name);
+          const kind = offerLineKind(l, rows.join(' '));
+          const tone = KIND_TONE[kind];
+          return (
+            <View key={i} style={o_.line}>
+              <View style={[o_.lineIc, { backgroundColor: tone.soft }]}>
+                <Icon name={tone.icon} size={20} color={tone.ink} />
+              </View>
+              <View style={o_.lineBody}>
+                <Text style={[o_.lineKind, { color: tone.ink }]}>{OFFER_LINE_TITLE[kind]}</Text>
+                {rows.map((row, j) => (
+                  <Text key={j} style={j === 0 ? o_.rowLead : o_.row}>
+                    {row}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          );
+        })}
         {o.note && (
           <View style={o_.note}>
             <Text style={o_.noteLabel}>Note for partners</Text>
@@ -401,11 +443,50 @@ const o_ = StyleSheet.create({
   headline: { fontFamily: fontFamily.bold, fontSize: 24, lineHeight: 30, color: t.ink900 },
   dates: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
   line: {
-    gap: 3,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line200,
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 10,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: t.line200,
+    borderRadius: 12,
+    backgroundColor: '#fff',
   },
+  lineIc: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lineBody: { flex: 1, gap: 3 },
+  lineKind: {
+    fontFamily: fontFamily.bold,
+    fontSize: 11,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  band: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: -16,
+    marginTop: -16,
+    marginBottom: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  logoChip: {
+    minHeight: 48,
+    minWidth: 96,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storeLink: { fontFamily: fontFamily.semibold, fontSize: 14 },
   rowLead: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: t.ink900 },
   row: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   note: {

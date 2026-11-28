@@ -53,12 +53,45 @@ export function ShipToPicker({
   value,
   onPick,
   disabled,
+  open = false,
+  onOpen,
 }: {
   items: readonly ShipTo[];
   value: string | null;
   onPick: (id: string) => void;
   disabled: boolean;
+  /** The full list is open (Change was tapped); closed, only the chosen address shows. */
+  open?: boolean;
+  onOpen?: (open: boolean) => void;
 }) {
+  const cur = items.find((a) => a.id === value) ?? items[0];
+  if (!open && cur)
+    return (
+      <View style={v.picker}>
+        <View style={[optStyles.opt, optStyles.optOn, v.addr]} accessibilityLabel="Deliver to">
+          <View style={[o.grow, v.addrBody]}>
+            <View style={v.addrHead}>
+              <Text style={v.addrName}>{shipToLabel(cur.name)}</Text>
+              {cur.isDefault && <Text style={v.tag}>Default</Text>}
+            </View>
+            {cur.lines.length > 0 && <Text style={v.addrLines}>{cur.lines.join(', ')}</Text>}
+          </View>
+          {items.length > 1 && onOpen && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change the delivery address"
+              accessibilityState={{ disabled }}
+              disabled={disabled}
+              onPress={() => onOpen(true)}
+              hitSlop={8}
+              style={v.change}
+            >
+              <Text style={v.changeText}>Change</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    );
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel="Deliver to" style={v.picker}>
       {items.map((a) => {
@@ -69,7 +102,10 @@ export function ShipToPicker({
             accessibilityRole="radio"
             accessibilityState={{ checked: on, disabled }}
             disabled={disabled}
-            onPress={() => onPick(a.id)}
+            onPress={() => {
+              onPick(a.id);
+              onOpen?.(false);
+            }}
             style={[optStyles.opt, v.addr, on && optStyles.optOn]}
           >
             <View style={v.addrMark}>
@@ -120,17 +156,18 @@ export const NEXT_STEP_TEXT =
  * (done), this one screen for delivery and review, and the order sent; it never claims a separate
  * review step it does not have.
  */
-export const PHONE_CHECKOUT_STEPS = ['Cart', 'Delivery and review', 'Sent'] as const;
+export const PHONE_CHECKOUT_STEPS = ['Cart', 'Delivery', 'Review'] as const;
 
-export function CheckoutSteps() {
+/** Owner 28-11: Delivery, then "Review your order" (Amazon): step 2 or 3 of Cart, Delivery, Review. */
+export function CheckoutSteps({ at = 1 }: { at?: 1 | 2 }) {
   return (
-    <View style={v.steps} accessibilityLabel="Step 2 of 3: Delivery and review">
+    <View style={v.steps} accessibilityLabel={`Step ${at + 1} of 3: ${PHONE_CHECKOUT_STEPS[at]}`}>
       {PHONE_CHECKOUT_STEPS.map((label, i) => (
         <View key={label} style={v.step}>
-          <View style={[v.stepN, i === 1 && v.stepOn, i === 0 && v.stepDone]}>
-            <Text style={[v.stepNText, i === 1 && v.stepNTextOn]}>{i + 1}</Text>
+          <View style={[v.stepN, i === at && v.stepOn, i < at && v.stepDone]}>
+            <Text style={[v.stepNText, i === at && v.stepNTextOn]}>{i + 1}</Text>
           </View>
-          <Text style={[v.stepText, i === 1 && v.stepTextOn]}>{label}</Text>
+          <Text style={[v.stepText, i === at && v.stepTextOn]}>{label}</Text>
         </View>
       ))}
     </View>
@@ -193,7 +230,19 @@ export function ReviewView({
   barHeight = 96,
   onBarLayout,
   keyboardOpen = false,
+  stage = 'delivery',
+  onContinue,
+  onChangeDelivery,
+  addrOpen = false,
+  onAddrOpen,
 }: {
+  /** Owner 28-11: "delivery" (how, address, note, Continue) then "review" (Review your order). */
+  stage?: 'delivery' | 'review';
+  onContinue?: () => void;
+  /** The review's Change on Delivery and Your note: back to the delivery stage. */
+  onChangeDelivery?: () => void;
+  addrOpen?: boolean;
+  onAddrOpen?: (open: boolean) => void;
   review: OrderReview;
   shipTos: readonly ShipTo[];
   shipToId: string | null;
@@ -231,13 +280,23 @@ export function ReviewView({
   const booked = pickup && how?.options ? bookedView(how.draft, how.options) : null;
   const addresses = (
     <>
-      <ShipToPicker items={shipTos} value={shipToId} onPick={onShipTo} disabled={busy} />
+      <ShipToPicker
+        items={shipTos}
+        value={shipToId}
+        onPick={onShipTo}
+        disabled={busy}
+        open={addrOpen}
+        onOpen={onAddrOpen}
+      />
       <Text style={o.sub}>
         Addresses come from your GroNext account. To add one, call your GroNext team.
       </Text>
     </>
   );
   const sendOff = (!pickup && shipToId === null) || offline;
+  const reviewing = stage === 'review';
+  const shipTo = shipTos.find((a) => a.id === shipToId);
+  const hasNote = remarks.trim() !== '' || partnerRef.trim() !== '';
   return (
     <View style={v.screen}>
       <ScrollView
@@ -248,128 +307,187 @@ export function ReviewView({
       >
         {top}
         <View style={o.head}>
-          {/* review P0 point 46: the phone does both steps on one screen */}
           <Text style={o.title} accessibilityRole="header">
-            Delivery and review
+            {reviewing ? 'Review your order' : 'Delivery'}
           </Text>
-          {/* review P1 (P0 leftover a): the phone's real steps, this screen being the second */}
-          <CheckoutSteps />
+          <CheckoutSteps at={reviewing ? 2 : 1} />
         </View>
-        {how ? (
-          <Block label="How do you want it?">
-            <DeliveryChoiceView
-              draft={how.draft}
-              onDraft={how.onDraft}
-              options={how.options}
-              optionsError={how.optionsError ?? false}
-              disabled={busy}
-              now={how.now}
-            >
+        {!reviewing &&
+          (how ? (
+            <Block label="How do you want it?">
+              <DeliveryChoiceView
+                draft={how.draft}
+                onDraft={how.onDraft}
+                options={how.options}
+                optionsError={how.optionsError ?? false}
+                disabled={busy}
+                now={how.now}
+              >
+                {addresses}
+              </DeliveryChoiceView>
+            </Block>
+          ) : (
+            <Block label="Deliver to">
+              <Text style={o.h2} accessibilityRole="header">
+                Deliver to
+              </Text>
               {addresses}
-            </DeliveryChoiceView>
-            {booked && (
-              <View style={v.booked} accessibilityLabel="Your pickup">
+            </Block>
+          ))}
+        {reviewing && (
+          <Block label="Delivery">
+            <BlockHead
+              title="Delivery"
+              change={
+                onChangeDelivery
+                  ? { label: 'Change how you get it', onPress: onChangeDelivery, disabled: busy }
+                  : undefined
+              }
+            />
+            <Text style={v.factKey}>Method</Text>
+            <Text style={v.factVal}>{pickup ? "I'll collect" : 'Delivery to my shop'}</Text>
+            {pickup && booked && (
+              <View accessibilityLabel="Your pickup" style={v.fact}>
                 <PickupBlockText p={booked} />
               </View>
             )}
-          </Block>
-        ) : (
-          <Block label="Deliver to">
-            <Text style={o.h2} accessibilityRole="header">
-              Deliver to
-            </Text>
-            {addresses}
+            {!pickup && shipTo && (
+              <View style={v.fact}>
+                <Text style={v.factKey}>Deliver to</Text>
+                <Text style={v.addrName}>{shipToLabel(shipTo.name)}</Text>
+                {shipTo.lines.length > 0 && (
+                  <Text style={v.addrLines}>{shipTo.lines.join(', ')}</Text>
+                )}
+              </View>
+            )}
           </Block>
         )}
-        <Block label="Items">
-          <BlockHead
-            title={`Items (${unitsText(review.units)})`}
-            change={
-              onEditCart
-                ? { label: 'Change the items in your cart', onPress: onEditCart, disabled: busy }
-                : undefined
-            }
-          />
-          {review.lines.map((l, i) => {
-            const model = modelText(l.product.model);
-            return (
-              <View key={l.id} style={[v.line, i === 0 && v.lineFirst]}>
-                <View style={v.thumb}>
-                  {/* no label: the name below says it (read once) */}
-                  <Photo id={l.product.photo?.id} glyph={CATEGORY_GLYPH[l.product.category]} />
-                </View>
-                <View style={[o.grow, v.lineBody]}>
-                  <ClampedName style={v.lineName} lines={2}>
-                    {l.product.name}
-                  </ClampedName>
-                  <Text style={o.sub}>
-                    {l.product.brand}
-                    {model ? ` · ${model}` : ''}
-                  </Text>
-                  {l.bundle && (
+        {reviewing && (
+          <Block label="Items">
+            <BlockHead
+              title={`Items (${unitsText(review.units)})`}
+              change={
+                onEditCart
+                  ? { label: 'Change the items in your cart', onPress: onEditCart, disabled: busy }
+                  : undefined
+              }
+            />
+            {review.lines.map((l, i) => {
+              const model = modelText(l.product.model);
+              return (
+                <View key={l.id} style={[v.line, i === 0 && v.lineFirst]}>
+                  <View style={v.thumb}>
+                    {/* no label: the name below says it (read once) */}
+                    <Photo id={l.product.photo?.id} glyph={CATEGORY_GLYPH[l.product.category]} />
+                  </View>
+                  <View style={[o.grow, v.lineBody]}>
+                    <ClampedName style={v.lineName} lines={2}>
+                      {l.product.name}
+                    </ClampedName>
                     <Text style={o.sub}>
-                      Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}
+                      {l.product.brand}
+                      {model ? ` · ${model}` : ''}
                     </Text>
-                  )}
-                  {l.priceWas && l.unitPriceInclGst && (
-                    <Text style={v.was}>
-                      The price changed from {rupees(l.priceWas)} since you added it.
+                    {l.bundle && (
+                      <Text style={o.sub}>
+                        Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}
+                      </Text>
+                    )}
+                    {l.priceWas && l.unitPriceInclGst && (
+                      <Text style={v.was}>
+                        The price changed from {rupees(l.priceWas)} since you added it.
+                      </Text>
+                    )}
+                    <Text style={v.units}>
+                      {unitsText(l.units)}
+                      {l.unitPriceInclGst ? ` × ${rupees(l.unitPriceInclGst)}` : ''}
                     </Text>
-                  )}
-                  <Text style={v.units}>
-                    {unitsText(l.units)}
-                    {l.unitPriceInclGst ? ` × ${rupees(l.unitPriceInclGst)}` : ''}
-                  </Text>
-                  {l.lineTotalInclGst && <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />}
+                    {l.lineTotalInclGst && <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />}
+                  </View>
                 </View>
-              </View>
-            );
-          })}
-        </Block>
-        <Block label="Your note">
-          <Text style={o.h2} accessibilityRole="header">
-            Your note (optional)
-          </Text>
-          <Text style={v.label}>Remarks (if any)</Text>
-          <TextInput
-            value={remarks}
-            onChangeText={onRemarks}
-            multiline
-            maxLength={REMARKS_MAX}
-            editable={!busy}
-            accessibilityLabel="Remarks (if any)"
-            style={[v.input, v.area]}
-          />
-          <Text style={v.count}>
-            {[...remarks].length} / {REMARKS_MAX}
-          </Text>
-          <Text style={v.label}>Your reference, such as your PO number</Text>
-          <TextInput
-            value={partnerRef}
-            onChangeText={onRef}
-            maxLength={30}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            editable={!busy}
-            accessibilityLabel="Your reference"
-            style={v.input}
-          />
-        </Block>
-        <Block label="Order total">
-          <View style={v.totalRow}>
-            <Text style={v.totalKey}>Total ({unitsText(review.units)})</Text>
-            <PriceFig fig={rupees(review.totalInclGst)} size={22} />
-          </View>
-          <Text style={o.sub}>Incl. GST.</Text>
-          {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
-          {gst && <GstRows split={gst} />}
-          {/* review P1 point 48: what happens next, before the dealer sends */}
-          <Text style={v.next}>{NEXT_STEP_TEXT}</Text>
-        </Block>
+              );
+            })}
+          </Block>
+        )}
+        {!reviewing && (
+          <Block label="Your note">
+            <Text style={o.h2} accessibilityRole="header">
+              Your note (optional)
+            </Text>
+            <Text style={v.label}>Remarks (if any)</Text>
+            <TextInput
+              value={remarks}
+              onChangeText={onRemarks}
+              multiline
+              maxLength={REMARKS_MAX}
+              editable={!busy}
+              accessibilityLabel="Remarks (if any)"
+              style={[v.input, v.area]}
+            />
+            <Text style={v.count}>
+              {[...remarks].length} / {REMARKS_MAX}
+            </Text>
+            <Text style={v.label}>Your reference, such as your PO number</Text>
+            <TextInput
+              value={partnerRef}
+              onChangeText={onRef}
+              maxLength={30}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              editable={!busy}
+              accessibilityLabel="Your reference"
+              style={v.input}
+            />
+          </Block>
+        )}
+        {reviewing && hasNote && (
+          <Block label="Your note">
+            <BlockHead
+              title="Your note"
+              change={
+                onChangeDelivery
+                  ? {
+                      label: 'Change your remarks and reference',
+                      onPress: onChangeDelivery,
+                      disabled: busy,
+                    }
+                  : undefined
+              }
+            />
+            {remarks.trim() !== '' && (
+              <>
+                <Text style={v.factKey}>Remarks</Text>
+                <Text style={v.factVal}>{remarks.trim()}</Text>
+              </>
+            )}
+            {partnerRef.trim() !== '' && (
+              <>
+                <Text style={v.factKey}>Your reference</Text>
+                <Text style={v.factVal}>{partnerRef.trim()}</Text>
+              </>
+            )}
+          </Block>
+        )}
+        {reviewing && (
+          <Block label="Order summary">
+            <Text style={o.h2} accessibilityRole="header">
+              Order summary
+            </Text>
+            <View style={v.totalRow}>
+              <Text style={v.totalKey}>Total ({unitsText(review.units)})</Text>
+              <PriceFig fig={rupees(review.totalInclGst)} size={22} />
+            </View>
+            <Text style={o.sub}>Incl. GST.</Text>
+            {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
+            {gst && <GstRows split={gst} />}
+            {/* review P1 point 48: what happens next, before the dealer sends */}
+            <Text style={v.next}>{NEXT_STEP_TEXT}</Text>
+          </Block>
+        )}
         {/* room for the bar, so the last block scrolls clear of it */}
         <View style={{ height: keyboardOpen ? 0 : barHeight }} />
       </ScrollView>
-      {/* Ruling 446: the total and the one orange button, always in reach */}
+      {/* the total and the one yellow button, always in reach (same as Add to cart) */}
       <View
         style={[v.bar, keyboardOpen && v.barAway]}
         onLayout={(e) => onBarLayout?.(Math.ceil(e.nativeEvent.layout.height))}
@@ -379,7 +497,7 @@ export function ReviewView({
             {error}
           </Text>
         )}
-        {offline && <Text style={[o.error, v.barMsg]}>{PLACE_ORDER_OFFLINE}</Text>}
+        {offline && reviewing && <Text style={[o.error, v.barMsg]}>{PLACE_ORDER_OFFLINE}</Text>}
         <View style={v.barRow}>
           <View
             style={v.barFig}
@@ -391,14 +509,23 @@ export function ReviewView({
             <Text style={v.barKey}>incl. GST</Text>
           </View>
           <View style={v.barBtn}>
-            {/* the one orange button: the final step of an order (the button rule) */}
-            <Btn
-              label={busy ? 'Please wait…' : 'Send order request'}
-              tone="amber"
-              busy={busy}
-              disabled={sendOff}
-              onPress={onSend}
-            />
+            {reviewing ? (
+              <Btn
+                label={busy ? 'Please wait…' : 'Send order request'}
+                tone="gold"
+                busy={busy}
+                disabled={sendOff}
+                onPress={onSend}
+              />
+            ) : (
+              <Btn
+                label="Continue"
+                tone="gold"
+                busy={busy}
+                disabled={!pickup && shipToId === null}
+                onPress={() => onContinue?.()}
+              />
+            )}
           </View>
         </View>
       </View>
@@ -462,6 +589,8 @@ export function ReviewScreen({
   const [error, setError] = useState('');
   const { offline } = useOfflineStatus();
   const [barHeight, setBarHeight] = useState(96);
+  const [stage, setStage] = useState<'delivery' | 'review'>('delivery');
+  const [addrOpen, setAddrOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   // Ruling 446 (review): the bar steps aside while the keyboard is up
   useEffect(() => {
@@ -612,7 +741,25 @@ export function ReviewScreen({
     if (error && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(error);
   }, [error]);
 
-  const back = <BackRow label={backLabel} onPress={onBack} />;
+  /** Continue: the same checks as sending, then the review (nothing is sent yet). */
+  const onContinue = () => {
+    if (busy) return;
+    const b = bodyNow();
+    if (typeof b === 'string') {
+      warning();
+      setError(b);
+      return;
+    }
+    setError('');
+    setStage('review');
+  };
+
+  const back =
+    stage === 'review' ? (
+      <BackRow label="Delivery" onPress={() => setStage('delivery')} />
+    ) : (
+      <BackRow label={backLabel} onPress={onBack} />
+    );
   if (state === 'ok' && review)
     return (
       <ReviewView
@@ -635,6 +782,11 @@ export function ReviewScreen({
         barHeight={barHeight}
         onBarLayout={setBarHeight}
         keyboardOpen={keyboardOpen}
+        stage={stage}
+        onContinue={onContinue}
+        onChangeDelivery={() => setStage('delivery')}
+        addrOpen={addrOpen}
+        onAddrOpen={setAddrOpen}
       />
     );
   return (
@@ -670,6 +822,9 @@ const v = StyleSheet.create({
   change: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: 4 },
   changeText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.link },
   lineFirst: { borderTopWidth: 0 },
+  fact: { marginTop: 8, gap: 2 },
+  factKey: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  factVal: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: t.ink900 },
   thumb: { width: 64, height: 64, borderRadius: 8, overflow: 'hidden' },
   lineBody: { gap: 3 },
   units: {

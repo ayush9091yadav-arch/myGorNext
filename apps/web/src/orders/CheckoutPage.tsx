@@ -18,6 +18,7 @@ import {
   type DeliveryDraft,
   type OrderDetail,
   type OrderReview,
+  type ShipTo,
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { HelpCard, SectionHeader, Skeleton, cx } from '../account/ui';
@@ -141,10 +142,14 @@ function ReviewCards({
       <section className="mod co-card" aria-labelledby={`${ids}-d`}>
         <CardHead
           id={`${ids}-d`}
-          title="How you get it"
+          title="Delivery"
           change={{ label: 'Change how you get it', onClick: () => onChange('how') }}
         />
         <dl className="co-facts">
+          <div>
+            <dt>Method</dt>
+            <dd>{review.pickup ? "I'll collect" : 'Delivery to my shop'}</dd>
+          </div>
           {review.pickup ? (
             <PickupFacts p={review.pickup} />
           ) : (
@@ -233,6 +238,73 @@ function ReviewCards({
 }
 
 /**
+ * The delivery address as Amazon shows it: the chosen one (the default first) as one card with a
+ * "Change" button; Change opens the whole list as cards, and choosing one closes it again.
+ */
+function AddressPick({
+  name,
+  items,
+  chosen,
+  onPick,
+  disabled,
+}: {
+  name: string;
+  items: readonly ShipTo[];
+  chosen: string | null;
+  onPick: (id: string) => void;
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const cur = items.find((a) => a.id === chosen) ?? items[0];
+  const body = (a: ShipTo) => (
+    <span className="ship-body">
+      <span className="ship-name">
+        <b>{shipToLabel(a.name)}</b>
+        {a.isDefault && <span className="tag">Default</span>}
+      </span>
+      {a.lines.length > 0 && <span className="ship-line">{a.lines.join(', ')}</span>}
+    </span>
+  );
+  if (!open && cur)
+    return (
+      <div className="ship ship-on ship-one" aria-label="Deliver to">
+        {body(cur)}
+        {items.length > 1 && (
+          <button
+            type="button"
+            className="co-change"
+            aria-label="Change the delivery address"
+            disabled={disabled}
+            onClick={() => setOpen(true)}
+          >
+            Change
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <ul className="ship-list">
+      {items.map((a) => (
+        <li key={a.id}>
+          <label className={cx('ship', chosen === a.id && 'ship-on')}>
+            <input
+              type="radio"
+              className="how-radio"
+              name={name}
+              value={a.id}
+              checked={chosen === a.id}
+              onChange={() => onPick(a.id)}
+              onClick={() => setOpen(false)}
+            />
+            {body(a)}
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * `#checkout` (plan 13, Rulings 247-253, 402; redesign Ruling 446): step 1 "Delivery" (how it
  * comes, the firm's SAP addresses or a branch booking, remarks and the partner's reference), then
  * step 2 "Review and send": the server's review of exactly what goes (its prices, its hash) as
@@ -287,9 +359,11 @@ export function CheckoutPage() {
         : target === 'how'
           ? form.current?.querySelector<HTMLInputElement>('.co-how input:checked')
           : null;
-    (field ?? title.current)?.focus();
-    // the step's head (back link, heading, steps) comes into view clear of the sticky band
-    title.current?.parentElement?.scrollIntoView?.({ block: 'start' });
+    // the new step opens from its top, clear of the sticky band (owner 28-11: the steps were half
+    // hidden under it); then the focus goes to the heading or the field the card named
+    window.scrollTo?.(0, 0);
+    if (field) field.focus();
+    else title.current?.focus({ preventScroll: true });
   }, [step, ids]);
 
   // Room under the page for the phone's bar, however tall its message makes it.
@@ -422,7 +496,7 @@ export function CheckoutPage() {
           Back to cart
         </a>
         <h1 id="t-co" ref={title} className="page-title" tabIndex={-1}>
-          {review ? 'Review and send' : 'Delivery'}
+          {review ? 'Review your order' : 'Delivery'}
         </h1>
         {/* review P0 point 46: the two steps, so the dealer knows where they are */}
         <ol className="co-steps" aria-label="Steps">
@@ -433,7 +507,7 @@ export function CheckoutPage() {
             <span className="co-step-n">1</span> Delivery
           </li>
           <li className={cx(review && 'on')} aria-current={review ? 'step' : undefined}>
-            <span className="co-step-n">2</span> Review and send
+            <span className="co-step-n">2</span> Review
           </li>
         </ol>
       </div>
@@ -468,34 +542,16 @@ export function CheckoutPage() {
                         your GroNext team to add one, or choose I&apos;ll collect.
                       </p>
                     ) : (
-                      <ul className="ship-list">
-                        {addresses.map((a) => (
-                          <li key={a.id}>
-                            <label className={cx('ship', chosen === a.id && 'ship-on')}>
-                              <input
-                                type="radio"
-                                className="how-radio"
-                                name={`${ids}-ship`}
-                                value={a.id}
-                                checked={chosen === a.id}
-                                onChange={() => {
-                                  setShipToId(a.id);
-                                  edit();
-                                }}
-                              />
-                              <span className="ship-body">
-                                <span className="ship-name">
-                                  <b>{shipToLabel(a.name)}</b>
-                                  {a.isDefault && <span className="tag">Default</span>}
-                                </span>
-                                {a.lines.length > 0 && (
-                                  <span className="ship-line">{a.lines.join(', ')}</span>
-                                )}
-                              </span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
+                      <AddressPick
+                        name={`${ids}-ship`}
+                        items={addresses}
+                        chosen={chosen}
+                        onPick={(id) => {
+                          setShipToId(id);
+                          edit();
+                        }}
+                        disabled={busy}
+                      />
                     )}
                     <p className="co-hint">
                       Addresses are the ones GroNext holds for you. To add one, call your GroNext
@@ -554,7 +610,7 @@ export function CheckoutPage() {
         <aside className="co-side" aria-label="Order summary">
           {review ? (
             <section className="mod co-review co-sum" aria-labelledby={`${ids}-rv`}>
-              <SectionHeader id={`${ids}-rv`} title="Your order request" />
+              <SectionHeader id={`${ids}-rv`} title="Order summary" />
               <TotalRows lines={review.lines} units={review.units} total={review.totalInclGst} />
               <p className="sum-note">Incl. GST.</p>
               {/* review P1 point 48: what happens next, before the dealer sends */}
@@ -597,10 +653,10 @@ export function CheckoutPage() {
               </p>
             )}
             {review ? (
-              // the one orange button: the final step of an order (the button rule)
+              // the same yellow main button as Add to cart (owner 28-11)
               <button
                 type="button"
-                className={cx('btn primary buy co-act', busy && 'busy')}
+                className={cx('btn primary co-act', busy && 'busy')}
                 aria-busy={busy || undefined}
                 onClick={() => void send()}
               >

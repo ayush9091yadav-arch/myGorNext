@@ -468,12 +468,12 @@ describe('review and sent (Rulings 247-253)', () => {
 
   it('offline: Send order request is disabled with the words; the order is never kept (Ruling 396)', () => {
     const onSend = vi.fn();
-    const tree = render(rs.ReviewView, reviewProps({ onSend, offline: true }));
+    const tree = render(rs.ReviewView, reviewProps({ onSend, offline: true, stage: 'review' }));
     const send = byText(tree, 'Send order request');
     expect((send?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
     expect(send?.props['disabled']).toBe(true);
     expect(textOf(tree)).toContain('Connect to the internet to place the order');
-    const online = render(rs.ReviewView, reviewProps({ onSend }));
+    const online = render(rs.ReviewView, reviewProps({ onSend, stage: 'review' }));
     expect(textOf(online)).not.toContain('Connect to the internet');
     expect(
       (byText(online, 'Send order request')?.props['accessibilityState'] as { disabled: boolean })
@@ -519,7 +519,11 @@ describe('review and sent (Rulings 247-253)', () => {
   it('ship-to from SAP only, remarks capped, no code however big the order (owner 23-11-2026)', () => {
     const onShipTo = vi.fn();
     const onSend = vi.fn();
-    const tree = render(rs.ReviewView, reviewProps({ onShipTo, onSend }));
+    // owner 28-11: only the chosen address shows, with Change; Change opens the whole list
+    const closed = render(rs.ReviewView, reviewProps({ onShipTo, onSend, onAddrOpen: vi.fn() }));
+    expect(all(closed).filter((e) => e.props['accessibilityRole'] === 'radio')).toEqual([]);
+    expect(textOf(closed)).toContain('Change');
+    const tree = render(rs.ReviewView, reviewProps({ onShipTo, onSend, addrOpen: true }));
     const radios = all(tree).filter((e) => e.props['accessibilityRole'] === 'radio');
     expect(
       radios.map((r) => (r.props['accessibilityState'] as { checked: boolean }).checked),
@@ -535,18 +539,20 @@ describe('review and sent (Rulings 247-253)', () => {
     for (const l of shipTo[1]!.lines) expect(said).toContain(l);
     expect(said).not.toMatch(/Ship To/);
     // No code to place an order (owner 23-11-2026): Review sends the order straight away.
-    expect(said).not.toMatch(/fresh code|WhatsApp|Continue/);
-    const send = byText(tree, 'Send order request');
+    expect(said).not.toMatch(/fresh code|WhatsApp/);
+    const review = render(rs.ReviewView, reviewProps({ onSend, stage: 'review' }));
+    const send = byText(review, 'Send order request');
     expect(send).toBeDefined();
     press(send);
     expect(onSend).toHaveBeenCalledTimes(1);
+    expect(textOf(review)).not.toMatch(/fresh code|WhatsApp/);
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
     expect(said).not.toMatch(/pay now|payment terms|cash discount|\bCD\b|credit limit/i);
   });
 
   it('Ruling 446: items with photos and their own Change; the total and Send in a bar at the foot', () => {
     const onEditCart = vi.fn();
-    const tree = render(rs.ReviewView, reviewProps({ onEditCart }));
+    const tree = render(rs.ReviewView, reviewProps({ onEditCart, stage: 'review' }));
     // each item: its photo, brand · model, units × price
     const photos = all(tree).filter((e) => e.type === shopUi.Photo);
     expect(photos.length).toBe(review().lines.length);
@@ -558,7 +564,7 @@ describe('review and sent (Rulings 247-253)', () => {
     expect(onEditCart).toHaveBeenCalledTimes(1);
     // without a way back to the cart there is no Change
     expect(
-      all(render(rs.ReviewView, reviewProps())).find(
+      all(render(rs.ReviewView, reviewProps({ stage: 'review' }))).find(
         (e) => e.props['accessibilityLabel'] === 'Change the items in your cart',
       ),
     ).toBeUndefined();
@@ -573,7 +579,10 @@ describe('review and sent (Rulings 247-253)', () => {
     // the photo has no label of its own (the name is read once)
     expect(photos.every((p) => p.props['label'] === undefined)).toBe(true);
     // while the keyboard is up the bar steps aside and leaves no room behind
-    const typing = render(rs.ReviewView, reviewProps({ keyboardOpen: true, barHeight: 120 }));
+    const typing = render(
+      rs.ReviewView,
+      reviewProps({ keyboardOpen: true, barHeight: 120, stage: 'review' }),
+    );
     const barOf = (t: unknown) => all(t).find((e) => typeof e.props['onLayout'] === 'function');
     const flat = (e: El | undefined) =>
       Object.assign({}, ...[e?.props['style']].flat(3).filter(Boolean)) as Record<string, unknown>;
@@ -938,7 +947,10 @@ describe('self-pickup (Ruling 402)', () => {
     const { emptyDeliveryDraft } = await import('@mygronext/shared');
     const tree = render(
       rs.ReviewView,
-      base({ how: { draft: emptyDeliveryDraft(), onDraft: vi.fn(), options: null, now: NOW } }),
+      base({
+        addrOpen: true,
+        how: { draft: emptyDeliveryDraft(), onDraft: vi.fn(), options: null, now: NOW },
+      }),
     );
     const group = all(tree).find(
       (e) =>
@@ -961,17 +973,13 @@ describe('self-pickup (Ruling 402)', () => {
         unknown
       >;
     const [on, off] = cards.map(flat) as [Record<string, unknown>, Record<string, unknown>];
-    // Amazon's chosen row: a light tint and a thin peach edge; the others no box at all
-    expect(on).toMatchObject({
-      borderWidth: 1,
-      borderColor: '#FBD8B4',
-      backgroundColor: '#FCF5EE',
-    });
-    expect(off).toMatchObject({
-      borderWidth: 1,
-      borderColor: 'transparent',
-      backgroundColor: '#FFFFFF',
-    });
+    // owner 28-11: every option is a card with the same edge and radius; the chosen one gets the
+    // accent edge and the light tint
+    expect(on).toMatchObject({ borderWidth: 1, backgroundColor: '#FCF5EE' });
+    expect(on['borderColor']).not.toBe(off['borderColor']);
+    expect(off).toMatchObject({ borderWidth: 1, backgroundColor: '#FFFFFF' });
+    expect(off['borderColor']).not.toBe('transparent');
+    expect(on['borderRadius']).toBe(off['borderRadius']);
     expect(on['minHeight']).toBe(off['minHeight']);
     expect(on['minHeight'] as number).toBeGreaterThanOrEqual(44);
     // each row: the radio mark and the words, no icon (owner 27-11)
@@ -985,7 +993,7 @@ describe('self-pickup (Ruling 402)', () => {
     );
     const addrCards = all(addr).filter((e) => e.props['accessibilityRole'] === 'radio');
     expect(addrCards.length).toBe(shipTo.length);
-    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 1, borderColor: '#FBD8B4' });
+    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 1, backgroundColor: '#FCF5EE' });
     expect(textOf(addrCards[0])).toContain(shipTo[0]!.lines.join(', '));
   });
 
@@ -1008,10 +1016,9 @@ describe('self-pickup (Ruling 402)', () => {
     expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ slot: '12-14' }));
     expect(said).toContain('Who will collect? (optional)');
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
-    // Send is not held back by the address once collecting
+    // Continue is not held back by the address once collecting
     expect(
-      (byText(tree, 'Send order request')?.props['accessibilityState'] as { disabled: boolean })
-        .disabled,
+      (byText(tree, 'Continue')?.props['accessibilityState'] as { disabled: boolean }).disabled,
     ).toBe(false);
     const full = render(
       rs.ReviewView,
@@ -1027,6 +1034,7 @@ describe('self-pickup (Ruling 402)', () => {
           options: OPTS,
           now: NOW,
         },
+        stage: 'review',
       }),
     );
     expect(textOf(full)).toContain('Self-pickup · Surat branch · Wed 25 Nov, 12–2 PM');
@@ -1104,17 +1112,21 @@ describe('review P1: the phone checkout (points 39, 45, 48, P0 leftovers a and b
     return Object.assign({}, ...[v ?? []].flat(3).filter(Boolean)) as Record<string, unknown>;
   };
 
-  it('an honest step marker: Cart, Delivery and review (this screen), Sent', () => {
+  it('an honest step marker: Cart, Delivery, then Review your order (owner 28-11)', () => {
     const tree = render(rs.ReviewView, props());
-    const steps = all(tree).find(
-      (e) => e.props['accessibilityLabel'] === 'Step 2 of 3: Delivery and review',
-    );
-    expect(textOf(steps)).toBe('1Cart2Delivery and review3Sent');
-    expect(textOf(tree)).not.toMatch(/Review and send/);
+    const steps = all(tree).find((e) => e.props['accessibilityLabel'] === 'Step 2 of 3: Delivery');
+    expect(textOf(steps)).toBe('1Cart2Delivery3Review');
+    const second = render(rs.ReviewView, props({ stage: 'review' }));
+    expect(textOf(second)).toContain('Review your order');
+    expect(
+      all(second).find((e) => e.props['accessibilityLabel'] === 'Step 3 of 3: Review'),
+    ).toBeDefined();
+    expect(textOf(second)).toContain('Order summary');
+    expect(textOf(second)).not.toMatch(/Review and send/);
   });
 
-  it('the next step is said above the one orange button; every other main button is yellow', () => {
-    const tree = render(rs.ReviewView, props());
+  it('the next step is said above Send order request, the same yellow button as Add to cart', () => {
+    const tree = render(rs.ReviewView, props({ stage: 'review' }));
     const said = textOf(tree);
     const next = said.indexOf(rs.NEXT_STEP_TEXT);
     expect(rs.NEXT_STEP_TEXT).toBe(
@@ -1124,7 +1136,7 @@ describe('review P1: the phone checkout (points 39, 45, 48, P0 leftovers a and b
     expect(next).toBeLessThan(said.indexOf('Send order request'));
     const send = byText(tree, 'Send order request');
     expect(style(send)['backgroundColor']).toBe(
-      style(byText(render(ui.Btn, { label: 'x', onPress: vi.fn(), tone: 'amber' }), 'x'))[
+      style(byText(render(ui.Btn, { label: 'x', onPress: vi.fn(), tone: 'gold' }), 'x'))[
         'backgroundColor'
       ],
     );
@@ -1132,14 +1144,20 @@ describe('review P1: the phone checkout (points 39, 45, 48, P0 leftovers a and b
     const plainDefault = byText(render(ui.Btn, { label: 'Go', onPress: vi.fn() }), 'Go');
     const gold = byText(render(ui.Btn, { label: 'Go', onPress: vi.fn(), tone: 'gold' }), 'Go');
     expect(style(plainDefault)['backgroundColor']).toBe(style(gold)['backgroundColor']);
-    expect(style(plainDefault)['backgroundColor']).not.toBe(style(send)['backgroundColor']);
+    expect(style(plainDefault)['backgroundColor']).toBe(style(send)['backgroundColor']);
+    // Continue on the delivery step is yellow too
+    expect(style(byText(render(rs.ReviewView, props()), 'Continue'))['backgroundColor']).toBe(
+      style(send)['backgroundColor'],
+    );
   });
 
   it('the review and the cart show the taxable value and GST as two rows when known', () => {
     const gst = { taxable: '93203.39', gst: '16776.61', pct: 18 };
-    const tree = render(rs.ReviewView, props({ gst }));
+    const tree = render(rs.ReviewView, props({ gst, stage: 'review' }));
     expect(textOf(tree)).toContain('Taxable value₹93,203.39GST (18%)₹16,776.61');
-    expect(textOf(render(rs.ReviewView, props()))).not.toContain('Taxable value');
+    expect(textOf(render(rs.ReviewView, props({ stage: 'review' })))).not.toContain(
+      'Taxable value',
+    );
     const c = render(cs.CartView, {
       cart: cart(),
       busy: false,

@@ -36,11 +36,35 @@ export interface BenefitCard {
  * and its two lines say the brand's benefit and how the customer gets it. Words only from the
  * card's own facts: nothing new is claimed.
  */
-export function benefitTitle(c: Pick<BenefitCard, 'kind' | 'lead'>): string {
+export function benefitTitle(c: Pick<BenefitCard, 'kind' | 'lead'> & { text?: string }): string {
   if (c.kind === 'cashback') return 'Bank offer';
   if (c.kind === 'upi') return 'UPI offer';
   if (c.kind === 'emi') return c.lead ?? 'EMI';
-  return 'Brand offer';
+  return otherOfferKind(c.text ?? '').title;
+}
+
+/** What a brand's free-text benefit is about, read from its own words. */
+export type OtherOfferKey =
+  'warranty' | 'finance' | 'buyback' | 'referral' | 'software' | 'gift' | 'brand';
+
+/**
+ * Owner 28-11 ("this page is not that great looking"): every card said "Brand offer". A free-text
+ * benefit is named by what its own words are about (Amazon's "Extended warranty", "Exchange"…);
+ * nothing new is claimed, and an unknown one stays "Brand offer".
+ */
+export function otherOfferKind(text: string): { key: OtherOfferKey; title: string } {
+  const t = text.toLowerCase();
+  if (/warrant|damage protection|\badp\b|accidental/.test(t))
+    return { key: 'warranty', title: 'Warranty & protection' };
+  if (/processing fee|\bdbd\b|finance|financ|loan|consumer durable/.test(t))
+    return { key: 'finance', title: 'Finance offer' };
+  if (/buy ?back|exchange|trade[- ]in/.test(t))
+    return { key: 'buyback', title: 'Buyback & exchange' };
+  if (/refer/.test(t)) return { key: 'referral', title: 'Referral offer' };
+  if (/office|microsoft|software|antivirus|subscription|game pass|adobe/.test(t))
+    return { key: 'software', title: 'Software offer' };
+  if (/gift|free |freebie|bundle/.test(t)) return { key: 'gift', title: 'Free gift' };
+  return { key: 'brand', title: 'Brand offer' };
 }
 
 /** The card's two lines: the benefit then how ("₹2,500 cashback to your customer on card payment · …"). */
@@ -278,4 +302,32 @@ export function offerSummary(cards: readonly BenefitCard[], max = 3): string | n
   if (parts.length === 0) return null;
   const rest = parts.length - max;
   return [...parts.slice(0, max), ...(rest > 0 ? [`+${rest} more`] : [])].join(' · ');
+}
+
+/** The kind of one offer line, for its icon and label on the offer page (owner 28-11). */
+export type OfferLineKind = OtherOfferKey | 'card' | 'upi' | 'emi';
+export const OFFER_LINE_TITLE: Readonly<Record<OfferLineKind, string>> = {
+  card: 'Bank offer',
+  upi: 'UPI offer',
+  emi: 'EMI',
+  warranty: 'Warranty & protection',
+  finance: 'Finance offer',
+  buyback: 'Buyback & exchange',
+  referral: 'Referral offer',
+  software: 'Software offer',
+  gift: 'Free gift',
+  brand: 'Brand offer',
+};
+/** From the line's own fields first, else its words. */
+export function offerLineKind(
+  l: Pick<
+    OfferBenefit,
+    'cardCashback' | 'cardCashbackPct' | 'slabCashback' | 'upiCashback' | 'emiType'
+  >,
+  words: string,
+): OfferLineKind {
+  if (l.cardCashback || l.cardCashbackPct || l.slabCashback) return 'card';
+  if (l.upiCashback) return 'upi';
+  if (l.emiType) return 'emi';
+  return otherOfferKind(words).key;
 }
