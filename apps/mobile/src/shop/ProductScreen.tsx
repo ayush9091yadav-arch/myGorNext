@@ -68,6 +68,7 @@ import { m_ } from './ShopScreens';
 import {
   BackRow,
   CATEGORY_GLYPH,
+  productGlyph,
   CatalogueNotice,
   ExplainLink,
   Note,
@@ -86,7 +87,7 @@ function Gallery({ p }: { p: Product }) {
   const w = Math.max(200, width - 32);
   const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
   const [at, setAt] = useState(0);
-  const glyph = CATEGORY_GLYPH[p.category];
+  const glyph = productGlyph(p.name, p.category);
   if (ids.length <= 1)
     return (
       <View style={{ width: w }}>

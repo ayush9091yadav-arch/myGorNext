@@ -1,7 +1,7 @@
 import type { CategoryCode, CategoryTile, MenuTile } from '@mygronext/shared';
 import { cx } from '../account/ui';
 import { BrandLogo } from './BrandLogo';
-import { CATEGORY_GLYPH, Photo } from './ProductCard';
+import { CATEGORY_GLYPH, Photo, productGlyph } from './ProductCard';
 import { brandHash, listHash, productHash } from './useCatalogue';
 
 export { CATEGORY_GLYPH };
@@ -41,7 +41,7 @@ export function CategoryGrid({
                 <img src={g.art} alt="" loading="lazy" decoding="async" />
               </span>
             ) : (
-              <Photo id={g.photo?.id} alt="" glyph="box" />
+              <Photo id={g.photo?.id} alt="" glyph={productGlyph(g.name)} />
             )}
             <span className="cg-name">{g.name}</span>
             {/* Ruling 394: a lighter tile, the count is read out, not shown */}

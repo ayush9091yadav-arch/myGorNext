@@ -24,7 +24,7 @@ import {
 import { EmptyState } from '../account/EmptyState';
 import { AddToCart } from '../orders/AddToCart';
 import { WishHeart } from '../orders/wish';
-import { CardPrice, Photo } from './ProductCard';
+import { CardPrice, Photo, productGlyph } from './ProductCard';
 import { AskPrice, onRequest } from './AskPrice';
 import { BadgeWords, CardBadges } from './Badges';
 import { TileList } from './CategoryGrid';
@@ -70,7 +70,13 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
   return (
     <li className="rr">
       <a className="rr-art" href={href} tabIndex={-1} aria-hidden="true">
-        <Photo id={p.photo?.id} similar={p.photo?.similar} alt="" eager={eager} />
+        <Photo
+          id={p.photo?.id}
+          similar={p.photo?.similar}
+          alt=""
+          eager={eager}
+          glyph={productGlyph(p.name, p.category)}
+        />
         <CardBadges p={p} />
       </a>
       <div className="rr-info">

@@ -76,6 +76,16 @@ export const CATEGORY_GLYPH: Readonly<Record<CategoryCode, IconName>> = {
   OTHER: 'box',
 };
 
+/** Owner 28-11: a product's own outline when it has no photo (a mixer grinder or juicer gets the
+ *  mixer), else its category's. */
+export function productGlyph(
+  name: string | null | undefined,
+  category?: CategoryCode | null,
+): IconName {
+  if (/mixer|grinder|juicer|blender/i.test(name ?? '')) return 'mixer';
+  return category ? CATEGORY_GLYPH[category] : 'box';
+}
+
 /**
  * The image request's headers for catalogue photos (Ruling 133): the bearer, read once by the
  * signed-in tree. Photos are served to signed-in users only (decision 110).
@@ -371,7 +381,7 @@ export function ProductTile({
           id={p.photo?.id}
           similar={p.photo?.similar}
           style={u.cardPhoto}
-          glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}
+          glyph={productGlyph(p.name, p.category)}
         />
         {/* Ruling 408: at most two badges, top-left (amends 343's offer badge). */}
         {badges ? <BadgeList list={badges} variant="card" /> : <CardBadges p={p} />}
@@ -437,7 +447,7 @@ export function ProductRow({
             id={p.photo?.id}
             similar={p.photo?.similar}
             style={u.rowPhoto}
-            glyph={p.category ? CATEGORY_GLYPH[p.category] : undefined}
+            glyph={productGlyph(p.name, p.category)}
           />
           <CardBadges p={p} />
         </View>

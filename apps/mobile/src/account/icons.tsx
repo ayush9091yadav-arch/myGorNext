@@ -30,6 +30,7 @@ export type IconName =
   | 'laptop'
   | 'tv'
   | 'appliance'
+  | 'mixer'
   | 'box'
   | 'back'
   | 'download'
@@ -292,6 +293,15 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
           <>
             <Rect {...fl} x={3} y={4.5} width={18} height={12} rx={1.5} />
             <Path {...st} d="M8.5 20h7M12 16.5V20" />
+          </>
+        );
+      case 'mixer':
+        return (
+          <>
+            <Path {...fl} d="M7.5 5h9l-1.6 8.5H9.1z" />
+            <Path {...st} d="M7 3.5h10M16.3 6.5h1.9v4.2h-2.6" />
+            <Rect {...fl} x={6} y={14.5} width={12} height={6} rx={1.5} />
+            <Circle {...st} cx="12" cy="17.5" r="1.1" />
           </>
         );
       case 'appliance':

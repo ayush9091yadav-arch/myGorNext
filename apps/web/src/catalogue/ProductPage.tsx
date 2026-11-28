@@ -67,6 +67,7 @@ import {
   PriceFig,
   WITHHELD_TEXT,
   rupees,
+  productGlyph,
 } from './ProductCard';
 import {
   CATEGORY_NAME,
@@ -209,7 +210,7 @@ function Gallery({ p }: { p: Product }) {
   const [at, setAt] = useState(0);
   const [full, setFull] = useState<number | null>(null);
   const track = useRef<HTMLUListElement>(null);
-  const glyph = CATEGORY_GLYPH[p.category];
+  const glyph = productGlyph(p.name, p.category);
 
   if (ids.length === 0)
     return (

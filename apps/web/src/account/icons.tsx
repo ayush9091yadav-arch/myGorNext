@@ -188,6 +188,15 @@ const PATHS = {
       <path d="M6 10h12M9 6v2M9 13v3" />
     </>
   ),
+  // owner 28-11: a mixer grinder / juicer (a jar on its motor base) for those without a photo
+  mixer: (
+    <>
+      <path className="fl" d="M7.5 5h9l-1.6 8.5H9.1z" />
+      <path d="M7 3.5h10M16.3 6.5h1.9v4.2h-2.6" />
+      <rect className="fl" x="6" y="14.5" width="12" height="6" rx="1.5" />
+      <circle cx="12" cy="17.5" r="1.1" />
+    </>
+  ),
   box: (
     <>
       <path className="fl" d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z" />
