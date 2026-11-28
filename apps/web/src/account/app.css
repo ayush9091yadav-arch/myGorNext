@@ -5053,3 +5053,21 @@ button.firm-line {
   font-size: 12px;
   color: #565959;
 }
+
+/* owner 28-11 ("redesign require?"): Documents list like Amazon's order list. Every row has
+   the photo slot (no jumping heights); status as plain coloured words, not tinted pills */
+.doc-pv-art .ph-box {
+  background: #f7f8f8;
+}
+.page.docs .inv-status .badge {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.inv-status .badge-bad,
+.inv-status .badge-late,
+.inv-status .badge-overdue {
+  color: #b12704;
+}

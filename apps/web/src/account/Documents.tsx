@@ -66,11 +66,10 @@ function listPath(
 function DocPreview({ p }: { p: NonNullable<DocumentRow['preview']> }) {
   return (
     <span className="doc-pv">
-      {p.photoId && (
-        <span className="doc-pv-art" aria-hidden="true">
-          <Photo id={p.photoId} alt="" />
-        </span>
-      )}
+      {/* owner 28-11: every row the same shape; no photo shows the box, as on the invoice page */}
+      <span className="doc-pv-art" aria-hidden="true">
+        <Photo id={p.photoId ?? undefined} alt="" />
+      </span>
       <span className="doc-pv-name">
         {p.name}
         {p.lines > 1 && <span className="doc-pv-more"> +{p.lines - 1} more</span>}
