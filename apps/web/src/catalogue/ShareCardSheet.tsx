@@ -50,6 +50,9 @@ export function ShareCardSheet({
   const shown = useRef<string | null>(null);
   const photoId = productSharePhotoId(product);
   const usable = phoneUsable(phone);
+  // owner 28-11 ("share is not possible"): the phone is optional; only a half-typed number holds Share
+  const blank = phone.trim() === '';
+  const okPhone = blank || usable;
 
   useEffect(() => {
     let live = true;
@@ -101,11 +104,11 @@ export function ShareCardSheet({
 
   const name = cardFileName(product);
   const file = () => (blob ? new File([blob], name, { type: 'image/png' }) : null);
-  const ready = blob !== null && usable;
+  const ready = blob !== null && okPhone;
 
   const share = async () => {
     const f = file();
-    if (!f || !usable) return;
+    if (!f || !okPhone) return;
     remember(me.firm.id, phone);
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (
@@ -125,7 +128,7 @@ export function ShareCardSheet({
   };
   const download = () => {
     const f = file();
-    if (!f || !usable) return;
+    if (!f || !okPhone) return;
     remember(me.firm.id, phone);
     const href = URL.createObjectURL(f);
     const a = document.createElement('a');
@@ -186,7 +189,9 @@ export function ShareCardSheet({
             <p id="sc-hint" className="sc-hint">
               {usable
                 ? 'Your customers call this number. No price is shown on the card.'
-                : 'Type the number your customers should call.'}
+                : blank
+                  ? 'Optional: add the number your customers should call. No price is shown on the card.'
+                  : 'This number looks incomplete.'}
             </p>
           </div>
         </div>

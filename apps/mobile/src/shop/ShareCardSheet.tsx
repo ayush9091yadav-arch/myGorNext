@@ -252,6 +252,10 @@ export function ShareCardSheet({
   const { width } = useWindowDimensions();
   const photoId = productSharePhotoId(product);
   const usable = phoneUsable(phone);
+  // owner 28-11 ("share is not possible"): the phone is optional; only a half-typed number holds Share
+  const blank = phone.trim() === '';
+  const okPhone = blank || usable;
+  const off = !okPhone || !pics || making;
 
   useEffect(() => {
     let live = true;
@@ -284,13 +288,13 @@ export function ShareCardSheet({
   }, [product]);
 
   const share = () => {
-    if (!usable || !pics) return;
+    if (!okPhone || !pics) return;
     typed.set(firmName, phone);
     setMsg('');
     setMaking(true); // mounts the full-size SVG; onLayout below takes the picture
   };
 
-  const prev = Math.min(width - 32, 300);
+  const prev = Math.min(width - 32, 360);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -338,23 +342,23 @@ export function ShareCardSheet({
             <Text style={s.hint}>
               {usable
                 ? 'Your customers call this number. No price is shown on the card.'
-                : 'Type the number your customers should call.'}
+                : blank
+                  ? 'Optional: add the number your customers should call. No price is shown on the card.'
+                  : 'This number looks incomplete.'}
             </Text>
             {msg !== '' && (
               <Text style={s.hint} accessibilityLiveRegion="polite">
                 {msg}
               </Text>
             )}
+          </ScrollView>
+          <View style={s.foot}>
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: !usable || !pics || making }}
-              disabled={!usable || !pics || making}
+              accessibilityState={{ disabled: off }}
+              disabled={off}
               onPress={share}
-              style={({ pressed }) => [
-                s.btn,
-                (!usable || !pics || making) && s.btnOff,
-                pressed && s.btnOn,
-              ]}
+              style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
             >
               <Icon
                 name={Platform.OS === 'ios' ? 'share' : 'share-android'}
@@ -363,7 +367,7 @@ export function ShareCardSheet({
               />
               <Text style={s.btnText}>Share</Text>
             </Pressable>
-          </ScrollView>
+          </View>
           {making && pics && layout && (
             <View style={s.offscreen} pointerEvents="none" onLayout={snap}>
               <ShareCardSvg layout={layout} pics={pics} innerRef={svg} />
@@ -394,7 +398,7 @@ const s = StyleSheet.create({
   },
   title: { flex: 1, fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   x: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  body: { gap: 8, paddingHorizontal: 16, paddingBottom: 24, alignItems: 'stretch' },
+  body: { gap: 8, paddingHorizontal: 16, paddingBottom: 16, alignItems: 'stretch' },
   preview: {
     alignSelf: 'center',
     minHeight: 160,
@@ -417,8 +421,15 @@ const s = StyleSheet.create({
     color: t.ink900,
   },
   hint: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  foot: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: Platform.OS === 'ios' ? 28 : 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: t.line300,
+    backgroundColor: t.surface,
+  },
   btn: {
-    marginTop: 6,
     minHeight: 48,
     flexDirection: 'row',
     gap: 8,
