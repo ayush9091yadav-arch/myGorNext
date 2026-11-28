@@ -41,6 +41,8 @@ export interface Call {
   method: string;
   /** Review P0 point 62: sent as a look-ahead (`x-prefetch: 1`). */
   prefetch?: boolean;
+  /** The JSON body sent, when there was one. */
+  body?: unknown;
 }
 
 export const ok = (body: unknown, status = 200): Reply => ({ status, body });
@@ -71,7 +73,13 @@ export function fakeApi() {
       const method = init.method ?? 'GET';
       const path = url.replace(/^\/v1/, '');
       const prefetch = new Headers(init.headers).get('x-prefetch') === '1';
-      calls.push({ url: path, method, ...(prefetch ? { prefetch } : {}) });
+      const body = typeof init.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+      calls.push({
+        url: path,
+        method,
+        ...(prefetch ? { prefetch } : {}),
+        ...(body !== undefined && { body }),
+      });
       const q = routes[`${method} ${path}`];
       if (!q || q.length === 0) return new Response('', { status: 404 });
       const reply = (q.length > 1 ? q.shift() : q[0]) as Reply;

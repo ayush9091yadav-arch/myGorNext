@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { PushData } from '@mygronext/shared';
+import { LEGACY_PUSH_CHANNEL, PUSH_CHANNELS, PushData } from '@mygronext/shared';
 import { Platform } from 'react-native';
 
 /**
@@ -11,7 +11,7 @@ export interface AppPushProvider {
   /** True when this build can do push (extra.push) on a phone. */
   capable(): boolean;
   permission(): Promise<'granted' | 'denied' | 'undetermined'>;
-  /** Creates the Android channel 'alerts' first. */
+  /** Makes the Android channels (one per group, Ruling 459) first. */
   request(): Promise<'granted' | 'denied'>;
   /** The native token: FCM on Android, APNs (lowercase hex) on iPhone. */
   token(): Promise<string>;
@@ -21,6 +21,8 @@ export interface AppPushProvider {
   /** A push while the app is in front: refresh the bell. */
   onReceive(cb: () => void): () => void;
   canAskAgain(): Promise<boolean>;
+  /** Ruling 458: the app icon count. A no-op when push is off or not granted; never throws. */
+  setBadge(n: number): Promise<void>;
 }
 
 /** Ruling 320: a push while the app is in front shows no banner, plays no sound, sets no badge. */
@@ -45,6 +47,19 @@ export function tapData(raw: unknown): PushData | null {
 const dataOf = (r: Notifications.NotificationResponse | null): PushData | null =>
   r === null ? null : tapData(r.notification.request.content.data);
 
+/** Ruling 459: one channel per group (idempotent), and the old single 'alerts' one deleted. */
+async function makeChannels(): Promise<void> {
+  for (const c of PUSH_CHANNELS)
+    await Notifications.setNotificationChannelAsync(c.id, {
+      name: c.name,
+      importance:
+        c.importance === 'high'
+          ? Notifications.AndroidImportance.HIGH
+          : Notifications.AndroidImportance.DEFAULT,
+    });
+  await Notifications.deleteNotificationChannelAsync(LEGACY_PUSH_CHANNEL);
+}
+
 export const realProvider: AppPushProvider = {
   capable() {
     const extra = Constants.expoConfig?.extra as { push?: unknown } | undefined;
@@ -55,11 +70,7 @@ export const realProvider: AppPushProvider = {
     return p.granted ? 'granted' : p.status === 'denied' ? 'denied' : 'undetermined';
   },
   async request() {
-    if (Platform.OS === 'android')
-      await Notifications.setNotificationChannelAsync('alerts', {
-        name: 'Alerts',
-        importance: Notifications.AndroidImportance.DEFAULT,
-      });
+    if (Platform.OS === 'android') await makeChannels();
     const p = await Notifications.requestPermissionsAsync();
     return p.granted ? 'granted' : 'denied';
   },
@@ -84,5 +95,13 @@ export const realProvider: AppPushProvider = {
   },
   async canAskAgain() {
     return (await Notifications.getPermissionsAsync()).canAskAgain;
+  },
+  async setBadge(n) {
+    try {
+      if (!this.capable() || !(await Notifications.getPermissionsAsync()).granted) return;
+      await Notifications.setBadgeCountAsync(Math.max(0, Math.floor(n)));
+    } catch {
+      // A badge is a nicety: never an error.
+    }
   },
 };

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import {
   DEFAULT_QUIET,
   NOTIFY_CATEGORY_LABELS,
   NotifyPrefsResponse,
+  PUSH_AMOUNTS_WORDS,
   type NotifyCategory,
 } from '@mygronext/shared';
 import { ApiError, apiGet, apiPut } from '../api/client';
@@ -55,6 +56,8 @@ export function MessageSettings({ messages, push }: { messages: boolean; push: b
   const [quietOn, setQuietOn] = useState(true);
   const [from, setFrom] = useState(DEFAULT_QUIET.from);
   const [to, setTo] = useState(DEFAULT_QUIET.to);
+  // Ruling 457: null while the API does not offer the switch.
+  const [amounts, setAmounts] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -65,6 +68,7 @@ export function MessageSettings({ messages, push }: { messages: boolean; push: b
         if (!live) return;
         setCats(x.data.categories);
         setOn(x.data.on);
+        setAmounts(x.data.amounts ?? null);
         setQuietOn(x.data.quiet !== null);
         if (x.data.quiet) {
           setFrom(x.data.quiet.from);
@@ -92,7 +96,11 @@ export function MessageSettings({ messages, push }: { messages: boolean; push: b
     try {
       await apiPut(
         '/notifications/prefs',
-        { on: cats.filter((c) => on.includes(c)), quiet: quietOn ? { from, to } : null },
+        {
+          on: cats.filter((c) => on.includes(c)),
+          quiet: quietOn ? { from, to } : null,
+          ...(amounts !== null && { amounts }),
+        },
         NotifyPrefsResponse,
       );
       setMsg({ ok: true, text: 'Saved.' });
@@ -133,6 +141,7 @@ export function MessageSettings({ messages, push }: { messages: boolean; push: b
               />
             ))}
           </View>
+          {amounts !== null && <AmountsSwitch value={amounts} onChange={setAmounts} />}
           <Chip label={quietLabel(quietOn)} on={quietOn} onPress={() => setQuietOn((x) => !x)} />
           {quietOn && (
             <QuietTimes
@@ -155,6 +164,33 @@ export function MessageSettings({ messages, push }: { messages: boolean; push: b
         </View>
       )}
     </Sheet>
+  );
+}
+
+/** Ruling 457: "Show amounts in notifications", off by default. Pure, for tests. */
+export function AmountsSwitch({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <View style={n.amountsRow}>
+      <View style={n.amountsText}>
+        <Text style={n.amountsLabel}>{PUSH_AMOUNTS_WORDS.label}</Text>
+        <Text style={n.meta}>{PUSH_AMOUNTS_WORDS.hint}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        accessibilityRole="switch"
+        accessibilityLabel={PUSH_AMOUNTS_WORDS.label}
+        accessibilityState={{ checked: value }}
+        trackColor={{ false: t.line300, true: t.amber500 }}
+        thumbColor={t.surface}
+      />
+    </View>
   );
 }
 
@@ -197,6 +233,9 @@ export function QuietTimes({
 }
 
 const n = StyleSheet.create({
+  amountsRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TARGET },
+  amountsText: { flex: 1, gap: 2 },
+  amountsLabel: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   times: { flexDirection: 'row', gap: 12 },
   time: { flex: 1, gap: 4 },
   timeLabel: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },

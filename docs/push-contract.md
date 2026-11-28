@@ -1,6 +1,6 @@
 # Push contract (plan 15)
 
-Rulings 304-331 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
+Rulings 304-331 and 457-459 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
 web (browser Web Push) are built and **off**. While off, nothing about push is shown on any
 screen: no switch, no hint, no service worker, no permission prompt.
 
@@ -42,8 +42,10 @@ Every role may switch push on for its own device (`notifications.view`).
 ## 2. Words
 
 `pushText` in `@mygronext/shared` (Ruling 318). System values only: a document or order
-reference, a date, a brand. Never an amount, a price, an outstanding or ledger figure, stock, a
-firm name, a person's name, a serial or a link. Never an offer's title or an item's name.
+reference, a date, a brand. Never a price, an outstanding or ledger figure, stock, a firm name, a
+person's name, a serial or a link. Never an offer's title or an item's name. The one exception is
+the amount of an invoice, a credit note, a goods return or a receipt (Ruling 457, below); it is
+never in a WhatsApp message or an e-mail copy.
 
 | Kind          | Title                                                 | Body                                    |
 | ------------- | ----------------------------------------------------- | --------------------------------------- |
@@ -55,6 +57,19 @@ firm name, a person's name, a serial or a link. Never an offer's title or an ite
 | `offer`       | New brand offer from HP                               | Valid to 30-11-2026                     |
 | `launch`      | New launch from Lenovo                                | Open myGroNext to see it.               |
 | `order`       | Order MG-1A2B3C4D approved (and the other six states) | the in-app body of that state           |
+
+**Amounts (Ruling 457, amends 318 for push only).** An `invoice`, `credit_note` (CN and GR) or
+`receipt` push carries the amount first only when both hold: the person's setting "Show amounts in
+notifications" is on (`dealer.notify_pref.push_amounts`, default off, migration 067) and the role
+may see that figure (`documents.pdf` for the three document kinds, `credit.view` for a receipt;
+`canSeePushAmount`). The worker reads it at send time: `dealer.document.total` of the notice's
+document in the same firm, or for a receipt the sum of `credit` of the firm's `RCT` ledger lines
+with that number that are not cancelled. None found, or not positive: the plain words, never a
+failure. The title is unchanged; the body is `₹1,23,456.00 · ` (Indian grouping, 2 decimals) before
+its usual words, e.g. "₹1,23,456.00 · Dated 20-11-2026. See it in Documents." or "₹50,000.00 ·
+Dated 20-11-2026. Thank you." The amount is `NotificationFields.amount`, a decimal string
+accepted by `pushTextProblem` only as `^\d{1,12}\.\d{2}$` and only for those three kinds; the
+80/120 length limits still hold.
 
 `pushTextProblem` must pass before any send, else the message fails `bad_params` and raises
 `notify_params_refused`: the document reference, date and brand by `messageParamsProblem`; an
@@ -81,7 +96,26 @@ All routes need `notifications.view` and answer 404 while the caller's channel i
 | `DELETE /v1/push/subscription`    |                        | 204                                                                                                                                                                           |
 
 `GET /v1/notifications/prefs` and `PUT` answer when message alerts or push are offered; the
-Order updates group is listed only while push is offered.
+Order updates group is listed only while push is offered. `amounts` (boolean, Ruling 457) is in the
+answer only while push is offered on the caller's channel and the role has `documents.pdf` or
+`credit.view`; a `PUT` may carry it (400 when it is not offered), and a body without it leaves the
+stored value as it is. The web and the app show the switch "Show amounts in notifications" (default
+off) while the answer carries it, with a hint that on an iPhone Settings > Notifications > Show
+Previews > When Unlocked keeps notifications off the locked screen.
+
+**App icon badge (Ruling 458).** Every app push carries the person's unread count for that firm,
+worked out by the worker at send time by the bell's rule (`apps/sync-worker/src/notify/unread.ts`
+mirrors the API's `VISIBLE` query; capped at `NOTIFY_COUNT_CAP`): APNs `aps.badge`, FCM
+`android.notification.notification_count`. A count that cannot be read sends no badge. Web push
+ignores it. The app sets the badge again whenever the bell's count is known (`setBadge` on the
+provider; nothing when push is off or not granted), and to 0 on log out. A push while the app is
+in front still changes no badge (Ruling 320).
+
+**Android channels (Ruling 459).** One channel per group, `PUSH_CHANNELS` in `@mygronext/shared`:
+documents "Invoices and credit notes", payments "Payments received", deliveries "Deliveries" and
+orders "Order updates" (high importance); offers "Brand offers" and launches "New launches"
+(default). The app creates exactly these (idempotent) and deletes the old `alerts` channel; FCM
+sends `channel_id` = the notice's group.
 
 ## 4. Settings
 

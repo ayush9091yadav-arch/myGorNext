@@ -10,6 +10,7 @@ import {
   PUSH_DAILY_CAP,
   PUSH_DEVICE_IDLE_DAYS,
   PUSH_ONLY_KINDS,
+  canSeePushAmount,
   type NotificationFields,
   type NotificationKind,
   type NotifyCategory,
@@ -31,6 +32,7 @@ import type pg from 'pg';
 import type { Logger } from 'pino';
 import type { Mailer } from './mailer.js';
 import type { NotifySender } from './notify-sender.js';
+import { unreadCount } from './unread.js';
 import { reasonOf } from './otp-dispatcher.js';
 import type { PushOutcome, PushSender, PushTarget } from './push-sender.js';
 
@@ -74,6 +76,8 @@ const BACKOFF_MIN = [1, 5, 30, 60];
 interface Prefs {
   on: readonly NotifyCategory[];
   quiet: QuietHours | null;
+  /** Ruling 457: "Show amounts in notifications"; off unless the person turned it on. */
+  amounts: boolean;
 }
 
 const hhmm = (m: number) =>
@@ -85,9 +89,11 @@ function prefsOf(row: {
   quiet_from: number | null;
   quiet_to: number | null;
   has_pref: boolean;
+  push_amounts?: boolean | null;
 }): Prefs {
-  if (!row.has_pref) return { on: DEFAULT_ON, quiet: DEFAULT_QUIET };
+  if (!row.has_pref) return { on: DEFAULT_ON, quiet: DEFAULT_QUIET, amounts: false };
   return {
+    amounts: row.push_amounts === true,
     on: (row.enabled ?? []) as NotifyCategory[],
     quiet:
       row.quiet_from === null || row.quiet_to === null
@@ -96,7 +102,8 @@ function prefsOf(row: {
   };
 }
 
-const PREF_COLUMNS = `pr.enabled, pr.quiet_from, pr.quiet_to, (pr.person_id IS NOT NULL) AS has_pref`;
+const PREF_COLUMNS = `pr.enabled, pr.quiet_from, pr.quiet_to, (pr.person_id IS NOT NULL) AS has_pref,
+  pr.push_amounts`;
 
 type Channel = 'whatsapp' | 'email' | 'push';
 
@@ -128,6 +135,7 @@ interface DueRow {
   quiet_from: number | null;
   quiet_to: number | null;
   has_pref: boolean;
+  push_amounts: boolean | null;
 }
 
 /** The structured fields of a due row (the words are made from these only). */
@@ -489,6 +497,12 @@ export class NotificationMessages {
       return false;
     }
     const fields = fieldsOf(r);
+    // Ruling 457: the amount only when the person turned it on and the role may see that figure;
+    // none found (or not positive) sends the plain words, never a failure.
+    if (prefs.amounts && r.role !== null && canSeePushAmount(r.role, r.kind)) {
+      const amount = await this.amountOf(r).catch(() => null);
+      if (amount !== null) fields.amount = amount;
+    }
     if (pushTextProblem(fields) !== null) {
       await this.refuseWords(r, now);
       return false;
@@ -536,6 +550,10 @@ export class NotificationMessages {
       data: { n: r.notification_id, firm: r.firm_id },
       ttlSeconds: Math.max(1, Math.floor((expiry - now.getTime()) / 1000)),
       marketing: r.marketing,
+      // Ruling 459: the group names the Android channel.
+      ...(CATEGORY_OF[r.kind] !== null && { channel: CATEGORY_OF[r.kind] as NotifyCategory }),
+      // Ruling 458: the same count the bell shows; a failed read sends no badge.
+      ...(await this.badgeOf(r, now)),
     };
     let okNow = 0;
     let failed = null as { reason: string; after: number } | null;
@@ -595,6 +613,46 @@ export class NotificationMessages {
     }
     await this.finish(r.id, 'skipped', 'no_device');
     return false;
+  }
+
+  /**
+   * Ruling 457: the amount of the document or receipt, as a positive decimal string, read when the
+   * push is sent (the worker reads dealer.* directly, as derive.ts does). Null when none.
+   */
+  private async amountOf(r: DueRow): Promise<string | null> {
+    const q =
+      r.kind === 'receipt'
+        ? await this.deps.pool.query<{ amount: string | null }>(
+            `SELECT sum(l.credit)::text AS amount FROM dealer.ledger_line l
+              WHERE l.firm_id = $1 AND l.code = 'RCT' AND l.number = $2 AND NOT l.cancelled`,
+            [r.firm_id, r.doc_number],
+          )
+        : await this.deps.pool.query<{ amount: string | null }>(
+            `SELECT d.total::text AS amount FROM dealer.document d
+              JOIN dealer.notification n ON n.doc_id = d.id
+              WHERE n.id = $1 AND d.firm_id = $2`,
+            [r.notification_id, r.firm_id],
+          );
+    const a = q.rows[0]?.amount ?? null;
+    return a !== null && /^\d{1,12}\.\d{2}$/.test(a) && Number(a) > 0 ? a : null;
+  }
+
+  /** Ruling 458: `{ badge }` for the push, or nothing when the count could not be read. */
+  private async badgeOf(r: DueRow, now: Date): Promise<{ badge?: number }> {
+    if (r.role === null) return {};
+    try {
+      return {
+        badge: await unreadCount(this.deps.pool, {
+          firmId: r.firm_id,
+          personId: r.person_id,
+          role: r.role,
+          deliveries: this.deps.deliveries,
+          now,
+        }),
+      };
+    } catch {
+      return {};
+    }
   }
 
   /** At most once a day per code; ids only, never a number, a name or the words. */

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { createServer as createH2Server } from 'node:http2';
 import { createServer, type AddressInfo, type Socket } from 'node:net';
@@ -246,12 +248,14 @@ describe('push senders', () => {
     for (const c of calls) expect(c.init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('fcm: the message holds title, body, data {n, firm}, channel alerts, ttl and collapse key, and nothing else of the notice', async () => {
+  it('fcm: the message holds title, body, data {n, firm}, channel = the group, badge, ttl and collapse key, and nothing else of the notice', async () => {
     const { f, calls } = fakeFetch([oauthOk, () => json(200, {})]);
     await new FcmSender({ serviceAccount: SA, fetch: f }).send([android()], {
       ...NOTE,
       marketing: true,
       ttlSeconds: 600,
+      channel: 'documents',
+      badge: 7,
     });
     expect(JSON.parse(String(calls[1]?.init.body))).toEqual({
       message: {
@@ -262,10 +266,40 @@ describe('push senders', () => {
           priority: 'NORMAL',
           ttl: '600s',
           collapse_key: N,
-          notification: { channel_id: 'alerts' },
+          notification: { channel_id: 'documents', notification_count: 7 },
         },
       },
     });
+  });
+
+  it('fcm: no channel or badge on the note sends neither (Rulings 458, 459)', async () => {
+    const { f, calls } = fakeFetch([oauthOk, () => json(200, {})]);
+    await new FcmSender({ serviceAccount: SA, fetch: f }).send([android()], NOTE);
+    expect(JSON.parse(String(calls[1]?.init.body)).message.android.notification).toEqual({});
+  });
+
+  it('apns: aps.badge is the unread count, 0 included, and absent when none is given (Ruling 458)', async () => {
+    const seen: ApnsRequest[] = [];
+    const s = new ApnsSender({
+      ...APNS,
+      now: () => Date.parse('2026-11-23T06:00:00Z'),
+      transport: (r) => {
+        seen.push(r);
+        return Promise.resolve({ status: 200, headers: {}, body: '' });
+      },
+    });
+    await s.send([ios()], { ...NOTE, badge: 12 });
+    await s.send([ios()], { ...NOTE, badge: 0 });
+    await s.send([ios()], NOTE);
+    const aps = seen.map((r) => JSON.parse(r.body).aps as Record<string, unknown>);
+    expect(aps[0]).toMatchObject({ badge: 12 });
+    expect(aps[1]).toMatchObject({ badge: 0 });
+    expect(aps[2]).not.toHaveProperty('badge');
+  });
+
+  it('web: a badge or channel on the note is ignored (Ruling 458)', () => {
+    const src = readFileSync(join(import.meta.dirname, '../src/notify/web-push.ts'), 'utf8');
+    expect(src).not.toMatch(/badge|channel_id/);
   });
 
   it('rich alerts: an image on a photo host goes as notification.image (FCM) and mutable-content (APNs); any other image is dropped (Ruling 331)', async () => {

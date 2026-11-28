@@ -87,6 +87,8 @@ export class ApnsSender {
       aps: {
         alert: { title: note.title, body: note.body },
         sound: 'default',
+        // Ruling 458: the person's unread count on the app icon.
+        ...(note.badge !== undefined && { badge: note.badge }),
         ...(image !== undefined && { 'mutable-content': 1 }),
       },
       n: note.data.n,

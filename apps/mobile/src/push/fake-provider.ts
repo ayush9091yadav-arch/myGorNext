@@ -26,5 +26,6 @@ export function fakeProvider(): AppPushProvider {
     initialTap: () => Promise.resolve(null),
     onReceive: () => () => undefined,
     canAskAgain: () => Promise.resolve(true),
+    setBadge: () => Promise.resolve(),
   };
 }

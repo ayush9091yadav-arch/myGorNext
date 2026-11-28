@@ -184,6 +184,12 @@ export interface NotificationFields {
   /** Plan 13: the order's reference ("MG-1A2B3C4D") and its new state. */
   orderRef?: string | null;
   orderState?: OrderNoticeState | null;
+  /**
+   * Ruling 457: a decimal string ("123456.00"), push only, for invoice, credit_note and receipt.
+   * `notificationText` and `messageParams` never read it: the in-app list, the e-mail copy and
+   * WhatsApp stay amount-free (Ruling 318).
+   */
+  amount?: string | null;
   /** Ruling 405: what happened to a request for help on the order. */
   issueEvent?: IssueNoticeEvent | null;
 }
@@ -459,6 +465,8 @@ export const NotifyPrefs = z.strictObject({
     .max(NotifyCategory.options.length)
     .refine((a) => new Set(a).size === a.length, 'each group once'),
   quiet: QuietHours.nullable(),
+  /** Ruling 457: "Show amounts in notifications" (push only). Absent = leave it as stored. */
+  amounts: z.boolean().optional(),
 });
 export type NotifyPrefs = z.infer<typeof NotifyPrefs>;
 

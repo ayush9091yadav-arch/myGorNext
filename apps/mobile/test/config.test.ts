@@ -353,7 +353,7 @@ describe('push build (plan 15, Rulings 323, 328, 329)', () => {
         {
           icon: './assets/brand/notification-icon.png',
           color: '#F8A90D',
-          defaultChannel: 'alerts',
+          defaultChannel: 'documents',
           mode: 'development',
         },
       ]);

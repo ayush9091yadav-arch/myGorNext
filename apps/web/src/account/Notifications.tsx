@@ -4,6 +4,7 @@ import {
   NotificationCountResponse,
   NotificationsResponse,
   NotifyPrefsResponse,
+  PUSH_AMOUNTS_WORDS,
   bellCount,
   type Notification,
   type NotificationLink,
@@ -172,6 +173,8 @@ function AlertSettings({ messages, push }: { messages: boolean; push: boolean })
   const [quietOn, setQuietOn] = useState(true);
   const [from, setFrom] = useState('21:00');
   const [to, setTo] = useState('09:00');
+  // Ruling 457: null while the API does not offer the switch (push off, or a role with no figure).
+  const [amounts, setAmounts] = useState<boolean | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -184,6 +187,7 @@ function AlertSettings({ messages, push }: { messages: boolean; push: boolean })
         if (!live) return;
         setCats(r.data.categories);
         setOn(r.data.on);
+        setAmounts(r.data.amounts ?? null);
         setQuietOn(r.data.quiet !== null);
         if (r.data.quiet) {
           setFrom(r.data.quiet.from);
@@ -210,6 +214,7 @@ function AlertSettings({ messages, push }: { messages: boolean; push: boolean })
     const body: NotifyPrefs = {
       on: cats.filter((c) => on.includes(c)),
       quiet: quietOn ? { from, to } : null,
+      ...(amounts !== null && { amounts }),
     };
     setBusy(true);
     setMsg(null);
@@ -260,6 +265,22 @@ function AlertSettings({ messages, push }: { messages: boolean; push: boolean })
               </label>
             ))}
           </fieldset>
+          {amounts !== null && (
+            <div className="push-switch">
+              <label className="check-row push-row">
+                <input
+                  type="checkbox"
+                  checked={amounts}
+                  aria-describedby={`${ids}-amounts`}
+                  onChange={(e) => setAmounts(e.target.checked)}
+                />
+                {PUSH_AMOUNTS_WORDS.label}
+              </label>
+              <p id={`${ids}-amounts`} className="note-help push-help">
+                {PUSH_AMOUNTS_WORDS.hint}
+              </p>
+            </div>
+          )}
           <label className="check-row">
             <input
               type="checkbox"

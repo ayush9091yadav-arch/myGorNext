@@ -99,7 +99,11 @@ export class FcmSender {
           priority: note.marketing ? 'NORMAL' : 'HIGH',
           ttl: `${note.ttlSeconds}s`,
           collapse_key: note.data.n,
-          notification: { channel_id: 'alerts' },
+          // Ruling 459: one channel per group; Ruling 458: the app icon count.
+          notification: {
+            ...(note.channel !== undefined && { channel_id: note.channel }),
+            ...(note.badge !== undefined && { notification_count: note.badge }),
+          },
         },
       },
     };

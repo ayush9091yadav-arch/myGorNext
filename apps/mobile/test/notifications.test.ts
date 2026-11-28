@@ -172,6 +172,31 @@ const view = (o: Partial<Parameters<typeof sw.PushSwitchView>[0]> = {}) =>
     ...o,
   });
 
+describe('Show amounts in notifications (Ruling 457)', () => {
+  it('the switch carries the label and the hint, is off by default and reports a change', async () => {
+    const ms = await import('../src/account/MessageSettings');
+    const onChange = vi.fn();
+    const v = render(ms.AmountsSwitch, { value: false, onChange });
+    expect(textOf(v)).toContain('Show amounts in notifications');
+    expect(textOf(v)).toContain(
+      'Off: a notification names only the document. On an iPhone, Settings › Notifications › Show Previews › When Unlocked keeps notifications off the locked screen.',
+    );
+    const sw1 = all(v).find((e) => e.props['accessibilityRole'] === 'switch');
+    expect(sw1?.props['value']).toBe(false);
+    (sw1?.props['onValueChange'] as (v: boolean) => void)(true);
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it('the screen shows it only while the answer carries amounts, and saves it only then', () => {
+    const settings = src('account/MessageSettings.tsx');
+    expect(settings).toMatch(/setAmounts\(x\.data\.amounts \?\? null\)/);
+    expect(settings).toMatch(
+      /\{amounts !== null && <AmountsSwitch value=\{amounts\} onChange=\{setAmounts\} \/>\}/,
+    );
+    expect(settings).toMatch(/\.\.\.\(amounts !== null && \{ amounts \}\)/);
+  });
+});
+
 describe('Alerts on the phone (plan 15)', () => {
   it('alerts: no switch, no settings and no call when neither messages nor push is offered', async () => {
     const home = src('Home.tsx');

@@ -253,7 +253,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       ['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }],
       // Plan 15 (Ruling 323): only in an APP_PUSH=on build. White mark on the amber tint; the
-      // Android channel 'alerts' is the FCM default; the iOS APNs entitlement follows the build.
+      // Android channel 'documents' is the FCM default (Ruling 459); the iOS APNs entitlement follows the build.
       ...(b.push
         ? [
             [
@@ -261,7 +261,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
               {
                 icon: './assets/brand/notification-icon.png',
                 color: '#F8A90D',
-                defaultChannel: 'alerts',
+                defaultChannel: 'documents',
                 mode: store ? 'production' : 'development',
               },
             ] as [string, unknown],

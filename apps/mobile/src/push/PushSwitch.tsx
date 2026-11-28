@@ -8,7 +8,7 @@ export type PushNote = 'blocked' | 'failed' | null;
 
 export const PUSH_WORDS = {
   label: 'Notifications on this phone',
-  help: 'A short notice on this device when something new arrives. It names the document, the order or the brand, never an amount.',
+  help: 'A short notice on this device when something new arrives. It names the document, the order or the brand.',
   blocked: `Notifications are off for ${BRAND.name} in your phone's settings.`,
   failed: 'That did not go through. Try again.',
   settings: 'Open settings',

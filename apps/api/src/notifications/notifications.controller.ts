@@ -14,6 +14,7 @@ import {
   NotifyPrefsResponse,
   type NotifyCategory,
   categoriesFor,
+  hasPushAmountKind,
   istToday,
   kindsFor,
   notificationText,
@@ -287,14 +288,16 @@ export class NotificationsController {
   @Get('prefs')
   @RequirePermission('notifications.view')
   async prefs(@CurrentSession() s: SessionData): Promise<NotifyPrefsResponse> {
-    const allowed = this.categories(s, await this.alertsOn());
+    const push = await this.alertsOn();
+    const allowed = this.categories(s, push);
     const row = await this.db.run(s, async (tx) => {
       const r = await tx.query<{
         enabled: string[];
         quiet_from: number | null;
         quiet_to: number | null;
+        push_amounts: boolean;
       }>(
-        `SELECT enabled, quiet_from, quiet_to FROM dealer.notify_pref
+        `SELECT enabled, quiet_from, quiet_to, push_amounts FROM dealer.notify_pref
           WHERE firm_id = $1 AND person_id = $2`,
         [s.firmId, s.personId],
       );
@@ -308,8 +311,18 @@ export class NotificationsController {
           ? null
           : { from: hhmm(row.quiet_from), to: hhmm(row.quiet_to) };
     return NotifyPrefsResponse.parse({
-      data: { on: allowed.filter((c) => on.includes(c)), quiet, categories: allowed },
+      data: {
+        on: allowed.filter((c) => on.includes(c)),
+        quiet,
+        categories: allowed,
+        ...this.amountsOf(s, push, row?.push_amounts ?? false),
+      },
     });
+  }
+
+  /** Ruling 457: the amounts switch is offered only while push is, to a role with a figure. */
+  private amountsOf(s: SessionData, push: boolean, v: boolean): { amounts?: boolean } {
+    return push && hasPushAmountKind(s.role) ? { amounts: v } : {};
   }
 
   @Put('prefs')
@@ -318,11 +331,16 @@ export class NotificationsController {
     @CurrentSession() s: SessionData,
     @Body() raw: unknown,
   ): Promise<NotifyPrefsResponse> {
-    const allowed = this.categories(s, await this.alertsOn());
+    const push = await this.alertsOn();
+    const allowed = this.categories(s, push);
     const body = NotifyPrefs.safeParse(raw);
     if (!body.success || body.data.on.some((c) => !allowed.includes(c)))
       throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
     const q = body.data.quiet;
+    // Ruling 457: a role or channel without the switch cannot set it; absent keeps the stored value.
+    const amountsIn = body.data.amounts;
+    if (amountsIn !== undefined && !('amounts' in this.amountsOf(s, push, false)))
+      throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
     // A group the role may have but that is not shown now (Order updates while push is not
     // offered, Deliveries while off) keeps its saved or default value instead of being dropped.
     const hidden = categoriesFor(
@@ -330,18 +348,21 @@ export class NotificationsController {
       { deliveries: true, ordering: true },
       { messages: true, push: true },
     ).filter((c) => !allowed.includes(c));
-    await this.db.run(s, async (tx) => {
-      const prior = await tx.query<{ enabled: string[] }>(
-        `SELECT enabled FROM dealer.notify_pref WHERE firm_id = $1 AND person_id = $2`,
+    const stored = await this.db.run(s, async (tx) => {
+      const prior = await tx.query<{ enabled: string[]; push_amounts: boolean }>(
+        `SELECT enabled, push_amounts FROM dealer.notify_pref WHERE firm_id = $1 AND person_id = $2`,
         [s.firmId, s.personId],
       );
       const was = (prior.rows[0]?.enabled ?? DEFAULT_ON) as NotifyCategory[];
       const keep = hidden.filter((c) => was.includes(c));
-      return tx.query(
-        `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to)
-         VALUES ($1, $2, $3, $4, $5)
+      const amounts = amountsIn ?? prior.rows[0]?.push_amounts ?? false;
+      await tx.query(
+        `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to,
+                                         push_amounts)
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (firm_id, person_id) DO UPDATE SET enabled = EXCLUDED.enabled,
-           quiet_from = EXCLUDED.quiet_from, quiet_to = EXCLUDED.quiet_to, updated_at = now()`,
+           quiet_from = EXCLUDED.quiet_from, quiet_to = EXCLUDED.quiet_to,
+           push_amounts = EXCLUDED.push_amounts, updated_at = now()`,
         [
           s.firmId,
           s.personId,
@@ -349,12 +370,19 @@ export class NotificationsController {
           [...body.data.on, ...keep],
           q === null ? null : minutes(q.from),
           q === null ? null : minutes(q.to),
+          amounts,
         ],
       );
+      return amounts;
     });
     this.log.info({ on: body.data.on.length, quiet: q !== null }, 'notification settings saved');
     return NotifyPrefsResponse.parse({
-      data: { on: body.data.on, quiet: q, categories: allowed },
+      data: {
+        on: body.data.on,
+        quiet: q,
+        categories: allowed,
+        ...this.amountsOf(s, push, stored),
+      },
     });
   }
 }

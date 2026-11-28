@@ -318,10 +318,51 @@ describe('Alerts (plan 15)', () => {
     expect(
       await screen.findByRole('checkbox', { name: 'Notifications in this browser' }),
     ).not.toBeChecked();
-    expect(screen.getByText(/never an amount/)).toBeVisible();
+    expect(screen.getByText(/It names the document, the order or the brand\./)).toBeVisible();
     expect(screen.getByRole('group', { name: 'Tell me about' })).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /alerts wait until they end/ })).toBeChecked();
     expect(document.querySelector('.note-settings')?.textContent).not.toMatch(/WhatsApp/);
+  });
+
+  it('alerts (Ruling 457): the amounts switch shows only while the API sends amounts, defaults off, and saves', async () => {
+    browser();
+    const base = {
+      on: ['documents'],
+      quiet: { from: '21:00', to: '09:00' },
+      categories: ['documents', 'payments'],
+    };
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [ok({ data: { ...base, amounts: false } })],
+      'GET /push/subscription': [pushState(false)],
+      'PUT /notifications/prefs': [ok({ data: { ...base, amounts: true } })],
+    });
+    const user = await open('#notifications', me({ features: PUSH }));
+    const box = await screen.findByRole('checkbox', { name: 'Show amounts in notifications' });
+    expect(box).not.toBeChecked();
+    expect(
+      screen.getByText(/Settings › Notifications › Show Previews › When Unlocked/),
+    ).toBeVisible();
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(f.sent('PUT', '/notifications/prefs')).toHaveLength(1));
+    expect(f.sent('PUT', '/notifications/prefs')[0]?.body).toMatchObject({ amounts: true });
+  });
+
+  it('alerts (Ruling 457): no amounts in the answer, no switch and no field in the save', async () => {
+    browser();
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [prefs(['documents', 'payments'])],
+      'GET /push/subscription': [pushState(false)],
+      'PUT /notifications/prefs': [prefs(['documents', 'payments'])],
+    });
+    const user = await open('#notifications', me({ features: PUSH }));
+    await screen.findByRole('checkbox', { name: 'Notifications in this browser' });
+    expect(screen.queryByRole('checkbox', { name: 'Show amounts in notifications' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(f.sent('PUT', '/notifications/prefs')).toHaveLength(1));
+    expect(f.sent('PUT', '/notifications/prefs')[0]?.body).not.toHaveProperty('amounts');
   });
 
   it('alerts: with push offered only to the app, the settings answer 404 and nothing shows', async () => {

@@ -305,7 +305,8 @@ describe('notifications schema (migration 025)', () => {
       [[...DEALER], [...CORE]],
     );
     expect(r.rows.length).toBeGreaterThan(0);
-    for (const c of r.rows)
+    // `push_amounts` (067, Ruling 457) is the person's on/off switch, not a figure.
+    for (const c of r.rows.filter((x) => x.column_name !== 'push_amounts'))
       expect(c.column_name, c.table_name).not.toMatch(
         /amount|total|price|nlc|stock|qty|warehouse|url|link|phone|mobile|serial/i,
       );

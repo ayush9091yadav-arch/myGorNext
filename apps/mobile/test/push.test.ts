@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FAKE_APP_TOKEN_PREFIX } from '@mygronext/shared';
+import { FAKE_APP_TOKEN_PREFIX, LEGACY_PUSH_CHANNEL, PUSH_CHANNELS } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rnMock } from './rn-shim';
 
@@ -33,6 +33,13 @@ vi.mock('expo-notifications', () => ({
   setNotificationChannelAsync: async (id: string) => {
     native.calls.push(`channel:${id}`);
     return null;
+  },
+  deleteNotificationChannelAsync: async (id: string) => {
+    native.calls.push(`delete:${id}`);
+  },
+  setBadgeCountAsync: async (n: number) => {
+    native.calls.push(`badge:${n}`);
+    return true;
   },
   getDevicePushTokenAsync: async () => {
     native.calls.push('token');
@@ -222,12 +229,71 @@ describe('app push (plan 15)', () => {
   });
 });
 
-describe('Android channel (Ruling 323)', () => {
-  it('the one channel "Alerts" has default importance, not a heads-up banner', () => {
+describe('Android channels (Rulings 323, 459)', () => {
+  it('one channel per group, high for the four that matter, default for offers and launches; the old alerts channel is deleted', () => {
     const p = readFileSync(join(import.meta.dirname, '../src/push/provider.ts'), 'utf8');
     expect(p).toMatch(
-      /setNotificationChannelAsync\('alerts', \{\s+name: 'Alerts',\s+importance: Notifications\.AndroidImportance\.DEFAULT,/,
+      /for \(const c of PUSH_CHANNELS\)\s+await Notifications\.setNotificationChannelAsync\(c\.id/,
     );
-    expect(p).not.toMatch(/AndroidImportance\.(HIGH|MAX)/);
+    expect(p).toMatch(/deleteNotificationChannelAsync\(LEGACY_PUSH_CHANNEL\)/);
+    expect(p).not.toMatch(/setNotificationChannelAsync\('alerts'/);
+    expect(PUSH_CHANNELS.map((c) => [c.id, c.importance])).toEqual([
+      ['documents', 'high'],
+      ['payments', 'high'],
+      ['deliveries', 'high'],
+      ['orders', 'high'],
+      ['offers', 'default'],
+      ['launches', 'default'],
+    ]);
+    expect(LEGACY_PUSH_CHANNEL).toBe('alerts');
+  });
+});
+
+describe('App icon badge (Ruling 458)', () => {
+  it('setAppBadge sets the count when push is on and granted, and does nothing otherwise; never throws', async () => {
+    native.status = { granted: false, status: 'denied', canAskAgain: false };
+    await push.setAppBadge(5);
+    expect(native.calls.some((c) => c.startsWith('badge:'))).toBe(false);
+    native.status = { granted: true, status: 'granted', canAskAgain: true };
+    await push.setAppBadge(5);
+    await push.setAppBadge(0);
+    await push.setAppBadge(99);
+    expect(native.calls.filter((c) => c.startsWith('badge:'))).toEqual([
+      'badge:5',
+      'badge:0',
+      'badge:99',
+    ]);
+    // A build without push (extra.push off) does nothing, even when granted.
+    constants.extra = { apiBaseUrl: 'https://my.gronext.in', push: false } as never;
+    native.calls = [];
+    await push.setAppBadge(7);
+    expect(native.calls).toEqual([]);
+  });
+
+  it('a failing native call is swallowed', async () => {
+    native.status = { granted: true, status: 'granted', canAskAgain: true };
+    const bad = { ...provider.realProvider, setBadge: () => Promise.reject(new Error('boom')) };
+    push.setRealProvider(bad);
+    try {
+      await expect(push.setAppBadge(3)).resolves.toBeUndefined();
+    } finally {
+      push.setRealProvider(null);
+    }
+  });
+
+  it('the fake provider sets no badge', async () => {
+    const { fakeProvider } = await import('../src/push/fake-provider');
+    await expect(fakeProvider().setBadge(4)).resolves.toBeUndefined();
+    expect(native.calls).toEqual([]);
+  });
+
+  it('the bell hook sets the badge wherever the count is known; log out sets 0; the fake provider and a foreground push do nothing', () => {
+    const s = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+    const bell = s('account/NotificationsScreen.tsx');
+    expect(bell).toMatch(/setNState\(v\);\s+void setAppBadge\(v\);/);
+    expect(bell).toMatch(/\(x\) => live && setN\(x\.data\.unread\)/);
+    expect(bell).toMatch(/return \[n, setN, askNow\]/);
+    expect(s('session.tsx')).toMatch(/void setAppBadge\(0\);/);
+    expect(s('push/provider.ts')).toMatch(/shouldSetBadge: false/);
   });
 });

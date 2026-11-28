@@ -67,7 +67,7 @@ export function PushSwitch() {
       </label>
       <p id={`${id}-help`} className="note-help push-help">
         A short notice on this device when something new arrives. It names the document, the order
-        or the brand, never an amount.
+        or the brand.
       </p>
       {note !== null && (
         <p

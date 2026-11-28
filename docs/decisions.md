@@ -3397,3 +3397,20 @@ error, 20 px bold section titles everywhere.
 - **Web, a phone width, and the app:** the band has no account menu there, so Log out sits in Devices ("Where you are signed in"), above "Log out all devices" (web: CSS hides it from 768 px, where the menu has it).
 - No Log out row or card at the bottom of You anywhere. Log out itself is unchanged (`POST /v1/auth/logout`, the trusted device stays; then every held copy goes). Web: one hook, `src/account/useLogOut.ts`, for both places.
 - Why: owner's word. Undo: restore the bottom row (git history).
+
+## Ruling 457 (owner 27-11-2026): amounts in a push, by the person's setting (amends 318, push only)
+
+- An `invoice`, `credit_note` (CN and GR) or `receipt` push may carry the amount, only when the person turned on "Show amounts in notifications" (`dealer.notify_pref.push_amounts`, default off, migration 067) **and** the role may see that figure (`documents.pdf` for documents, `credit.view` for a receipt). The worker reads the amount at send time (`dealer.document.total`; or the sum of `credit` of the firm's uncancelled `RCT` lines of that number); none found or not positive sends the plain words.
+- Words: the amount first, Indian grouping with ₹ and 2 decimals, then the usual body ("₹1,23,456.00 · Dated 20-11-2026. See it in Documents."). The title is unchanged. `pushTextProblem` accepts `^\d{1,12}\.\d{2}$` for it, on those three kinds only; the 80/120 limits hold.
+- WhatsApp and e-mail stay amount-free (Ruling 318 holds there). The setting is in the web and app Alerts settings, shown only while push is offered; the hint tells iPhone users how to keep notifications off the locked screen.
+- Why: owner's word; the amount helps an accountant at a glance, and the person chooses. Undo: stop passing `amount` (the column may stay).
+
+## Ruling 458 (owner 27-11-2026): the app icon badge
+
+- Every app push carries the person's unread count for that firm (APNs `aps.badge`, FCM `notification_count`), computed by the worker at send time with the bell's own rule and cap. The app also sets the badge whenever it learns the count, and clears it (0) on log out. Web push ignores it; a push while the app is in front still changes no badge (Ruling 320 holds).
+- Why: owner's word; the icon shows what is waiting. Undo: drop `badge` from the note.
+
+## Ruling 459 (owner 27-11-2026): one Android channel per group (amends 323)
+
+- The one `alerts` channel is replaced by six, one per notify group: documents, payments, deliveries, orders (high importance) and offers, launches (default). The app creates only these and deletes `alerts`; FCM sends `channel_id` = the notice's group. The list is `PUSH_CHANNELS` in `@mygronext/shared`, so the worker and the app agree. The manifest's default channel is `documents`.
+- Why: owner's word; a person can silence offers without losing invoices. Undo: one channel again.

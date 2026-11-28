@@ -1,4 +1,4 @@
-import type { PushChannel, PushPlatform } from '@mygronext/shared';
+import type { NotifyCategory, PushChannel, PushPlatform } from '@mygronext/shared';
 
 /**
  * Push senders (plan 15, Rulings 321, 328, 330). One interface for the app (FCM and APNs,
@@ -23,6 +23,10 @@ export interface PushNote {
   /** Seconds until the notice's 24 hours end (1..86400). */
   ttlSeconds: number;
   marketing: boolean;
+  /** Ruling 459: the notice's group; FCM's `channel_id` (the app makes one channel per group). */
+  channel?: NotifyCategory;
+  /** Ruling 458: the person's unread count for the firm (0-99); web push ignores it. */
+  badge?: number;
   /**
    * Ruling 331: an optional picture (https, on a catalogue photo host). A sender drops one that
    * is not; the web never carries it. No notice sets it in plan 15.
@@ -81,6 +85,9 @@ export interface FakePush {
   body: string;
   data: { n: string; firm: string };
   image?: string;
+  /** Ruling 459 and 458: what the app sender gets (the fake keeps them so tests can see them). */
+  channel?: NotifyCategory;
+  badge?: number;
   at: string;
 }
 
@@ -127,6 +134,8 @@ export class FakePushSender implements PushSender {
           body: note.body,
           data: { ...note.data },
           ...(note.image !== undefined && { image: note.image }),
+          ...(note.channel !== undefined && { channel: note.channel }),
+          ...(note.badge !== undefined && { badge: note.badge }),
           at: new Date().toISOString(),
         });
         return { status: 'ok' as const };

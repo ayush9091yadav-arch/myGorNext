@@ -18,7 +18,7 @@ import { tokenStore } from './auth/token-store';
 import { queryCache, wipeOffline } from './offline/cache';
 import { recordUsage, startUsageFlush, usage } from './usage';
 import { clearPendingNotice } from './push/pending';
-import { syncPush } from './push/push';
+import { setAppBadge, syncPush } from './push/push';
 
 type State =
   | { status: 'loading' }
@@ -131,6 +131,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // session, or an expired one), but never outlives a log out.
       clearPendingNotice();
       signedOut();
+      void setAppBadge(0); // Ruling 458: the app icon count goes with the session
     }
     return out;
   }, [signedOut]);

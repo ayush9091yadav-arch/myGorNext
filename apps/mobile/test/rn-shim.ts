@@ -59,6 +59,8 @@ export const notificationsMock = () => ({
   getPermissionsAsync: async () => ({ granted: false, status: 'undetermined', canAskAgain: true }),
   requestPermissionsAsync: async () => ({ granted: false, status: 'denied', canAskAgain: true }),
   setNotificationChannelAsync: async () => null,
+  deleteNotificationChannelAsync: async () => undefined,
+  setBadgeCountAsync: async () => true,
   getDevicePushTokenAsync: async () => ({ type: 'ios', data: '' }),
   addNotificationResponseReceivedListener: () => ({ remove: () => undefined }),
   addNotificationReceivedListener: () => ({ remove: () => undefined }),

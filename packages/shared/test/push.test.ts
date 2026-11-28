@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   FAKE_APP_TOKEN_PREFIX,
   FAKE_WEB_PUSH_HOST,
+  PUSH_AMOUNTS_WORDS,
   PUSH_BODY_MAX,
+  PUSH_CHANNELS,
+  CATEGORY_OF,
+  NotifyPrefs,
+  canSeePushAmount,
+  hasPushAmountKind,
   PUSH_TITLE_MAX,
   PushData,
   PushStateResponse,
@@ -272,5 +278,122 @@ describe('push shapes', () => {
     expect(PushData.safeParse({ n, firm, url: 'https://x' }).success).toBe(false);
     expect(PushData.safeParse({ n: 'x', firm }).success).toBe(false);
     expect(PushData.safeParse({ n }).success).toBe(false);
+  });
+});
+
+describe('Ruling 457: amounts in a push', () => {
+  const inv: NotificationFields = {
+    kind: 'invoice',
+    docCode: 'IN',
+    docNumber: '12345',
+    docDate: DATE,
+  };
+  it('the amount comes first, in Indian grouping, with the rest unchanged', () => {
+    expect(pushText({ ...inv, amount: '123456.00' })).toEqual({
+      title: 'Invoice IN 12345 raised',
+      body: '₹1,23,456.00 · Dated 20-11-2026. See it in Documents.',
+    });
+    expect(
+      pushText({
+        kind: 'receipt',
+        docCode: 'RCT',
+        docNumber: '456',
+        docDate: DATE,
+        amount: '50000.00',
+      }).body,
+    ).toBe('₹50,000.00 · Dated 20-11-2026. Thank you.');
+    expect(
+      pushText({
+        kind: 'credit_note',
+        docCode: 'GR',
+        docNumber: '1',
+        docDate: DATE,
+        amount: '9.50',
+      }).body,
+    ).toBe('₹9.50 · Dated 20-11-2026. See it in Documents.');
+  });
+  it('no amount, null or other kinds: the plain words', () => {
+    expect(pushText({ ...inv, amount: null }).body).toBe('Dated 20-11-2026. See it in Documents.');
+    expect(
+      pushText({ kind: 'dispatched', docCode: 'IN', docNumber: '9', docDate: DATE, amount: '5.00' })
+        .body,
+    ).toBe('Dispatched on 20-11-2026.');
+  });
+  it('pushTextProblem accepts only a plain decimal on the three kinds', () => {
+    expect(pushTextProblem({ ...inv, amount: '123456.00' })).toBeNull();
+    expect(pushTextProblem({ ...inv, amount: '999999999999.99' })).toBeNull();
+    for (const bad of [
+      '123456',
+      '1,234.00',
+      '12.5',
+      '-5.00',
+      '₹5.00',
+      '1234567890123.00',
+      '5.000',
+      '',
+    ])
+      expect(pushTextProblem({ ...inv, amount: bad })).toBe('amount');
+    expect(
+      pushTextProblem({
+        kind: 'dispatched',
+        docCode: 'IN',
+        docNumber: '9',
+        docDate: DATE,
+        amount: '5.00',
+      }),
+    ).toBe('amount');
+    expect(
+      pushTextProblem({ kind: 'launch', brand: 'Lenovo', docDate: DATE, amount: '5.00' }),
+    ).toBe('amount');
+  });
+  it('still enforces the length limits with an amount', () => {
+    const long = { ...inv, docNumber: 'A'.repeat(20), amount: '999999999999.99' };
+    expect(pushTextProblem(long)).toBeNull();
+    expect(pushText(long).body.length).toBeLessThanOrEqual(PUSH_BODY_MAX);
+  });
+  it('who may see which figure: documents.pdf for documents, credit.view for receipts', () => {
+    expect(canSeePushAmount('owner', 'invoice')).toBe(true);
+    expect(canSeePushAmount('owner', 'receipt')).toBe(true);
+    expect(canSeePushAmount('owner', 'dispatched')).toBe(false);
+    expect(hasPushAmountKind('owner')).toBe(true);
+  });
+  it('NotifyPrefs: amounts is optional and boolean', () => {
+    expect(NotifyPrefs.safeParse({ on: [], quiet: null }).success).toBe(true);
+    expect(NotifyPrefs.safeParse({ on: [], quiet: null, amounts: true }).success).toBe(true);
+    expect(NotifyPrefs.safeParse({ on: [], quiet: null, amounts: 'yes' }).success).toBe(false);
+    expect(PUSH_AMOUNTS_WORDS.label).toBe('Show amounts in notifications');
+  });
+});
+
+describe('Ruling 459: Android channels per group', () => {
+  it('one channel per group, the right importance, and every pushing kind has one', () => {
+    expect(PUSH_CHANNELS.map((c) => c.id).sort()).toEqual([
+      'deliveries',
+      'documents',
+      'launches',
+      'offers',
+      'orders',
+      'payments',
+    ]);
+    const imp = Object.fromEntries(PUSH_CHANNELS.map((c) => [c.id, c.importance]));
+    expect(imp).toMatchObject({
+      documents: 'high',
+      payments: 'high',
+      deliveries: 'high',
+      orders: 'high',
+      offers: 'default',
+      launches: 'default',
+    });
+    for (const k of [
+      'invoice',
+      'credit_note',
+      'receipt',
+      'offer',
+      'launch',
+      'dispatched',
+      'delivered',
+      'order',
+    ] as const)
+      expect(PUSH_CHANNELS.some((c) => c.id === CATEGORY_OF[k])).toBe(true);
   });
 });

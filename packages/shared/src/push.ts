@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { BRAND } from './brand.js';
+import { formatInr } from './money.js';
+import { type Permission, type Role, can } from './roles.js';
 import {
   ORDER_NOTICE_STATES,
+  type NotificationKind,
+  type NotifyCategory,
   messageParams,
   messageParamsProblem,
   notificationText,
@@ -126,10 +130,61 @@ export function pushText(f: NotificationFields): { title: string; body: string }
       return notificationText({ ...f, name: null });
     case 'launch':
       return { title: `New launch from ${f.brand ?? ''}`, body: `Open ${BRAND.name} to see it.` };
-    default:
-      return notificationText(f);
+    default: {
+      const t = notificationText(f);
+      // Ruling 457: the amount first, only when the worker found one for a person who may see it.
+      return f.amount != null && PUSH_AMOUNT_PERMISSION[f.kind] !== undefined
+        ? { title: t.title, body: `${formatInr(f.amount)} · ${t.body}` }
+        : t;
+    }
   }
 }
+
+/**
+ * Ruling 457 (amends 318 for push only): the kinds whose push may carry the amount, and the
+ * permission the role needs to see that figure in the app (documents: the PDF; a receipt: the
+ * credit page).
+ */
+export const PUSH_AMOUNT_PERMISSION: Readonly<Partial<Record<NotificationKind, Permission>>> = {
+  invoice: 'documents.pdf',
+  credit_note: 'documents.pdf',
+  receipt: 'credit.view',
+};
+/** Ruling 457: true when this role may have the amount in a push of this kind. */
+export const canSeePushAmount = (role: Role, kind: NotificationKind): boolean => {
+  const p = PUSH_AMOUNT_PERMISSION[kind];
+  return p !== undefined && can(role, p);
+};
+/** Ruling 457: true when this role has at least one kind with an amount (shows the switch). */
+export const hasPushAmountKind = (role: Role): boolean =>
+  (Object.keys(PUSH_AMOUNT_PERMISSION) as NotificationKind[]).some((k) =>
+    canSeePushAmount(role, k),
+  );
+/** Ruling 457: the words of the settings switch, for the web and the app alike. */
+export const PUSH_AMOUNTS_WORDS = {
+  label: 'Show amounts in notifications',
+  hint: 'Off: a notification names only the document. On an iPhone, Settings › Notifications › Show Previews › When Unlocked keeps notifications off the locked screen.',
+} as const;
+const PUSH_AMOUNT = /^\d{1,12}\.\d{2}$/;
+
+/**
+ * Ruling 459: the Android channels, one per notify group. The worker names a group as the FCM
+ * `channel_id`; the app creates exactly these (and removes the old 'alerts' one).
+ */
+export const PUSH_CHANNELS: readonly {
+  id: NotifyCategory;
+  name: string;
+  importance: 'high' | 'default';
+}[] = [
+  { id: 'documents', name: 'Invoices and credit notes', importance: 'high' },
+  { id: 'payments', name: 'Payments received', importance: 'high' },
+  { id: 'deliveries', name: 'Deliveries', importance: 'high' },
+  { id: 'orders', name: 'Order updates', importance: 'high' },
+  { id: 'offers', name: 'Brand offers', importance: 'default' },
+  { id: 'launches', name: 'New launches', importance: 'default' },
+];
+/** Ruling 459: the single channel of Rulings 323-328, deleted by the app. */
+export const LEGACY_PUSH_CHANNEL = 'alerts';
 
 const ORDER_REF = /^MG-[0-9A-F]{8}$/;
 
@@ -147,6 +202,10 @@ export function pushTextProblem(f: NotificationFields): string | null {
     }
     const p = messageParamsProblem(f.kind, params);
     if (p !== null) return p;
+  }
+  if (f.amount != null) {
+    if (PUSH_AMOUNT_PERMISSION[f.kind] === undefined) return 'amount';
+    if (!PUSH_AMOUNT.test(f.amount)) return 'amount';
   }
   const t = pushText(f);
   if (t.title.length > PUSH_TITLE_MAX || t.body.length > PUSH_BODY_MAX) return 'length';

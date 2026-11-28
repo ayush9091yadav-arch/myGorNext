@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setAppBadge } from '../push/push';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   NotificationCountResponse,
@@ -27,7 +28,12 @@ export const BELL_POLL_MS = 60_000;
  * and sign-out, so the count goes with it. A failed ask keeps the last count, never an error.
  */
 export function useUnreadCount(): [number, (n: number) => void, () => void] {
-  const [n, setN] = useState(0);
+  const [n, setNState] = useState(0);
+  // Ruling 458: whenever the count is known, the app icon shows it too.
+  const setN = useCallback((v: number) => {
+    setNState(v);
+    void setAppBadge(v);
+  }, []);
   const askRef = useRef<() => void>(() => undefined);
   useEffect(() => {
     let live = true;
@@ -47,7 +53,7 @@ export function useUnreadCount(): [number, (n: number) => void, () => void] {
       clearInterval(timer);
       sub.remove();
     };
-  }, []);
+  }, [setN]);
   // Plan 15 (Ruling 320): a push while the app is in front asks again at once.
   const askNow = useCallback(() => askRef.current(), []);
   return [n, setN, askNow];

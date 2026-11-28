@@ -87,6 +87,18 @@ export async function canAskAgain(mode: 'live' | 'fake'): Promise<boolean> {
   }
 }
 
+/**
+ * Ruling 458: the app icon count, whenever the unread count is known (and 0 on log out). The real
+ * provider does nothing when push is off or not granted; this never throws.
+ */
+export async function setAppBadge(n: number): Promise<void> {
+  try {
+    await real.setBadge(n);
+  } catch {
+    // never an error
+  }
+}
+
 /** True when this build can do push on this phone (App.tsx listens for taps only then). */
 export const pushCapable = (): boolean => real.capable();
 

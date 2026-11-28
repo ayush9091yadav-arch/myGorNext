@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PUSH_DAILY_CAP } from '@mygronext/shared';
+import { PUSH_DAILY_CAP, canSeePushAmount, type Role } from '@mygronext/shared';
 import { createLogger } from '../src/logger.js';
 import { FakeMailer } from '../src/notify/mailer.js';
 import { NotificationMessages } from '../src/notify/messages.js';
@@ -628,5 +628,168 @@ describe('push send (Rulings 318, 321, 330)', () => {
     const text = lines.join('\n') + JSON.stringify(await alerts());
     for (const tok of TOKENS) expect(text).not.toContain(tok);
     expect(text).not.toContain('SECRET');
+  });
+});
+
+// Rulings 457-459: the amount (setting + role), the app icon badge and the Android channel.
+describe('push amounts, badge and channel (Rulings 457-459)', () => {
+  let entry = 1000;
+  /** An invoice or credit note row plus its notice (doc_id set), as the deriver writes them. */
+  async function docNote(
+    firm: string,
+    o: { code?: 'IN' | 'CN' | 'GR'; total?: string; cancelled?: boolean } = {},
+  ): Promise<string> {
+    const code = o.code ?? 'IN';
+    const doc = (
+      await admin.query<{ id: string }>(
+        `INSERT INTO dealer.document (firm_id, code, sap_type, doc_entry, number, doc_date, total,
+                                      cancelled)
+         VALUES ($1, $2, $3, $4, '12345', '2026-11-22', $5, $6) RETURNING id`,
+        [
+          firm,
+          code,
+          code === 'IN' ? 13 : 14,
+          entry++,
+          o.total ?? '123456.00',
+          o.cancelled ?? false,
+        ],
+      )
+    ).rows[0]!.id;
+    return (
+      await admin.query<{ id: string }>(
+        `INSERT INTO dealer.notification (firm_id, kind, event_key, doc_id, doc_code, doc_number,
+                                          doc_date, created_at)
+         VALUES ($1, $2, $3, $4, $5, '12345', '2026-11-22', $6) RETURNING id`,
+        [firm, code === 'IN' ? 'invoice' : 'credit_note', `doc:${doc}`, doc, code, NOW],
+      )
+    ).rows[0]!.id;
+  }
+  let seq = 0;
+  async function rct(firm: string, credit: string, o: { cancelled?: boolean } = {}) {
+    await admin.query(
+      `INSERT INTO dealer.ledger_line (firm_id, seq, posted_on, code, number, narration, debit,
+                                       credit, balance, cancelled)
+       VALUES ($1, $2, '2026-11-22', 'RCT', '12345', 'x', 0, $3, 0, $4)`,
+      [firm, ++seq, credit, o.cancelled ?? false],
+    );
+  }
+  const amountsOn = (firm: string, personId: string, on = true) =>
+    admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to,
+                                       push_amounts)
+       VALUES ($1, $2, ARRAY['documents','payments'], NULL, NULL, $3)`,
+      [firm, personId, on],
+    );
+  const clean = () =>
+    admin.query('TRUNCATE dealer.ledger_line, dealer.document, dealer.notification_read CASCADE');
+  beforeEach(clean);
+  afterAll(clean);
+
+  it('the setting is off by default: an invoice push has no amount', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    const { m, app } = setup();
+    await docNote(t.firm);
+    await m.runOnce();
+    expect(app.pushes[0]?.body).toBe('Dated 22-11-2026. See it in Documents.');
+  });
+
+  it('with the setting on, an invoice, a credit note and a goods return carry the amount first', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await amountsOn(t.firm, t.owner.id);
+    const { m, app } = setup();
+    await docNote(t.firm, { code: 'IN', total: '123456.00' });
+    await docNote(t.firm, { code: 'CN', total: '2500.50' });
+    await docNote(t.firm, { code: 'GR', total: '99.00' });
+    await m.runOnce();
+    expect(app.pushes.map((p) => p.body).sort()).toEqual(
+      [
+        '₹2,500.50 · Dated 22-11-2026. See it in Documents.',
+        '₹99.00 · Dated 22-11-2026. See it in Documents.',
+        '₹1,23,456.00 · Dated 22-11-2026. See it in Documents.',
+      ].sort(),
+    );
+    expect(app.pushes.every((p) => !/^Invoice|^Credit/.test(p.body))).toBe(true);
+  });
+
+  it('a receipt sums the credit of its RCT lines (not cancelled); Owner and Accounts only have it', async () => {
+    const t = await team();
+    for (const p of [t.owner, t.accounts, t.viewer]) await sub(p.id);
+    await amountsOn(t.firm, t.owner.id);
+    await amountsOn(t.firm, t.accounts.id);
+    await rct(t.firm, '30000.00');
+    await rct(t.firm, '20000.00');
+    await rct(t.firm, '777.00', { cancelled: true });
+    const { m, app } = setup();
+    await note(t.firm, { kind: 'receipt' });
+    await m.runOnce();
+    expect(app.pushes.map((p) => p.body)).toEqual([
+      '₹50,000.00 · Dated 22-11-2026. Thank you.',
+      '₹50,000.00 · Dated 22-11-2026. Thank you.',
+    ]);
+  });
+
+  it('the role decides: a Purchaser (documents.pdf) gets the invoice amount, a Viewer (none) does not', async () => {
+    const t = await team();
+    const sv = await sub(t.viewer.id);
+    const sp = await sub(t.purchaser.id);
+    await amountsOn(t.firm, t.viewer.id);
+    await amountsOn(t.firm, t.purchaser.id);
+    const { m, app } = setup();
+    await docNote(t.firm);
+    await m.runOnce();
+    const body = (id: string) => app.pushes.find((p) => p.subscriptionId === id)?.body;
+    expect(body(sp)).toBe('₹1,23,456.00 · Dated 22-11-2026. See it in Documents.');
+    expect(body(sv)).toBe('Dated 22-11-2026. See it in Documents.');
+    expect(canSeePushAmount('viewer' as Role, 'invoice')).toBe(false);
+  });
+
+  it('no amount found, zero or negative, or a cancelled document: the plain words, never a failure', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await amountsOn(t.firm, t.owner.id);
+    const { m, app } = setup();
+    await docNote(t.firm, { total: '0.00' });
+    await docNote(t.firm, { total: '-5.00' });
+    await note(t.firm, { kind: 'receipt' }); // no RCT line at all
+    await m.runOnce();
+    expect(app.pushes).toHaveLength(3);
+    for (const p of app.pushes) expect(p.body).not.toContain('₹');
+    expect((await pushRows()).every((r) => r.state === 'sent')).toBe(true);
+  });
+
+  it('the app push carries the unread count for the firm; the channel is the notice group', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await sub(t.owner.id, 'web');
+    const { m, app, web } = setup();
+    await docNote(t.firm);
+    await docNote(t.firm);
+    const read = await docNote(t.firm);
+    await admin.query(
+      'INSERT INTO dealer.notification_read (notification_id, firm_id, person_id) VALUES ($1, $2, $3)',
+      [read, t.firm, t.owner.id],
+    );
+    await m.runOnce();
+    // Three pushes, each carries 2 unread (the read one is not counted).
+    expect(app.pushes.map((p) => p.badge)).toEqual([2, 2, 2]);
+    expect(app.pushes.every((p) => p.channel === 'documents')).toBe(true);
+    expect(web.pushes.length).toBe(3);
+  });
+
+  it('the badge counts only what this role sees and caps at 99; a receipt notice is in the Payments channel', async () => {
+    const t = await team();
+    await sub(t.viewer.id);
+    await sub(t.owner.id);
+    const { m, app } = setup();
+    for (let i = 0; i < 3; i++) await docNote(t.firm);
+    await note(t.firm, { kind: 'receipt' });
+    await rct(t.firm, '10.00');
+    await m.runOnce();
+    const byChannel = new Set(app.pushes.map((p) => p.channel));
+    expect(byChannel).toEqual(new Set(['documents', 'payments']));
+    // Viewer sees 3 documents (no receipt), Owner sees 4.
+    expect(new Set(app.pushes.map((p) => p.badge))).toEqual(new Set([3, 4]));
   });
 });

@@ -583,6 +583,89 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
   });
 });
 
+describe('Show amounts in notifications (Ruling 457)', () => {
+  it('GET carries amounts only while push is offered; PUT stores it, keeps it when absent, and refuses it when not offered', async () => {
+    const pushApp = await makeApp({ PUSH_WEB: 'on' }, undefined, { clock: { now: () => clock } });
+    const offer = pushApp.get(PushOfferService);
+    const beat = async (mode: string) => {
+      await seed.admin.query('TRUNCATE core.push_channel');
+      await seed.sync.query(
+        `INSERT INTO core.push_channel (channel, mode, public_key, seen_at)
+         VALUES ('app', 'off', NULL, now()), ('web', $1, NULL, now())`,
+        [mode],
+      );
+      offer.clear();
+    };
+    const send = (method: 'GET' | 'PUT', cred: string, payload?: unknown) =>
+      pushApp.inject({
+        method,
+        url: '/v1/notifications/prefs',
+        headers: {
+          cookie: cred,
+          'user-agent': CHROME_UA,
+          ...(method === 'PUT' && { 'x-portal-csrf': '1', origin: ORIGIN }),
+        },
+        ...(payload !== undefined && { payload: payload as Record<string, unknown> }),
+      });
+    try {
+      await beat('fake');
+      const personOf: Record<string, string> = {};
+      const creds: Record<string, string> = {};
+      for (const role of ROLES) {
+        const p = await seed.person();
+        await seed.membership(p, firmA, role);
+        personOf[role] = p;
+        creds[role] = await loginAs(pushApp, { personId: p, firmId: firmA, role, kind: 'pc' });
+        // Every role has documents.pdf or credit.view, so each is offered the switch, off.
+        const got = NotifyPrefsResponse.parse((await send('GET', creds[role]!)).json()).data;
+        expect(got.amounts, role).toBe(false);
+      }
+      const owner = creds['owner']!;
+      const stored = () =>
+        seed.admin
+          .query<{ push_amounts: boolean }>(
+            'SELECT push_amounts FROM dealer.notify_pref WHERE person_id = $1',
+            [personOf['owner']],
+          )
+          .then((r) => r.rows[0]?.push_amounts);
+      const on = await send('PUT', owner, { on: ['documents'], quiet: null, amounts: true });
+      expect(on.statusCode).toBe(200);
+      expect(NotifyPrefsResponse.parse(on.json()).data.amounts).toBe(true);
+      expect(await stored()).toBe(true);
+      // A body without `amounts` stays valid and leaves the stored value as it was.
+      expect((await send('PUT', owner, { on: ['payments'], quiet: null })).statusCode).toBe(200);
+      expect(await stored()).toBe(true);
+      expect(NotifyPrefsResponse.parse((await send('GET', owner)).json()).data.amounts).toBe(true);
+      // Another person keeps their own value.
+      expect(
+        NotifyPrefsResponse.parse((await send('GET', creds['accounts']!)).json()).data.amounts,
+      ).toBe(false);
+      expect((await send('PUT', owner, { on: [], quiet: null, amounts: 'yes' })).statusCode).toBe(
+        400,
+      );
+      expect((await send('PUT', owner, { on: [], quiet: null, amounts: false })).statusCode).toBe(
+        200,
+      );
+      expect(await stored()).toBe(false);
+    } finally {
+      await seed.admin.query('TRUNCATE core.push_channel');
+      await pushApp.close();
+    }
+  });
+
+  it('with only message alerts on, GET has no amounts and a PUT with it is refused', async () => {
+    const m = await messagesApp();
+    try {
+      const a = await m.login('owner');
+      expect((await m.prefs(a)).amounts).toBeUndefined();
+      expect((await m.send('PUT', a, { on: [], quiet: null, amounts: true })).statusCode).toBe(400);
+      expect((await m.send('PUT', a, { on: [], quiet: null })).statusCode).toBe(200);
+    } finally {
+      await m.on.close();
+    }
+  });
+});
+
 describe('WhatsApp webhook (Ruling 193)', () => {
   const SECRET = 'webhook-app-secret-0123456789';
   const VERIFY = 'verify-token-abcdefghijkl';

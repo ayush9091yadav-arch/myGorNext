@@ -763,6 +763,8 @@ export const notifyPref = dealer.table(
     enabled: text('enabled').array().notNull(),
     quietFrom: smallint('quiet_from'),
     quietTo: smallint('quiet_to'),
+    // Ruling 457 (migration 067): "Show amounts in notifications"; a switch, never an amount.
+    pushAmounts: boolean('push_amounts').notNull().default(false),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.firmId, t.personId] })],
