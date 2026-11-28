@@ -375,7 +375,10 @@ export function explainOffers(input: ExplainInput): ExplainView {
   const s = EXPLAIN_STRINGS[lang];
   const offers = customerOffers(input.offers);
   const lines: Line[] = offers.flatMap((o) =>
-    o.lines.map((l) => ({ l, offerId: o.id, end: l.validTo ?? o.validTo })),
+    // owner 28-11: a line with "Show to customers" unticked in Sales Connect is the partner's only
+    o.lines
+      .filter((l) => l.partnerOnly !== true)
+      .map((l) => ({ l, offerId: o.id, end: l.validTo ?? o.validTo })),
   );
   const brands = [...new Set(offers.map((o) => o.brand.name))];
   const price = parseSellingPrice(input.sellingPrice ?? null);

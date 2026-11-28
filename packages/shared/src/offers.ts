@@ -168,6 +168,9 @@ export const FeedOfferLine = z
     benefitText: feedText(300).nullable(),
     lineFrom: isoDate.nullable(),
     lineTo: isoDate.nullable(),
+    /** Owner 28-11: the line's two ticks in Sales Connect, both on by default (absent = on). */
+    showToCustomers: z.boolean().optional(),
+    showToPartners: z.boolean().optional(),
   })
   .superRefine((l, ctx) => {
     if ((l.appliesTo === 'items') !== l.items.length > 0)
@@ -292,6 +295,9 @@ export const OfferBenefit = z.object({
   benefitText: z.string().nullable(),
   /** The line's own end date when it ends before the offer. */
   validTo: isoDate.nullable(),
+  /** Owner 28-11: "Show to customers" unticked in Sales Connect: the partner sees it, the
+   *  customer explainer and share card never do. Absent = shown to customers. */
+  partnerOnly: z.literal(true).optional(),
 });
 export type OfferBenefit = z.infer<typeof OfferBenefit>;
 

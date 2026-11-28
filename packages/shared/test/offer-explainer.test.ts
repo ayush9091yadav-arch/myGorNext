@@ -543,3 +543,17 @@ describe('owner 27-11: two different card cashbacks carry their names', () => {
     expect(explainOffers({ offers: [o] }).benefits[0]?.parts?.lead).toBe('Pay with');
   });
 });
+
+describe('partner-only lines (owner 28-11: "Show to customers" unticked in Sales Connect)', () => {
+  it('never reach the customer explainer or the share card', () => {
+    const o = offer(ID1, [
+      line({ benefitText: 'Extra 2% dealer payout on 10 units', partnerOnly: true }),
+      line({ upiCashback: '1500.00' }),
+    ]);
+    const all = explainOffers({ offers: [o] })
+      .benefits.map((b) => b.text)
+      .join('\n');
+    expect(all).not.toMatch(/payout/);
+    expect(all).toMatch(/1,500/);
+  });
+});
