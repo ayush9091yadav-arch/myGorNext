@@ -314,14 +314,15 @@
 .xp-ourprice {
   display: grid;
   gap: 2px;
-  padding: 12px 14px;
-  border: 1px solid var(--btn-primary-edge);
-  border-radius: 12px;
-  background: var(--color-note-bg);
+  /* owner 28-11 ("the color???"): the price as amazon.in shows it, on white with a hairline
+     above, no tinted box */
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line-200);
 }
 .xp-ourprice p {
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-600);
 }
 .xp-ourprice strong {
   font-size: 28px;

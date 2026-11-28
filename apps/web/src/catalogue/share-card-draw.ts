@@ -5,6 +5,7 @@ import {
   brandLogoPath,
   cardContent,
   cardLogo,
+  cardOfferLines,
   layoutCard,
   trimBounds,
   type CardFirm,
@@ -95,6 +96,8 @@ async function fontsReady(): Promise<void> {
 export interface CardAssets {
   photo: Photo | null;
   logo: HTMLImageElement | null;
+  /** the bank and UPI logos of the product's offers, by data URI */
+  arts: Map<string, HTMLImageElement>;
 }
 
 /** Fetch the photo and the brand logo once; the card is redrawn from them as the phone is typed. */
@@ -105,7 +108,19 @@ export async function loadCardAssets(p: CardProduct, photoId: string | null): Pr
     kit ? loadImage(artSrc(brandLogoPath(kit.key, 'png'))) : Promise.resolve(null),
     fontsReady(),
   ]);
-  return { photo, logo };
+  const arts = new Map<string, HTMLImageElement>();
+  const uris = new Set(
+    cardOfferLines(p.offers ?? []).flatMap((o) =>
+      o.chips.flatMap((c) => (c.kind === 'art' ? [c.uri] : [])),
+    ),
+  );
+  await Promise.all(
+    [...uris].map(async (u) => {
+      const img = await loadImage(u);
+      if (img) arts.set(u, img);
+    }),
+  );
+  return { photo, logo, arts };
 }
 
 /** Draw the card on a new canvas (1080 x 1350). */
@@ -131,9 +146,9 @@ export function drawShareCard(
     },
   );
   canvas.width = SHARE_CARD.w;
-  canvas.height = SHARE_CARD.h;
+  canvas.height = layout.height;
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, SHARE_CARD.w, SHARE_CARD.h);
+  ctx.fillRect(0, 0, SHARE_CARD.w, layout.height);
   ctx.textBaseline = 'alphabetic';
   ctx.imageSmoothingQuality = 'high';
   if (a.photo && layout.photoBox) {
@@ -159,6 +174,17 @@ export function drawShareCard(
       ctx.fillRect(it.x, it.y, it.t, it.h);
     } else if (it.type === 'logo' && a.logo) {
       ctx.drawImage(a.logo, it.x, it.y, it.w, it.h);
+    } else if (it.type === 'chip') {
+      ctx.beginPath();
+      ctx.roundRect(it.x + 0.75, it.y + 0.75, it.w - 1.5, it.h - 1.5, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#dddddd';
+      ctx.stroke();
+    } else if (it.type === 'art') {
+      const img = a.arts.get(it.uri);
+      if (img) ctx.drawImage(img, it.x, it.y, it.w, it.h);
     } else if (it.type === 'phoneIcon') {
       const k = it.size / 24;
       ctx.save();

@@ -139,7 +139,7 @@ export function ShareCardSvg({
   size?: number;
   innerRef?: React.Ref<SvgShot>;
 }) {
-  const { w, h } = SHARE_CARD;
+  const { width: w, height: h } = layout;
   const b = layout.photoBox;
   return (
     <Svg ref={innerRef as never} width={size} height={(size * h) / w} viewBox={`0 0 ${w} ${h}`}>
@@ -174,6 +174,32 @@ export function ShareCardSvg({
           return <Rect key={i} x={it.x} y={it.y} width={it.w} height={it.t} fill={it.color} />;
         if (it.type === 'vrule')
           return <Rect key={i} x={it.x} y={it.y} width={it.t} height={it.h} fill={it.color} />;
+        if (it.type === 'chip')
+          return (
+            <Rect
+              key={i}
+              x={it.x + 0.75}
+              y={it.y + 0.75}
+              width={it.w - 1.5}
+              height={it.h - 1.5}
+              rx={10}
+              fill="#ffffff"
+              stroke="#dddddd"
+              strokeWidth={1.5}
+            />
+          );
+        if (it.type === 'art')
+          return (
+            <SvgImage
+              key={i}
+              href={it.uri}
+              x={it.x}
+              y={it.y}
+              width={it.w}
+              height={it.h}
+              preserveAspectRatio="xMidYMid meet"
+            />
+          );
         if (it.type === 'logo')
           return pics.logo ? (
             <SvgImage
@@ -333,7 +359,10 @@ export function ShareCardSheet({
           <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
             <View style={s.mat}>
               <View
-                style={[s.preview, { width: prev, height: (prev * SHARE_CARD.h) / SHARE_CARD.w }]}
+                style={[
+                  s.preview,
+                  { width: prev, height: (prev * (layout?.height ?? SHARE_CARD.h)) / SHARE_CARD.w },
+                ]}
               >
                 {pics && layout ? (
                   <ShareCardSvg layout={layout} pics={pics} size={prev} />

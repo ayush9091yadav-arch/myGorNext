@@ -2,6 +2,7 @@ import { brandLogo } from './brand-kit.js';
 import { modelText } from './product-page.js';
 import type { ShareableProduct } from './product-share.js';
 import { explainOffers, type ExplainOffer } from './offer-explainer.js';
+import { bankLogo, upiLogo } from './bank-match.js';
 
 /*
  * The customer share card (owner 27-11-2026, mocks customer-card-v3): a 1080 x 1350 picture of one
@@ -297,16 +298,19 @@ export interface CardFont {
 export const CARD_FONTS = {
   // owner 28-11 ("the text is different"): Safari's canvas drew the tight tracking squeezed;
   // near-normal tracking reads the same on the laptop, the phone and the shared PNG
-  brand: { size: 34, weight: 800, ls: 0.12 },
+  brand: { size: 34, weight: 700, ls: 0.12 },
   name: (size: number): CardFont => ({ size, weight: 700, ls: -0.01 }),
   model: { size: 25, weight: 500, ls: 0.01 },
   figure: { size: 56, weight: 700, ls: -0.015 },
   label: { size: 22, weight: 500, ls: 0 },
   more: { size: 26, weight: 400, ls: 0 },
   small: { size: 22, weight: 500, ls: 0.02 },
-  firm: { size: 50, weight: 800, ls: -0.01 },
+  firm: { size: 50, weight: 700, ls: -0.01 },
   phone: { size: 38, weight: 600, ls: 0 },
   offerHead: { size: 26, weight: 700, ls: 0 },
+  offerAmt: { size: 30, weight: 700, ls: 0 },
+  offerSub: { size: 22, weight: 500, ls: 0 },
+  chip: { size: 22, weight: 600, ls: 0 },
   city: { size: 26, weight: 500, ls: 0 },
 } as const;
 
@@ -327,8 +331,22 @@ export interface CardData {
   photo: { w: number; h: number } | null;
   /** The brand logo's size; null: the name is drawn as text. */
   logo: { w: number; h: number } | null;
-  /** Owner 28-11 ("add customer offers", a tick): the customer offers, one line each; none: no block. */
-  offers?: readonly string[];
+  /** Owner 28-11 ("add customer offers", a tick): the customer offers; none: no block. */
+  offers?: readonly CardOffer[];
+}
+
+/**
+ * One customer offer on the card (owner 28-11, "the image of bank upi etc"): the banks' or UPI's
+ * logos as the explainer shows them, a bank without art as its name in a chip, then the line.
+ */
+export interface CardOffer {
+  /** "₹250 cashback", "Up to ₹15,000 cashback on bills from ₹39,999". */
+  text: string;
+  /** "on these cards", "on UPI payments", "3, 6 or 9 months"… */
+  sub: string;
+  chips: (
+    { kind: 'art'; uri: string; aspect: number; name: string } | { kind: 'name'; name: string }
+  )[];
 }
 
 export type CardItem =
@@ -344,7 +362,11 @@ export type CardItem =
   | { type: 'logo'; x: number; y: number; w: number; h: number }
   | { type: 'rule'; x: number; y: number; w: number; t: number; color: string }
   | { type: 'vrule'; x: number; y: number; h: number; t: number; color: string }
-  | { type: 'phoneIcon'; x: number; y: number; size: number };
+  | { type: 'phoneIcon'; x: number; y: number; size: number }
+  /** a white chip with a hairline edge (a bank or UPI) */
+  | { type: 'chip'; x: number; y: number; w: number; h: number }
+  /** a bank's or UPI's logo (a data URI) */
+  | { type: 'art'; uri: string; x: number; y: number; w: number; h: number };
 
 export interface CardLayout {
   items: CardItem[];
@@ -369,7 +391,7 @@ export function layoutCard(
   data: CardData,
   measure: (text: string, font: CardFont) => number,
 ): CardLayout {
-  const { w, h, padX, padTop, padBottom } = SHARE_CARD;
+  const { w, h: baseH, padX, padTop, padBottom } = SHARE_CARD;
   const inner = w - padX * 2;
   const items: CardItem[] = [];
   const m = (font: CardFont) => (t: string) => measure(t, font);
@@ -405,23 +427,35 @@ export function layoutCard(
   const moreLh = 26 * 1.45;
   const moreH = moreLines.length ? 24 + 1.5 + 22 + moreLines.length * moreLh : 0;
   const footH = 30 + 3 + 22 + 27 + 8 + 55 + 12 + 46;
-  // the customer offers (a tick on the share sheet): up to 3, two lines each at most
-  const offerFont = CARD_FONTS.more;
-  const offerLh = 26 * 1.4;
-  const offerBlocks = (data.offers ?? []).slice(0, 3).map((t) => {
-    const lines = wrapPlain(t, inner - 30, m(offerFont));
-    if (lines.length > 2) {
-      let last = lines[1]!;
-      while (last.length > 3 && measure(`${last}…`, offerFont) > inner - 30)
-        last = last.slice(0, -1).trimEnd();
-      return [lines[0]!, `${last}…`];
+  // the customer offers (a tick on the share sheet): up to 3, each its logo chips (two rows at
+  // most) then the amount in bold and how in grey
+  const CH = 50;
+  const CGAP = 10;
+  const chipW = (c: CardOffer['chips'][number]): number =>
+    c.kind === 'art'
+      ? Math.round(Math.min(150, 28 * c.aspect)) + 28
+      : Math.round(measure(c.name, CARD_FONTS.chip)) + 28;
+  const offerPlans = (data.offers ?? []).slice(0, 3).map((o) => {
+    const rows: { c: CardOffer['chips'][number]; x: number; w: number }[][] = [[]];
+    let x = 0;
+    for (const c of o.chips) {
+      const w = chipW(c);
+      if (x > 0 && x + w > inner) {
+        if (rows.length === 2) break;
+        rows.push([]);
+        x = 0;
+      }
+      rows.at(-1)!.push({ c, x, w });
+      x += w + CGAP;
     }
-    return lines;
+    const used = rows.filter((r) => r.length > 0);
+    return { o, rows: used, h: used.length * (CH + CGAP) + 38 + (o.sub ? 30 : 0) + 14 };
   });
-  const offersH = offerBlocks.length
-    ? 24 + 1.5 + 20 + 34 + offerBlocks.reduce((a, b) => a + b.length * offerLh + 8, 0)
+  const offersH = offerPlans.length
+    ? 24 + 1.5 + 20 + 34 + offerPlans.reduce((a, p) => a + p.h, 0)
     : 0;
-
+  // owner 28-11: the offers make the card taller (the photo keeps its size)
+  const h = baseH + offersH;
   const photoTop = y + 20;
   const textH = nameH + modelH + figH + moreH + offersH + footH;
   const photoBottom = h - padBottom - textH - 26;
@@ -475,18 +509,38 @@ export function layoutCard(
     );
     y += moreLines.length * moreLh;
   }
-  if (offerBlocks.length) {
+  if (offerPlans.length) {
     y += 24;
     items.push({ type: 'rule', x: padX, y, w: inner, t: 1.5, color: CARD_RULE });
     y += 1.5 + 20;
-    text('Offers on this product', CARD_FONTS.offerHead, padX, y + 26 * 0.86, CARD_OFFER);
+    text('Offers on this product', CARD_FONTS.offerHead, padX, y + 26 * 0.86, CARD_INK);
     y += 34;
-    for (const lines of offerBlocks) {
-      text('•', offerFont, padX, y + 26 * 1.05, CARD_OFFER);
-      lines.forEach((line, i) =>
-        text(line, offerFont, padX + 30, y + offerLh * i + 26 * 1.05, CARD_INK),
-      );
-      y += lines.length * offerLh + 8;
+    for (const p of offerPlans) {
+      for (const row of p.rows) {
+        for (const { c, x, w } of row) {
+          items.push({ type: 'chip', x: padX + x, y, w, h: CH });
+          if (c.kind === 'art') {
+            const lw = w - 28;
+            const lh = Math.round(lw / c.aspect);
+            items.push({
+              type: 'art',
+              uri: c.uri,
+              x: padX + x + 14,
+              y: y + (CH - lh) / 2,
+              w: lw,
+              h: lh,
+            });
+          } else text(c.name, CARD_FONTS.chip, padX + x + 14, y + CH / 2 + 8, CARD_INK);
+        }
+        y += CH + CGAP;
+      }
+      text(p.o.text, CARD_FONTS.offerAmt, padX, y + 30 * 0.9, CARD_INK);
+      y += 38;
+      if (p.o.sub) {
+        text(p.o.sub, CARD_FONTS.offerSub, padX, y + 22 * 0.9, CARD_MUTE);
+        y += 30;
+      }
+      y += 14;
     }
   }
 
@@ -544,28 +598,39 @@ export type CardProduct = ShareableProduct & {
   offers?: readonly ExplainOffer[];
 };
 
-/**
- * Owner 28-11: the customer offers as one short line each, the amount first ("Up to ₹15,000
- * cashback with Axis Bank, HDFC Bank + 9 more cards"), from the explainer's own figures (never a price).
- */
-export function cardOfferLines(offers: readonly ExplainOffer[]): string[] {
+/** Owner 28-11: the customer offers for the card, from the explainer's own figures (never a price). */
+export function cardOfferLines(offers: readonly ExplainOffer[]): CardOffer[] {
   if (offers.length === 0) return [];
   return explainOffers({ offers, product: null, showFirm: false }).benefits.map((b) => {
     const pt = b.parts;
-    if (!pt) return b.text;
-    if (b.kind === 'emi') return [pt.lead, pt.months, pt.on].filter(Boolean).join(' · ');
+    if (!pt) return { text: b.text, sub: '', chips: [] };
+    if (b.kind === 'emi')
+      return { text: pt.lead, sub: [pt.months, pt.on].filter(Boolean).join(' · '), chips: [] };
     const slabs = pt.slabs;
     const top = slabs.at(-1)?.cashback;
-    if (!top) return b.text;
+    if (!top) return { text: b.text, sub: '', chips: [] };
     const amount = slabs.length > 1 ? `Up to ${top} cashback` : `${top} cashback`;
     const from = slabs.length === 1 && slabs[0]?.bill ? ` on bills from ${slabs[0].bill}` : '';
-    if (pt.upi) return `${amount} on UPI payments${from}`;
-    const banks = pt.banks;
-    const who =
-      banks.length === 0
-        ? ' on card payments'
-        : ` with ${banks.slice(0, 2).join(', ')}${banks.length > 2 ? ` + ${banks.length - 2} more` : ''} cards`;
-    return `${amount}${who}${from}`;
+    if (pt.upi) {
+      const u = upiLogo();
+      return {
+        text: `${amount}${from}`,
+        sub: 'Pay by UPI',
+        chips: u
+          ? [{ kind: 'art', uri: u.uri, aspect: u.aspect, name: 'UPI' }]
+          : [{ kind: 'name', name: 'UPI' }],
+      };
+    }
+    return {
+      text: `${amount}${from}`,
+      sub: pt.banks.length ? 'Pay with these cards' : 'On card payments',
+      chips: pt.banks.map((n) => {
+        const l = bankLogo(n);
+        return l
+          ? { kind: 'art' as const, uri: l.uri, aspect: l.aspect, name: l.name }
+          : { kind: 'name' as const, name: n };
+      }),
+    };
   });
 }
 

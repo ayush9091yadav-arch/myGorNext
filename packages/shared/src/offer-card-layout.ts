@@ -403,9 +403,10 @@ export function layoutExplainCard(
   for (const b of v.benefits) row(b);
 
   if (v.priceBlock) {
-    ops.push({ t: 'rect', x: PAD, y, w: INNER, h: 130, r: 22, fill: P.goldSoft, stroke: P.gold });
-    text(PAD + 28, y + 20, 26, 700, P.goldText, v.priceBlock.label);
-    text(PAD + 28, y + 56, 60, 800, P.text, v.priceBlock.amount);
+    // owner 28-11 ("the color???"): on white with a hairline above, no tinted box
+    ops.push({ t: 'rect', x: PAD, y, w: INNER, h: 2, r: 0, fill: P.border, stroke: null });
+    text(PAD, y + 22, 26, 500, P.muted, v.priceBlock.label);
+    text(PAD, y + 58, 60, 700, P.text, v.priceBlock.amount);
     y += 130 + 24;
   }
   if (v.valid) {

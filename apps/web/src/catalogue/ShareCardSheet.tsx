@@ -165,7 +165,7 @@ export function ShareCardSheet({
         <div className="fsheet-body sc-body">
           <div className="sc-preview">
             {src ? (
-              <img src={src} alt={`Customer card for ${product.name}`} width={1080} height={1350} />
+              <img src={src} alt={`Customer card for ${product.name}`} />
             ) : (
               <p className="sc-wait" role="status">
                 Making the card…
