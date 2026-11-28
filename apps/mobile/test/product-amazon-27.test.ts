@@ -135,7 +135,7 @@ describe('app product page as Amazon (owner 27-11)', () => {
       return i;
     };
     const order = [
-      'Nova Laptop NX1504FA-A1',
+      NAME, // owner 28-11: the whole SAP name is the title
       '72,265',
       'Memory: 8 GB',
       'Top highlights',

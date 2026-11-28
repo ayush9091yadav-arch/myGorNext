@@ -33,7 +33,6 @@ import {
   productRailItems,
   productRails,
   productSpecs,
-  productTitle,
   specValue,
   topHighlights,
   visitStoreLabel,
@@ -707,10 +706,10 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           </div>
           {/* review P1 point 40: brand, family and model; the whole name for screen readers and
               in the Specifications table */}
-          <h1 id="t-product" className="pp-name" tabIndex={-1} aria-label={p.name}>
-            {productTitle(p)}
-            {/* owner 28-11 (amazon.in): the long title, the name's own details after the short one */}
-            {about.length > 0 && <span className="pp-name-more"> ({about.join(' / ')})</span>}
+          {/* owner 28-11 ("proper description from SAP, complete item name"): the item's whole SAP
+              name as the title, as amazon.in shows the full listing title */}
+          <h1 id="t-product" className="pp-name" tabIndex={-1}>
+            {p.name}
           </h1>
           {/* Ruling 408: every badge that applies. */}
           <PageBadges p={p} />

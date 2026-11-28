@@ -33,7 +33,6 @@ import {
   productPath,
   productRailItems,
   productRails,
-  productTitle,
   productSpecs,
   productsPath,
   seeAllOffers,
@@ -369,8 +368,9 @@ export function ProductView({
         )}
         {/* review P1 point 40: brand, family and model; the whole name for screen readers and in
             the Specifications table; never cut */}
-        <Text style={p_.name} accessibilityRole="header" accessibilityLabel={p.name}>
-          {productTitle(p)}
+        {/* owner 28-11: the item's whole SAP name as the title */}
+        <Text style={p_.name} accessibilityRole="header">
+          {p.name}
         </Text>
         {/* Ruling 408: every badge that applies. */}
         <PageBadges p={p} />

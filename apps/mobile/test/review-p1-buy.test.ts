@@ -208,7 +208,7 @@ describe('review P1 41: a product that is not there', () => {
 });
 
 describe('review P1 40: the phone product title', () => {
-  it('brand, family and model, never cut; the whole name is its label', () => {
+  it('owner 28-11: the whole SAP name is the title, never cut', () => {
     const name = 'Laptop Nova NB14 (Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Silver)';
     const tree = render(ps.ProductView, {
       p: product({ name, brand: 'Nova', model: 'NB14', specs: [] }),
@@ -216,9 +216,9 @@ describe('review P1 40: the phone product title', () => {
       onOpen: vi.fn(),
     });
     const head = all(tree).find(
-      (e) => e.props['accessibilityRole'] === 'header' && e.props['accessibilityLabel'] === name,
+      (e) => e.props['accessibilityRole'] === 'header' && textOf(e) === name,
     );
-    expect(textOf(head)).toBe('Nova Laptop NB14');
+    expect(head).toBeDefined();
     expect(head?.props['numberOfLines']).toBeUndefined();
     expect(textOf(tree)).toContain(`Full name${name}`);
   });

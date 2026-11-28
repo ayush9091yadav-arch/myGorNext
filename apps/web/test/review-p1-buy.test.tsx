@@ -330,7 +330,7 @@ describe('review P1 11: small grey text that survives sunlight', () => {
 });
 
 describe('review P1 40: the product title', () => {
-  it('shows the short title with the details in brackets (owner 28-11); the whole name stays for screen readers and in the table', async () => {
+  it('owner 28-11: the whole SAP name is the title; the table keeps it too', async () => {
     const name = 'Laptop Nimbus NB-15X (Core 3 100U/8Gb/512Gb Ssd/15.6" FHD/Silver)';
     f.api({
       'GET /cart': [EMPTY_CART],
@@ -341,10 +341,7 @@ describe('review P1 40: the product title', () => {
     });
     await open(`#product/${PID(1)}`);
     const h = await screen.findByRole('heading', { level: 1, name });
-    expect(h).toHaveTextContent(
-      /^Nimbus Laptop NB-15X \(Core 3 100U \/ 8Gb \/ 512Gb Ssd \/ 15\.6" FHD \/ Silver\)$/,
-    );
-    expect(h.querySelector('.pp-name-more')).not.toBeNull();
+    expect(h.textContent).toBe(name);
     const table = screen.getByRole('table', { name: 'Specifications' });
     expect(within(table).getByRole('rowheader', { name: 'Full name' })).toBeInTheDocument();
     expect(within(table).getByText(name)).toBeInTheDocument();
