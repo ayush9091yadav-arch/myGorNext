@@ -269,3 +269,125 @@
     display: none;
   }
 }
+
+/* owner 28-11 ("is this proper??"): the computer's filter rail as Amazon's left rail: compact
+   14 px rows with small boxes, section titles in one weight, price ranges as plain links (the
+   picked one bold), small Min / Max boxes with a small Go; the phone sheet keeps big targets */
+@media (min-width: 900px) {
+  .plist-.plist-aside .fpanel {
+    gap: 0;
+  }
+  .plist-aside .fpanel .fp-sec {
+    margin: 0;
+    padding: 12px 0;
+    border: 0;
+    border-top: 1px solid #e7e9ec;
+  }
+  .plist-aside .fpanel .fp-sec:first-child {
+    border-top: 0;
+    padding-top: 4px;
+  }
+  .plist-aside .fpanel legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    color: #0f1111;
+  }
+  .plist-aside .fpanel .fp-row {
+    min-height: 26px;
+    padding: 2px 0;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 20px;
+    cursor: pointer;
+  }
+  .plist-aside .fpanel .fp-row input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #007185;
+  }
+  .plist-aside .fpanel .fp-row:hover .fp-label {
+    color: #c7511f;
+  }
+  .plist-aside .fpanel .fp-n {
+    font-size: 12px;
+    color: #565959;
+  }
+  .plist-aside .fpanel .fp-bands {
+    display: grid;
+    gap: 0;
+    margin: 0 0 6px;
+    padding: 0;
+  }
+  .plist-aside .fpanel .fp-band {
+    min-height: 0;
+    padding: 3px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 14px;
+    line-height: 20px;
+    color: #0f1111;
+    text-align: left;
+    cursor: pointer;
+  }
+  .plist-aside .fpanel .fp-band:hover {
+    color: #c7511f;
+  }
+  .plist-aside .fpanel .fp-band[aria-pressed='true'] {
+    font-weight: 700;
+  }
+  .plist-aside .fpanel .fp-range {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .plist-aside .fpanel .fp-range label {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+    font-size: 12px;
+    color: #565959;
+  }
+  .plist-aside .fpanel .fp-range input {
+    width: 100%;
+    min-width: 0;
+    height: 31px;
+    padding: 0 8px;
+    border: 1px solid #888c8c;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .plist-aside .fpanel .fp-to {
+    padding-bottom: 6px;
+    font-size: 13px;
+  }
+  .app .plist-aside .fpanel .fp-go {
+    flex: none;
+    width: auto;
+    min-height: 31px;
+    height: 31px;
+    padding: 0 12px;
+    border: 1px solid #d5d9d9;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 5px rgb(213 217 217 / 0.5);
+    color: #0f1111;
+    font-size: 13px;
+  }
+  .plist-aside .fpanel .fp-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #565959;
+  }
+  .plist-aside > h2 {
+    margin-bottom: 8px;
+    font-size: 18px;
+  }
+}
