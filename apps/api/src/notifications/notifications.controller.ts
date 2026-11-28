@@ -38,6 +38,7 @@ import type { SessionData } from '../auth/session.store.js';
 import { coverSql } from '../catalogue/offers.repo.js';
 import type { AppConfig } from '../config.js';
 import { type Clock, CLOCK, CONFIG, LOGGER } from '../infra.js';
+import { PushOfferService } from '../push/push-offer.service.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 
@@ -187,6 +188,7 @@ export class NotificationsController {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) private readonly cfg: AppConfig,
     @Inject(LOGGER) private readonly log: Logger,
+    @Inject(PushOfferService) private readonly push: PushOfferService,
   ) {}
 
   private params(s: SessionData): unknown[] {
@@ -262,20 +264,30 @@ export class NotificationsController {
     return NotificationCountResponse.parse({ data: { unread } });
   }
 
-  private categories(s: SessionData): NotifyCategory[] {
-    return categoriesFor(s.role, { deliveries: this.cfg.features.deliveries });
+  /** The groups shown now: Order updates only while push is offered (Ruling 316). */
+  private categories(s: SessionData, push: boolean): NotifyCategory[] {
+    return categoriesFor(
+      s.role,
+      { deliveries: this.cfg.features.deliveries, ordering: this.cfg.features.ordering },
+      { messages: this.cfg.features.messages, push },
+    );
   }
 
-  private messagesOn(): void {
-    if (!this.cfg.features.messages)
+  /**
+   * Ruling 318: the settings answer while message alerts are on or push is offered on either
+   * channel; else 404. Returns whether push is offered.
+   */
+  private async alertsOn(): Promise<boolean> {
+    const push = await this.push.anyOffered();
+    if (!this.cfg.features.messages && !push)
       throw new NotFoundException({ code: 'not_found', message: 'Not found' });
+    return push;
   }
 
   @Get('prefs')
   @RequirePermission('notifications.view')
   async prefs(@CurrentSession() s: SessionData): Promise<NotifyPrefsResponse> {
-    this.messagesOn();
-    const allowed = this.categories(s);
+    const allowed = this.categories(s, await this.alertsOn());
     const row = await this.db.run(s, async (tx) => {
       const r = await tx.query<{
         enabled: string[];
@@ -306,14 +318,26 @@ export class NotificationsController {
     @CurrentSession() s: SessionData,
     @Body() raw: unknown,
   ): Promise<NotifyPrefsResponse> {
-    this.messagesOn();
+    const allowed = this.categories(s, await this.alertsOn());
     const body = NotifyPrefs.safeParse(raw);
-    const allowed = this.categories(s);
     if (!body.success || body.data.on.some((c) => !allowed.includes(c)))
       throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
     const q = body.data.quiet;
-    await this.db.run(s, (tx) =>
-      tx.query(
+    // A group the role may have but that is not shown now (Order updates while push is not
+    // offered, Deliveries while off) keeps its saved or default value instead of being dropped.
+    const hidden = categoriesFor(
+      s.role,
+      { deliveries: true, ordering: true },
+      { messages: true, push: true },
+    ).filter((c) => !allowed.includes(c));
+    await this.db.run(s, async (tx) => {
+      const prior = await tx.query<{ enabled: string[] }>(
+        `SELECT enabled FROM dealer.notify_pref WHERE firm_id = $1 AND person_id = $2`,
+        [s.firmId, s.personId],
+      );
+      const was = (prior.rows[0]?.enabled ?? DEFAULT_ON) as NotifyCategory[];
+      const keep = hidden.filter((c) => was.includes(c));
+      return tx.query(
         `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (firm_id, person_id) DO UPDATE SET enabled = EXCLUDED.enabled,
@@ -322,12 +346,12 @@ export class NotificationsController {
           s.firmId,
           s.personId,
           // Groups the role cannot have are kept off; their kinds never reach this person.
-          body.data.on,
+          [...body.data.on, ...keep],
           q === null ? null : minutes(q.from),
           q === null ? null : minutes(q.to),
         ],
-      ),
-    );
+      );
+    });
     this.log.info({ on: body.data.on.length, quiet: q !== null }, 'notification settings saved');
     return NotifyPrefsResponse.parse({
       data: { on: body.data.on, quiet: q, categories: allowed },

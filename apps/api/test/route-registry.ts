@@ -207,6 +207,24 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-dealer leak: read marks are the caller's own and stay in the session firm",
     roleTest: 'role: every role can mark read; a bad body is 400; no session is 401',
   },
+  // Plan 15 (Rulings 309, 311-314): push on this device.
+  'GET /v1/push/subscription': {
+    leakTest: "two-person leak: push state never shows another person's device",
+    roleTest: 'role: every role can read its push state; off is 404; no session is 401',
+  },
+  'PUT /v1/push/subscription': {
+    leakTest: 'two-person leak: a token registered by a second person leaves the first',
+    roleTest: 'role: every role can switch push on; a bad body is 400; off is 404',
+  },
+  'POST /v1/push/subscription/sync': {
+    leakTest:
+      "two-person leak: sync never creates a row and never touches another device's other token",
+    roleTest: 'role: every role can sync its push state; off is 404',
+  },
+  'DELETE /v1/push/subscription': {
+    leakTest: "two-person leak: switching push off removes only the caller's device row",
+    roleTest: 'role: every role can switch push off; off is 404',
+  },
   'GET /v1/notifications/prefs': {
     leakTest:
       'two-dealer leak: settings are per person and answer 404 while message alerts are off',

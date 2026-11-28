@@ -9,7 +9,7 @@ import { createShortcutInbox, shortcutPlan } from '../src/shortcuts';
 
 const me = (role: Role, ordering = true): Pick<Me, 'role' | 'features'> => ({
   role,
-  features: { deliveries: false, messages: false, ordering },
+  features: { deliveries: false, messages: false, ordering, push: false },
 });
 
 describe('shortcutPlan', () => {

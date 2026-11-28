@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -63,6 +63,14 @@ import { StackView, TabFade, useBackRoot } from './nav/StackView';
 import { OfflineBar } from './offline/OfflineBar';
 import { useSession } from './session';
 import { shortcutInbox, shortcutPlan } from './shortcuts';
+import {
+  clearPendingNotice,
+  noticeAction,
+  onPendingNotice,
+  peekPendingNotice,
+  takePendingNotice,
+} from './push/pending';
+import { appPush, pushCapable } from './push/push';
 import { fontFamily, t } from './theme';
 
 /**
@@ -94,7 +102,9 @@ export function Home({ me }: { me: Me }) {
   const [reporting, setReporting] = useState(false);
   // Plan 10 (Ruling 195): the notification screen, under the Home tab.
   const [notifying, setNotifying] = useState(false);
-  const [unread, setUnread] = useUnreadCount();
+  const [unread, setUnread, askUnread] = useUnreadCount();
+  // Plan 15 (Ruling 326): the notice a tapped push names, opened once the list loads.
+  const [openNotice, setOpenNotice] = useState<string | null>(null);
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
   // Ruling 214: the number Documents opens searched for, and a key so each search starts fresh.
   const [docQuery, setDocQuery] = useState<{ n: number; q: string; open: DocumentRow | null }>({
@@ -387,8 +397,8 @@ export function Home({ me }: { me: Me }) {
 
   // Ruling 433 (Switch firm): the firm's name opens "Choose firm" (2+ firms only)
   const multiFirm = me.firms.length > 1;
-  const doSwitch = async (firm: { id: string; name: string }) => {
-    if (switching) return;
+  const doSwitch = async (firm: { id: string; name: string }): Promise<boolean> => {
+    if (switching) return false;
     setSwitching(true);
     setError('');
     // On success the session drops this tree at once and remounts it on the new firm, with
@@ -396,10 +406,45 @@ export function Home({ me }: { me: Me }) {
     if (!(await switchFirm(firm.id))) {
       setError(SWITCH_FAILED);
       setSwitching(false);
-      return;
+      return false;
     }
     showFirmToast(switchedText(firm.name, mayOrder(me)), firm.id);
+    return true;
   };
+
+  // Plan 15 (Ruling 326): a tapped push. The open firm's notice opens as a row tap does; another
+  // firm of mine is switched to first (the pending notice survives the remount, module memory);
+  // a firm that is not mine, or a failed switch, opens the list.
+  const switchById = (id: string) =>
+    doSwitch(me.firms.find((x) => x.id === id) ?? { id, name: '' });
+  const switchRef = useRef(switchById);
+  switchRef.current = switchById;
+  const handleNotice = useCallback(() => {
+    const d = peekPendingNotice();
+    if (d === null) return;
+    const act = noticeAction(d, me);
+    if (act === 'switch') {
+      void switchRef.current(d.firm).then((ok) => {
+        if (ok) return;
+        clearPendingNotice();
+        setOpenNotice(null);
+        openNotifications();
+      });
+      return;
+    }
+    takePendingNotice();
+    setOpenNotice(act === 'open' ? d.n : null);
+    openNotifications();
+  }, [me, openNotifications]);
+  useEffect(() => {
+    handleNotice();
+    return onPendingNotice(handleNotice);
+  }, [handleNotice]);
+  // Ruling 320: a push while the app is in front shows nothing; the bell asks again.
+  useEffect(
+    () => (me.features.push && pushCapable() ? appPush.onReceive(askUnread) : undefined),
+    [me.features.push, askUnread],
+  );
 
   const doLogout = async () => {
     if (busy) return;
@@ -538,6 +583,9 @@ export function Home({ me }: { me: Me }) {
                                       <NotificationsScreen
                                         firmName={me.firm.name}
                                         messages={me.features.messages}
+                                        push={me.features.push}
+                                        openId={openNotice}
+                                        onOpened={() => setOpenNotice(null)}
                                         onBack={() => setNotifying(false)}
                                         onGo={goNotice}
                                         onUnread={setUnread}

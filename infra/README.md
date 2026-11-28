@@ -46,6 +46,24 @@ The core compose network is pinned to `CORE_DOCKER_SUBNET`, so Postgres sees the
 
 **Web CSP.** nginx renders the template at start (envsubst limited to `SLIDES_CDN_ORIGIN`); entrypoint step `15-check-slides-origin.sh` stops nginx unless the value is empty or one exact https origin. The rendered file goes to `/etc/nginx/conf.d` on a tmpfs owned by uid 101; the container stays read-only.
 
+## Push (plan 15)
+
+Off by default (`NOTIFY_PUSH=off`, `WEB_PUSH=off` in `core.env`; `PUSH_APP=off`, `PUSH_WEB=off` in `dmz.env`). Contract and switch-on steps: `docs/push-contract.md`. For `NOTIFY_PUSH=direct` add `compose/core.push.yml`, which mounts `PUSH_KEYS_DIR` (outside the repository, files mode 0600) read-only at `/run/secrets/push`.
+
+Egress (FortiGate, core VM, outbound 443 only, nothing inbound):
+
+| Host                                     | For                                       |
+| ---------------------------------------- | ----------------------------------------- |
+| `oauth2.googleapis.com`                  | FCM access token (Android push)           |
+| `fcm.googleapis.com`                     | FCM HTTP v1 (Android) and Chrome web push |
+| `api.push.apple.com`                     | APNs (iPhone)                             |
+| `api.sandbox.push.apple.com`             | APNs, development builds only             |
+| `updates.push.services.mozilla.com`      | Firefox web push                          |
+| `web.push.apple.com`, `*.push.apple.com` | Safari web push                           |
+| `*.notify.windows.com`                   | Edge web push                             |
+
+The DMZ VM needs no new egress for push.
+
 ## Document PDFs
 
 The worker publishes invoice and credit note PDFs from Inkwell's S3 bucket (`gronext-sap-documents`, AWS ap-south-1) with its own read-only key, after checking each file (Rulings 75, 96, 282-292). Contract, keys and IAM policy: `docs/pdf-store-contract.md`. No store runs on either VM; MinIO stands in for S3 only in `infra/dev/compose.yml` (profile `pdf-store`) and the rehearsal. Check a running worker with `docker compose -f infra/compose/core.yml exec sync-worker node dist/cli/pdf-source.js check`.

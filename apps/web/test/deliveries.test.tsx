@@ -84,7 +84,7 @@ describe('deliveries', () => {
     // owner 28-11: no Deliveries shortcut on You (status lives on each invoice); the route stays
     window.history.replaceState(null, '', '/#deliveries');
     f.api({
-      'GET /me': [ok(me({ features: { deliveries: true, messages: false, ordering: false } }))],
+      'GET /me': [ok(me({ features: { deliveries: true, messages: false, ordering: false, push: false } }))],
       [LAST30]: [ok({ data: { items }, asOf: FRESH })],
       [FY]: [ok({ data: { items: [] }, asOf: FRESH })],
     });

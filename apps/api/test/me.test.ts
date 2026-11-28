@@ -156,7 +156,7 @@ describe('GET /v1/me', () => {
         },
       ],
       newDevice: null,
-      features: { deliveries: false, messages: false, ordering: false },
+      features: { deliveries: false, messages: false, ordering: false, push: false },
     });
     const raw = JSON.stringify(res.json());
     expect(raw).not.toContain(firmB);
@@ -175,6 +175,7 @@ describe('GET /v1/me', () => {
       deliveries: false,
       messages: false,
       ordering: false,
+      push: false,
     });
     const on = await makeApp({
       TRUST_PROXY_HEADER: 'cf-connecting-ip',
@@ -199,6 +200,7 @@ describe('GET /v1/me', () => {
         deliveries: true,
         messages: false,
         ordering: false,
+        push: false,
       });
     } finally {
       await on.close();

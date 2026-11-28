@@ -147,6 +147,8 @@ export const Me = z.object({
      * no bundle at all; read it as `=== true`.
      */
     bundles: z.boolean().optional(),
+    /** Ruling 314: the push switch is shown only when true. */
+    push: z.boolean().default(false),
   }),
 });
 export type Me = z.infer<typeof Me>;

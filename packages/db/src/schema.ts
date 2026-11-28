@@ -520,6 +520,8 @@ export const catalogueOfferLine = catalogue.table(
     benefitText: text('benefit_text'),
     lineFrom: date('line_from'),
     lineTo: date('line_to'),
+    // 064: a line the customer explainer and share card never show (owner 28-11-2026).
+    partnerOnly: boolean('partner_only').notNull().default(false),
   },
   (t) => [unique().on(t.offerId, t.ord), index('offer_line_group_idx').on(t.groupCode)],
 );
@@ -776,7 +778,7 @@ export const notifyMessage = core.table('notify_message', {
   personId: uuid('person_id')
     .notNull()
     .references(() => person.id, { onDelete: 'cascade' }),
-  channel: text('channel', { enum: ['whatsapp', 'email'] }).notNull(),
+  channel: text('channel', { enum: ['whatsapp', 'email', 'push'] }).notNull(),
   state: text('state').notNull().default('pending'),
   reason: text('reason'),
   marketing: boolean('marketing').notNull(),
@@ -784,6 +786,35 @@ export const notifyMessage = core.table('notify_message', {
   nextAt: timestamp('next_at', { withTimezone: true }).notNull().defaultNow(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   sentAt: timestamp('sent_at', { withTimezone: true }),
+  /** Plan 15 (Ruling 321): subscription id -> when that device got it (push only). */
+  delivered: jsonb('delivered').$type<Record<string, string>>().notNull().default({}),
+});
+
+/**
+ * One push subscription per trusted device (migration 065, Rulings 311, 328). The API may insert
+ * and delete and read ids and the hash only (column grants); the worker reads and deletes.
+ */
+export const pushSubscription = auth.table('push_subscription', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => person.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().unique(),
+  platform: text('platform', { enum: ['ios', 'android', 'web'] }).notNull(),
+  tokenHash: bytea('token_hash').notNull().unique(),
+  deviceToken: text('device_token'),
+  endpoint: text('endpoint'),
+  p256dh: text('p256dh'),
+  authKey: text('auth_key'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The worker's push heartbeat (migration 065, Ruling 314). */
+export const pushChannel = core.table('push_channel', {
+  channel: text('channel', { enum: ['app', 'web'] }).primaryKey(),
+  mode: text('mode', { enum: ['off', 'fake', 'live'] }).notNull(),
+  publicKey: text('public_key'),
+  seenAt: timestamp('seen_at', { withTimezone: true }).notNull(),
 });
 
 /** Numbers that sent STOP to the notification number (migration 025, Ruling 193). */

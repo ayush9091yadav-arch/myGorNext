@@ -26,8 +26,12 @@ export const rnMock = () => ({
   Text: 'Text',
   Image: 'Image',
   Pressable: 'Pressable',
+  Switch: 'Switch',
   StyleSheet: { create: <T>(x: T): T => x, flatten, hairlineWidth: 1 },
-  Linking: { openURL: vi.fn(() => Promise.resolve()) },
+  Linking: {
+    openURL: vi.fn(() => Promise.resolve()),
+    openSettings: vi.fn(() => Promise.resolve()),
+  },
   Platform: { OS: 'ios', select: <T>(o: { ios?: T; default?: T }) => o.ios ?? o.default },
 });
 
@@ -47,3 +51,16 @@ export function walk(node: unknown, out: El[] = []): El[] {
   }
   return out;
 }
+
+/** Plan 15: an inert expo-notifications for tests that render the Alerts settings. */
+export const notificationsMock = () => ({
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
+  setNotificationHandler: () => undefined,
+  getPermissionsAsync: async () => ({ granted: false, status: 'undetermined', canAskAgain: true }),
+  requestPermissionsAsync: async () => ({ granted: false, status: 'denied', canAskAgain: true }),
+  setNotificationChannelAsync: async () => null,
+  getDevicePushTokenAsync: async () => ({ type: 'ios', data: '' }),
+  addNotificationResponseReceivedListener: () => ({ remove: () => undefined }),
+  addNotificationReceivedListener: () => ({ remove: () => undefined }),
+  getLastNotificationResponseAsync: async () => null,
+});

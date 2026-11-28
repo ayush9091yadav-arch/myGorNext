@@ -3,6 +3,7 @@ import type { FakeIssueReceiver } from './issues/receiver.js';
 import { PickupState, ScOrderState } from '@mygronext/shared';
 import type { FakeOrderChannel } from './orders/channel.js';
 import type { FakeNotifySender } from './notify/notify-sender.js';
+import type { FakePushSender } from './notify/push-sender.js';
 import { type DevInboxSource, registerDevInbox } from './notify/dev-inbox.js';
 
 export interface HealthChecks {
@@ -37,6 +38,8 @@ async function safe(check: () => Promise<boolean>): Promise<boolean> {
  * what the fake answers the next status pull with (to walk an order through its states locally).
  * With it come `GET /dev/order-issues` and `POST /dev/order-issues/:id/status`
  * (`{"status":"closed","replies":[{"id":"c1","text":"..."}]}`, Ruling 405).
+ * `devPush` (development with a fake push sender only, Ruling 324) adds `GET /dev/push`: the last
+ * pushes of the fakes (subscription id, platform, words, data, time; never a token).
  */
 export function buildHealthServer(
   checks: HealthChecks,
@@ -44,6 +47,7 @@ export function buildHealthServer(
   devIssues?: FakeIssueReceiver,
   devNotify?: FakeNotifySender,
   devOrders?: FakeOrderChannel,
+  devPush?: readonly FakePushSender[],
 ): FastifyInstance {
   const app = Fastify({ logger: false });
   if (devInbox !== undefined) registerDevInbox(app, devInbox);
@@ -91,6 +95,21 @@ export function buildHealthServer(
       },
     );
   }
+  if (devPush !== undefined && devPush.length > 0)
+    app.get('/dev/push', async () => ({
+      pushes: devPush
+        .flatMap((s) => s.recent(20))
+        .sort((a, b) => a.at.localeCompare(b.at))
+        .slice(-20)
+        .map((p) => ({
+          subscriptionId: p.subscriptionId,
+          platform: p.platform,
+          title: p.title,
+          body: p.body,
+          data: p.data,
+          at: p.at,
+        })),
+    }));
   app.get('/health', async () => {
     const [redis, db] = await Promise.all([safe(checks.checkRedis), safe(checks.checkDb)]);
     return { status: 'ok', redis, db };

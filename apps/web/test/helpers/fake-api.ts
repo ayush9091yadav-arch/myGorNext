@@ -4,15 +4,26 @@ import type { Me } from '@mygronext/shared';
 export const FIRM_A = { id: '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', name: 'Shree Traders' };
 export const FIRM_B = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree Agencies' };
 
-export const me = (over: Partial<Me> = {}): Me => ({
+/** `features.push` may be left out in a test (the push switch is off unless a test turns it on). */
+type MeOver = Partial<Omit<Me, 'features'>> & {
+  features?: Omit<Me['features'], 'push'> & { push?: boolean };
+};
+
+export const me = (over: MeOver = {}): Me => ({
   displayName: 'Partner One',
   mobileLast4: '0000',
   firm: { ...FIRM_A, code: 'C-DEV-0001' },
   role: 'owner',
   firms: [{ ...FIRM_A, role: 'owner' }],
   newDevice: null,
-  features: { deliveries: false, messages: false, ordering: false },
   ...over,
+  features: {
+    deliveries: false,
+    messages: false,
+    ordering: false,
+    push: false,
+    ...over.features,
+  },
 });
 
 export type Reply = { status: number; body?: unknown; wait?: Promise<void> };

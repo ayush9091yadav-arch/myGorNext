@@ -219,7 +219,7 @@ const detail = (over: Partial<OrderDetail> = {}): OrderDetail => ({
 });
 const me = (role: Role, ordering: boolean): Pick<Me, 'role' | 'features'> => ({
   role,
-  features: { deliveries: false, messages: false, ordering },
+  features: { deliveries: false, messages: false, ordering, push: false },
 });
 
 describe('who sees ordering (Rulings 241, 260)', () => {

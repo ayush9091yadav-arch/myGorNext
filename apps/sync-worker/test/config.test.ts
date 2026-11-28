@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { generateKeyPairSync } from 'node:crypto';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,6 +11,7 @@ import {
   parseNotifyTemplates,
 } from '../src/config.js';
 import { buildHealthServer } from '../src/health.js';
+import { vapidPair } from '../src/notify/vapid-keys.js';
 import { devInboxSource } from '../src/notify/dev-inbox.js';
 import { FakeWhatsAppSender } from '../src/notify/whatsapp.js';
 
@@ -1033,5 +1037,214 @@ describe('message alerts (plan 10, Rulings 190, 191, 194)', () => {
       '22-11-2026',
     ]);
     await Promise.all([without.close(), withFake.close()]);
+  });
+});
+
+describe('push config (plan 15, Rulings 305, 308, 324, 328, 329)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mg-push-cfg-'));
+  const write = (name: string, body: string, mode = 0o600) => {
+    const p = join(dir, name);
+    writeFileSync(p, body);
+    chmodSync(p, mode);
+    return p;
+  };
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const SA_KEY = rsa.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const saFile = write(
+    'sa.json',
+    JSON.stringify({
+      type: 'service_account',
+      project_id: 'mygronext-test',
+      client_email: 'push@mygronext-test.iam.gserviceaccount.com',
+      private_key: SA_KEY,
+      token_uri: 'https://oauth2.googleapis.com/token',
+    }),
+  );
+  const ec = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const P8 = ec.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const p8File = write('AuthKey_ABC123DEFG.p8', P8);
+  const direct = {
+    NOTIFY_PUSH: 'direct',
+    FCM_SERVICE_ACCOUNT_FILE: saFile,
+    APNS_KEY_FILE: p8File,
+    APNS_KEY_ID: 'ABC123DEFG',
+    APNS_TEAM_ID: 'TEAM123456',
+    APNS_BUNDLE_ID: 'in.gronext.my',
+  };
+  const APP_KEYS = Object.keys(direct).filter((k) => k !== 'NOTIFY_PUSH');
+  const pair = vapidPair();
+  const vapid = {
+    WEB_PUSH: 'vapid',
+    WEB_PUSH_VAPID_PUBLIC_KEY: pair.publicKey,
+    WEB_PUSH_VAPID_PRIVATE_KEY: pair.privateKey,
+    WEB_PUSH_SUBJECT: 'https://my.gronext.in',
+  };
+  const WEB_KEYS = Object.keys(vapid).filter((k) => k !== 'WEB_PUSH');
+
+  it('push: both default off', () => {
+    expect(loadConfig(fakes).push).toEqual({ app: { mode: 'off' }, web: { mode: 'off' } });
+    expect(loadConfig(real).push).toEqual({ app: { mode: 'off' }, web: { mode: 'off' } });
+    expect(() => loadConfig({ ...fakes, NOTIFY_PUSH: 'expo' })).toThrow(/NOTIFY_PUSH/);
+    expect(() => loadConfig({ ...fakes, WEB_PUSH: 'on' })).toThrow(/WEB_PUSH/);
+  });
+
+  it('push: fake is refused outside development and test (both)', () => {
+    expect(loadConfig({ ...fakes, NOTIFY_PUSH: 'fake', WEB_PUSH: 'fake' }).push).toEqual({
+      app: { mode: 'fake' },
+      web: { mode: 'fake' },
+    });
+    expect(() => loadConfig({ ...real, NOTIFY_PUSH: 'fake' })).toThrow(
+      /NOTIFY_PUSH=fake is allowed only in development or test/,
+    );
+    expect(() => loadConfig({ ...real, WEB_PUSH: 'fake' })).toThrow(
+      /WEB_PUSH=fake is allowed only in development or test/,
+    );
+  });
+
+  it('push: direct needs the FCM and APNs settings and refuses each of them with off or fake', () => {
+    const c = loadConfig({ ...fakes, ...direct }).push.app;
+    expect(c).toEqual({
+      mode: 'direct',
+      fcmServiceAccountFile: saFile,
+      apns: {
+        keyFile: p8File,
+        keyId: 'ABC123DEFG',
+        teamId: 'TEAM123456',
+        bundleId: 'in.gronext.my',
+        env: 'production',
+      },
+    });
+    expect(loadConfig({ ...fakes, ...direct, APNS_ENV: 'sandbox' }).push.app).toMatchObject({
+      apns: { env: 'sandbox' },
+    });
+    expect(() => loadConfig({ ...fakes, ...direct, APNS_ENV: 'dev' })).toThrow(/APNS_ENV/);
+    for (const k of APP_KEYS) {
+      const env: Record<string, string | undefined> = { ...fakes, ...direct };
+      delete env[k];
+      expect(() => loadConfig(env), k).toThrow(
+        new RegExp(`${k} is required when NOTIFY_PUSH is direct`),
+      );
+      for (const mode of ['off', 'fake'])
+        expect(
+          () => loadConfig({ ...fakes, NOTIFY_PUSH: mode, [k]: direct[k as keyof typeof direct] }),
+          k,
+        ).toThrow(new RegExp(`${k} is used only when NOTIFY_PUSH is direct`));
+    }
+    expect(() => loadConfig({ ...fakes, NOTIFY_PUSH: 'off', APNS_ENV: 'sandbox' })).toThrow(
+      /APNS_ENV is used only when NOTIFY_PUSH is direct/,
+    );
+    expect(() => loadConfig({ ...fakes, ...direct, APNS_KEY_ID: 'abc' })).toThrow(/APNS_KEY_ID/);
+    expect(() => loadConfig({ ...fakes, ...direct, APNS_TEAM_ID: 'TEAM' })).toThrow(/APNS_TEAM_ID/);
+    expect(() => loadConfig({ ...fakes, ...direct, APNS_BUNDLE_ID: 'gronext' })).toThrow(
+      /APNS_BUNDLE_ID/,
+    );
+  });
+
+  it('push: the key files must be absolute, outside the repository, of the right kind, and private in production', () => {
+    const bad = (k: string, v: string, re: RegExp, env: Record<string, string> = fakes) =>
+      expect(() => loadConfig({ ...env, ...direct, [k]: v }), `${k}=${v}`).toThrow(re);
+    bad('FCM_SERVICE_ACCOUNT_FILE', 'sa.json', /must be an absolute path/);
+    bad('FCM_SERVICE_ACCOUNT_FILE', join(dir, 'missing.json'), /cannot be read/);
+    // inside the repository (this very test file)
+    bad('APNS_KEY_FILE', fileURLToPath(import.meta.url), /must be outside the repository/);
+    bad(
+      'FCM_SERVICE_ACCOUNT_FILE',
+      write('x.json', '{"type":"service_account"}'),
+      /not a service account/,
+    );
+    bad('FCM_SERVICE_ACCOUNT_FILE', write('y.json', 'not json'), /not a service account/);
+    bad('APNS_KEY_FILE', write('k.p8', 'hello'), /not an APNs \.p8 key/);
+    bad('APNS_KEY_FILE', write('rsa.p8', SA_KEY), /not an APNs \.p8 key/);
+    const prod = { ...real, PILOT_READ_ONLY: 'true' };
+    bad('APNS_KEY_FILE', write('open.p8', P8, 0o644), /readable by group or others/, prod);
+    bad(
+      'FCM_SERVICE_ACCOUNT_FILE',
+      write('open.json', readFileSync(saFile, 'utf8'), 0o640),
+      /readable by group or others/,
+      prod,
+    );
+    // private files pass in production; group-readable ones pass in development
+    expect(loadConfig({ ...prod, ...direct }).push.app.mode).toBe('direct');
+    expect(
+      loadConfig({ ...fakes, ...direct, APNS_KEY_FILE: write('dev.p8', P8, 0o644) }).push.app.mode,
+    ).toBe('direct');
+  });
+
+  it('push: vapid needs all three values and refuses any of them with off or fake', () => {
+    expect(loadConfig({ ...fakes, ...vapid }).push.web).toEqual({
+      mode: 'vapid',
+      publicKey: vapid.WEB_PUSH_VAPID_PUBLIC_KEY,
+      privateKey: vapid.WEB_PUSH_VAPID_PRIVATE_KEY,
+      subject: 'https://my.gronext.in',
+    });
+    for (const k of WEB_KEYS) {
+      const env: Record<string, string | undefined> = { ...fakes, ...vapid };
+      delete env[k];
+      expect(() => loadConfig(env), k).toThrow(
+        new RegExp(`${k} is required when WEB_PUSH is vapid`),
+      );
+      for (const mode of ['off', 'fake'])
+        expect(
+          () => loadConfig({ ...fakes, WEB_PUSH: mode, [k]: vapid[k as keyof typeof vapid] }),
+          k,
+        ).toThrow(new RegExp(`${k} is used only when WEB_PUSH is vapid`));
+    }
+    expect(() => loadConfig({ ...fakes, ...vapid, WEB_PUSH_VAPID_PUBLIC_KEY: 'short' })).toThrow(
+      /WEB_PUSH_VAPID_PUBLIC_KEY/,
+    );
+  });
+
+  it('push: a VAPID private key that does not make the public key is refused', () => {
+    const other = vapidPair();
+    expect(() =>
+      loadConfig({
+        ...fakes,
+        ...vapid,
+        WEB_PUSH_VAPID_PRIVATE_KEY: other.privateKey,
+      }),
+    ).toThrow(/WEB_PUSH_VAPID_PRIVATE_KEY does not match WEB_PUSH_VAPID_PUBLIC_KEY/);
+  });
+
+  it('push: the subject must be an https address of a real host (mailto, http, localhost, an IP are refused)', () => {
+    for (const s of [
+      'mailto:ops@example.test',
+      'http://my.gronext.in',
+      'https://localhost',
+      'https://10.0.0.2',
+      'https://user@my.gronext.in',
+      'https://portal.invalid',
+      'https://example.com',
+      'not a url',
+    ])
+      expect(() => loadConfig({ ...fakes, ...vapid, WEB_PUSH_SUBJECT: s }), s).toThrow(
+        /WEB_PUSH_SUBJECT/,
+      );
+  });
+
+  it('push: direct and vapid are accepted while PILOT_READ_ONLY is true (Ruling 305)', () => {
+    const c = loadConfig({ ...real, PILOT_READ_ONLY: 'true', ...direct, ...vapid });
+    expect(c.push.app.mode).toBe('direct');
+    expect(c.push.web.mode).toBe('vapid');
+  });
+
+  it('push: no message names a key value', () => {
+    const other = vapidPair();
+    const problems = configProblems({
+      ...real,
+      ...direct,
+      ...vapid,
+      APNS_KEY_FILE: write('open2.p8', P8, 0o644),
+      WEB_PUSH_VAPID_PRIVATE_KEY: other.privateKey,
+      WEB_PUSH_SUBJECT: 'mailto:secret-subject@example.test',
+    }).join('\n');
+    expect(problems).toMatch(/WEB_PUSH_VAPID_PRIVATE_KEY/);
+    for (const v of [
+      other.privateKey,
+      vapid.WEB_PUSH_VAPID_PUBLIC_KEY,
+      'secret-subject',
+      'BEGIN',
+      dir,
+    ])
+      expect(problems).not.toContain(v);
   });
 });

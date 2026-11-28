@@ -25,15 +25,17 @@ import {
   Res,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Logger } from 'pino';
 import type { z } from 'zod';
 import type { AppConfig } from '../config.js';
-import { CONFIG } from '../infra.js';
+import { CONFIG, LOGGER } from '../infra.js';
+import { PushRepo } from '../push/push.repo.js';
 import { Public, RequirePermission } from '../scope/permission.decorator.js';
 import { LOGIN_TICKET_TTL_S } from './login-ticket.store.js';
 import { type LoginContext, type LoginResult, LoginService } from './login.service.js';
 import { city, clientIp, country } from './request-context.js';
-import { CLEAR_SESSION_COOKIE, requestSid } from './session.guard.js';
-import { SESSION_COOKIE_OPTIONS, SessionStore } from './session.store.js';
+import { CLEAR_SESSION_COOKIE, CurrentSession, requestSid } from './session.guard.js';
+import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from './session.store.js';
 
 /** __Host- rules: Secure, Path=/, no Domain; never readable by page scripts. */
 const HOST_COOKIE = SESSION_COOKIE_OPTIONS;
@@ -69,6 +71,8 @@ export class LoginController {
     @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(CONFIG) private readonly cfg: AppConfig,
     @Inject(UsageEvents) private readonly usage: UsageEvents,
+    @Inject(PushRepo) private readonly pushRepo: PushRepo,
+    @Inject(LOGGER) private readonly log: Logger,
   ) {}
 
   private ctx(req: FastifyRequest): LoginContext {
@@ -144,12 +148,22 @@ export class LoginController {
   @RequirePermission('self.manage')
   @HttpCode(204)
   async logout(
+    @CurrentSession() s: SessionData,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
     const cred = requestSid(req);
     if (cred === null) return;
     await this.sessions.destroy(cred.sid);
+    // Ruling 312: logging out switches push off on this device; never fails the logout.
+    await this.pushRepo
+      .removeDevice(s.personId, s.deviceId)
+      .catch((err: unknown) =>
+        this.log.warn(
+          { reason: err instanceof Error ? err.constructor.name : 'unknown' },
+          'push row not removed at logout',
+        ),
+      );
     if (cred.transport === 'cookie') void reply.header('set-cookie', CLEAR_SESSION_COOKIE);
   }
 

@@ -229,6 +229,20 @@ services:
       NOTIFY_WA_LANGUAGE: ${NOTIFY_WA_LANGUAGE:-}
       NOTIFY_WA_TEMPLATES: ${NOTIFY_WA_TEMPLATES:-}
       NOTIFY_EMAIL: ${NOTIFY_EMAIL:-off}
+      # Plan 15 (Rulings 305, 308, 328, 329): push. Off until the owner's accounts exist
+      # (docs/push-contract.md section 6). The fakes are refused outside development. The two
+      # key files are mounted by infra/compose/core.push.yml (paths inside the container).
+      NOTIFY_PUSH: ${NOTIFY_PUSH:-off}
+      FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}
+      APNS_KEY_FILE: ${APNS_KEY_FILE:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-}
+      APNS_ENV: ${APNS_ENV:-}
+      WEB_PUSH: ${WEB_PUSH:-off}
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_SUBJECT: ${WEB_PUSH_SUBJECT:-}
       # Task 12c: admin CLI slides:set checks pictures and alt text by the API's rules.
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
       PILOT_READ_ONLY: ${PILOT_READ_ONLY:-true}

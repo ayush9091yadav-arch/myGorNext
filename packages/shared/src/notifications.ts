@@ -30,19 +30,33 @@ export const NotificationKind = z.enum([
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
-/** Kinds that only ever show in the in-app list: no message alert, no template (Ruling 259). */
+/**
+ * Kinds that only ever show in the in-app list (no template, no e-mail copy): no message alert
+ * (Ruling 259). An order notice also pushes (Ruling 316); an issue or a letter does not.
+ */
 export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order', 'issue', 'letter'];
+/** Kinds that push but never make a message alert (Rulings 259, 316). */
+export const PUSH_ONLY_KINDS: readonly NotificationKind[] = ['order'];
 /** The kinds a message alert can be sent for (each needs a template). */
 export type MessageKind = Exclude<NotificationKind, 'order' | 'issue' | 'letter'>;
 export const MESSAGE_KINDS = NotificationKind.options.filter(
   (k): k is MessageKind => !IN_APP_ONLY_KINDS.includes(k),
 );
 
-/** The groups a person turns message alerts on or off for (Ruling 192). */
-export const NotifyCategory = z.enum(['documents', 'payments', 'offers', 'launches', 'deliveries']);
+/** The groups a person turns alerts on or off for, every channel alike (Rulings 192, 316). */
+export const NotifyCategory = z.enum([
+  'documents',
+  'payments',
+  'offers',
+  'launches',
+  'deliveries',
+  'orders',
+]);
 export type NotifyCategory = z.infer<typeof NotifyCategory>;
+/** Groups whose kinds only push (Ruling 316): listed only while push is offered. */
+export const PUSH_ONLY_CATEGORIES: readonly NotifyCategory[] = ['orders'];
 
-/** The message group of each kind; null = in-app only (Ruling 259). */
+/** The alert group of each kind; null = in-app only, no alert on any channel. */
 export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | null>> = {
   invoice: 'documents',
   credit_note: 'documents',
@@ -51,7 +65,7 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | nul
   launch: 'launches',
   dispatched: 'deliveries',
   delivered: 'deliveries',
-  order: null,
+  order: 'orders',
   issue: null,
   letter: null,
 };
@@ -62,12 +76,18 @@ export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = 
   offers: 'Customer offers',
   launches: 'New launches',
   deliveries: 'Deliveries',
+  orders: 'Order updates',
 };
 
 /** Marketing groups: messages only after the person turns them on, at most 2 a week (192). */
 export const MARKETING_CATEGORIES: readonly NotifyCategory[] = ['offers', 'launches'];
-/** Message groups on until the person turns them off (192). */
-export const DEFAULT_ON: readonly NotifyCategory[] = ['documents', 'payments', 'deliveries'];
+/** Groups on until the person turns them off (192, 316). */
+export const DEFAULT_ON: readonly NotifyCategory[] = [
+  'documents',
+  'payments',
+  'deliveries',
+  'orders',
+];
 
 /** Ruling 188: the permission each kind needs, for the list, the count and the messages. */
 export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permission>> = {
@@ -125,10 +145,27 @@ export function kindsFor(role: Role, features: NotifyFeatures): NotificationKind
   );
 }
 
-/** The message groups a role can have, in the fixed order. */
-export function categoriesFor(role: Role, features: NotifyFeatures): NotifyCategory[] {
+/** Which alert channels are offered: message alerts (190) and push (314). */
+export interface AlertChannels {
+  messages: boolean;
+  push: boolean;
+}
+
+/**
+ * The alert groups a role can have, in the fixed order; a push-only group only while push is
+ * offered (Ruling 316). Default: message alerts only.
+ */
+export function categoriesFor(
+  role: Role,
+  features: NotifyFeatures,
+  channels: AlertChannels = { messages: true, push: false },
+): NotifyCategory[] {
   const kinds = kindsFor(role, features);
-  return NotifyCategory.options.filter((c) => kinds.some((k) => CATEGORY_OF[k] === c));
+  return NotifyCategory.options.filter(
+    (c) =>
+      kinds.some((k) => CATEGORY_OF[k] === c) &&
+      (channels.push || !PUSH_ONLY_CATEGORIES.includes(c)),
+  );
 }
 
 // ---------------------------------------------------------------- words
@@ -167,6 +204,18 @@ export type OrderNoticeState =
   | 'declined'
   // Ruling 402: a self-pickup order is ready at the branch.
   | 'ready_for_pickup';
+export const ORDER_NOTICE_STATES: readonly OrderNoticeState[] = [
+  'received',
+  'part_approved',
+  'approved',
+  'confirmed',
+  'on_hold',
+  'part_billed',
+  'billed',
+  'cancelled',
+  'declined',
+  'ready_for_pickup',
+];
 
 const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: string }>> = {
   received: { title: 'received by GroNext', body: 'Your salesperson will confirm it.' },

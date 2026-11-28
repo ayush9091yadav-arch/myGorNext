@@ -140,6 +140,13 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.enum(['true', 'false']).default('false'),
   ),
+  /**
+   * Plan 15 (Ruling 314): push on the app (bearer sessions) and on the web (cookie sessions). Off
+   * by default; on only together with the worker's sender (the worker's heartbeat decides too).
+   * No PILOT_READ_ONLY rule: push may be on in the pilot (Ruling 305).
+   */
+  PUSH_APP: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['off', 'on']).default('off')),
+  PUSH_WEB: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['off', 'on']).default('off')),
   /** Ruling 252: one order may be worth at most this many rupees. */
   ORDER_MAX_VALUE_INR: rupees(1_000_000),
   /** Ruling 252: a firm's orders of one IST day may be worth at most this together. */
@@ -184,6 +191,11 @@ export interface AppConfig {
   features: { deliveries: boolean; messages: boolean; ordering: boolean; bundles: boolean };
   /** Plan 13: the order value limits and the confirmation threshold (Rulings 250, 252). */
   orders: OrderLimits;
+  /**
+   * Plan 15 (Ruling 314): the push settings; `allowFake` (development and test) lets a fake
+   * heartbeat count as on.
+   */
+  push: { app: boolean; web: boolean; allowFake: boolean };
   /** Ruling 225: the oldest app version served; '0.0.0' = no check. */
   minAppVersion: string;
   /** Ruling 193: the Meta webhook; absent = the route answers 404. */
@@ -348,6 +360,11 @@ export function loadConfig(
       messages: e.NOTIFY_MESSAGES_ENABLED === 'true',
       ordering: e.ORDERING_ENABLED === 'true',
       bundles: e.BUNDLES_ENABLED === 'true',
+    },
+    push: {
+      app: e.PUSH_APP === 'on',
+      web: e.PUSH_WEB === 'on',
+      allowFake: !isProduction(e.NODE_ENV),
     },
     orders: {
       maxOrderInr: e.ORDER_MAX_VALUE_INR,

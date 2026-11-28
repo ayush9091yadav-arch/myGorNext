@@ -17,6 +17,8 @@ import { logout as logoutCall } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
 import { queryCache, wipeOffline } from './offline/cache';
 import { recordUsage, startUsageFlush, usage } from './usage';
+import { clearPendingNotice } from './push/pending';
+import { syncPush } from './push/push';
 
 type State =
   | { status: 'loading' }
@@ -90,6 +92,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (boot.current) recordUsage('session_resume');
       boot.current = false;
       setState({ status: 'signed_in', me });
+      // Plan 15 (Ruling 313): this phone's token, told to the API; nothing while push is off.
+      if (me.features.push) void syncPush();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'network') queryCache.setOffline(true);
       if (err instanceof ApiError && err.status === 401) signedOut();
@@ -114,7 +118,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     const out = await logoutCall();
-    if (out) signedOut();
+    if (out) {
+      // Plan 15 (Ruling 319): a tapped notice waits through a sign-in (a cold start without a
+      // session, or an expired one), but never outlives a log out.
+      clearPendingNotice();
+      signedOut();
+    }
     return out;
   }, [signedOut]);
 

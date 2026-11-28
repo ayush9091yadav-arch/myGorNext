@@ -147,6 +147,14 @@ const RULING_406: Readonly<Record<string, Cell>> = {
   'POST /v1/catalogue/searches/remove': ALL,
 };
 
+/** Plan 15 (Rulings 311-314): push on this device, for every role (each its own device). */
+const PLAN_15: Readonly<Record<string, Cell>> = {
+  'DELETE /v1/push/subscription': ALL,
+  'GET /v1/push/subscription': ALL,
+  'POST /v1/push/subscription/sync': ALL,
+  'PUT /v1/push/subscription': ALL,
+};
+
 let app: NestFastifyApplication;
 let seed: Seeder;
 let firm: string;
@@ -210,7 +218,7 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, Ruling 400, letters, Ruling 411, Ruling 406, Ruling 418, Ruling 423, Ruling 432 and order help routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, plan 15, Ruling 400, letters, Ruling 411, Ruling 406, Ruling 418, Ruling 423, Ruling 432 and order help routes', () => {
     expect(listRoutes(app)).toEqual(
       Object.keys({
         ...BEFORE_PLAN_13,
@@ -223,6 +231,7 @@ describe('access matrix (Ruling 266)', () => {
         ...RULING_423,
         ...RULING_432,
         ...RULING_406,
+        ...PLAN_15,
       }).sort(),
     );
   });
@@ -281,6 +290,11 @@ describe('access matrix (Ruling 266)', () => {
       }
     }
     expect(listRoutes(app).filter((r) => r.includes('ledger'))).toEqual([]);
+  });
+
+  it('the plan 15 push routes pass the guard for every role', async () => {
+    for (const [route, want] of Object.entries(PLAN_15))
+      expect(await observe(route), route).toEqual(want);
   });
 
   it('the plan 13 routes are for owner and purchaser only', async () => {

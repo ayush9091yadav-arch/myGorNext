@@ -321,6 +321,8 @@ describe('wording rules', () => {
   const files = [
     'Home.tsx',
     ...readdirSync(join(dir, 'account')).map((f) => join('account', f)),
+    // Plan 15: the phone's push switch sits in the Alerts settings.
+    join('push', 'PushSwitch.tsx'),
   ].map((f) => [f, readFileSync(join(dir, f), 'utf8')] as const);
   /** The text a person can read: string literals and JSX text. */
   const words = (src: string) =>
@@ -337,9 +339,12 @@ describe('wording rules', () => {
       // that one phrase is about the file, not goods, so it alone is allowed.
       // Ruling 385: a row whose document is not in the portal says "Details not available
       // for this document"; about the document, not goods, so it too is allowed.
+      // Plan 15 (Ruling 319): the push help line says a notice names "the order" (an order
+      // notice, plan 13); that phrase alone is allowed, as on the web.
       const said = words(src)
         .replace(/PDF not available yet/g, '')
-        .replace(/Details not available for this document/g, '');
+        .replace(/Details not available for this document/g, '')
+        .replace(/the document, the order or the brand/g, '');
       // Ruling 345 (owner 23-11-2026): the document detail shows the invoice's delivery, so it
       // alone may say "delivery"; every other rule holds for it.
       const deliver = f === join('account', 'DocumentDetail.tsx') ? '' : '|deliver';

@@ -5,7 +5,9 @@ import type { Me } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { BELL_POLL_MS } from '../src/account/Notifications';
-import { FIRM_A, FIRM_B, fakeApi, held, me, ok } from './helpers/fake-api';
+import type { WebPushProvider } from '../src/push/provider';
+import { setPushProvider } from '../src/push/push';
+import { FIRM_A, FIRM_B, apiError, fakeApi, held, me, ok } from './helpers/fake-api';
 
 // Notifications (plan 10, Rulings 188-195). Every firm, number and name is synthetic.
 
@@ -34,6 +36,7 @@ beforeEach(() => {
   f = fakeApi();
 });
 afterEach(() => {
+  setPushProvider(null);
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -173,8 +176,8 @@ describe('#notifications', () => {
     const page = document.querySelector('.note-page')?.textContent ?? '';
     expect(page).not.toMatch(/₹|http|www\.|stock|available|dealer|coming soon/i);
     expect(screen.getByRole('button', { name: 'Mark all as read' })).toBeVisible();
-    // Message settings are not shown while message alerts are off (the pilot).
-    expect(screen.queryByRole('heading', { name: 'WhatsApp messages' })).toBeNull();
+    // Alert settings are not shown while neither message alerts nor push are on (the pilot).
+    expect(screen.queryByRole('heading', { name: 'Alerts' })).toBeNull();
     expect(f.sent('GET', '/notifications/prefs')).toHaveLength(0);
   });
 
@@ -248,11 +251,13 @@ describe('#notifications', () => {
       me({
         role: 'viewer',
         firms: [{ ...FIRM_A, role: 'viewer' }],
-        features: { deliveries: false, messages: true, ordering: false },
+        features: { deliveries: false, messages: true, ordering: false, push: false },
       }),
     );
-    expect(await screen.findByRole('heading', { name: 'WhatsApp messages' })).toBeVisible();
-    expect(screen.getByText(/never an amount\. Reply STOP to stop them/)).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Alerts' })).toBeVisible();
+    expect(await screen.findByText(/never an amount\. Reply STOP to stop them/)).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: 'Notifications in this browser' })).toBeNull();
+    expect(f.sent('GET', '/push/subscription')).toHaveLength(0);
     expect(screen.queryByRole('checkbox', { name: 'Payments received' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Invoices and credit notes' })).toBeChecked();
     await user.click(screen.getByRole('checkbox', { name: 'Customer offers' }));
@@ -260,5 +265,215 @@ describe('#notifications', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
     expect(f.sent('PUT', '/notifications/prefs')).toHaveLength(1);
+  });
+});
+
+// ---- plan 15: the Alerts section, the browser push switch and a tapped push (Rulings 315-326)
+
+const KEY = 'B'.repeat(87);
+const PUSH = { deliveries: false, messages: false, ordering: false, push: true };
+const prefs = (categories: string[], on = categories) =>
+  ok({ data: { on, quiet: { from: '21:00', to: '09:00' }, categories } });
+const pushState = (on: boolean) => ok({ data: { on, mode: 'live', vapidPublicKey: KEY } });
+
+function browser(o: Partial<WebPushProvider> = {}) {
+  const p = {
+    supported: vi.fn(() => true),
+    permission: vi.fn((): 'granted' | 'denied' | 'default' => 'default'),
+    subscribe: vi.fn(async () => ({
+      platform: 'web' as const,
+      endpoint: 'https://fcm.googleapis.com/fcm/send/x1',
+      keys: { p256dh: KEY, auth: 'A'.repeat(22) },
+    })),
+    current: vi.fn(async () => undefined),
+    unsubscribe: vi.fn(async () => undefined),
+    ...o,
+  };
+  setPushProvider(p as WebPushProvider);
+  return p;
+}
+
+describe('Alerts (plan 15)', () => {
+  it('alerts: nothing is rendered when neither messages nor push is offered', async () => {
+    const p = browser();
+    f.api({ 'GET /notifications': [list([])] });
+    await open('#notifications');
+    await screen.findByText(/Nothing new/);
+    expect(screen.queryByRole('heading', { name: 'Alerts' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Notifications in this browser' })).toBeNull();
+    expect(f.sent('GET', '/push/subscription')).toHaveLength(0);
+    expect(f.sent('GET', '/notifications/prefs')).toHaveLength(0);
+    expect(p.current).not.toHaveBeenCalled();
+  });
+
+  it('alerts: with push only, the switch and the groups show and the word WhatsApp does not', async () => {
+    browser();
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [prefs(['documents', 'payments', 'offers', 'launches'])],
+      'GET /push/subscription': [pushState(false)],
+    });
+    await open('#notifications', me({ features: PUSH }));
+    expect(await screen.findByRole('heading', { name: 'Alerts' })).toBeVisible();
+    expect(
+      await screen.findByRole('checkbox', { name: 'Notifications in this browser' }),
+    ).not.toBeChecked();
+    expect(screen.getByText(/never an amount/)).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Tell me about' })).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /alerts wait until they end/ })).toBeChecked();
+    expect(document.querySelector('.note-settings')?.textContent).not.toMatch(/WhatsApp/);
+  });
+
+  it('alerts: with push offered only to the app, the settings answer 404 and nothing shows', async () => {
+    browser();
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [apiError(404, 'not_found')],
+      'GET /push/subscription': [apiError(404, 'not_found')],
+    });
+    await open('#notifications', me({ features: PUSH }));
+    await waitFor(() => expect(f.sent('GET', '/notifications/prefs')).toHaveLength(1));
+    // The heading shows while the settings load; the 404 then removes the whole section.
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Alerts' })).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('alerts: Order updates is listed when the API lists it', async () => {
+    browser();
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [prefs(['documents', 'orders'])],
+      'GET /push/subscription': [pushState(true)],
+    });
+    await open('#notifications', me({ features: PUSH }));
+    expect(await screen.findByRole('checkbox', { name: 'Order updates' })).toBeChecked();
+    expect(
+      await screen.findByRole('checkbox', { name: 'Notifications in this browser' }),
+    ).toBeChecked();
+  });
+
+  it('push switch: turning it on calls turnOn once; blocked shows the browser-settings line', async () => {
+    const p = browser();
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [prefs(['documents'])],
+      'GET /push/subscription': [pushState(false)],
+      'PUT /push/subscription': [pushState(true)],
+    });
+    const user = await open('#notifications', me({ features: PUSH }));
+    const box = await screen.findByRole('checkbox', { name: 'Notifications in this browser' });
+    await user.click(box);
+    await waitFor(() => expect(box).toBeChecked());
+    expect(p.subscribe).toHaveBeenCalledTimes(1);
+    expect(f.sent('PUT', '/push/subscription')).toHaveLength(1);
+    cleanup();
+    browser({ subscribe: vi.fn(async () => 'denied' as const) });
+    const u2 = await open('#notifications', me({ features: PUSH }));
+    await u2.click(await screen.findByRole('checkbox', { name: 'Notifications in this browser' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "Notifications are blocked for myGroNext in this browser. Allow them in the browser's site settings, then turn this on.",
+    );
+  });
+
+  it('push switch: not rendered where the browser cannot do it', async () => {
+    browser({ supported: vi.fn(() => false) });
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [prefs(['documents'])],
+      'GET /push/subscription': [pushState(false)],
+    });
+    await open('#notifications', me({ features: PUSH }));
+    expect(await screen.findByRole('heading', { name: 'Alerts' })).toBeVisible();
+    await waitFor(() => expect(f.sent('GET', '/push/subscription').length).toBeGreaterThan(0));
+    expect(screen.queryByRole('checkbox', { name: 'Notifications in this browser' })).toBeNull();
+  });
+
+  it('notice link: #notice/<id>/<firm> opens the notice as a click does and marks it read', async () => {
+    browser();
+    f.api({
+      'GET /notifications': [
+        list([note(1), note(2, { kind: 'launch', link: { page: 'product', id: OFFER } })]),
+      ],
+      'POST /notifications/read': [count(1)],
+    });
+    await open(`#notice/${NID(2)}/${FIRM_A.id}`);
+    await waitFor(() => expect(window.location.hash).toBe(`#product/${OFFER}`));
+    expect(f.sent('POST', '/notifications/read')).toHaveLength(1);
+  });
+
+  it('notice link: another firm of mine switches first; a firm that is not mine opens the list', async () => {
+    browser();
+    const two = me({
+      firms: [
+        { ...FIRM_A, role: 'owner' },
+        { ...FIRM_B, role: 'owner' },
+      ],
+    });
+    f.api({
+      'GET /notifications': [
+        list([note(3, { kind: 'launch', link: { page: 'product', id: OFFER } })]),
+      ],
+      'POST /me/firm': [ok({ firm: FIRM_B, role: 'owner' })],
+      'POST /notifications/read': [count(0)],
+    });
+    window.history.replaceState(null, '', `/#notice/${NID(3)}/${FIRM_B.id}`);
+    f.api({
+      'GET /me': [ok(two), ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
+    });
+    render(<App />);
+    await waitFor(() => expect(f.sent('POST', '/me/firm')).toHaveLength(1));
+    await waitFor(() => expect(window.location.hash).toBe(`#product/${OFFER}`));
+    cleanup();
+    f.api({ 'GET /notifications': [list([note(1)])] });
+    await open(`#notice/${NID(1)}/${'9'.repeat(8)}-0000-4000-8000-000000000000`);
+    await waitFor(() => expect(window.location.hash).toBe('#notifications'));
+    expect(await screen.findByRole('link', { name: /Invoice IN 5001 raised/ })).toBeVisible();
+    expect(f.sent('POST', '/me/firm')).toHaveLength(1);
+  });
+
+  it('notice link: a notice that is gone leaves the list open; a malformed link opens the list', async () => {
+    browser();
+    f.api({ 'GET /notifications': [list([note(1)])] });
+    await open(`#notice/${NID(9)}/${FIRM_A.id}`);
+    expect(await screen.findByRole('link', { name: /Invoice IN 5001 raised/ })).toBeVisible();
+    expect(window.location.hash).toBe('#notifications');
+    expect(f.sent('POST', '/notifications/read')).toHaveLength(0);
+    cleanup();
+    await open('#notice/not-a-uuid/x');
+    expect(window.location.hash).toBe('#notifications');
+    expect(await screen.findByRole('link', { name: /Invoice IN 5001 raised/ })).toBeVisible();
+  });
+
+  it('session: sync runs after sign-in only when features.push; log out drops the browser subscription', async () => {
+    const p = browser({ current: vi.fn(async () => null) });
+    f.api({
+      'GET /push/subscription': [pushState(false)],
+      'POST /push/subscription/sync': [pushState(false)],
+      'POST /auth/logout': [{ status: 204 }],
+    });
+    const user = await open('', me());
+    expect(p.current).not.toHaveBeenCalled();
+    expect(f.sent('POST', '/push/subscription/sync')).toHaveLength(0);
+    cleanup();
+    // Ruling 417: Log out is the last row of the You page, not in the band
+    const u2 = await open('#account', me({ features: PUSH }));
+    await waitFor(() => expect(f.sent('POST', '/push/subscription/sync')).toHaveLength(1));
+    void user;
+    await u2.click(await screen.findByRole('button', { name: 'Log out' }));
+    await waitFor(() => expect(f.sent('POST', '/auth/logout')).toHaveLength(1));
+    expect(p.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('wording: the Alerts section never says coming soon, soon, stock, or an amount', async () => {
+    browser({ permission: vi.fn(() => 'denied' as const) });
+    f.api({
+      'GET /notifications': [list([])],
+      'GET /notifications/prefs': [prefs(['documents', 'payments', 'orders'])],
+      'GET /push/subscription': [pushState(false)],
+    });
+    await open('#notifications', me({ features: { ...PUSH, messages: true } }));
+    await screen.findByRole('checkbox', { name: 'Notifications in this browser' });
+    const text = document.querySelector('.note-settings')?.textContent ?? '';
+    expect(text).not.toMatch(/coming soon|\bsoon\b|stock|₹|\d+\.\d{2}|rupee/i);
   });
 });

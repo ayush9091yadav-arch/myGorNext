@@ -3091,6 +3091,36 @@ h2[tabindex='-1']:focus {
   height: 20px;
   accent-color: var(--ink-900);
 }
+/* Plan 15: the browser push switch leads the Alerts section, set off by one hairline. */
+.push-switch {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-200);
+}
+.push-row {
+  font-weight: 600;
+}
+.push-help {
+  margin: 0 0 0 37px;
+  max-width: 62ch;
+}
+.push-note {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-note-edge);
+  border-radius: var(--r-tile);
+  background: var(--color-note-bg);
+  color: var(--ink-900);
+  font-size: 14px;
+}
+.note-legend {
+  margin-bottom: 2px;
+  padding: 0;
+  color: var(--ink-700);
+  font-size: 14px;
+  font-weight: 600;
+}
 .quiet-times {
   display: flex;
   flex-wrap: wrap;

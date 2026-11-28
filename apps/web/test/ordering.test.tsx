@@ -45,7 +45,7 @@ afterEach(() => {
 
 const ON = { deliveries: false, messages: false, ordering: true };
 const as = (role: Role, ordering = true): Me =>
-  me({ role, firms: [{ ...FIRM_A, role }], features: { ...ON, ordering } });
+  me({ role, firms: [{ ...FIRM_A, role }], features: { ...ON, ordering, push: false } });
 
 async function open(hash: string, m: Me = as('owner')) {
   window.history.replaceState(null, '', `/${hash}`);

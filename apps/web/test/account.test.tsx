@@ -23,7 +23,7 @@ const me = (over: Partial<Me> = {}): Me => ({
   role: 'owner',
   firms: [{ ...FIRM_A, role: 'owner' }],
   newDevice: null,
-  features: { deliveries: false, messages: false, ordering: false },
+  features: { deliveries: false, messages: false, ordering: false, push: false },
   ...over,
 });
 

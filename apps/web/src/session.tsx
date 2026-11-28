@@ -12,6 +12,7 @@ import { Me, busyWait } from '@mygronext/shared';
 import { ApiError, apiGet, apiPost, setOnUnauthenticated } from './api/client';
 import { z } from 'zod';
 import { recordUsage, startUsageFlush, usage } from './usage';
+import { dropPush, startPush } from './push/push';
 
 type State =
   | { status: 'loading' }
@@ -64,6 +65,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (boot.current) recordUsage('session_resume');
       boot.current = false;
       setState({ status: 'signed_in', me });
+      // Plan 15 (Ruling 313): what this browser holds, told to the API; nothing while push is off.
+      void startPush(me.features);
     } catch (err) {
       boot.current = false;
       if (err instanceof ApiError && err.status === 401) signedOut();
@@ -78,6 +81,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [signedOut]);
 
   const logout = useCallback(async () => {
+    // Ruling 312: this browser's subscription goes too (best effort, at most 2 s).
+    await dropPush();
     try {
       await apiPost('/auth/logout', {}, z.unknown());
     } catch (err) {

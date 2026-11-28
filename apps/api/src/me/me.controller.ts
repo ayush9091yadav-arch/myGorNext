@@ -26,13 +26,16 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Logger } from 'pino';
 import { z } from 'zod';
 import { IdentityRepo } from '../auth/identity.repo.js';
 import { CLEAR_SESSION_COOKIE, CurrentSession, requestSid } from '../auth/session.guard.js';
 import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from '../auth/session.store.js';
 import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
 import type { AppConfig } from '../config.js';
-import { CONFIG, Infra } from '../infra.js';
+import { CONFIG, Infra, LOGGER } from '../infra.js';
+import { PushOfferService } from '../push/push-offer.service.js';
+import { PushRepo } from '../push/push.repo.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 
 const DeviceId = z.uuid();
@@ -53,6 +56,9 @@ export class MeController {
     @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(PushOfferService) private readonly push: PushOfferService,
+    @Inject(PushRepo) private readonly pushRepo: PushRepo,
+    @Inject(LOGGER) private readonly log: Logger,
   ) {}
 
   @Get()
@@ -73,6 +79,8 @@ export class MeController {
       throw unauthenticated();
     }
     const banner = await this.devices.newestUnacknowledged(s.personId, s.deviceId);
+    // Ruling 314: the push switch only where the caller's own channel is offered.
+    const push = (await this.push.for(this.push.channelOf(s))).offered;
     return Me.parse({
       displayName: fresh.person.displayName,
       mobileLast4: fresh.person.mobile.slice(-4),
@@ -94,6 +102,7 @@ export class MeController {
         ordering: this.cfg.features.ordering && can(s.role, 'orders.place'),
         // Ruling 445: BUNDLES_ENABLED; sent only when on (off: no bundle word in any answer).
         ...(this.cfg.features.bundles ? { bundles: true } : {}),
+        push,
       },
     });
   }
@@ -185,6 +194,15 @@ export class MeController {
   ): Promise<void> {
     await this.sessions.destroyAllForPerson(s.personId);
     await this.audit(s, 'sessions.logout_all', {}, req);
+    // Ruling 312: log out everywhere switches push off on every device of the person.
+    await this.pushRepo
+      .removePerson(s.personId)
+      .catch((err: unknown) =>
+        this.log.warn(
+          { reason: err instanceof Error ? err.constructor.name : 'unknown' },
+          'push rows not removed at log out everywhere',
+        ),
+      );
     if (s.transport === 'cookie') void reply.setCookie(SESSION_COOKIE, '', CLEARED);
   }
 
