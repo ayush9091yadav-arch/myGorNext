@@ -320,15 +320,25 @@ export function CategoryLanding({ cat, bundles }: { cat: CategoryTile; bundles: 
                   href={listHash({ category, group: g.slug })}
                   style={{ display: 'block', overflow: 'hidden', aspectRatio: '2 / 1' }}
                 >
+                  {/* owner 28-11 (the heater cut off): the whole picture is shown (contain), on a
+                      blurred, enlarged copy of itself that fills the tile's sides */}
+                  <img className="lp-banner-fill" src={a.src} alt="" decoding="async" />
                   <img
+                    className="lp-banner-art"
                     src={a.src}
                     alt=""
                     style={{
                       display: 'block',
-                      width: '100%',
+                      position: 'absolute',
+                      top: 0,
                       height: '100%',
-                      objectFit: 'cover',
-                      objectPosition: a.focus ?? 'center',
+                      width: 'auto',
+                      maxWidth: '100%',
+                      ...(a.focus === 'right'
+                        ? { right: 0 }
+                        : a.focus === 'left'
+                          ? { left: 0 }
+                          : { left: '50%', transform: 'translateX(-50%)' }),
                     }}
                     decoding="async"
                   />

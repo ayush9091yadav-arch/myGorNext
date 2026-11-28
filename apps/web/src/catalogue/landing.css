@@ -886,3 +886,31 @@
     white-space: normal;
   }
 }
+
+/* owner 28-11: the banner shows the whole picture over a blurred copy (no cropped products) */
+.lp-banner a {
+  isolation: isolate;
+}
+.lp-banner img.lp-banner-fill {
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+  object-fit: cover;
+  filter: blur(24px) brightness(0.9);
+}
+.lp-banner img.lp-banner-art {
+  object-fit: cover;
+}
+.lp-banner a:hover img.lp-banner-fill {
+  transform: none;
+}
+/* no hard seam where the picture meets its blurred fill */
+.lp-banner img.lp-banner-art {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+}
+.lp-banner img.lp-banner-fill {
+  filter: blur(40px) brightness(0.7) saturate(1.1);
+}

@@ -41,7 +41,7 @@ export function CategoryGrid({
                 <img src={g.art} alt="" loading="lazy" decoding="async" />
               </span>
             ) : (
-              <Photo id={g.photo?.id} alt="" glyph={CATEGORY_GLYPH[g.category]} />
+              <Photo id={g.photo?.id} alt="" glyph="box" />
             )}
             <span className="cg-name">{g.name}</span>
             {/* Ruling 394: a lighter tile, the count is read out, not shown */}
