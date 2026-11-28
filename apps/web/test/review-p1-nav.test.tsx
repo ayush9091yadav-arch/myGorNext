@@ -101,21 +101,21 @@ describe('review P1 point 59: the You rows', () => {
       // owner 27-11: each row also carries a short line under its label (shown on a computer)
       .map((a) => [a.querySelector('.you-label')?.firstChild?.textContent, a.getAttribute('href')]);
 
-  it('Orders, Wish List, Letters, Deliveries, Message settings, Devices, Report a problem', async () => {
+  it('owner 28-11: Your orders, Invoices & returns, Wish List, Letters, Message settings, Devices, Report a problem (no Deliveries row)', async () => {
     await open('#account', me({ features: ORDERING }));
     await screen.findByRole('heading', { level: 1, name: /Hello/ });
     expect(rows()).toEqual([
-      ['Orders', '#orders'],
+      ['Your orders', '#orders'],
+      ['Invoices & returns', '#documents'],
       ['Wish List', '#wishlist'],
       ['Letters', '#letters'],
-      ['Deliveries', '#deliveries'],
       ['Message settings', '#message-settings'],
       ['Devices', '#devices'],
       ['Report a problem', '#report'],
     ]);
   });
 
-  it('no Documents, Call GroNext or Switch firm rows; rows follow the role and features', async () => {
+  it('owner 28-11: an Invoices & returns row, but no Call GroNext or Switch firm rows; rows follow the role and features', async () => {
     const two = me({
       role: 'viewer',
       firms: [
@@ -126,11 +126,15 @@ describe('review P1 point 59: the You rows', () => {
     await open('#account', two);
     await screen.findByRole('heading', { level: 1, name: /Hello/ });
     const page = within(screen.getByRole('main'));
-    expect(page.queryByRole('link', { name: 'Documents' })).toBeNull();
     expect(page.queryByRole('link', { name: 'Call GroNext' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Switch firm' })).toBeNull();
-    // a viewer reads no orders and no letters; deliveries and messages are off
-    expect(rows().map((r) => r[0])).toEqual(['Wish List', 'Devices', 'Report a problem']);
+    // a viewer reads no orders and no letters; messages are off; documents are listed
+    expect(rows().map((r) => r[0])).toEqual([
+      'Invoices & returns',
+      'Wish List',
+      'Devices',
+      'Report a problem',
+    ]);
   });
 
   it('Log out is only at the bottom of You', async () => {

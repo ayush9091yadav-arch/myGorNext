@@ -50,9 +50,8 @@ describe('Ruling 452: Switch Business Partner and the You row', () => {
 
 describe('Ruling 452: You', () => {
   const css = read('account/phase4.css');
-  it('the shortcuts are words and a chevron (no icon circle); the help card has no tinted tile', () => {
-    expect(read('account/Account.tsx')).not.toMatch(/you-ic/);
-    expect(css).not.toMatch(/\.you-ic\s*\{/);
+  it('owner 28-11: the shortcuts have a coloured icon box (overrides the no-icon rule); the help card has no tinted tile', () => {
+    expect(read('account/Account.tsx')).toMatch(/you-ic you-ic-\$\{icon\}/);
     expect(rule(read('account/app.css'), '.help-ic')).not.toMatch(/background/);
     expect(rule(css, '.page.you .see-all')).toMatch(/color: var\(--link\);/);
   });

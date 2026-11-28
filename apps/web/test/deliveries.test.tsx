@@ -80,16 +80,15 @@ describe('deliveries', () => {
     expect(within(cuts).queryByRole('link', { name: 'Deliveries' })).toBeNull();
   });
 
-  it('feature on: cards by month, past facts only', async () => {
-    window.history.replaceState(null, '', '/#account');
+  it('feature on: cards by month, past facts only (reached by #deliveries, owner 28-11)', async () => {
+    // owner 28-11: no Deliveries shortcut on You (status lives on each invoice); the route stays
+    window.history.replaceState(null, '', '/#deliveries');
     f.api({
       'GET /me': [ok(me({ features: { deliveries: true, messages: false, ordering: false } }))],
       [LAST30]: [ok({ data: { items }, asOf: FRESH })],
       [FY]: [ok({ data: { items: [] }, asOf: FRESH })],
     });
     render(<App />);
-    const cuts = await screen.findByRole('list', { name: 'Shortcuts' });
-    await userEvent.setup().click(within(cuts).getByRole('link', { name: 'Deliveries' }));
     await screen.findByRole('heading', { name: 'Deliveries' });
     const list = await screen.findByRole('list', { name: 'Invoices' });
     const cards = within(list)

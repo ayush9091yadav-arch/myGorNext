@@ -141,7 +141,7 @@ describe('session', () => {
     expect(await screen.findByRole('banner')).toHaveTextContent('Shree Traders');
   });
 
-  it('Log out is not in the top band; it is the last row of You and works', async () => {
+  it('Log out is not in the top band; it is the last row of You and works (owner 28-11: shortcuts carry an icon box)', async () => {
     const user = await signedIn();
     expect(
       within(screen.getByRole('banner')).queryByRole('button', { name: 'Log out' }),
@@ -155,13 +155,13 @@ describe('session', () => {
     const out = within(you).getByRole('button', { name: 'Log out' });
     const last = you.lastElementChild as HTMLElement;
     expect(last.contains(out)).toBe(true);
-    // Ruling 430, amended by Ruling 452 (owner 26-11, "looks like AI slop"): the shortcuts are
-    // grouped rows of words and a chevron, no tinted icon circle; Log out is not one
+    // Ruling 452 (owner 26-11) said words and a chevron; owner 28-11 overrides it: each shortcut
+    // has a coloured icon box left of the label (the chevron still renders, CSS hides it)
     const rows = within(screen.getByRole('list', { name: 'Shortcuts' })).getAllByRole('link');
     expect(rows.length).toBeGreaterThan(3);
     for (const r of rows) {
-      expect(r.querySelector('.you-ic')).toBeNull();
-      expect(r.querySelectorAll('svg')).toHaveLength(1); // the chevron only
+      expect(r.querySelector('span.you-ic')).not.toBeNull();
+      expect(r.querySelectorAll('svg')).toHaveLength(2); // the icon box and the chevron
     }
     expect(
       within(screen.getByRole('list', { name: 'Shortcuts' })).queryByRole('button', {

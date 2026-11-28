@@ -16,7 +16,7 @@ import { useOrdering } from '../orders/cart';
 import { Devices } from './Devices';
 import { PartnerCard, useFirmSwitch } from './FirmSwitch';
 import { formatAmount } from './format';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
 import { clearAccountCache, useAccountQuery } from './useAccountQuery';
 import './phase4.css';
@@ -26,10 +26,24 @@ import './you-fill.css';
  * Ruling 430, amended by Ruling 452 (owner 26-11, "looks like AI slop"): a grouped row with the
  * label and a chevron; no tinted icon circle. The words are the row.
  */
-function Shortcut({ href, label, sub }: { href: string; label: string; sub: string }) {
+function Shortcut({
+  href,
+  label,
+  sub,
+  icon,
+}: {
+  href: string;
+  label: string;
+  sub: string;
+  icon: IconName;
+}) {
   return (
     <li>
       <a className="you-link" href={href}>
+        {/* owner 28-11 ("not looking good"): amazon.in "Your Account" boxes, an icon on the left */}
+        <span className={`you-ic you-ic-${icon}`} aria-hidden="true">
+          <Icon name={icon} size={44} />
+        </span>
         <span className="you-label">
           {label}
           {/* owner 27-11: Amazon's "Your Account" tiles say what is behind each (a computer) */}
@@ -153,25 +167,53 @@ export function Account() {
 
       <ul className="you-links" aria-label="Shortcuts">
         {seesOrders && (
-          <Shortcut href="#orders" label="Orders" sub="Track orders, buy again, ask for help" />
+          <Shortcut
+            href="#orders"
+            label="Your orders"
+            sub="Track orders, buy again, ask for help"
+            icon="box"
+          />
+        )}
+        {/* owner 28-11 ("where is invoices, GR, CN"): the documents, each invoice with its
+            delivery status (no separate Deliveries tile) */}
+        {can(me.role, 'documents.list') && (
+          <Shortcut
+            href="#documents"
+            label="Invoices & returns"
+            sub="Invoices, credit notes (CN), goods returns (GR) and delivery status"
+            icon="invoice"
+          />
         )}
         {/* Ruling 400: every role's own Wish List. */}
-        <Shortcut href="#wishlist" label="Wish List" sub="Products you saved for later" />
+        <Shortcut
+          href="#wishlist"
+          label="Wish List"
+          sub="Products you saved for later"
+          icon="heart"
+        />
         {can(me.role, 'letters.view') && (
-          <Shortcut href="#letters" label="Letters" sub="Notes and price changes from GroNext" />
-        )}
-        {me.features.deliveries && (
-          <Shortcut href="#deliveries" label="Deliveries" sub="Where your invoiced goods are" />
+          <Shortcut
+            href="#letters"
+            label="Letters"
+            sub="Notes and price changes from GroNext"
+            icon="letter"
+          />
         )}
         {me.features.messages && (
           <Shortcut
             href="#message-settings"
             label="Message settings"
             sub="Which messages you get"
+            icon="bell"
           />
         )}
-        <Shortcut href="#devices" label="Devices" sub="Where you are signed in" />
-        <Shortcut href="#report" label="Report a problem" sub="Tell GroNext what went wrong" />
+        <Shortcut href="#devices" label="Devices" sub="Where you are signed in" icon="devices" />
+        <Shortcut
+          href="#report"
+          label="Report a problem"
+          sub="Tell GroNext what went wrong"
+          icon="alert"
+        />
       </ul>
 
       <div className="you-grid you-grid-2">

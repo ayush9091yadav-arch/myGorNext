@@ -91,3 +91,114 @@
     margin-top: 0;
   }
 }
+
+/* owner 28-11 ("this is not looking good"): amazon.in "Your Account": separate boxes with a
+   hairline edge and an icon on the left, three across on a computer */
+.app .you-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.app .you-links > li,
+.app .you-links > li:nth-child(n) {
+  border: 0;
+}
+.app .you-links > li + li::before {
+  display: none;
+}
+.app .you-links .you-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  min-height: 96px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-300);
+  border-radius: 10px;
+  background: var(--card-bg);
+}
+.app .you-links .you-link:hover {
+  background: #f7fafa;
+}
+.you-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--ink-700);
+}
+.app .you-links .you-label {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+}
+.app .you-links .you-go {
+  display: none;
+}
+
+/* owner 28-11 ("ours is very bland"): Amazon's Your Account icons are drawn in colour; each
+   shortcut's icon in its own colour, larger, on a light tint of it */
+.you-ic {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+/* owner 28-11 ("the colors are not good"): one calm look for every shortcut, the top bar's
+   navy on a light grey tile */
+.you-ic {
+  color: #232f3e;
+  background: #f0f2f2;
+}
+@media (min-width: 1000px) {
+  .app .you-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  /* phone width: two across, icon over the name, the line under it hidden */
+  .app .you-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .app .you-links .you-link {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 0;
+    padding: 14px;
+  }
+  .you-ic {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .app .you-links .you-label {
+    font-size: 15px;
+  }
+}
+/* owner 28-11 ("look at Amazon"): amazon.in Your Account boxes: a hairline #d5d9d9 edge, 8 px
+   corners, a large icon with no tile behind it, the name in a regular weight */
+.you-ic {
+  width: 52px;
+  height: 52px;
+  border-radius: 0;
+  background: none;
+  color: #232f3e;
+}
+.app .you-links .you-link {
+  border-color: #d5d9d9;
+  border-radius: 8px;
+}
+.app .you-links .you-label {
+  font-size: 17px;
+  font-weight: 400;
+  color: #0f1111;
+}
+.app .you-links .you-tile-sub {
+  color: #565959;
+}
