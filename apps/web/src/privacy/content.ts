@@ -27,7 +27,7 @@ const CIN = 'U72200GJ2004PTC043759';
 const ADDRESS =
   'GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India';
 const GRIEVANCE_EMAIL = '[[Grievance Officer e-mail]]';
-const PRIVACY_REQUEST = '**You → Report a problem → Privacy request**';
+const PRIVACY_REQUEST = '**You › Report a problem › Privacy request**';
 
 /** The one place the policy names legal forms of business (owner 26-11-2026). */
 export const BUSINESS_PARTNER_DEFINITION =
@@ -354,7 +354,7 @@ export const POLICY = {
           ],
         },
         'We acknowledge every complaint within 1 working day and resolve it within 30 days of receipt. If you are not satisfied with our answer, you may complain to the Data Protection Board of India.',
-        'For orders, prices, deliveries or your account, please contact your GroNext salesperson or use **You → Report a problem** in myGroNext.',
+        'For orders, prices, deliveries or your account, please contact your GroNext salesperson or use **You › Report a problem** in myGroNext.',
       ],
     },
     {

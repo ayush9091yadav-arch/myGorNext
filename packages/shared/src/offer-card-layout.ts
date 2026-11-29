@@ -171,9 +171,9 @@ export function layoutExplainCard(
         alt: v.brand,
       });
     } else {
-      const w = Math.round(o.measure(v.brand, 40, 800)) + 56;
+      const w = Math.round(o.measure(v.brand, 40, 700)) + 56;
       ops.push({ t: 'rect', x: PAD, y: chipY, w, h: chipH, r: 18, fill: '#ffffff', stroke: null });
-      text(PAD + 28, chipY + (chipH - 40) / 2, 40, 800, kit.color, v.brand);
+      text(PAD + 28, chipY + (chipH - 40) / 2, 40, 700, kit.color, v.brand);
     }
     y = HEAD + 10 + 44;
   } else {
@@ -195,7 +195,7 @@ export function layoutExplainCard(
       });
       y += h + 28;
     } else {
-      text(PAD, y, 42, 800, P.text, v.brand);
+      text(PAD, y, 42, 700, P.text, v.brand);
       y += 42 + 24;
     }
   }
@@ -280,7 +280,7 @@ export function layoutExplainCard(
       cy += paragraph(x0 + 48, cy, inner - 48, 30, 500, P.text, b.text) + 4;
     } else if (b.kind === 'emi') {
       ops.push({ t: 'rect', x: x0, y: cy, w: 64, h: 64, r: 32, fill: P.gold, stroke: null });
-      text(x0 + 32, cy + 20, 22, 800, P.goldText, 'EMI', 'middle');
+      text(x0 + 32, cy + 20, 22, 700, P.goldText, 'EMI', 'middle');
       const x1 = x0 + 84;
       let ty = cy + 2;
       text(x1, ty, 34, 700, P.text, pt.lead);
@@ -342,14 +342,14 @@ export function layoutExplainCard(
             });
             text(px + 42, cy + 38 - 9, 22, 700, P.goldText, label);
           }
-          text(x0 + inner, cy + (rh - 46) / 2 - 4, 46, 800, P.text, sl.cashback, 'end');
+          text(x0 + inner, cy + (rh - 46) / 2 - 4, 46, 700, P.text, sl.cashback, 'end');
           cy += rh;
         }
       } else if (pt.slabs[0]) {
         const sl = pt.slabs[0];
         const amount = sl.cashback;
-        text(x0, cy, 52, 800, P.text, amount);
-        const w = Math.round(o.measure(amount, 52, 800));
+        text(x0, cy, 52, 700, P.text, amount);
+        const w = Math.round(o.measure(amount, 52, 700));
         text(x0 + w + 12, cy + 18, 30, 600, P.muted, s.cashbackHead.toLowerCase());
         cy += 52 + 8;
         if (sl.bill) {

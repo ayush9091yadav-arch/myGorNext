@@ -998,7 +998,7 @@ export const u = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: 'rgba(15,17,17,0.72)',
   },
-  similarText: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  similarText: { color: '#fff', fontSize: 11, fontFamily: fontFamily.semibold },
   explain: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

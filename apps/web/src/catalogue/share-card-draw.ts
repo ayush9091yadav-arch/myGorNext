@@ -86,7 +86,7 @@ async function loadPhoto(id: string | null): Promise<Photo | null> {
 
 async function fontsReady(): Promise<void> {
   try {
-    await Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 40px Inter`)));
+    await Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(`${w} 40px Inter`)));
     await document.fonts.ready;
   } catch {
     // the system font is used
