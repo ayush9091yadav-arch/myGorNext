@@ -8,10 +8,18 @@ import {
 } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reencodeIssuePhoto, withPhotoSlot } from '../src/orders/issue-photo.js';
 import { UsageEvents } from '../src/usage/usage-events.service.js';
 import { makeApp, ORIGIN } from './helpers.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
+
+// The photo decoder, watched: refusals must come before any decoding (security review 30-11).
+vi.mock('../src/orders/issue-photo.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../src/orders/issue-photo.js')>();
+  return { ...real, reencodeIssuePhoto: vi.fn(real.reencodeIssuePhoto) };
+});
+const decoded = vi.mocked(reencodeIssuePhoto);
 
 // "Help with this order" (Ruling 405). Every firm, person and order is synthetic.
 let app: NestFastifyApplication;
@@ -215,6 +223,122 @@ describe('raise a request for help on an order (Ruling 405)', () => {
     expect([r.statusCode, code(r)]).toEqual([400, 'issue_photo']);
     const n = await seed.admin.query('SELECT 1 FROM dealer.order_issue WHERE order_id = $1', [o]);
     expect(n.rowCount).toBe(0);
+  });
+
+  describe('photos are decoded only after the cheap refusals (security review 30-11)', () => {
+    beforeEach(() => decoded.mockClear());
+
+    it("a role without order help, an unknown order and another firm's order never decode", async () => {
+      const owner = await who('owner');
+      const o = await order(firmA, owner.id);
+      const acc = await who('accounts');
+      const r1 = await call('POST', `/v1/orders/${o}/issues`, acc.cred, {
+        type: 'other',
+        photos: [jpeg()],
+      });
+      expect(r1.statusCode).toBe(403);
+      const r2 = await call('POST', `/v1/orders/${randomUUID()}/issues`, owner.cred, {
+        type: 'other',
+        photos: [jpeg()],
+      });
+      expect(r2.statusCode).toBe(404);
+      const b = await who('owner', firmB);
+      const r3 = await call('POST', `/v1/orders/${o}/issues`, b.cred, {
+        type: 'other',
+        photos: [jpeg()],
+      });
+      expect(r3.statusCode).toBe(404);
+      const lost = await order(firmA, owner.id, 'refused');
+      const r4 = await call('POST', `/v1/orders/${lost}/issues`, owner.cred, {
+        type: 'other',
+        photos: [jpeg()],
+      });
+      expect([r4.statusCode, code(r4)]).toEqual([422, 'issue_order_not_sent']);
+      expect(decoded).not.toHaveBeenCalled();
+    });
+
+    it('a person over the daily limit or an order over its limit never decodes', async () => {
+      const w = await who('owner');
+      for (let i = 0; i < 10; i++) {
+        const o = await order(firmA, w.id);
+        expect(
+          (await call('POST', `/v1/orders/${o}/issues`, w.cred, { type: 'other' })).statusCode,
+        ).toBe(201);
+      }
+      const fresh = await order(firmA, w.id);
+      const r = await call('POST', `/v1/orders/${fresh}/issues`, w.cred, {
+        type: 'other',
+        photos: [jpeg(), jpeg()],
+      });
+      expect([r.statusCode, code(r)]).toEqual([429, 'issue_limit']);
+      const p = await who('purchaser');
+      const full = await order(firmA, p.id);
+      await seed.admin.query(
+        `INSERT INTO dealer.order_issue (order_id, firm_id, person_id, role, type)
+         SELECT $1, $2, $3, 'owner', 'other' FROM generate_series(1, 5)`,
+        [full, firmA, w.id],
+      );
+      const r2 = await call('POST', `/v1/orders/${full}/issues`, p.cred, {
+        type: 'other',
+        photos: [jpeg()],
+      });
+      expect([r2.statusCode, code(r2)]).toEqual([429, 'issue_limit']);
+      expect(decoded).not.toHaveBeenCalled();
+    });
+  });
+
+  it('a transparent PNG is stored on white, not black (security review 30-11)', async () => {
+    const w = await who('owner');
+    const o = await order(firmA, w.id);
+    const clear = await sharp({
+      create: { width: 40, height: 40, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .png()
+      .toBuffer();
+    const r = await call('POST', `/v1/orders/${o}/issues`, w.cred, {
+      type: 'damaged_item',
+      photos: [{ contentType: 'image/png', data: clear.toString('base64') }],
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const id = OrderIssueCreatedResponse.parse(r.json()).data.id;
+    const row = await seed.admin.query<{ bytes: Buffer }>(
+      'SELECT bytes FROM dealer.order_issue_photo WHERE issue_id = $1',
+      [id],
+    );
+    const stats = await sharp(row.rows[0]!.bytes).stats();
+    for (const ch of stats.channels.slice(0, 3)) expect(ch.mean).toBeGreaterThan(250);
+  });
+
+  it('a picture over 16 megapixels is refused as issue_photo (security review 30-11)', async () => {
+    const w = await who('owner');
+    const o = await order(firmA, w.id);
+    const huge = await sharp({
+      create: { width: 4100, height: 4100, channels: 3, background: '#888' },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    expect(huge.length).toBeLessThan(ORDER_ISSUE_PHOTO_MAX_BYTES);
+    const r = await call('POST', `/v1/orders/${o}/issues`, w.cred, {
+      type: 'other',
+      photos: [{ contentType: 'image/png', data: huge.toString('base64') }],
+    });
+    expect([r.statusCode, code(r)]).toEqual([400, 'issue_photo']);
+  });
+
+  it('at most two photos are decoded at once in a process (security review 30-11)', async () => {
+    let now = 0;
+    let most = 0;
+    await Promise.all(
+      Array.from({ length: 6 }, () =>
+        withPhotoSlot(async () => {
+          now += 1;
+          most = Math.max(most, now);
+          await new Promise((r) => setTimeout(r, 10));
+          now -= 1;
+        }),
+      ),
+    );
+    expect(most).toBe(2);
   });
 
   it('four photos near the cap fit (the route takes more than the 1 MB default)', async () => {

@@ -143,36 +143,30 @@ export class OrderIssuesController {
     const note = cleanOrderIssueNote(body.data.note);
     if (orderIssueNoteProblem(note) !== null)
       throw new IssueError('issue_note_too_long', HttpStatus.BAD_REQUEST);
-    const photos: { contentType: string; bytes: Buffer }[] = [];
+    const role = s.role === 'owner' || s.role === 'purchaser' ? s.role : null;
+    if (role === null) throw notFound();
+    const raws: Buffer[] = [];
     for (const p of body.data.photos ?? []) {
       const raw = Buffer.from(p.data, 'base64');
       if (orderIssuePhotoProblem(p.contentType, raw) !== null)
         throw new IssueError('issue_photo', HttpStatus.BAD_REQUEST);
+      raws.push(raw);
+    }
+    // The cheap refusals come before any photo is decoded (security review 30-11); the
+    // transaction below checks them again under the lock.
+    if (raws.length > 0) await this.db.run(s, (tx) => this.mayRaise(tx, id, s.personId));
+    const photos: { contentType: string; bytes: Buffer }[] = [];
+    for (const raw of raws) {
       // Only the bytes we wrote are stored and sent on (security review 30-11).
       const bytes = await reencodeIssuePhoto(raw);
       if (bytes === null) throw new IssueError('issue_photo', HttpStatus.BAD_REQUEST);
       photos.push({ contentType: ISSUE_PHOTO_STORED_TYPE, bytes });
     }
-    const role = s.role === 'owner' || s.role === 'purchaser' ? s.role : null;
-    if (role === null) throw notFound();
 
     const issueId = await this.db.run(s, async (tx) => {
       // One at a time per order, so the limits hold under concurrent posts.
       await tx.query(`SELECT pg_advisory_xact_lock(hashtext('order_issue:' || $1::text))`, [id]);
-      const o = await tx.query<{ push_state: string; on_order: number; today: number }>(
-        `SELECT o.push_state,
-                (SELECT count(*)::int FROM dealer.order_issue x WHERE x.order_id = o.id) AS on_order,
-                (SELECT count(*)::int FROM dealer.order_issue x
-                  WHERE x.person_id = $2 AND x.created_at >= ${IST_DAY}) AS today
-           FROM dealer.order_request o WHERE o.id = $1`,
-        [id, s.personId],
-      );
-      const row = o.rows[0];
-      if (row === undefined) throw notFound();
-      if (row.push_state === 'refused')
-        throw new IssueError('issue_order_not_sent', HttpStatus.UNPROCESSABLE_ENTITY);
-      if (row.on_order >= ORDER_ISSUES_PER_ORDER || row.today >= ORDER_ISSUES_PER_PERSON_PER_DAY)
-        throw new IssueError('issue_limit', HttpStatus.TOO_MANY_REQUESTS);
+      await this.mayRaise(tx, id, s.personId);
       const r = await tx.query<{ id: string }>(
         `INSERT INTO dealer.order_issue (order_id, firm_id, person_id, role, type, body, photo_count)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
@@ -206,6 +200,24 @@ export class OrderIssuesController {
     const [item] = await this.db.run(s, (tx) => this.read(tx, 'i.id = $1', [issueId]));
     if (item === undefined) throw notFound();
     return OrderIssueCreatedResponse.parse({ data: item });
+  }
+
+  /** Refuses an unknown order, one GroNext never received, and one over a limit. */
+  private async mayRaise(tx: DealerTx, id: string, personId: string): Promise<void> {
+    const o = await tx.query<{ push_state: string; on_order: number; today: number }>(
+      `SELECT o.push_state,
+              (SELECT count(*)::int FROM dealer.order_issue x WHERE x.order_id = o.id) AS on_order,
+              (SELECT count(*)::int FROM dealer.order_issue x
+                WHERE x.person_id = $2 AND x.created_at >= ${IST_DAY}) AS today
+         FROM dealer.order_request o WHERE o.id = $1`,
+      [id, personId],
+    );
+    const row = o.rows[0];
+    if (row === undefined) throw notFound();
+    if (row.push_state === 'refused')
+      throw new IssueError('issue_order_not_sent', HttpStatus.UNPROCESSABLE_ENTITY);
+    if (row.on_order >= ORDER_ISSUES_PER_ORDER || row.today >= ORDER_ISSUES_PER_PERSON_PER_DAY)
+      throw new IssueError('issue_limit', HttpStatus.TOO_MANY_REQUESTS);
   }
 
   private answer(items: OrderIssue[]): OrderIssuesResponse {
