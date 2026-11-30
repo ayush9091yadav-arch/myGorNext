@@ -1605,6 +1605,97 @@ describe('security review 30-11: the spray breaker is network-scoped', () => {
     expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
   });
 
+  /** Pauses `net` as the breaker would, `startedAgo` seconds ago, for 15 min. */
+  async function pauseNet(net: string, startedAgo = 0) {
+    await seed.admin.query(
+      `INSERT INTO otp.network_pause (net_key, paused_until)
+       VALUES ($1, now() + interval '15 minutes' - make_interval(secs => $2))`,
+      [net, startedAgo],
+    );
+  }
+  async function failCount() {
+    return Number(
+      (await seed.admin.query<{ n: string }>('SELECT count(*) AS n FROM otp.fail_log')).rows[0]?.n,
+    );
+  }
+
+  it('072: codes asked for before a pause, guessed from the paused network: refused, never logged, no global pause', async () => {
+    const net = otp.key('net');
+    const knownMobile = (await registered()).mobile;
+    const known = await otp.issue(knownMobile, { net });
+    const unknownMobile = seed.mobile();
+    const unknown = await otp.request(unknownMobile, { net, ip: otp.key('ip') });
+    expect(unknown.outcome).toBe('accepted');
+    const theirs: { mobile: string; binding: Buffer }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const mobile = seed.mobile();
+      const r = await otp.request(mobile, { net, ip: otp.key('ip') });
+      expect(r.outcome).toBe('accepted');
+      theirs.push({ mobile, binding: r.binding });
+    }
+    // 49 numbers from 9 other networks: one more number from a 10th network pauses everyone.
+    await seedFails(
+      49,
+      Array.from({ length: 9 }, () => otp.key('net')),
+    );
+    await pauseNet(net);
+    const before = await failCount();
+    const a = await otp.verify(knownMobile, known.binding, wrongCode(known.code));
+    const b = await otp.verify(unknownMobile, unknown.binding, '12345678');
+    expect(a).toEqual(b);
+    expect(a.outcome).toBe('limited');
+    for (const t of theirs)
+      expect((await otp.verify(t.mobile, t.binding, '12345678')).outcome).toBe('limited');
+    expect(await failCount()).toBe(before);
+    expect(await globalPause()).toBeNull();
+    // the tries were not spent either
+    expect((await challenges(knownMobile)).map((c) => c.tries_left)).toEqual([OTP_TRIES_PER_CODE]);
+    // even the right code waits out the pause (a guess must tell nothing)
+    expect((await otp.verify(knownMobile, known.binding, known.code)).outcome).toBe('limited');
+  });
+
+  it('072: a right code from a network that is not paused still signs in', async () => {
+    await pauseNet(otp.key('net'));
+    const { mobile, personId } = await registered();
+    const c = await otp.issue(mobile, { net: otp.key('net') });
+    expect(await otp.verify(mobile, c.binding, c.code)).toMatchObject({
+      outcome: 'ok',
+      person_id: personId,
+    });
+  });
+
+  it('072: verify_otp_login answers a paused network limited with its retry_after_s', async () => {
+    const net = otp.key('net');
+    const { mobile } = await registered();
+    const c = await otp.issue(mobile, { net });
+    await pauseNet(net, 60);
+    const r = (
+      await auth.query<{ outcome: string; retry_after_s: number | null }>(
+        'SELECT outcome, retry_after_s FROM auth.verify_otp_login($1, $2, $3, $4)',
+        [mobile, c.binding, c.code, null],
+      )
+    ).rows[0];
+    expect(r?.outcome).toBe('limited');
+    expect(r?.retry_after_s).toBeGreaterThan(13 * 60);
+    expect(r?.retry_after_s).toBeLessThanOrEqual(14 * 60);
+  });
+
+  it('072: wrong guesses logged while their network was paused do not count toward the global pause', async () => {
+    const paused = otp.key('net');
+    await pauseNet(paused, 120);
+    await seedFails(10, [paused]);
+    await seedFails(
+      39,
+      Array.from({ length: 8 }, () => otp.key('net')),
+    );
+    await wrongFrom(seed.mobile(), otp.key('net'));
+    expect(await globalPause()).toBeNull();
+    // more live networks: still under 50 numbers without the paused one's
+    await seedFails(1, [otp.key('net')]);
+    await wrongFrom(seed.mobile(), otp.key('net'));
+    expect(await globalPause()).toBeNull();
+  });
+
   it('purge removes network pauses that have run out', async () => {
     await seed.admin.query(
       `INSERT INTO otp.network_pause (net_key, paused_until) VALUES

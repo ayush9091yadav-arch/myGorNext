@@ -234,6 +234,9 @@ export class LoginService {
         });
       case 'expired':
         throw expired();
+      // Security review 30-11 (072): the code's network is paused, as request_otp answers it.
+      case 'limited':
+        throw rateLimited(row.retry_after_s);
       case 'locked':
         throw locked(row.retry_after_s);
       case 'paused':

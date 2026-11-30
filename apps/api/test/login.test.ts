@@ -485,6 +485,23 @@ describe('login', () => {
     expect(errorOf(locked).code).toBe('login_locked');
   });
 
+  it('a code asked for from a network the spray breaker then paused is 429 rate_limited at verify (security review 30-11)', async () => {
+    const { mobile } = await partner();
+    const req = await login.request(mobile);
+    expect(req.statusCode).toBe(202);
+    const cookie = `${LOGIN_COOKIE}=${cookieOf(req, LOGIN_COOKIE) ?? ''}`;
+    const code = await readIssuedCode(mobile);
+    await seed.admin.query(
+      `INSERT INTO otp.network_pause (net_key, paused_until)
+       SELECT net_key, now() + interval '15 minutes' FROM otp.challenge WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    const ver = await login.verify(mobile, code, { cookie });
+    expect(ver.statusCode).toBe(429);
+    expect(errorOf(ver).code).toBe('rate_limited');
+    expect(errorOf(ver).details?.retryAfterSeconds).toBeGreaterThan(14 * 60);
+  });
+
   it('a bad body is 400 and never reaches request_otp', async () => {
     const res = await login.request('12345');
     expect(res.statusCode).toBe(400);
