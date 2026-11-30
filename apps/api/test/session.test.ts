@@ -279,6 +279,19 @@ describe('sessions and revocation', () => {
     expect(await exists(s)).toBe(false);
   });
 
+  // Security review 30-11: core.firm notifies person_changed for its members, so a firm switched
+  // off ends their sessions at once, not after the 15 s cache.
+  it('firm deactivated → 401 at once (notify), without advancing the clock', async () => {
+    const firmD = await seed.firm();
+    const personId = await activePerson('viewer', [firmD]);
+    const s = await loginAs(app, { personId, firmId: firmD, role: 'viewer', kind: 'pc' });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    expect((await get(s)).statusCode).toBe(404); // no snapshot for D, but authenticated
+    await seed.sync.query(`UPDATE core.firm SET active = false WHERE id = $1`, [firmD]);
+    await vi.waitFor(async () => expect401(await get(s)), { timeout: 3000, interval: 50 });
+    expect(await exists(s)).toBe(false);
+  });
+
   it('stale version without notify is rejected within 15s', async () => {
     const solo = await makeApp();
     try {
