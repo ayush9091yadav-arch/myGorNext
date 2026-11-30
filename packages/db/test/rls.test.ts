@@ -644,6 +644,45 @@ describe('person_changed notification', () => {
     }
   });
 
+  // Security review 30-11: a firm switched off reaches its members' sessions at once.
+  it('firm active change notifies every member; other firm columns do not', async () => {
+    const other = randomUUID();
+    await sync.query(
+      `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1, $2, 'T2', 'active')`,
+      [other, mobile(7)],
+    );
+    await sync.query(
+      `INSERT INTO auth.membership (person_id, firm_id, role, status)
+       VALUES ($1, $3, 'viewer', 'active'), ($2, $3, 'owner', 'blocked')`,
+      [personId, other, firmB],
+    );
+    try {
+      const quiet = await listen(
+        async () => {
+          await sync.query(`UPDATE core.firm SET name = name WHERE id = $1`, [firmB]);
+          await sync.query(`UPDATE core.firm SET active = true WHERE id = $1`, [firmB]);
+        },
+        [personId, other],
+        0,
+      );
+      expect(quiet).toEqual([]);
+      const got = await listen(
+        async () => {
+          await sync.query(`UPDATE core.firm SET active = false WHERE id = $1`, [firmB]);
+        },
+        [personId, other],
+        2,
+      );
+      expect([...got].sort()).toEqual([other, personId].sort());
+    } finally {
+      await sync.query(`UPDATE core.firm SET active = true WHERE id = $1`, [firmB]);
+      await sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [
+        [other, personId],
+      ]);
+      await sync.query('DELETE FROM auth.person WHERE id = $1', [other]);
+    }
+  });
+
   it('notify function is SECURITY INVOKER; any SECURITY DEFINER function pins search_path', async () => {
     const r = await admin.query<{
       proname: string;
