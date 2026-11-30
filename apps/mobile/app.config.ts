@@ -115,8 +115,9 @@ export function appBuildProblem(
   const store = b.profile === 'preview' || b.profile === 'production';
   // Plan 15 (Rulings 323, 328, 329): push uses the native FCM and APNs tokens, so no EAS
   // project id is needed for it; the Android build needs Firebase's file.
-  if (store && b.demoArtBase !== undefined)
-    return 'EXPO_PUBLIC_DEMO_ART_BASE must be unset for store builds';
+  // Security review 30-11 (L6): production only; internal preview demo APKs may keep it.
+  if (b.profile === 'production' && b.demoArtBase !== undefined)
+    return 'EXPO_PUBLIC_DEMO_ART_BASE must be unset for production builds';
   if (b.googleServicesFile !== undefined && !b.push)
     return 'GOOGLE_SERVICES_FILE is set but APP_PUSH is not on';
   if (b.push && store && b.googleServicesFile === undefined)
