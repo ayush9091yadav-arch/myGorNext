@@ -463,6 +463,31 @@ describe('push routes (plan 15)', () => {
     expect(await rows(b.personId)).toEqual([]);
   });
 
+  it('push: a token moving to another person raises push_token_rebound with ids only (security review 30-11)', async () => {
+    const a = await who();
+    const b = await who();
+    const body = webBody();
+    const alerts = async () =>
+      (
+        await seed.admin.query<{ severity: number; detail: Record<string, string> }>(
+          `SELECT severity, detail FROM audit.alert WHERE code = 'push_token_rebound'
+              AND detail->>'toPersonId' = $1 ORDER BY id`,
+          [b.personId],
+        )
+      ).rows;
+    expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
+    expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
+    expect(await alerts()).toEqual([]);
+    expect((await call('PUT', URL_, b.cred, body)).statusCode).toBe(200);
+    expect(await alerts()).toEqual([
+      { severity: 2, detail: { fromPersonId: a.personId, toPersonId: b.personId } },
+    ]);
+    expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
+    expect((await call('POST', `${URL_}/sync`, b.cred, body)).statusCode).toBe(200);
+    expect((await alerts()).length).toBe(2);
+    expect(JSON.stringify(await alerts())).not.toContain(body.endpoint);
+  });
+
   it('push: push.on and push.off are audited with the platform and never the token', async () => {
     const w = await who('bearer');
     const body = ios();

@@ -28,11 +28,13 @@ export class PushRepo {
     hash: Buffer,
   ): Promise<void> {
     await this.tx(async (c) => {
-      await c.query(
+      const gone = await c.query<{ person_id: string }>(
         `DELETE FROM auth.push_subscription
-          WHERE (person_id = $1 AND device_id = $2) OR token_hash = $3`,
+          WHERE (person_id = $1 AND device_id = $2) OR token_hash = $3
+          RETURNING person_id`,
         [personId, deviceId, hash],
       );
+      await this.rebound(c, gone.rows, personId);
       await this.insert(c, personId, deviceId, b, hash);
     });
   }
@@ -53,10 +55,11 @@ export class PushRepo {
       return false;
     }
     return this.tx(async (c) => {
-      await c.query(
-        'DELETE FROM auth.push_subscription WHERE token_hash = $1 AND device_id <> $2',
+      const gone = await c.query<{ person_id: string }>(
+        'DELETE FROM auth.push_subscription WHERE token_hash = $1 AND device_id <> $2 RETURNING person_id',
         [hash, deviceId],
       );
+      await this.rebound(c, gone.rows, personId);
       const r = await c.query<{ token_hash: Buffer }>(
         `SELECT token_hash FROM auth.push_subscription
           WHERE person_id = $1 AND device_id = $2`,
@@ -88,6 +91,20 @@ export class PushRepo {
       [personId],
     );
     return r.rowCount ?? 0;
+  }
+
+  /**
+   * Security review 30-11: a token that leaves another person (a shared phone or PC, or someone
+   * holding a copied token) raises push_token_rebound with the two person ids only.
+   */
+  private async rebound(c: pg.PoolClient, gone: { person_id: string }[], personId: string) {
+    for (const from of new Set(gone.map((g) => g.person_id))) {
+      if (from === personId) continue;
+      await c.query(
+        `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'push_token_rebound', $1)`,
+        [{ fromPersonId: from, toPersonId: personId }],
+      );
+    }
   }
 
   private async insert(
