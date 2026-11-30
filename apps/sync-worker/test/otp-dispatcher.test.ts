@@ -33,7 +33,7 @@ afterAll(async () => {
 beforeEach(async () => {
   // This file owns its database: reset every OTP counter and pause.
   await admin.query(
-    'TRUNCATE otp.challenge, otp.request_log, otp.fail_log, otp.number_lock, audit.alert',
+    'TRUNCATE otp.challenge, otp.request_log, otp.fail_log, otp.number_lock, otp.network_pause, audit.alert',
   );
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
 });
