@@ -5,8 +5,10 @@
  *
  * pdfjs-dist's legacy Node build, text only: no font faces, no system fonts, nothing fetched,
  * no XFA (a PDF's scripts are never run: only text is read).
- * A file is read only up to MAX_PAGES pages and TIMEOUT_MS milliseconds, so a crafted file
- * cannot stall the worker.
+ * A file is read only up to MAX_PAGES pages and TIMEOUT_MS milliseconds. The timeout fires
+ * between pages (pdfjs parses in this thread), so one slow page still runs to its end before the
+ * read is abandoned: the limits bound a crafted file, they do not make it free (security review
+ * 30-11).
  */
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
