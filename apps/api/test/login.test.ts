@@ -924,3 +924,46 @@ describe('security review 30-11: verify and complete floods', () => {
     ).toBe(401);
   });
 });
+
+describe('security review 30-11: a new login on a trusted device ends its older sessions', () => {
+  const bearer = (token: string) =>
+    app.inject({
+      method: 'GET',
+      url: CREDIT,
+      headers: { authorization: `Bearer ${token}`, 'user-agent': APP_UA },
+    });
+
+  async function appLogin(mobile: string, deviceToken?: string) {
+    const dt = deviceToken === undefined ? {} : { deviceToken };
+    const req = await login.request(mobile, { client: 'app', ...dt });
+    expect(req.statusCode).toBe(202);
+    const flow = OtpRequestResponse.parse(req.json()).flowToken ?? '';
+    const ver = await login.verify(mobile, await readIssuedCode(mobile), {
+      client: 'app',
+      flow,
+      ...dt,
+    });
+    const step = LoginStep.parse(ver.json());
+    if (step.next !== 'done') throw new Error(`expected done, got ${step.next}`);
+    return { token: step.token ?? '', deviceToken: step.deviceToken ?? deviceToken ?? '' };
+  }
+
+  it('signing in twice on the same app device: the first bearer is 401, other devices go on', async () => {
+    const { mobile } = await partner({ privacy: true });
+    const first = await appLogin(mobile);
+    expect((await bearer(first.token)).statusCode).toBe(200);
+    // Another device of the same person (a browser), signed in in between.
+    await seed.admin.query(
+      `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    const web = await login.web(mobile);
+    expect((await credit(web.cookie)).statusCode).toBe(200);
+
+    const second = await appLogin(mobile, first.deviceToken);
+    expect(second.token).not.toBe(first.token);
+    expect((await bearer(first.token)).statusCode).toBe(401);
+    expect((await bearer(second.token)).statusCode).toBe(200);
+    expect((await credit(web.cookie)).statusCode).toBe(200);
+  });
+});

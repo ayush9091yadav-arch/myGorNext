@@ -405,6 +405,9 @@ export class LoginService {
       db.release();
     }
     for (const old of evicted) await this.sessions.destroyAllForDevice(old);
+    // Security review 30-11: signing in again on a trusted device ends that device's older
+    // sessions, so a token left behind (an old app install, a copied bearer) stops working.
+    if (newToken === null) await this.sessions.destroyAllForDevice(deviceId);
     const firm = fresh.firms.find((f) => f.id === firmId);
     if (firm === undefined) throw ticketMissing();
     this.cache.evict(ticket.personId);
