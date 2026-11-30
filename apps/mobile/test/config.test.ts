@@ -190,7 +190,12 @@ describe('build settings (OTA signing, project id, API address)', () => {
   });
 
   it('production builds refuse the demo pictures address; internal preview demos may keep it (security review 30-11)', () => {
-    expect(appBuildProblem(env({ EAS_BUILD_PROFILE: 'development', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }), read)).toBeNull();
+    expect(
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'development', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }),
+        read,
+      ),
+    ).toBeNull();
     expect(
       appBuildProblem(
         env({
@@ -202,7 +207,10 @@ describe('build settings (OTA signing, project id, API address)', () => {
       ),
     ).toBeNull();
     expect(
-      appBuildProblem(env({ EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }), read),
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }),
+        read,
+      ),
     ).toMatch(/EXPO_PUBLIC_DEMO_ART_BASE must be unset/);
     expect(
       appBuildProblem(env({ APP_ENV: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }), read),
