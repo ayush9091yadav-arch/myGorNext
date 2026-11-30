@@ -144,6 +144,11 @@ const ITEMS: SeedItem[] = [
   ),
   // Cooling not in the name: matched by group and price band only.
   fridge('F-VG', 'VG', 'Refrigerator VG 3 Star VGW203PTCR 190L Coral Red', 15200),
+  // Security review 30-11: no specs to read; only the price could order them.
+  { ...lap('X-ANCHOR', 'HP', 'Trolley HP Anchor', 100), group: 'TRO' },
+  { ...lap('X-A', 'BPL', 'Trolley BPL Alpha', 115), group: 'TRO' },
+  { ...lap('X-B', 'BPL', 'Trolley BPL Bravo', 300), group: 'TRO' },
+  { ...lap('X-C', 'BPL', 'Trolley BPL Charlie', 105), group: 'TRO' },
 ];
 
 let app: NestFastifyApplication;
@@ -195,6 +200,7 @@ beforeAll(async () => {
     await cat.brand(code, name, code.toLowerCase());
   await cat.group('LAP', 'Laptop', 'laptop', 'IT');
   await cat.group('REF', 'Refrigerator', 'refrigerator', 'CE');
+  await cat.group('TRO', 'Trolley', 'trolley', 'CE');
   ids = await cat.items(ITEMS);
   await cat.syncedAt(SYNCED);
   firmA = await seed.firm();
@@ -310,6 +316,34 @@ describe('GET /v1/catalogue/products/:id/similar', () => {
     const res = await get(s, '/v1/catalogue/products/00000000-0000-4000-8000-000000000000/similar');
     expect(res.statusCode).toBe(404);
     expect((await get(s, '/v1/catalogue/products/not-a-uuid/similar')).statusCode).toBe(404);
+  });
+});
+
+// Security review 30-11: a role without prices cannot read relative prices from the ranking.
+describe('similar products rank without the price for roles without prices', () => {
+  const setNlc = async (code: string, nlc: number) => {
+    await seed.sync.query('UPDATE catalogue.item SET nlc_incl_gst = $2 WHERE code = $1', [
+      code,
+      nlc,
+    ]);
+  };
+  it('viewer: no price band and no price order; owner: still by price', async () => {
+    const viewer = await session(firmA, 'viewer');
+    const before = (await similar(viewer, 'X-ANCHOR')).body.data.items.map((c) => c.id);
+    // The 300 item (far outside ±20%) is there; order by name, not price.
+    expect(before).toEqual([id('X-A'), id('X-B'), id('X-C')]);
+    const owner = await session(firmA, 'owner');
+    const priced = (await similar(owner, 'X-ANCHOR')).body.data.items.map((c) => c.id);
+    expect(priced).toEqual([id('X-C'), id('X-A')]);
+    await setNlc('X-A', 300);
+    await setNlc('X-B', 115);
+    try {
+      const after = (await similar(viewer, 'X-ANCHOR')).body.data.items.map((c) => c.id);
+      expect(after).toEqual(before);
+    } finally {
+      await setNlc('X-A', 115);
+      await setNlc('X-B', 300);
+    }
   });
 });
 

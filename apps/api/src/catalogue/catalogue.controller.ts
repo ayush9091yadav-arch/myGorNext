@@ -763,8 +763,9 @@ export class CatalogueController {
 
   /**
    * Ruling 415: "Similar products" by specs. Same item group always; the must-match specs and
-   * the ranking are `rankSimilar` (shared). The NLC only ranks (within ±20% first): a card
-   * carries a price for price roles only (decision 102), exactly as every other card.
+   * the ranking are `rankSimilar` (shared). The NLC only ranks (within ±20% first), and only for
+   * price roles: a card carries a price for price roles only (decision 102), exactly as every
+   * other card.
    */
   @Get('products/:id/similar')
   @RequirePermission('catalogue.view')
@@ -776,7 +777,10 @@ export class CatalogueController {
     const { r, picked, basis, extras } = await this.read(s, async (tx, r) => {
       const anchor = await product(tx, id, r.today);
       const pool = await similarPool(tx, id, r.today);
-      const price = (nlc: string) => (Number(nlc) > 0 ? Number(nlc) : null);
+      // Security review 30-11: a role without prices ranks without them too, so the order
+      // and the ±20% band cannot hint at relative prices.
+      const priced = can(s.role, 'catalogue.price');
+      const price = (nlc: string) => (priced && Number(nlc) > 0 ? Number(nlc) : null);
       const ranked = rankSimilar(
         {
           id: anchor.id,
