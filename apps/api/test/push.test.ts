@@ -463,29 +463,63 @@ describe('push routes (plan 15)', () => {
     expect(await rows(b.personId)).toEqual([]);
   });
 
-  it('push: a token moving to another person raises push_token_rebound with ids only (security review 30-11)', async () => {
-    const a = await who();
-    const b = await who();
-    const body = webBody();
-    const alerts = async () =>
+  describe('push_token_rebound (security review 30-11)', () => {
+    // Each test starts with no rebound alerts, so the hourly cap is its own.
+    beforeEach(async () => {
+      await seed.admin.query(`DELETE FROM audit.alert WHERE code = 'push_token_rebound'`);
+    });
+    const rebounds = async () =>
       (
         await seed.admin.query<{ severity: number; detail: Record<string, string> }>(
-          `SELECT severity, detail FROM audit.alert WHERE code = 'push_token_rebound'
-              AND detail->>'toPersonId' = $1 ORDER BY id`,
-          [b.personId],
+          `SELECT severity, detail FROM audit.alert WHERE code = 'push_token_rebound' ORDER BY id`,
         )
       ).rows;
-    expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
-    expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
-    expect(await alerts()).toEqual([]);
-    expect((await call('PUT', URL_, b.cred, body)).statusCode).toBe(200);
-    expect(await alerts()).toEqual([
-      { severity: 2, detail: { fromPersonId: a.personId, toPersonId: b.personId } },
-    ]);
-    expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
-    expect((await call('POST', `${URL_}/sync`, b.cred, body)).statusCode).toBe(200);
-    expect((await alerts()).length).toBe(2);
-    expect(JSON.stringify(await alerts())).not.toContain(body.endpoint);
+
+    it('push: a token moving to another person raises push_token_rebound with ids only', async () => {
+      const a = await who();
+      const b = await who();
+      const body = webBody();
+      expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
+      expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
+      expect(await rebounds()).toEqual([]);
+      expect((await call('PUT', URL_, b.cred, body)).statusCode).toBe(200);
+      expect(await rebounds()).toEqual([
+        { severity: 2, detail: { fromPersonId: a.personId, toPersonId: b.personId } },
+      ]);
+      // back and forth between the same two people is the same story: no second alert
+      expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
+      expect((await call('POST', `${URL_}/sync`, b.cred, body)).statusCode).toBe(200);
+      expect((await rebounds()).length).toBe(1);
+      expect(JSON.stringify(await rebounds())).not.toContain(body.endpoint);
+    });
+
+    it('push: a token flipped between two people 10 times raises one alert; another pair its own', async () => {
+      const a = await who();
+      const b = await who();
+      const body = webBody();
+      for (let i = 0; i < 10; i++)
+        expect((await call('PUT', URL_, (i % 2 === 0 ? a : b).cred, body)).statusCode).toBe(200);
+      expect(await rebounds()).toEqual([
+        { severity: 2, detail: { fromPersonId: a.personId, toPersonId: b.personId } },
+      ]);
+      const c = await who();
+      expect((await call('PUT', URL_, c.cred, body)).statusCode).toBe(200);
+      expect((await rebounds()).map((x) => x.detail)).toEqual([
+        { fromPersonId: a.personId, toPersonId: b.personId },
+        { fromPersonId: b.personId, toPersonId: c.personId },
+      ]);
+    });
+
+    it('push: at most 5 push_token_rebound alerts an hour in all', async () => {
+      for (let i = 0; i < 7; i++) {
+        const a = await who();
+        const b = await who();
+        const body = webBody();
+        expect((await call('PUT', URL_, a.cred, body)).statusCode).toBe(200);
+        expect((await call('PUT', URL_, b.cred, body)).statusCode).toBe(200);
+      }
+      expect((await rebounds()).length).toBe(5);
+    });
   });
 
   it('push: push.on and push.off are audited with the platform and never the token', async () => {

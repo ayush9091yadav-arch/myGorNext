@@ -270,6 +270,32 @@ describe('push schema (migration 065)', () => {
     expect((r.rows[0] as { t: string | null }).t).toBe(null);
   });
 
+  it('071: portal_auth raises push_token_rebound once per pair a day and 5 an hour in all; portal_api cannot (security review 30-11)', async () => {
+    await seed.admin.query(`DELETE FROM audit.alert WHERE code = 'push_token_rebound'`);
+    const raise = async (from: string, to: string) =>
+      (
+        await auth.query<{ ok: boolean }>('SELECT auth.raise_push_token_rebound($1, $2) AS ok', [
+          from,
+          to,
+        ])
+      ).rows[0]?.ok;
+    const [a, b] = [randomUUID(), randomUUID()];
+    expect(await raise(a, b)).toBe(true);
+    expect(await raise(a, b)).toBe(false);
+    expect(await raise(b, a)).toBe(false);
+    for (let i = 0; i < 4; i++) expect(await raise(randomUUID(), randomUUID())).toBe(true);
+    expect(await raise(randomUUID(), randomUUID())).toBe(false);
+    const rows = await seed.admin.query<{ severity: number; detail: Record<string, string> }>(
+      `SELECT severity, detail FROM audit.alert WHERE code = 'push_token_rebound' ORDER BY id`,
+    );
+    expect(rows.rows.length).toBe(5);
+    expect(rows.rows[0]).toEqual({ severity: 2, detail: { fromPersonId: a, toPersonId: b } });
+    expect(await code(api.query('SELECT auth.raise_push_token_rebound($1, $2)', [a, b]))).toBe(
+      '42501',
+    );
+    await seed.admin.query(`DELETE FROM audit.alert WHERE code = 'push_token_rebound'`);
+  });
+
   it('schema.ts mirrors the new tables and columns', async () => {
     for (const t of [schema.pushSubscription, schema.pushChannel, schema.notifyMessage]) {
       const cfg = getTableConfig(t);

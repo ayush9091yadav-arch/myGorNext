@@ -95,15 +95,13 @@ export class PushRepo {
 
   /**
    * Security review 30-11: a token that leaves another person (a shared phone or PC, or someone
-   * holding a copied token) raises push_token_rebound with the two person ids only.
+   * holding a copied token) raises push_token_rebound with the two person ids only; the database
+   * keeps one per pair a day and 5 an hour in all (migration 071), so flips cannot flood alerts.
    */
   private async rebound(c: pg.PoolClient, gone: { person_id: string }[], personId: string) {
     for (const from of new Set(gone.map((g) => g.person_id))) {
       if (from === personId) continue;
-      await c.query(
-        `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'push_token_rebound', $1)`,
-        [{ fromPersonId: from, toPersonId: personId }],
-      );
+      await c.query('SELECT auth.raise_push_token_rebound($1, $2)', [from, personId]);
     }
   }
 
