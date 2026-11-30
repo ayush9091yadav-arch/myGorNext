@@ -29,7 +29,13 @@ export class Infra implements OnModuleDestroy {
     };
     this.apiPool = mk('api', cfg.databaseUrlApi);
     this.authPool = mk('auth', cfg.databaseUrlAuth);
-    this.redis = new Redis(cfg.redisUrl, { maxRetriesPerRequest: 1, lazyConnect: true });
+    // Security review 30-11: a Redis that stops answering fails each command after 1 s
+    // instead of holding the request.
+    this.redis = new Redis(cfg.redisUrl, {
+      maxRetriesPerRequest: 1,
+      lazyConnect: true,
+      commandTimeout: 1000,
+    });
     this.redis.on('error', (err: Error) => log.error({ err }, 'redis error'));
   }
 
