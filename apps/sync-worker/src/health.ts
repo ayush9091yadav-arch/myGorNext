@@ -9,6 +9,8 @@ import { type DevInboxSource, registerDevInbox } from './notify/dev-inbox.js';
 export interface HealthChecks {
   checkRedis: () => Promise<boolean>;
   checkDb: () => Promise<boolean>;
+  /** The port the server listens on: only Host 127.0.0.1:<port> or localhost:<port> is answered. */
+  port?: number;
 }
 
 const CHECK_TIMEOUT_MS = 2000;
@@ -50,6 +52,16 @@ export function buildHealthServer(
   devPush?: readonly FakePushSender[],
 ): FastifyInstance {
   const app = Fastify({ logger: false });
+  // Security review 30-11: DNS rebinding. A browser page on another name that resolves to
+  // 127.0.0.1 sends that name as Host; everything else (the dev inbox has login codes) is 421.
+  // Without a port given (tests by inject), any port of the two names.
+  const allowed = (host: string | undefined): boolean => {
+    const m = /^(127\.0\.0\.1|localhost):(\d{1,5})$/.exec(host ?? '');
+    return m !== null && (checks.port === undefined || Number(m[2]) === checks.port);
+  };
+  app.addHook('onRequest', async (req, reply) => {
+    if (!allowed(req.headers.host)) return reply.code(421).send({ error: 'misdirected request' });
+  });
   if (devInbox !== undefined) registerDevInbox(app, devInbox);
   if (devIssues !== undefined)
     app.get('/dev/issues', async () => ({ issues: devIssues.recent(20) }));

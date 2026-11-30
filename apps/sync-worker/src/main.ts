@@ -661,6 +661,7 @@ async function main(): Promise<void> {
         await db.query('SELECT 1');
         return true;
       },
+      port: config.healthPort,
     },
     devInboxSource(config, whatsapp),
     config.nodeEnv === 'development' ? fakeIssues : undefined,
