@@ -165,6 +165,9 @@ type SearchFix = NonNullable<ProductsResponse['data']['searchFix']>;
 
 /** Distinct zero-result queries stored per IST day (catalogue.search_miss). */
 export const SEARCH_MISS_DAY_CAP = 5000;
+/** Security review 30-11: new zero-result queries one person may add to that log per IST day. */
+export const SEARCH_MISS_PERSON_DAY_CAP = 50;
+const SEARCH_MISS_PERSON_TTL_S = 2 * 24 * 60 * 60;
 
 /** Card extras by item id; an item without an entry has no bundle and no live offer. */
 type Extras = ReadonlyMap<string, CardExtra>;
@@ -551,7 +554,7 @@ export class CatalogueController {
       !qy.new &&
       !qy.best
     )
-      await this.searchMiss(r.today, terms);
+      await this.searchMiss(s, r.today, terms);
     // Ruling 398: the search as a usage event (first page only; extends the miss counter above
     // with who searched, the result count and whether the words were widened or corrected).
     const words = terms === null ? '' : normaliseSearchQuery(qy.q ?? '');
@@ -920,9 +923,11 @@ export class CatalogueController {
    * A zero-result search, as normalised text only (no person, no firm; decision 108), counted
    * per IST day for plan 17. At most SEARCH_MISS_DAY_CAP distinct queries a day are stored (a
    * script cannot fill the table); a query already stored today still counts. A failed write
-   * never fails the search.
+   * never fails the search. Security review 30-11: one person adds at most
+   * SEARCH_MISS_PERSON_DAY_CAP new queries a day (a Redis counter; over it, or Redis down, the
+   * new query is silently not stored), so one session cannot fill the day for everyone.
    */
-  private async searchMiss(today: string, terms: SearchTerms): Promise<void> {
+  private async searchMiss(s: SessionData, today: string, terms: SearchTerms): Promise<void> {
     const query = terms.text.slice(0, 60).trim();
     try {
       const known = await this.infra.apiPool.query(
@@ -930,6 +935,14 @@ export class CatalogueController {
         [today, query],
       );
       if (known.rowCount !== 0) return;
+      const key = `searchmiss:${s.personId}:${today}`;
+      const res = await this.infra.redis
+        .multi()
+        .incr(key)
+        .expire(key, SEARCH_MISS_PERSON_TTL_S)
+        .exec();
+      const n = Number(res?.[0]?.[1]);
+      if (!Number.isFinite(n) || n > SEARCH_MISS_PERSON_DAY_CAP) return;
       await this.infra.apiPool.query(
         `INSERT INTO catalogue.search_miss (day, query)
          SELECT $1, $2
