@@ -52,6 +52,20 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       **secret** (`TURNSTILE_SECRET`).
 - [ ] Optional, later: the visitor location headers transform (`cf-ipcity`). `CITY_HEADER` stays
       empty until it is on (re-review R4).
+- [ ] **Edge rate limits** (WAF, then Rate limiting rules), as the security design promises
+      (docs/specs/2026-11-16-partner-portal-security-design.md section 6), per client IP. The API
+      adds its own 120 per minute per session behind these (security review 30-11):
+  - `/v1/auth/*`: 10 requests per minute.
+  - `/v1/public/*` (the WhatsApp webhook and other public routes): 60 requests per minute.
+  - The whole site `my.gronext.in`: 300 requests per minute.
+- [ ] **Client IP and country headers come from Cloudflare only.** The API trusts
+      `cf-connecting-ip` and `cf-ipcountry` because the tunnel is the only way in. Any other
+      ingress added later (a second proxy, a load balancer, a direct port) must **overwrite**
+      both headers with its own values, never pass a client's through, or a client can choose its
+      own IP and country (rate limits, India-only, login alerts).
+- [ ] **Docker Engine 28 or later on the DMZ VM** (`docker version`). The compose files publish
+      ports on `127.0.0.1` only; older engines let other hosts on the same network reach such
+      ports, which would bypass nginx and the tunnel.
 
 ### A3. Accounts and keys
 

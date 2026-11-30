@@ -143,6 +143,17 @@ describe('database roles', () => {
     });
   });
 
+  // Security review 30-11: portal_auth too, as portal_api (a stuck login transaction).
+  it('portal_auth has a 10s idle-in-transaction timeout, also in its sessions', async () => {
+    expect(rows.get('portal_auth')?.rolconfig).toContain('idle_in_transaction_session_timeout=10s');
+    await withClient(env['DATABASE_URL_AUTH'] ?? '', async (c) => {
+      const res = await c.query<{ idle_in_transaction_session_timeout: string }>(
+        'SHOW idle_in_transaction_session_timeout',
+      );
+      expect(res.rows[0]?.idle_in_transaction_session_timeout).toBe('10s');
+    });
+  });
+
   it.each(['pässwort', 'pw\u00a0x', 'pw\nx', 'пароль'])(
     'bootstrap rejects a non-ASCII or control-character password (%j)',
     async (bad) => {

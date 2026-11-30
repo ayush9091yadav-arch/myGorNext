@@ -1,9 +1,10 @@
 import 'reflect-metadata';
+import { Transform } from 'node:stream';
 import fastifyCookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyError, FastifyReply, FastifyRequest, preParsingHookHandler } from 'fastify';
 import type { ModuleMetadata } from '@nestjs/common';
 import type { DestinationStream } from 'pino';
 import { ORDER_ISSUE_BODY_LIMIT } from '@mygronext/shared';
@@ -27,6 +28,30 @@ export interface BuildOptions {
 }
 
 const routesByApp = new WeakMap<object, string[]>();
+
+/** The one route that needs the exact request bytes (X-Hub-Signature-256, Ruling 193). */
+const RAW_BODY_ROUTE = '/v1/public/whatsapp';
+
+/**
+ * Security review 30-11: the raw body is kept for the WhatsApp webhook only (was every
+ * request). The bytes pass through unchanged on their way to the JSON parser; the copy is
+ * `req.rawBody` once the whole body has been read.
+ */
+const keepRawBody: preParsingHookHandler = (req, _reply, payload, done) => {
+  const chunks: Buffer[] = [];
+  const tee = new Transform({
+    transform(chunk: Buffer, _enc, cb) {
+      chunks.push(chunk);
+      cb(null, chunk);
+    },
+    flush(cb) {
+      (req as FastifyRequest & { rawBody?: Buffer }).rawBody = Buffer.concat(chunks);
+      cb();
+    },
+  });
+  payload.on('error', (err) => tee.destroy(err));
+  done(null, payload.pipe(tee));
+};
 
 /** Every `METHOD /url` the app registered (HEAD/OPTIONS dropped), sorted. */
 export function listRoutes(app: NestFastifyApplication): string[] {
@@ -54,12 +79,17 @@ export async function buildApp(
   adapter.getInstance().addHook('onRoute', (route) => {
     if (route.method === 'POST' && route.url === '/v1/orders/:id/issues')
       route.bodyLimit = ORDER_ISSUE_BODY_LIMIT;
+    if (route.method === 'POST' && route.url === RAW_BODY_ROUTE)
+      route.preParsing = [
+        ...(route.preParsing === undefined ? [] : [route.preParsing].flat()),
+        keepRawBody,
+      ];
   });
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(cfg, log, opts.clock ?? systemClock, opts.imports),
     adapter,
-    // rawBody: the WhatsApp webhook checks X-Hub-Signature-256 over the exact bytes (Ruling 193).
-    { logger: false, rawBody: true },
+    // No rawBody here: only the WhatsApp webhook keeps it (keepRawBody above).
+    { logger: false },
   );
   routesByApp.set(app, recorder.routes);
   app.setGlobalPrefix('v1');

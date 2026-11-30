@@ -32,8 +32,11 @@ export const SEARCH_HISTORY_MAX = 10;
 /** Trending: the top searches of all firms over the last 7 days that found something. */
 export const TRENDING_MAX = 8;
 export const TRENDING_DAYS = 7;
-/** A search counts for Trending only when at least this many firms made it (no firm is singled out). */
-export const TRENDING_MIN_FIRMS = 2;
+/**
+ * A search counts for Trending only when at least this many firms made it (no firm is singled
+ * out). Security review 30-11: 5 (was 2); migration 070 holds the same floor in the database.
+ */
+export const TRENDING_MIN_FIRMS = 5;
 
 const Photo = z.strictObject({ id: z.uuid() }).nullable();
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ApiErrorBody, type Role, stockKeysIn } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SEARCH_MISS_PERSON_DAY_CAP } from '../src/catalogue/catalogue.controller.js';
 import { containsPattern, searchTerms } from '../src/catalogue/catalogue.repo.js';
 import { makeApp } from './helpers.js';
 import { CatalogueSeed, type SeedItem } from './helpers/catalogue.js';
@@ -768,6 +769,36 @@ describe('GET /v1/catalogue/products', () => {
       await seed.sync.query(
         `DELETE FROM catalogue.search_miss WHERE query LIKE 'filler %' OR query LIKE '% zz'`,
       );
+    }
+  });
+
+  // Security review 30-11: one session cannot fill the day's log.
+  it('search misses: at most 50 new queries per person a day; the search still answers', async () => {
+    const s = await session(firmA, 'viewer');
+    const word = (n: number) =>
+      `pm${String.fromCharCode(97 + (n % 26), 97 + Math.floor(n / 26))} yy`;
+    const miss = (cred: string, q: string) =>
+      get(cred, `/v1/catalogue/products?q=${encodeURIComponent(q)}`);
+    try {
+      for (let n = 0; n < SEARCH_MISS_PERSON_DAY_CAP; n++)
+        expect((await miss(s, word(n))).statusCode).toBe(200);
+      const res = await miss(s, 'pm over yy');
+      expect(res.statusCode).toBe(200);
+      expect(body(res).data['total']).toBe(0);
+      // A query already stored today still counts; another person still stores new ones.
+      expect((await miss(s, word(0))).statusCode).toBe(200);
+      expect((await miss(await session(firmA, 'viewer'), 'pm other yy')).statusCode).toBe(200);
+      const r = await seed.sync.query<{ query: string; count: number }>(
+        `SELECT query, count FROM catalogue.search_miss
+          WHERE day = DATE '2026-11-20' AND query LIKE 'pm% yy'`,
+      );
+      const got = new Map(r.rows.map((m) => [m.query, m.count]));
+      expect(got.size).toBe(SEARCH_MISS_PERSON_DAY_CAP + 1);
+      expect(got.has('pm over yy')).toBe(false);
+      expect(got.get(word(0))).toBe(2);
+      expect(got.get('pm other yy')).toBe(1);
+    } finally {
+      await seed.sync.query(`DELETE FROM catalogue.search_miss WHERE query LIKE 'pm% yy'`);
     }
   });
 

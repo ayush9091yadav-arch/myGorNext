@@ -2,7 +2,7 @@ import { ApiErrorBody, CSRF_HEADER } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeApp, ORIGIN } from './helpers.js';
-import { ProbeModule, probeWrites } from './helpers/probe.js';
+import { ProbeModule, probeRawBody, probeWrites } from './helpers/probe.js';
 import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
 
 describe('security', () => {
@@ -149,6 +149,30 @@ describe('POST /v1/test-probe/write', () => {
     const ok = await post({ ...base, [CSRF_HEADER]: '1', origin: ORIGIN });
     expect([200, 201]).toContain(ok.statusCode);
     expect(probeWrites).toBe(before + 1);
+  });
+
+  // Security review 30-11: only the WhatsApp webhook keeps the raw body (its signature).
+  it('a JSON POST elsewhere does not keep the raw body bytes', async () => {
+    const cookie = await loginAs(app, {
+      personId: person,
+      firmId: firm,
+      role: 'viewer',
+      kind: 'pc',
+    });
+    const res = await app.inject({
+      method: 'POST',
+      url: URL_WRITE,
+      headers: {
+        cookie,
+        'user-agent': CHROME_UA,
+        [CSRF_HEADER]: '1',
+        origin: ORIGIN,
+        'content-type': 'application/json',
+      },
+      payload: JSON.stringify({ a: 1 }),
+    });
+    expect([200, 201]).toContain(res.statusCode);
+    expect(probeRawBody).toBe(false);
   });
 
   it('cookie-less POST with header and no Origin passes the CSRF hook', async () => {
