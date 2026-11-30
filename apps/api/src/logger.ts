@@ -24,6 +24,15 @@ const isSecretKey = (k: string, inError: boolean): boolean =>
   SECRET_KEY.test(k) ||
   CAMEL_PIN_KEY.test(k) ||
   (CODE_KEY.test(k) && k !== 'statusCode' && !(inError && k === 'code'));
+/** A Postgres error's own text can quote row values, e.g. a mobile (security review 30-11). */
+const ERROR_DETAIL_KEY = new Set([
+  'detail',
+  'where',
+  'hint',
+  'internalQuery',
+  'query',
+  'parameters',
+]);
 const MAX_DEPTH = 8;
 
 type Sensitive = 'phone' | 'email' | null;
@@ -67,7 +76,8 @@ function walk(value: unknown, w: Walk): unknown {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
     if (v == null || typeof v === 'boolean') out[k] = v;
-    else if (isSecretKey(k, w.inError)) out[k] = '[Redacted]';
+    else if (isSecretKey(k, w.inError) || (w.inError && ERROR_DETAIL_KEY.has(k)))
+      out[k] = '[Redacted]';
     else if (PHONE_KEY.test(k)) out[k] = next(v, { sensitive: 'phone', inError: false });
     else if (EMAIL_KEY.test(k)) out[k] = next(v, { sensitive: 'email', inError: false });
     else out[k] = next(v, { inError: false });

@@ -299,6 +299,28 @@ describe('logger', () => {
     expect(lines.join('')).not.toContain('inner-c');
   });
 
+  it('Postgres error detail/where/hint/query/parameters never reach the log (security review 30-11)', () => {
+    const { lines, stream } = capture();
+    const pg = Object.assign(new Error('duplicate key value violates unique constraint'), {
+      code: '23505',
+      detail: 'Key (mobile)=(+919876543210) already exists.',
+      where: 'SQL statement "INSERT ... 9876543210"',
+      hint: 'try 9876543210',
+      internalQuery: 'SELECT 9876543210',
+      query: 'INSERT INTO auth.person (mobile) VALUES ($1) -- 9876543210',
+      parameters: ['+919876543210'],
+      table: 'person',
+    });
+    createLogger(stream).error({ err: pg, nested: { inner: pg } }, 'failed');
+    const out = lines.join('');
+    expect(out).not.toContain('9876543210');
+    const rec = JSON.parse(out) as { err: Record<string, unknown> };
+    for (const k of ['detail', 'where', 'hint', 'internalQuery', 'query', 'parameters'])
+      expect(rec.err[k], k).toBe('[Redacted]');
+    expect(rec.err['code']).toBe('23505');
+    expect(rec.err['table']).toBe('person');
+  });
+
   it('api and sync-worker logger files are byte-identical', () => {
     const root = join(import.meta.dirname, '../..');
     const api = readFileSync(join(root, 'api/src/logger.ts'));
