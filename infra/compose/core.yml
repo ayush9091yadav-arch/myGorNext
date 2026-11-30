@@ -125,7 +125,8 @@ services:
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
     environment: &worker-env
-      NODE_ENV: ${NODE_ENV:-production}
+      # Security review 30-11: a literal; only infra/rehearsal/dev-mode.*.yml may override it.
+      NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Ruling 153: TLS with the private CA, host name "postgres" is in the server certificate.
       DATABASE_URL_SYNC: postgres://portal_sync:${PORTAL_SYNC_PASSWORD:?set PORTAL_SYNC_PASSWORD}@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
@@ -287,7 +288,8 @@ services:
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
     environment:
-      NODE_ENV: ${NODE_ENV:-production}
+      # Security review 30-11: a literal; only infra/rehearsal/dev-mode.*.yml may override it.
+      NODE_ENV: production
       POSTGRES_USER: postgres
       DATABASE_URL_ADMIN: postgres://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
       DATABASE_URL_OWNER: postgres://portal_owner:${PORTAL_OWNER_PASSWORD:?set PORTAL_OWNER_PASSWORD}@postgres:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
