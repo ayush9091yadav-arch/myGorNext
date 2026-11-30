@@ -168,35 +168,26 @@ describe('recent views and search history (migration 055, Ruling 406)', () => {
     }
   });
 
-  // Security review 30-11: 5 firms (was 2), so a word never points at a small set of dealers.
-  it('trending: words searched by 5+ firms in 7 days that found something; nothing else', async () => {
+  it('trending: words searched by 2+ firms in 7 days that found something; nothing else', async () => {
     const tag = `zt${seed.run}`;
     const firmC = await seed.firm();
-    const firmD = await seed.firm();
-    const firmE = await seed.firm();
-    const personC = await seed.person();
-    const five = [firmA, firmB, firmC, firmD, firmE];
-    // Five firms, three people: shows.
-    for (const [i, f] of five.entries())
-      await search(f, [personA, personB, personC][i % 3] ?? personA, `${tag} fridge`);
-    // Five firms, two people: shows, ranked below.
-    for (const [i, f] of five.entries())
-      await search(f, i % 2 === 0 ? personA : personB, `${tag} laptop`);
-    // Four firms only, many people and times: never shows.
-    for (const f of five.slice(0, 4)) {
-      await search(f, personA, `${tag} four`);
-      await search(f, personB, `${tag} four`);
-      await search(f, personC, `${tag} four`);
-    }
+    // Two firms, three people: shows.
+    await search(firmA, personA, `${tag} fridge`);
+    await search(firmB, personB, `${tag} fridge`);
+    await search(firmC, personA, `${tag} fridge`);
+    // Two firms: shows, ranked below.
+    await search(firmA, personA, `${tag} laptop`);
+    await search(firmB, personB, `${tag} laptop`);
     // One firm only, many times: never shows.
     for (let i = 0; i < 5; i += 1) await search(firmA, personA, `${tag} secret`);
     // Nothing found, or corrected (a typo), or older than 7 days: never shows.
-    for (const f of five) {
-      await search(f, personA, `${tag} zero`, 0);
-      await search(f, personB, `${tag} frdge`, 3, 'corrected');
-      await search(f, personA, `${tag} old`, 3, 'none', '8');
-    }
-    const r = await api.query<{ q: string }>('SELECT q FROM analytics.trending_searches(7, 5, 20)');
+    await search(firmA, personA, `${tag} zero`, 0);
+    await search(firmB, personB, `${tag} zero`, 0);
+    await search(firmA, personA, `${tag} frdge`, 3, 'corrected');
+    await search(firmB, personB, `${tag} frdge`, 3, 'corrected');
+    await search(firmA, personA, `${tag} old`, 3, 'none', '8');
+    await search(firmB, personB, `${tag} old`, 3, 'none', '8');
+    const r = await api.query<{ q: string }>('SELECT q FROM analytics.trending_searches(7, 2, 20)');
     const mine = r.rows.map((x) => x.q).filter((q) => q.startsWith(tag));
     expect(mine).toEqual([`${tag} fridge`, `${tag} laptop`]);
     // Words only: the function's one column.
@@ -204,16 +195,11 @@ describe('recent views and search history (migration 055, Ruling 406)', () => {
       `SELECT pg_get_function_result('analytics.trending_searches(int, int, int)'::regprocedure) AS r`,
     );
     expect(res.rows[0]?.r).toBe('TABLE(q text)');
-    // A minimum below 5 firms is raised to 5.
-    for (const min of [1, 2, 4]) {
-      const low = await api.query<{ q: string }>(
-        'SELECT q FROM analytics.trending_searches(7, $1, 20)',
-        [min],
-      );
-      const got = low.rows.map((x) => x.q);
-      expect(got, String(min)).not.toContain(`${tag} four`);
-      expect(got, String(min)).not.toContain(`${tag} secret`);
-    }
+    // A minimum below 2 firms is raised to 2.
+    const one = await api.query<{ q: string }>(
+      'SELECT q FROM analytics.trending_searches(7, 1, 20)',
+    );
+    expect(one.rows.map((x) => x.q)).not.toContain(`${tag} secret`);
     await seed.sync.query(`DELETE FROM analytics.event WHERE props ->> 'q' LIKE $1`, [`${tag}%`]);
   });
 

@@ -36,7 +36,7 @@ export const TRENDING_TTL_MS = 10 * 60_000;
  * Ruling 406: the search box's history. The person's own last 10 searches (written by the
  * product search itself, GET /v1/catalogue/products, alongside its usage event), and Trending:
  * the top 8 search words of all firms over the last 7 days that found something, made by at
- * least five firms, from analytics.trending_searches() (words only: never a firm, person or
+ * least two firms, from analytics.trending_searches() (words only: never a firm, person or
  * count). Every role that may browse. Remove one, or clear them all (recorded as the usage
  * event search_history_clear).
  *
