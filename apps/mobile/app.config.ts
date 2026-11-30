@@ -42,6 +42,8 @@ export interface BuildEnv {
   push: boolean;
   /** Ruling 329: Firebase's google-services.json for the Android build, by path (never in git). */
   googleServicesFile: string | undefined;
+  /** Demo pictures address for local demos only; store builds refuse it (security review 30-11). */
+  demoArtBase: string | undefined;
 }
 
 export function buildEnv(env: Readonly<Record<string, string | undefined>>): BuildEnv {
@@ -59,6 +61,7 @@ export function buildEnv(env: Readonly<Record<string, string | undefined>>): Bui
     iosAppStoreId: v('IOS_APP_STORE_ID'),
     push: v('APP_PUSH') === 'on',
     googleServicesFile: v('GOOGLE_SERVICES_FILE'),
+    demoArtBase: v('EXPO_PUBLIC_DEMO_ART_BASE'),
   };
 }
 
@@ -112,6 +115,8 @@ export function appBuildProblem(
   const store = b.profile === 'preview' || b.profile === 'production';
   // Plan 15 (Rulings 323, 328, 329): push uses the native FCM and APNs tokens, so no EAS
   // project id is needed for it; the Android build needs Firebase's file.
+  if (store && b.demoArtBase !== undefined)
+    return 'EXPO_PUBLIC_DEMO_ART_BASE must be unset for store builds';
   if (b.googleServicesFile !== undefined && !b.push)
     return 'GOOGLE_SERVICES_FILE is set but APP_PUSH is not on';
   if (b.push && store && b.googleServicesFile === undefined)

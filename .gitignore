@@ -19,3 +19,15 @@ infra/postgres/pg_hba.conf
 infra/compose/tls/
 !apps/web/.env.check
 apps/web/test-results/
+
+# security review 30-11: phone signing / push keys and demo brand pictures never in git or images
+**/google-services.json
+**/GoogleService-Info.plist
+**/*.p8
+**/*.p12
+**/*.jks
+**/*.keystore
+**/*.mobileprovision
+**/*service-account*.json
+**/*private*.pem
+apps/web/public/demo-brand/
