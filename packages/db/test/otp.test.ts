@@ -1696,6 +1696,34 @@ describe('security review 30-11: the spray breaker is network-scoped', () => {
     expect(await globalPause()).toBeNull();
   });
 
+  it('073: auth.resume_networks lifts every live network pause, or one; only portal_sync may call it', async () => {
+    const [a, b, c] = [otp.key('net'), otp.key('net'), otp.key('net')];
+    await pauseNet(a);
+    await pauseNet(b);
+    await pauseNet(c);
+    const resume = async (net: string | null) =>
+      Number(
+        (await seed.sync.query<{ n: number }>('SELECT auth.resume_networks($1) AS n', [net]))
+          .rows[0]?.n,
+      );
+    expect(await resume(a)).toBe(1);
+    expect((await otp.request(seed.mobile(), { net: a })).outcome).toBe('accepted');
+    expect((await otp.request(seed.mobile(), { net: b })).outcome).toBe('limited');
+    expect(await resume(null)).toBe(2);
+    expect((await otp.request(seed.mobile(), { net: b })).outcome).toBe('accepted');
+    expect((await otp.request(seed.mobile(), { net: c })).outcome).toBe('accepted');
+    expect(await resume(null)).toBe(0);
+    const api = await connectAs('API');
+    try {
+      for (const who of [auth, api])
+        await expect(who.query('SELECT auth.resume_networks(NULL)')).rejects.toMatchObject({
+          code: '42501',
+        });
+    } finally {
+      await api.end();
+    }
+  });
+
   it('purge removes network pauses that have run out', async () => {
     await seed.admin.query(
       `INSERT INTO otp.network_pause (net_key, paused_until) VALUES

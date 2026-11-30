@@ -809,7 +809,10 @@ async function otpPause(deps: AdminDeps, minutes: number | null): Promise<number
   return 0;
 }
 
-/** Also clears a spray-breaker pause: resuming is the admin's call. */
+/**
+ * Also clears a spray-breaker pause and every network it paused (auth.resume_networks, security
+ * review 30-11): resuming is the admin's call.
+ */
 async function otpResume(deps: AdminDeps): Promise<number> {
   const now = deps.now();
   await inTx(deps.db, async (tx) => {
@@ -820,9 +823,11 @@ async function otpResume(deps: AdminDeps): Promise<number> {
     await tx.query(
       'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL WHERE id = 1',
     );
+    const nets = await tx.query<{ n: number }>('SELECT auth.resume_networks(NULL) AS n');
     await audit(tx, now, 'admin.otp_resume', {
       wasPausedUntil: r.rows[0]?.until?.toISOString() ?? null,
       wasReason: r.rows[0]?.reason ?? null,
+      networksResumed: nets.rows[0]?.n ?? 0,
     });
   });
   deps.log.warn('OTP sends resumed');

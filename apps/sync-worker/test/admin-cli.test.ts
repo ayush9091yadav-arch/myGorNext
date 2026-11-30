@@ -496,6 +496,29 @@ describe('otp:pause and otp:resume (kill switch 1)', () => {
     expect(await audits('admin.otp_resume')).toHaveLength(1);
   });
 
+  it("resume also lifts the spray breaker's network pauses, with the count audited (security review 30-11)", async () => {
+    const net = `net-${randomUUID()}`;
+    await admin.query(
+      `INSERT INTO otp.network_pause (net_key, paused_until) VALUES ($1, now() + interval '15 minutes')`,
+      [net],
+    );
+    const ask = async () =>
+      (
+        await auth.query<{ outcome: string }>(
+          'SELECT outcome FROM auth.request_otp($1, $2, $3, $4, NULL)',
+          [testMobile(), `ip-${randomUUID()}`, net, randomBytes(32)],
+        )
+      ).rows[0]?.outcome;
+    expect(await ask()).toBe('limited');
+    expect(await run(['otp:resume'])).toBe(0);
+    expect(await ask()).toBe('accepted');
+    const left = await admin.query('SELECT 1 FROM otp.network_pause WHERE paused_until > now()');
+    expect(left.rowCount).toBe(0);
+    expect((await audits('admin.otp_resume')).at(-1)?.detail).toMatchObject({
+      networksResumed: 1,
+    });
+  });
+
   it('--minutes N pauses until now + N minutes', async () => {
     expect(await run(['otp:pause', '--minutes', '30'])).toBe(0);
     const lc = await admin.query<{ otp_paused_until: Date }>(
