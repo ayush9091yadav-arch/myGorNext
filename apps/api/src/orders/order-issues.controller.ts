@@ -40,6 +40,7 @@ import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
+import { ISSUE_PHOTO_STORED_TYPE, reencodeIssuePhoto } from './issue-photo.js';
 import { audit, requireOrdering } from './ordering.js';
 import { displayNames } from './orders.repo.js';
 
@@ -142,13 +143,16 @@ export class OrderIssuesController {
     const note = cleanOrderIssueNote(body.data.note);
     if (orderIssueNoteProblem(note) !== null)
       throw new IssueError('issue_note_too_long', HttpStatus.BAD_REQUEST);
-    const photos = (body.data.photos ?? []).map((p) => ({
-      contentType: p.contentType,
-      bytes: Buffer.from(p.data, 'base64'),
-    }));
-    for (const p of photos)
-      if (orderIssuePhotoProblem(p.contentType, p.bytes) !== null)
+    const photos: { contentType: string; bytes: Buffer }[] = [];
+    for (const p of body.data.photos ?? []) {
+      const raw = Buffer.from(p.data, 'base64');
+      if (orderIssuePhotoProblem(p.contentType, raw) !== null)
         throw new IssueError('issue_photo', HttpStatus.BAD_REQUEST);
+      // Only the bytes we wrote are stored and sent on (security review 30-11).
+      const bytes = await reencodeIssuePhoto(raw);
+      if (bytes === null) throw new IssueError('issue_photo', HttpStatus.BAD_REQUEST);
+      photos.push({ contentType: ISSUE_PHOTO_STORED_TYPE, bytes });
+    }
     const role = s.role === 'owner' || s.role === 'purchaser' ? s.role : null;
     if (role === null) throw notFound();
 

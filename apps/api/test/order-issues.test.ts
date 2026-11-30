@@ -7,6 +7,7 @@ import {
   type Role,
 } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { UsageEvents } from '../src/usage/usage-events.service.js';
 import { makeApp, ORIGIN } from './helpers.js';
@@ -20,12 +21,14 @@ let firmB: string;
 let usage: UsageEvents;
 type Who = { id: string; cred: string };
 
-const JPEG = (size = 16) => {
-  const b = Buffer.alloc(size, 7);
-  b.set([0xff, 0xd8, 0xff, 0xe0]);
-  return b;
-};
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
+// Real pictures (the API decodes and writes every photo again; security review 30-11).
+let REAL_JPEG = Buffer.alloc(0);
+let PNG = Buffer.alloc(0);
+/** A real JPEG, padded after its end with zeros up to `size` bytes when that is larger. */
+const JPEG = (size = 16) =>
+  size > REAL_JPEG.length
+    ? Buffer.concat([REAL_JPEG, Buffer.alloc(size - REAL_JPEG.length)])
+    : REAL_JPEG;
 const jpeg = (size = 16) => ({ contentType: 'image/jpeg', data: JPEG(size).toString('base64') });
 
 function call(method: 'GET' | 'POST', url: string, cred: string | null, payload?: unknown) {
@@ -66,6 +69,9 @@ async function order(firm: string, person: string, push: 'pending' | 'sent' | 'r
 }
 
 beforeAll(async () => {
+  const picture = sharp({ create: { width: 64, height: 48, channels: 3, background: '#c33' } });
+  REAL_JPEG = await picture.clone().jpeg().toBuffer();
+  PNG = await picture.clone().png().toBuffer();
   await useIsolatedDatabase('order_issues_api');
   seed = await Seeder.open();
   app = await makeApp({ ORDERING_ENABLED: 'true' });
@@ -106,7 +112,7 @@ describe('raise a request for help on an order (Ruling 405)', () => {
     );
     expect(photos.rows).toEqual([
       { n: 1, content_type: 'image/jpeg' },
-      { n: 2, content_type: 'image/png' },
+      { n: 2, content_type: 'image/jpeg' },
     ]);
     const list = OrderIssuesResponse.parse(
       (await call('GET', `/v1/orders/${o}/issues`, w.cred)).json(),
@@ -152,6 +158,61 @@ describe('raise a request for help on an order (Ruling 405)', () => {
     expect([svg.statusCode, code(svg)]).toEqual([400, 'issue_photo']);
     expect((await post({ type: 'other', firm: 'C1' })).statusCode).toBe(400);
     expect((await post({ type: 'other', status: 'closed' })).statusCode).toBe(400);
+    const n = await seed.admin.query('SELECT 1 FROM dealer.order_issue WHERE order_id = $1', [o]);
+    expect(n.rowCount).toBe(0);
+  });
+
+  it('every photo is written again as JPEG: no EXIF/GPS and no trailing payload (security review 30-11)', async () => {
+    const w = await who('owner');
+    const o = await order(firmA, w.id);
+    const camera = await sharp({
+      create: { width: 64, height: 48, channels: 3, background: '#3c3' },
+    })
+      .withExif({
+        IFD0: { Make: 'PhoneMaker' },
+        IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '23/1 1/1 0/1' },
+      })
+      .jpeg()
+      .toBuffer();
+    expect((await sharp(camera).metadata()).exif).toBeDefined();
+    const trailer = Buffer.from('<html><script>alert(1)</script></html>');
+    const png = await sharp({ create: { width: 32, height: 32, channels: 4, background: '#00f8' } })
+      .png()
+      .toBuffer();
+    const r = await call('POST', `/v1/orders/${o}/issues`, w.cred, {
+      type: 'damaged_item',
+      photos: [
+        { contentType: 'image/jpeg', data: Buffer.concat([camera, trailer]).toString('base64') },
+        { contentType: 'image/png', data: png.toString('base64') },
+      ],
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const id = OrderIssueCreatedResponse.parse(r.json()).data.id;
+    const rows = await seed.admin.query<{ content_type: string; bytes: Buffer }>(
+      'SELECT content_type, bytes FROM dealer.order_issue_photo WHERE issue_id = $1 ORDER BY n',
+      [id],
+    );
+    expect(rows.rows.map((x) => x.content_type)).toEqual(['image/jpeg', 'image/jpeg']);
+    for (const { bytes } of rows.rows) {
+      const m = await sharp(bytes).metadata();
+      expect(m.format).toBe('jpeg');
+      expect(m.exif).toBeUndefined();
+      expect(bytes.includes('PhoneMaker')).toBe(false);
+      expect(bytes.includes('<html>')).toBe(false);
+      // the JPEG ends at its end-of-image marker: nothing rides after it
+      expect([...bytes.subarray(-2)]).toEqual([0xff, 0xd9]);
+    }
+  });
+
+  it('a photo that only starts like a JPEG is refused as issue_photo (security review 30-11)', async () => {
+    const w = await who('owner');
+    const o = await order(firmA, w.id);
+    const fake = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(64, 7)]);
+    const r = await call('POST', `/v1/orders/${o}/issues`, w.cred, {
+      type: 'other',
+      photos: [{ contentType: 'image/jpeg', data: fake.toString('base64') }],
+    });
+    expect([r.statusCode, code(r)]).toEqual([400, 'issue_photo']);
     const n = await seed.admin.query('SELECT 1 FROM dealer.order_issue WHERE order_id = $1', [o]);
     expect(n.rowCount).toBe(0);
   });
