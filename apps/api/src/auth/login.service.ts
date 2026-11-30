@@ -23,6 +23,7 @@ import {
   sessionKindFor,
   type Transport,
 } from './request-context.js';
+import { fixedWindowHit } from './session-rate.js';
 import { SessionStore } from './session.store.js';
 import { deviceTokenHash, TrustedDeviceRepo } from './trusted-device.repo.js';
 import { TURNSTILE, type TurnstileVerifier } from './turnstile.js';
@@ -55,6 +56,15 @@ const ALLOWED_COUNTRY = 'IN';
 const FLOW_FORMAT = /^[A-Za-z0-9_-]{43}$/;
 
 const sha256 = (s: string): Buffer => createHash('sha256').update(s).digest();
+
+/**
+ * Security review 30-11: verify and complete are public, so the per-session limiter never sees
+ * them. Each login flow gets 5 verifies in its 10 minutes (3 tries per code, plus slack), and
+ * each IP (IPv6 /64) 30 verifies and 30 completes a minute; over that, 429 before the database.
+ */
+export const VERIFY_TRIES_PER_FLOW = 5;
+const FLOW_WINDOW_S = 600;
+export const LOGIN_STEPS_PER_IP_MINUTE = 30;
 
 export function loginError(
   status: number,
@@ -111,6 +121,18 @@ export class LoginService {
   private assertRegion(ctx: LoginContext): void {
     if (this.cfg.countryHeader !== undefined && ctx.country !== ALLOWED_COUNTRY)
       throw loginError(HttpStatus.FORBIDDEN, 'region_blocked', 'Login is available in India only');
+  }
+
+  /** Security review 30-11: 30 verifies (or completes) a minute per IP, else 429. */
+  private async ipBudget(step: 'verify' | 'complete', ctx: LoginContext): Promise<void> {
+    const { ipKey } = ipKeys(ctx.ip);
+    const hit = await fixedWindowHit(
+      this.infra.redis,
+      `rate:login:ip:${step}:${ipKey}`,
+      LOGIN_STEPS_PER_IP_MINUTE,
+      60,
+    );
+    if (!hit.ok) throw rateLimited(hit.retryAfterSeconds);
   }
 
   /**
@@ -177,10 +199,19 @@ export class LoginService {
     ctx: LoginContext,
   ): Promise<LoginResult> {
     this.assertRegion(ctx);
+    await this.ipBudget('verify', ctx);
     // No flow secret: no challenge can match, the same answer verify_otp would give.
     if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw expired();
     // Ruling 47: the secret must come back through the transport of the client that asked.
     if ((await this.tickets.flowClient(flowSecret)) !== body.client) throw expired();
+    // Security review 30-11: a few verifies per flow, counted before verify_otp_login's lock.
+    const tries = await fixedWindowHit(
+      this.infra.redis,
+      `rate:login:flow:${sha256(flowSecret).toString('hex')}`,
+      VERIFY_TRIES_PER_FLOW,
+      FLOW_WINDOW_S,
+    );
+    if (!tries.ok) throw rateLimited(tries.retryAfterSeconds);
     const deviceHash = await this.deviceHashFor(deviceToken, body.client);
     const r = await this.infra.authPool.query<{
       outcome: string;
@@ -244,6 +275,7 @@ export class LoginService {
     ctx: LoginContext,
   ): Promise<LoginResult> {
     this.assertRegion(ctx);
+    await this.ipBudget('complete', ctx);
     if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw ticketMissing();
     const ticket = await this.tickets.peek(flowSecret);
     if (ticket === null || ticket.client !== source) throw ticketMissing();
@@ -373,6 +405,9 @@ export class LoginService {
       db.release();
     }
     for (const old of evicted) await this.sessions.destroyAllForDevice(old);
+    // Security review 30-11: signing in again on a trusted device ends that device's older
+    // sessions, so a token left behind (an old app install, a copied bearer) stops working.
+    if (newToken === null) await this.sessions.destroyAllForDevice(deviceId);
     const firm = fresh.firms.find((f) => f.id === firmId);
     if (firm === undefined) throw ticketMissing();
     this.cache.evict(ticket.personId);

@@ -34,7 +34,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   testStart = new Date();
   await seed.admin.query(
-    'TRUNCATE otp.request_log, otp.fail_log, otp.challenge, otp.number_lock, otp.burnt_code, otp.lock_log, audit.alert',
+    'TRUNCATE otp.request_log, otp.fail_log, otp.challenge, otp.number_lock, otp.burnt_code, otp.lock_log, otp.network_pause, audit.alert',
   );
   await seed.admin.query(
     'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL, otp_daily_cap = DEFAULT',
@@ -439,7 +439,7 @@ describe('send limits', () => {
 describe('locks, breakers and caps', () => {
   /** More than 10 failed verifies in 10 min trip the spray breaker: start these tests clean. */
   async function resetBreaker() {
-    await seed.admin.query('TRUNCATE otp.fail_log');
+    await seed.admin.query('TRUNCATE otp.fail_log, otp.network_pause');
     await seed.admin.query(
       'UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL',
     );
@@ -762,23 +762,28 @@ describe('locks, breakers and caps', () => {
     expect((await otp.request(mobile)).outcome).toBe('accepted');
   });
 
-  it('spray breaker pauses new-device login 15 min after 11 failures in 10 min', async () => {
+  // Security review 30-11: 11 failures in 10 min (from 11 networks here) used to pause
+  // new-device login for everyone; now only the networks involved are refused.
+  it('spray breaker refuses the networks involved after 11 failures in 10 min, not everyone', async () => {
+    const nets: string[] = [];
     for (let i = 0; i < 11; i++) {
       const m = seed.mobile();
-      const r = await otp.request(m);
+      const net = otp.key('net');
+      nets.push(net);
+      const r = await otp.request(m, { net });
       expect(r.outcome).toBe('accepted');
       await otp.verify(m, r.binding, '12345678');
     }
     expect(await alerts('otp_spray_breaker')).toEqual([{ severity: 1 }]);
-    const paused = await otp.request(seed.mobile());
-    expect(paused.outcome).toBe('paused');
-    expect(paused.retry_after_s).toBeGreaterThan(14 * 60);
-    expect(paused.retry_after_s).toBeLessThanOrEqual(15 * 60);
-    expect((await otp.verify(seed.mobile(), paused.binding, '12345678')).outcome).toBe('paused');
+    const held = await otp.request(seed.mobile(), { net: nets[0] ?? '' });
+    expect(held.outcome).toBe('limited');
+    expect(held.retry_after_s).toBeGreaterThan(14 * 60);
+    expect(held.retry_after_s).toBeLessThanOrEqual(15 * 60);
+    expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
 
     const { mobile, personId } = await registered();
     const device = await trust(personId);
-    const { code, binding } = await otp.issue(mobile, { device });
+    const { code, binding } = await otp.issue(mobile, { device, net: nets[0] ?? '' });
     expect((await otp.verify(mobile, binding, code, device)).outcome).toBe('ok');
   });
 
@@ -1479,14 +1484,16 @@ describe('spray breaker counts numbers and networks (027, Ruling 240, security M
     expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
   });
 
-  it('more than 10 numbers from 3 networks pause new-device login, with the counts in the alert', async () => {
+  it('more than 10 numbers from 3 networks pause those networks, with the counts in the alert', async () => {
     const nets = [otp.key('net'), otp.key('net'), otp.key('net')];
     for (let i = 0; i < 10; i++) await wrongFrom(seed.mobile(), nets[i % 3] ?? '');
     expect(await sprayDetail()).toEqual([]);
     await wrongFrom(seed.mobile(), nets[1] ?? '');
     expect(await alerts('otp_spray_breaker')).toEqual([{ severity: 1 }]);
     expect(await sprayDetail()).toEqual([{ fails10m: 11, numbers10m: 11, networks10m: 3 }]);
-    expect((await otp.request(seed.mobile())).outcome).toBe('paused');
+    // Security review 30-11: those 3 networks are refused; a 4th network is not.
+    expect((await otp.request(seed.mobile(), { net: nets[1] ?? '' })).outcome).toBe('limited');
+    expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
   });
 
   it('11 numbers from one network do not pause (the per-network limits answer that)', async () => {
@@ -1521,5 +1528,93 @@ describe('spray breaker counts numbers and networks (027, Ruling 240, security M
     await backdate(seed.admin, 'otp.fail_log', first, 601);
     for (let i = 0; i < 10; i++) await wrongFrom(seed.mobile(), nets[i % 3] ?? '');
     expect(await alerts('otp_spray_breaker')).toEqual([]);
+  });
+});
+
+describe('security review 30-11: the spray breaker is network-scoped', () => {
+  /** One new-device request from `net` (a fresh IP in it) and one wrong guess. */
+  async function wrongFrom(mobile: string, net: string) {
+    const r = await otp.request(mobile, { net, ip: otp.key('ip') });
+    expect(r.outcome).toBe('accepted');
+    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
+  }
+  async function globalPause() {
+    return (
+      await seed.admin.query<{ until: Date | null }>(
+        'SELECT otp_paused_until AS until FROM auth.login_control WHERE id = 1',
+      )
+    ).rows[0]?.until;
+  }
+  /** `n` wrong guesses on fresh numbers, spread over `nets`, written straight into the log. */
+  async function seedFails(n: number, nets: string[]) {
+    for (let i = 0; i < n; i++)
+      await seed.admin.query(
+        `INSERT INTO otp.fail_log (at, mobile, trusted, net_key) VALUES (now(), $1, false, $2)`,
+        [seed.mobile(), nets[i % nets.length]],
+      );
+  }
+
+  it('11 unregistered numbers from 3 networks: no global pause, those networks refused, a 4th accepted', async () => {
+    const nets = [otp.key('net'), otp.key('net'), otp.key('net')];
+    for (let i = 0; i < 11; i++) await wrongFrom(seed.mobile(), nets[i % 3] ?? '');
+    expect(await globalPause()).toBeNull();
+    for (const net of nets) {
+      const r = await otp.request(seed.mobile(), { net, ip: otp.key('ip') });
+      expect(r.outcome).toBe('limited');
+      expect(r.retry_after_s).toBeGreaterThan(14 * 60);
+      expect(r.retry_after_s).toBeLessThanOrEqual(15 * 60);
+    }
+    expect((await otp.request(seed.mobile(), { net: otp.key('net') })).outcome).toBe('accepted');
+  });
+
+  it('a refused network answers a registered number exactly like an unknown one', async () => {
+    const nets = [otp.key('net'), otp.key('net'), otp.key('net')];
+    for (let i = 0; i < 11; i++) await wrongFrom(seed.mobile(), nets[i % 3] ?? '');
+    const known = await otp.request((await registered()).mobile, { net: nets[0] ?? '' });
+    const unknown = await otp.request(seed.mobile(), { net: nets[0] ?? '' });
+    expect(known.outcome).toBe('limited');
+    expect(unknown.outcome).toBe('limited');
+    expect(Math.abs((known.retry_after_s ?? 0) - (unknown.retry_after_s ?? 0))).toBeLessThanOrEqual(
+      1,
+    );
+    // Neither request left a row behind: nothing to tell them apart later either.
+    const rows = await seed.admin.query<{ n: string }>(
+      'SELECT count(*) AS n FROM otp.request_log WHERE net_key = $1',
+      [nets[0]],
+    );
+    expect(Number(rows.rows[0]?.n)).toBe(4);
+  });
+
+  it('the global pause needs 50 numbers from 10 networks in 10 min', async () => {
+    const nets = Array.from({ length: 10 }, () => otp.key('net'));
+    await seedFails(48, nets);
+    await wrongFrom(seed.mobile(), otp.key('net'));
+    expect(await globalPause()).toBeNull();
+    expect(await alerts('otp_spray_breaker_global')).toEqual([]);
+    await wrongFrom(seed.mobile(), otp.key('net'));
+    expect(await globalPause()).not.toBeNull();
+    expect(await alerts('otp_spray_breaker_global')).toEqual([{ severity: 1 }]);
+    expect((await otp.request(seed.mobile())).outcome).toBe('paused');
+  });
+
+  it('50 numbers from 9 networks do not pause everyone', async () => {
+    const nets = Array.from({ length: 8 }, () => otp.key('net'));
+    await seedFails(49, nets);
+    await wrongFrom(seed.mobile(), otp.key('net'));
+    expect(await globalPause()).toBeNull();
+    expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
+  });
+
+  it('purge removes network pauses that have run out', async () => {
+    await seed.admin.query(
+      `INSERT INTO otp.network_pause (net_key, paused_until) VALUES
+         ($1, now() - interval '1 second'), ($2, now() + interval '1 minute')`,
+      ['old-' + seed.run, 'live-' + seed.run],
+    );
+    await seed.sync.query('SELECT auth.purge_login_records()');
+    const left = await seed.admin.query<{ net_key: string }>(
+      'SELECT net_key FROM otp.network_pause ORDER BY net_key',
+    );
+    expect(left.rows.map((r) => r.net_key)).toEqual(['live-' + seed.run]);
   });
 });

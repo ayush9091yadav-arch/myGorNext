@@ -54,7 +54,7 @@ export const wrongCode = (code: string): string =>
 /** Empty OTP state and no pause: only for a test file on its own isolated database. */
 export async function resetOtpState(admin: pg.Client): Promise<void> {
   await admin.query(
-    'TRUNCATE otp.request_log, otp.fail_log, otp.challenge, otp.number_lock, otp.burnt_code, audit.alert',
+    'TRUNCATE otp.request_log, otp.fail_log, otp.challenge, otp.number_lock, otp.burnt_code, otp.network_pause, audit.alert',
   );
   await admin.query('UPDATE auth.login_control SET otp_paused_until = NULL, pause_reason = NULL');
   // The daily login-alert caps (014) count this isolated database's earlier runs too.

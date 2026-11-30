@@ -47,7 +47,8 @@ services:
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
     environment:
-      NODE_ENV: ${NODE_ENV:-production}
+      # Security review 30-11: a literal; only infra/rehearsal/dev-mode.*.yml may override it.
+      NODE_ENV: production
       PORT: '3000'
       PORTAL_ORIGINS: ${PORTAL_ORIGINS:?set PORTAL_ORIGINS}
       # Ruling 153: TLS with the private CA; CORE_DB_HOST must be a name or IP in the server cert.

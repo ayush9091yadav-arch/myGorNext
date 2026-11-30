@@ -10,7 +10,8 @@ function serviceEnv(file: string, service: string): Map<string, string> {
   let inEnv = false;
   for (const line of lines) {
     if (/^ {2}\S/.test(line)) inService = line.trim() === `${service}:`;
-    else if (inService && /^ {4}\S/.test(line)) inEnv = line.trim() === 'environment:';
+    else if (inService && /^ {4}\S/.test(line))
+      inEnv = /^environment:( &[\w-]+)?$/.test(line.trim());
     else if (inService && inEnv) {
       const m = /^ {6}([A-Z0-9_]+): (.*)$/.exec(line);
       if (m?.[1] !== undefined) out.set(m[1], m[2] ?? '');
@@ -40,6 +41,19 @@ describe('dmz.yml passes every API setting (plan 5 code I3, Ruling 163)', () => 
     'TEAM_DESK_CE_SDA_PHONE',
   ])('%s is required (${VAR:?})', (key) => {
     expect(env.get(key)).toMatch(new RegExp(`^\\$\\{${key}:\\?`));
+  });
+
+  // Security review 30-11: a fixed literal, never ${NODE_ENV:-production}; a stray
+  // NODE_ENV=development on the VM would turn off every production check (fake Turnstile too).
+  // The rehearsal's Phase B sets development in its own override file (infra/rehearsal).
+  it('NODE_ENV is the literal production', () => {
+    expect(env.get('NODE_ENV')).toBe('production');
+  });
+
+  it('core.yml: the worker and the migrations runner also run with the literal production', () => {
+    const CORE = '../../../infra/compose/core.yml';
+    expect(serviceEnv(CORE, 'sync-worker').get('NODE_ENV')).toBe('production');
+    expect(serviceEnv(CORE, 'migrate').get('NODE_ENV')).toBe('production');
   });
 
   it('database URLs use TLS with the mounted private CA, each as its own role', () => {

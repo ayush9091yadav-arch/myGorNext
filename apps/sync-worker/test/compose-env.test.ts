@@ -75,7 +75,9 @@ describe('core.yml passes every worker setting (plan 5 code I3, Ruling 163)', ()
     expect(env.get('ISSUE_PUSH')).toBe('${ISSUE_PUSH:-http}');
     // Plan 13: off until SC-7 exists; the go-live checklist switches it to http with ordering.
     expect(env.get('ORDER_PUSH')).toBe('${ORDER_PUSH:-off}');
-    expect(env.get('NODE_ENV')).toBe('${NODE_ENV:-production}');
+    // Security review 30-11: a literal, so a stray NODE_ENV on the VM cannot relax the checks
+    // (was ${NODE_ENV:-production}; the rehearsal's Phase B uses its own override file).
+    expect(env.get('NODE_ENV')).toBe('production');
   });
 
   it('the database URL uses TLS with the mounted CA; the receiver binds the fixed worker IP', () => {

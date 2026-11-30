@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import {
   ApiErrorBody,
   DEVICE_COOKIE,
@@ -847,5 +847,123 @@ describe('login hardening (Ruling 47, review minors)', () => {
       headers: { authorization: `Bearer ${step.token ?? ''}`, ...cf },
     });
     expect(res.statusCode).toBe(200);
+  });
+});
+
+describe('security review 30-11: verify and complete floods', () => {
+  const asWebCookie = (flow: string) => `${LOGIN_COOKIE}=${flow}`;
+  /** An IP no earlier run used in the last minute (the per-IP counters live in Redis). */
+  const randomIp = () => `172.${16 + randomInt(0, 16)}.${randomInt(0, 256)}.${randomInt(1, 255)}`;
+
+  it('the sixth verify on one login flow is 429 rate_limited and never reaches the database', async () => {
+    const { mobile } = await partner();
+    const req = await login.request(mobile);
+    const cookie = asWebCookie(cookieOf(req, LOGIN_COOKIE) ?? '');
+    const code = await readIssuedCode(mobile);
+    const query = vi.spyOn(app.get(Infra).authPool, 'query');
+    try {
+      for (let i = 0; i < 5; i++)
+        expect((await login.verify(mobile, wrongCode(code), { cookie })).statusCode).toBe(401);
+      const calls = () =>
+        query.mock.calls.filter((c) => String(c[0]).includes('verify_otp_login')).length;
+      expect(calls()).toBe(5);
+      const sixth = await login.verify(mobile, code, { cookie });
+      expect(sixth.statusCode).toBe(429);
+      const e = errorOf(sixth);
+      expect(e.code).toBe('rate_limited');
+      expect(e.details?.retryAfterSeconds).toBeGreaterThan(500);
+      expect(e.details?.retryAfterSeconds).toBeLessThanOrEqual(600);
+      expect(sixth.headers['retry-after']).toBe(String(e.details?.retryAfterSeconds));
+      expect(calls()).toBe(5);
+    } finally {
+      query.mockRestore();
+    }
+  });
+
+  it('a fresh login flow gets its own five tries', async () => {
+    const { mobile } = await partner({ privacy: true });
+    const first = await login.request(mobile);
+    const cookie = asWebCookie(cookieOf(first, LOGIN_COOKIE) ?? '');
+    const code = await readIssuedCode(mobile);
+    for (let i = 0; i < 6; i++) await login.verify(mobile, wrongCode(code), { cookie });
+    await seed.admin.query(
+      `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    const again = await login.request(mobile);
+    const ok = await login.verify(mobile, await readIssuedCode(mobile), {
+      cookie: asWebCookie(cookieOf(again, LOGIN_COOKIE) ?? ''),
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('more than 30 verifies a minute from one IP are 429; another IP is unaffected', async () => {
+    const ip = randomIp();
+    for (let i = 0; i < 30; i++)
+      expect((await login.verify(testMobile(), '12345678', { ip })).statusCode).toBe(401);
+    const over = await login.verify(testMobile(), '12345678', { ip });
+    expect(over.statusCode).toBe(429);
+    const e = errorOf(over);
+    expect(e.code).toBe('rate_limited');
+    expect(e.details?.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+    expect(e.details?.retryAfterSeconds).toBeLessThanOrEqual(60);
+    expect(over.headers['retry-after']).toBe(String(e.details?.retryAfterSeconds));
+    expect((await login.verify(testMobile(), '12345678', { ip: randomIp() })).statusCode).toBe(401);
+  });
+
+  it('more than 30 completes a minute from one IP are 429; another IP is unaffected', async () => {
+    const ip = randomIp();
+    const body = { acceptPrivacyVersion: PRIVACY_NOTICE.version };
+    for (let i = 0; i < 30; i++)
+      expect((await login.complete(body, { ip, cookie: asWebCookie('x') })).statusCode).toBe(401);
+    const over = await login.complete(body, { ip, cookie: asWebCookie('x') });
+    expect(over.statusCode).toBe(429);
+    expect(errorOf(over).code).toBe('rate_limited');
+    expect(
+      (await login.complete(body, { ip: randomIp(), cookie: asWebCookie('x') })).statusCode,
+    ).toBe(401);
+  });
+});
+
+describe('security review 30-11: a new login on a trusted device ends its older sessions', () => {
+  const bearer = (token: string) =>
+    app.inject({
+      method: 'GET',
+      url: CREDIT,
+      headers: { authorization: `Bearer ${token}`, 'user-agent': APP_UA },
+    });
+
+  async function appLogin(mobile: string, deviceToken?: string) {
+    const dt = deviceToken === undefined ? {} : { deviceToken };
+    const req = await login.request(mobile, { client: 'app', ...dt });
+    expect(req.statusCode).toBe(202);
+    const flow = OtpRequestResponse.parse(req.json()).flowToken ?? '';
+    const ver = await login.verify(mobile, await readIssuedCode(mobile), {
+      client: 'app',
+      flow,
+      ...dt,
+    });
+    const step = LoginStep.parse(ver.json());
+    if (step.next !== 'done') throw new Error(`expected done, got ${step.next}`);
+    return { token: step.token ?? '', deviceToken: step.deviceToken ?? deviceToken ?? '' };
+  }
+
+  it('signing in twice on the same app device: the first bearer is 401, other devices go on', async () => {
+    const { mobile } = await partner({ privacy: true });
+    const first = await appLogin(mobile);
+    expect((await bearer(first.token)).statusCode).toBe(200);
+    // Another device of the same person (a browser), signed in in between.
+    await seed.admin.query(
+      `UPDATE otp.request_log SET at = at - interval '61 seconds' WHERE mobile = $1`,
+      [toE164(mobile)],
+    );
+    const web = await login.web(mobile);
+    expect((await credit(web.cookie)).statusCode).toBe(200);
+
+    const second = await appLogin(mobile, first.deviceToken);
+    expect(second.token).not.toBe(first.token);
+    expect((await bearer(first.token)).statusCode).toBe(401);
+    expect((await bearer(second.token)).statusCode).toBe(200);
+    expect((await credit(web.cookie)).statusCode).toBe(200);
   });
 });

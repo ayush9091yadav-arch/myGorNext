@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Redis } from 'ioredis';
 import { Infra } from '../infra.js';
 
 /** Requests allowed per session per window (global constraints). */
@@ -45,19 +46,32 @@ export class SessionRate {
     bucket: RateBucketName = 'default',
   ): Promise<{ ok: boolean; retryAfterSeconds: number }> {
     const { prefix, limit } = BUCKETS[bucket];
-    const key = `${prefix}${sidHash}`;
-    const res = await this.infra.redis
-      .multi()
-      .set(key, '0', 'EX', WINDOW_SECONDS, 'NX')
-      .incr(key)
-      .pttl(key)
-      .exec();
-    if (res === null) throw new Error('redis transaction aborted');
-    for (const [err] of res) if (err) throw err;
-    const count = Number(res[1]?.[1]);
-    const pttl = Number(res[2]?.[1]);
-    if (count <= limit) return { ok: true, retryAfterSeconds: 0 };
-    const wait = pttl > 0 ? Math.ceil(pttl / 1000) : WINDOW_SECONDS;
-    return { ok: false, retryAfterSeconds: Math.min(Math.max(wait, 1), WINDOW_SECONDS) };
+    return fixedWindowHit(this.infra.redis, `${prefix}${sidHash}`, limit, WINDOW_SECONDS);
   }
+}
+
+/**
+ * One request against a fixed-window Redis counter: the first hit of a window sets the key with
+ * a `windowSeconds` expiry, every hit adds one. Over `limit`: not ok, with the seconds left in
+ * the window (1..windowSeconds).
+ */
+export async function fixedWindowHit(
+  redis: Redis,
+  key: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<{ ok: boolean; retryAfterSeconds: number }> {
+  const res = await redis
+    .multi()
+    .set(key, '0', 'EX', windowSeconds, 'NX')
+    .incr(key)
+    .pttl(key)
+    .exec();
+  if (res === null) throw new Error('redis transaction aborted');
+  for (const [err] of res) if (err) throw err;
+  const count = Number(res[1]?.[1]);
+  const pttl = Number(res[2]?.[1]);
+  if (count <= limit) return { ok: true, retryAfterSeconds: 0 };
+  const wait = pttl > 0 ? Math.ceil(pttl / 1000) : windowSeconds;
+  return { ok: false, retryAfterSeconds: Math.min(Math.max(wait, 1), windowSeconds) };
 }
