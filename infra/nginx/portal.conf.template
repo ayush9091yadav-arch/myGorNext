@@ -64,6 +64,20 @@ server {
         proxy_read_timeout 15s;
     }
 
+    # Security review 30-11: a request for help on an order carries up to 4 photos in base64
+    # (ORDER_ISSUE_BODY_LIMIT, about 5.4 MB; the API holds the route to that). The rest stays 1m.
+    # Proxied exactly as /v1/ below and no add_header here, so the server's headers apply.
+    location ~ ^/v1/orders/[0-9a-f-]+/issues$ {
+        client_max_body_size 6m;
+        resolver 127.0.0.11 valid=10s;
+        set $api http://api:3000;
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header cf-connecting-ip $http_cf_connecting_ip;
+        proxy_read_timeout 15s;
+    }
+
     location /v1/ {
         # Docker DNS resolves "api" to all replicas.
         resolver 127.0.0.11 valid=10s;

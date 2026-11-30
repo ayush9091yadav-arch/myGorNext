@@ -3,7 +3,8 @@
  * names the document's number next to a document label (as a whole token) and the partner's
  * GSTIN (as a whole token). The manifest alone is never trusted for that.
  *
- * pdfjs-dist's legacy Node build, text only: no font faces, no system fonts, nothing fetched.
+ * pdfjs-dist's legacy Node build, text only: no font faces, no system fonts, nothing fetched,
+ * no XFA (a PDF's scripts are never run: only text is read).
  * A file is read only up to MAX_PAGES pages and TIMEOUT_MS milliseconds, so a crafted file
  * cannot stall the worker.
  */
@@ -49,6 +50,9 @@ export async function pdfText(
     useWorkerFetch: false,
     useWasm: false,
     isOffscreenCanvasSupported: false,
+    // No XFA forms (security review 30-11). pdfjs >= 6.2.108 for GHSA-hq66-cqwq-w95j; it has no
+    // eval and no scripting option here (getDocument never runs a PDF's scripts).
+    enableXfa: false,
     stopAtErrors: true,
     verbosity: VerbosityLevel.ERRORS,
   });
@@ -57,6 +61,9 @@ export async function pdfText(
     if (pdf.numPages > maxPages) throw new PdfTooLarge();
     const pages: string[] = [];
     for (let n = 1; n <= pdf.numPages; n++) {
+      // pdfjs 6 passes its messages on promises only, so the timeout could never fire during a
+      // read: let the event loop turn before each page (security review 30-11).
+      await new Promise<void>((resolve) => setImmediate(resolve));
       const page = await pdf.getPage(n);
       const content = await page.getTextContent();
       pages.push(content.items.map((i) => ('str' in i ? i.str : '')).join(' '));

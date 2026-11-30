@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ORDER_ISSUE_BODY_LIMIT } from '@mygronext/shared';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -72,7 +73,40 @@ describe('file viewer (Ruling 401)', () => {
     expect(block).toContain('X-Content-Type-Options "nosniff"');
     expect(block).toContain('Referrer-Policy "no-referrer"');
     expect(block).toContain('proxy_set_header cf-connecting-ip $http_cf_connecting_ip;');
-    expect(template.match(/location ~/g)).toHaveLength(1);
+    // The other regex location (order-issue body size) adds no header of its own.
+    expect(template.match(/location ~/g)).toHaveLength(2);
+  });
+});
+
+/** Security review 30-11: the 1m server limit answered 413 to a help request with photos. */
+describe('order-issue body size (nginx template)', () => {
+  const block = (re: RegExp) => re.exec(template)?.[1] ?? '';
+  const v1 = block(/\n {4}location \/v1\/ \{([\s\S]*?)\n {4}\}/);
+  const issues = block(
+    /\n {4}location ~ \^\/v1\/orders\/\[0-9a-f-\]\+\/issues\$ \{([\s\S]*?)\n {4}\}/,
+  );
+  const directives = (b: string) =>
+    b
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l !== '' && !l.startsWith('#'));
+
+  it('POST /v1/orders/:id/issues may carry ORDER_ISSUE_BODY_LIMIT; 1m stays elsewhere', () => {
+    expect(issues).not.toBe('');
+    const m = /client_max_body_size (\d+)m;/.exec(issues);
+    expect(Number(m?.[1]) * 1024 * 1024).toBeGreaterThanOrEqual(ORDER_ISSUE_BODY_LIMIT);
+    expect(Number(m?.[1])).toBeLessThanOrEqual(Math.ceil(ORDER_ISSUE_BODY_LIMIT / 1024 / 1024));
+    expect(template.match(/client_max_body_size/g)).toHaveLength(2);
+    expect(template).toMatch(/\n {4}client_max_body_size 1m;/);
+  });
+
+  it('proxies exactly as /v1/ does and adds no header, so the server headers (CSP etc.) apply', () => {
+    expect(v1).not.toBe('');
+    expect(directives(issues).filter((d) => !d.startsWith('client_max_body_size'))).toEqual(
+      directives(v1),
+    );
+    expect(issues).not.toContain('add_header');
+    expect(v1).not.toContain('add_header');
   });
 });
 
