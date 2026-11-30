@@ -914,31 +914,74 @@ describe('security review 30-11: verify and complete floods', () => {
     expect(ok.statusCode).toBe(200);
   });
 
-  it('more than 30 verifies a minute from one IP are 429; another IP is unaffected', async () => {
+  /** A real web login flow for a fresh unregistered number, asked for from a fresh IP. */
+  async function flow(): Promise<string> {
+    const req = await login.request(testMobile());
+    expect(req.statusCode).toBe(202);
+    return asWebCookie(cookieOf(req, LOGIN_COOKIE) ?? '');
+  }
+
+  it('more than 60 verifies a minute on real flows from one IP are 429; another IP is unaffected', async () => {
     const ip = randomIp();
-    for (let i = 0; i < 30; i++)
-      expect((await login.verify(testMobile(), '12345678', { ip })).statusCode).toBe(401);
-    const over = await login.verify(testMobile(), '12345678', { ip });
+    // 12 flows x 5 verifies, each for a number the flow was not for: expired, nothing logged
+    for (let f = 0; f < 12; f++) {
+      const cookie = await flow();
+      for (let i = 0; i < 5; i++)
+        expect((await login.verify(testMobile(), '12345678', { ip, cookie })).statusCode).toBe(401);
+    }
+    const over = await login.verify(testMobile(), '12345678', { ip, cookie: await flow() });
     expect(over.statusCode).toBe(429);
     const e = errorOf(over);
     expect(e.code).toBe('rate_limited');
     expect(e.details?.retryAfterSeconds).toBeGreaterThanOrEqual(1);
     expect(e.details?.retryAfterSeconds).toBeLessThanOrEqual(60);
     expect(over.headers['retry-after']).toBe(String(e.details?.retryAfterSeconds));
-    expect((await login.verify(testMobile(), '12345678', { ip: randomIp() })).statusCode).toBe(401);
+    expect(
+      (
+        await login.verify(testMobile(), '12345678', {
+          ip: randomIp(),
+          cookie: await flow(),
+        })
+      ).statusCode,
+    ).toBe(401);
   });
 
-  it('more than 30 completes a minute from one IP are 429; another IP is unaffected', async () => {
+  it('100 verifies with made-up flows from an IP do not stop a real login from it', async () => {
+    const ip = randomIp();
+    for (let i = 0; i < 100; i++) {
+      const fake = randomBytes(32).toString('base64url');
+      const r = await login.verify(testMobile(), '12345678', { ip, cookie: asWebCookie(fake) });
+      expect(r.statusCode).toBe(401);
+    }
+    for (let i = 0; i < 100; i++)
+      expect((await login.verify(testMobile(), '12345678', { ip })).statusCode).toBe(401);
+    const { mobile } = await partner({ privacy: true });
+    const req = await login.request(mobile, { ip });
+    const ok = await login.verify(mobile, await readIssuedCode(mobile), {
+      ip,
+      cookie: asWebCookie(cookieOf(req, LOGIN_COOKIE) ?? ''),
+    });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('more than 60 completes a minute on a real flow from one IP are 429; made-up flows do not count', async () => {
     const ip = randomIp();
     const body = { acceptPrivacyVersion: PRIVACY_NOTICE.version };
-    for (let i = 0; i < 30; i++)
+    for (let i = 0; i < 100; i++)
       expect((await login.complete(body, { ip, cookie: asWebCookie('x') })).statusCode).toBe(401);
-    const over = await login.complete(body, { ip, cookie: asWebCookie('x') });
+    // a verified login that must still pick a firm keeps its ticket across completes
+    const { mobile } = await partner({ firms: [firmA, firmB], privacy: true });
+    const req = await login.request(mobile);
+    const cookie = asWebCookie(cookieOf(req, LOGIN_COOKIE) ?? '');
+    expect((await login.verify(mobile, await readIssuedCode(mobile), { cookie })).statusCode).toBe(
+      200,
+    );
+    for (let i = 0; i < 60; i++)
+      expect((await login.complete(body, { ip, cookie })).statusCode).toBe(200);
+    const over = await login.complete(body, { ip, cookie });
     expect(over.statusCode).toBe(429);
     expect(errorOf(over).code).toBe('rate_limited');
-    expect(
-      (await login.complete(body, { ip: randomIp(), cookie: asWebCookie('x') })).statusCode,
-    ).toBe(401);
+    expect((await login.complete(body, { ip: randomIp(), cookie })).statusCode).toBe(200);
   });
 });
 

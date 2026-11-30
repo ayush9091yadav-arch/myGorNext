@@ -60,11 +60,13 @@ const sha256 = (s: string): Buffer => createHash('sha256').update(s).digest();
 /**
  * Security review 30-11: verify and complete are public, so the per-session limiter never sees
  * them. Each login flow gets 5 verifies in its 10 minutes (3 tries per code, plus slack), and
- * each IP (IPv6 /64) 30 verifies and 30 completes a minute; over that, 429 before the database.
+ * each IP (IPv6 /64) 60 verifies and 60 completes a minute; over that, 429 before the database.
+ * Only real flows (well-formed, asked for by the same client) count toward the IP's budget, so
+ * made-up ones from a shared CGNAT address cannot use up a dealer's (L3).
  */
 export const VERIFY_TRIES_PER_FLOW = 5;
 const FLOW_WINDOW_S = 600;
-export const LOGIN_STEPS_PER_IP_MINUTE = 30;
+export const LOGIN_STEPS_PER_IP_MINUTE = 60;
 
 export function loginError(
   status: number,
@@ -123,7 +125,7 @@ export class LoginService {
       throw loginError(HttpStatus.FORBIDDEN, 'region_blocked', 'Login is available in India only');
   }
 
-  /** Security review 30-11: 30 verifies (or completes) a minute per IP, else 429. */
+  /** Security review 30-11: 60 verifies (or completes) of real flows a minute per IP, else 429. */
   private async ipBudget(step: 'verify' | 'complete', ctx: LoginContext): Promise<void> {
     const { ipKey } = ipKeys(ctx.ip);
     const hit = await fixedWindowHit(
@@ -199,7 +201,6 @@ export class LoginService {
     ctx: LoginContext,
   ): Promise<LoginResult> {
     this.assertRegion(ctx);
-    await this.ipBudget('verify', ctx);
     // No flow secret: no challenge can match, the same answer verify_otp would give.
     if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw expired();
     // Ruling 47: the secret must come back through the transport of the client that asked.
@@ -212,6 +213,7 @@ export class LoginService {
       FLOW_WINDOW_S,
     );
     if (!tries.ok) throw rateLimited(tries.retryAfterSeconds);
+    await this.ipBudget('verify', ctx);
     const deviceHash = await this.deviceHashFor(deviceToken, body.client);
     const r = await this.infra.authPool.query<{
       outcome: string;
@@ -278,10 +280,10 @@ export class LoginService {
     ctx: LoginContext,
   ): Promise<LoginResult> {
     this.assertRegion(ctx);
-    await this.ipBudget('complete', ctx);
     if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw ticketMissing();
     const ticket = await this.tickets.peek(flowSecret);
     if (ticket === null || ticket.client !== source) throw ticketMissing();
+    await this.ipBudget('complete', ctx);
     const fresh = await this.identity.loadFresh(ticket.personId);
     // Security I1: a person changed since verify (new number, block, role) starts again.
     if (fresh === null || fresh.firms.length === 0 || fresh.person.version !== ticket.version) {
