@@ -124,8 +124,8 @@ services:
       - '${CORE_VM_ADDR:?set CORE_VM_ADDR}:4102:4102' # provisioning receiver, Sales Connect only
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+    # Security review 30-11: NODE_ENV is a literal; only infra/rehearsal/dev-mode.*.yml may override it.
     environment: &worker-env
-      # Security review 30-11: a literal; only infra/rehearsal/dev-mode.*.yml may override it.
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Ruling 153: TLS with the private CA, host name "postgres" is in the server certificate.

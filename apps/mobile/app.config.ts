@@ -250,6 +250,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // Ruling 235: expo-secure-store declares the biometric permissions for its optional
       // `requireAuthentication`, which the app never uses (tokens only, no biometrics).
       blockedPermissions: blockedPermissions(b.push),
+      // Security review 30-11: no Android backup at all (cloud or adb). The tokens were already
+      // kept out; this also keeps the encrypted offline copies and settings on the phone.
+      allowBackup: false,
       ...(b.push && b.googleServicesFile !== undefined
         ? { googleServicesFile: b.googleServicesFile }
         : {}),

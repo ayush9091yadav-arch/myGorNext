@@ -31,6 +31,10 @@ describe('app.config', () => {
     expect(cfg.android?.package).toBe('in.gronext.my');
   });
 
+  it('Android app backup is off: nothing of the app goes to a cloud or adb backup (security review 30-11)', () => {
+    expect(cfg.android?.allowBackup).toBe(false);
+  });
+
   it('configures code-signed updates', () => {
     expect(cfg.runtimeVersion).toEqual({ policy: 'appVersion' });
     expect(cfg.updates?.codeSigningCertificate).toBe('./certs/ota-certificate.pem');
