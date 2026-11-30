@@ -11,6 +11,9 @@ export async function readPdf(
     useWorkerFetch: false,
     useWasm: false,
     isOffscreenCanvasSupported: false,
+    // No XFA forms (security review 30-11). pdfjs >= 6.2.108 for GHSA-hq66-cqwq-w95j; it has no
+    // eval and no scripting option here (getDocument never runs a PDF's scripts).
+    enableXfa: false,
     stopAtErrors: true,
     verbosity: VerbosityLevel.ERRORS,
   });
