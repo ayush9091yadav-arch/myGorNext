@@ -8,7 +8,9 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { gridCellPct, gridColumns } from '../ui/layout';
+import { gridCellPct } from '../ui/layout';
+import { PaneWidthContext, usePaneGrid } from '../ui/PaneWidth';
+import { cartSplit, cartWidths, paneTotal } from '../ui/panes';
 import { useWindow } from '../ui/useLayout';
 import {
   PLACE_ORDER_OFFLINE,
@@ -191,13 +193,11 @@ export function SavedLineView({
   const open = l.problem === 'not_listed' ? undefined : onOpen;
   // owner 27-11 (Amazon): a card in a two-column grid (Ruling 467: 3 or 4 on a wide window)
   const win = useWindow();
+  // Ruling 482: in the cart's lines column the count follows that column's width
+  const { cols } = usePaneGrid();
   return (
     <View
-      style={
-        win.wide
-          ? [c.savedCard, { width: `${gridCellPct(gridColumns(win.width)) - 2}%` }]
-          : c.savedCard
-      }
+      style={win.wide ? [c.savedCard, { width: `${gridCellPct(cols) - 2}%` }] : c.savedCard}
       accessibilityLabel={l.product.name}
     >
       <OpenProduct
@@ -559,26 +559,51 @@ export function CartScreen({
             }),
         })
       : { blocks: [], sticky: null };
+  // Ruling 482: on a medium or expanded window the subtotal card and "Proceed to order" move to a
+  // right column (62 / 38); the lines, Saved for later and the rails stay in the left one.
+  const win = useWindow();
+  const widths = cartWidths(paneTotal(win.width));
+  const summary =
+    cartSplit(win.width) && view.sticky !== null ? view.blocks[view.sticky] : undefined;
+  const blocks = summary ? view.blocks.filter((b) => b !== summary) : view.blocks;
   // Ruling 429: the subtotal card stays pinned at the top while the lines scroll
   return (
-    <ScrollView
-      style={o.scroll}
-      contentContainerStyle={o.gap}
-      stickyHeaderIndices={view.sticky === null ? undefined : [before.length + view.sticky]}
-    >
-      {[
-        ...before,
-        ...view.blocks,
-        // owner 27-11 (Amazon): also bought, related, buy again, recently viewed, new launches
-        state === 'ok' ? (
-          <CartExtras key="extras" cart={cart} onProduct={onProduct} onShop={onShop} />
-        ) : null,
-      ]}
-    </ScrollView>
+    <View style={[o.scroll, summary !== undefined && c.split]}>
+      <PaneWidthContext.Provider value={summary ? widths.main : null}>
+        <ScrollView
+          style={summary ? [o.scroll, c.mainPane, { width: widths.main }] : o.scroll}
+          contentContainerStyle={o.gap}
+          stickyHeaderIndices={
+            view.sticky === null || summary ? undefined : [before.length + view.sticky]
+          }
+        >
+          {[
+            ...before,
+            ...blocks,
+            // owner 27-11 (Amazon): also bought, related, buy again, recently viewed, new launches
+            state === 'ok' ? (
+              <CartExtras key="extras" cart={cart} onProduct={onProduct} onShop={onShop} />
+            ) : null,
+          ]}
+        </ScrollView>
+      </PaneWidthContext.Provider>
+      {summary && (
+        <ScrollView
+          style={[c.sidePane, { width: widths.side }]}
+          contentContainerStyle={o.gap}
+          accessibilityLabel="Order summary"
+        >
+          {summary}
+        </ScrollView>
+      )}
+    </View>
   );
 }
 
 const c = StyleSheet.create({
+  split: { flexDirection: 'row' },
+  mainPane: { flexGrow: 0, flexShrink: 0 },
+  sidePane: { flexGrow: 0, flexShrink: 0, backgroundColor: t.floor },
   line: {
     flexDirection: 'row',
     gap: 12,
