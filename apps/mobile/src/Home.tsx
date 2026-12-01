@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { setSideInsets } from './ui/useLayout';
-import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { railTotal } from './ui/layout';
+import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SWITCH_FAILED,
@@ -86,6 +87,9 @@ import { fontFamily, t } from './theme';
  */
 export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
+  const windowWidth = useWindowDimensions().width;
+  // Ruling 471: the shell's side space is only for the signed-in screens; login starts from 0.
+  useEffect(() => () => setSideInsets(0), []);
   const { logout, reload, switchFirm } = useSession();
   const tabs = tabsFor(me.role, mayOrder(me));
   const pages = youPagesFor(me.role);
@@ -478,15 +482,19 @@ export function Home({ me }: { me: Me }) {
   };
 
   // Ruling 470: the screens below size their content without the side safe area.
-  setSideInsets(insets.left + insets.right);
+  // Ruling 471: from 600 pt the tab bar is a left rail that also covers the left safe area, so the
+  // screens' left padding is the rail's width and their own left inset is 0.
+  const rail = railTotal(windowWidth, insets.left);
+  const left = rail > 0 ? 0 : insets.left;
+  setSideInsets(rail + left + insets.right, insets.right);
   return (
-    <View style={s.screen}>
+    <View style={[s.screen, rail > 0 && { paddingLeft: rail }]}>
       {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home and Shop, then
           the thin "Deliver to" row that opens the firm switcher for 2+ firms (owner 23-11-2026). */}
       <View style={[s.top, { paddingTop: insets.top }]}>
         <OfflineBar />
         {searchOnTop && (
-          <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
+          <View style={{ paddingLeft: left, paddingRight: insets.right }}>
             {/* owner 27-11: the search's Popular stores logos need the login too (they drew blank) */}
             <PhotoAuth.Provider value={photoAuth}>
               <ShopSearch
@@ -502,8 +510,8 @@ export function Home({ me }: { me: Me }) {
           white like the row, not the page grey; a phone (no side insets) is unchanged. */}
       <View
         style={[
-          { paddingLeft: insets.left, paddingRight: insets.right },
-          strip && (insets.left > 0 || insets.right > 0) && s.stripInset,
+          { paddingLeft: left, paddingRight: insets.right },
+          strip && (left > 0 || insets.right > 0) && s.stripInset,
         ]}
       >
         {/* Review P1 point 12: the "Deliver to" row (the firm strip, with Switch firm) only on
@@ -554,7 +562,17 @@ export function Home({ me }: { me: Me }) {
           <OrderingContext.Provider value={ordering}>
             {/* Ruling 468: side insets (the Duo's right edge, a landscape phone) are kept clear of the
                 screens; a phone upright has none, so the padding is 0 */}
-            <View style={[s.body, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+            <View
+              style={[
+                s.body,
+                {
+                  paddingLeft: left,
+                  paddingRight: insets.right,
+                  // no bottom tab bar on the rail: the home-indicator area is kept clear here
+                  paddingBottom: rail > 0 ? insets.bottom : 0,
+                },
+              ]}
+            >
               <StackView
                 onBack={() => setOrderStack(popOrder)}
                 gestureEnabled={!picking}
@@ -792,7 +810,12 @@ export function Home({ me }: { me: Me }) {
           </OrderingContext.Provider>
         </nav.Provider>
       </PhotoAuth.Provider>
-      <FirmToast firmId={me.firm.id} />
+      <FirmToast
+        firmId={me.firm.id}
+        left={rail > 0 ? rail : insets.left}
+        right={insets.right}
+        bottom={rail > 0 ? insets.bottom + 24 : undefined}
+      />
       <TabBar tabs={tabs} current={tab} onPick={go} cartLines={ordering?.lines ?? 0} />
     </View>
   );

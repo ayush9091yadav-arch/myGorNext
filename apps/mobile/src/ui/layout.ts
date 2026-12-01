@@ -190,3 +190,44 @@ export function quadCell(width: number, photos: number, inner: number): number {
     ? cell
     : Math.min(cell, photos === 4 ? QUAD_CELL_MAX : QUAD_CELL_MAX * 2);
 }
+
+/** Ruling 471: the navigation rail's width (pt, without the left safe-area inset). */
+export const RAIL_WIDTH = 80;
+
+/** Whether the bottom tab bar becomes a left rail: from the same 600 pt as every wide layout. */
+export const hasRail = (width: number): boolean => width >= MEDIUM_FROM;
+
+/** The rail's width without the left safe-area inset: 0 on a phone (the bottom bar stays). */
+export const railWidth = (width: number): number => (hasRail(width) ? RAIL_WIDTH : 0);
+
+/**
+ * The width the rail takes from the left edge, with the left safe-area inset (the rail starts
+ * at the window edge and pads itself by the inset). 0 on a phone.
+ */
+export const railTotal = (width: number, leftInset: number): number =>
+  hasRail(width) ? RAIL_WIDTH + leftInset : 0;
+
+/** Space kept between a primary action and the open foldable's centre line. */
+export const CREASE_GAP = 8;
+
+/**
+ * Ruling 471: a wide window's fold (an open Duo or Fold) is at the window's centre. A group of
+ * actions sitting at the right edge must be no wider than this to stay right of it: the window's
+ * half, less CREASE_GAP, the right side inset and the bar's own side padding.
+ */
+export const creaseRoom = (width: number, rightInset: number, pad: number): number =>
+  Math.max(0, Math.floor(width / 2) - CREASE_GAP - rightInset - pad);
+
+/**
+ * The same for a sheet centred in the window and `max` wide with `pad` of side padding: its right
+ * half is max / 2 - pad (the centre line is the sheet's own centre), less CREASE_GAP.
+ */
+export const sheetActionMax = (max: number, pad: number): number =>
+  Math.max(0, Math.floor(max / 2) - pad - CREASE_GAP);
+
+/**
+ * How a sticky bar spreads its price and button: a phone spaces them out as today; a wide window
+ * groups them at the right edge, so the button is never on the centre line.
+ */
+export const barJustify = (width: number): 'space-between' | 'flex-end' =>
+  width >= MEDIUM_FROM ? 'flex-end' : 'space-between';

@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   FIRM_SEARCH_MIN,
@@ -28,7 +29,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
-import { SHEET_MAX } from '../ui/layout';
+import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
 
 /**
  * Ruling 433 (Switch firm, review point 81; amends Ruling 432(a) and (c)): the firm's name is the
@@ -190,6 +191,8 @@ export interface FirmSheetView {
   error: string;
   /** The home bar's height (safe area), kept clear under the last row. */
   bottom: number;
+  /** Ruling 471: a wide window; the question's buttons sit in the sheet's right half, off the fold. */
+  wide?: boolean;
 }
 
 /** The sheet's inside, hook-free (for tests): the grab, the head, the search, the rows or the question. */
@@ -236,11 +239,15 @@ export function FirmSheetBody({
             accessibilityState={{ busy: v.busy, disabled: v.busy }}
             disabled={v.busy}
             onPress={onSwitch}
-            style={[f.btn, f.btnYellow]}
+            style={[f.btn, f.btnYellow, v.wide && f.btnAside]}
           >
             <Text style={f.btnText}>{v.busy ? SWITCHING : 'Switch'}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={onStay} style={[f.btn, f.btnWhite]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onStay}
+            style={[f.btn, f.btnWhite, v.wide && f.btnAside]}
+          >
             <Text style={f.btnText}>Stay</Text>
           </Pressable>
         </View>
@@ -326,10 +333,11 @@ export function FirmSheet({
     target,
     error,
     bottom: insets.bottom,
+    wide: isWide(useWindowDimensions().width),
   };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={f.scrim}>
+      <View style={[f.scrim, { paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Pressable accessibilityLabel="Close" style={f.outside} onPress={onClose} />
         <FirmSheetBody
           v={v}
@@ -409,19 +417,48 @@ const subscribe = (fn: () => void) => {
 };
 
 /** "Now ordering for <firm>", 4 seconds, just above the tab bar. Pure body for tests. */
-export function FirmToastView({ text }: { text: string }) {
+export function FirmToastView({
+  text,
+  left = 0,
+  right = 0,
+  bottom,
+}: {
+  text: string;
+  /** Ruling 471: the left safe area, or the navigation rail's width; the right safe area. */
+  left?: number;
+  right?: number;
+  /** Replaces the phone's 72 pt (above the bottom tab bar) when there is no bottom bar. */
+  bottom?: number;
+}) {
   return (
-    <View style={f.toast} accessibilityLiveRegion="polite" pointerEvents="none">
+    <View
+      style={[
+        f.toast,
+        left > 0 && { left: 16 + left },
+        right > 0 && { right: 16 + right },
+        bottom !== undefined && { bottom },
+      ]}
+      accessibilityLiveRegion="polite"
+      pointerEvents="none"
+    >
       <Icon name="check" size={18} color={t.green700} />
       <Text style={f.toastText}>{text}</Text>
     </View>
   );
 }
 
-export function FirmToast({ firmId }: { firmId: string }) {
+export function FirmToast({
+  firmId,
+  ...place
+}: {
+  firmId: string;
+  left?: number;
+  right?: number;
+  bottom?: number;
+}) {
   const x = useSyncExternalStore(subscribe, () => toast);
   if (x === null || x.firmId !== firmId) return null;
-  return <FirmToastView text={x.text} />;
+  return <FirmToastView text={x.text} {...place} />;
 }
 
 const f = StyleSheet.create({
@@ -557,6 +594,7 @@ const f = StyleSheet.create({
     borderRadius: r.pill,
     borderWidth: 1,
   },
+  btnAside: { width: '100%', maxWidth: sheetActionMax(SHEET_MAX, 16), alignSelf: 'flex-end' },
   btnYellow: { backgroundColor: t.btnPrimary, borderColor: '#FCD200' },
   btnWhite: { backgroundColor: t.btnSecondary, borderColor: t.btnSecondaryEdge },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: INK },

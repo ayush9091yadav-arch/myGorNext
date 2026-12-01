@@ -4,7 +4,7 @@ import { az } from '../amazon';
 import { fontFamily, t } from '../theme';
 import { Icon, type IconName } from './icons';
 import { TAB_LABEL, type Tab } from './model';
-import { TABS_MAX, isShortWide, isWide } from '../ui/layout';
+import { RAIL_WIDTH, hasRail } from '../ui/layout';
 
 const TAB_ICON: Record<Tab, IconName> = {
   home: 'home',
@@ -23,6 +23,10 @@ export const tabBadge = (n: number): string | null => (n <= 0 ? null : n > 99 ? 
  * The bottom tab bar (owner 27-11-2026, Amazon's own): white, 54 pt plus the bottom inset, a
  * hairline on top, 24 pt outline icons and 11 pt labels in black; the open tab in Amazon's teal
  * (#007185, 5.2:1 on white) with a 3 x 48 teal bar on its top edge. Labels always show.
+ *
+ * Ruling 471: from a 600 pt window the same component is a left rail (80 pt, full height, the
+ * same tabs and colours, a 3 pt teal bar on the open tab's left edge). One tree always: only
+ * styles change, so a fold or unfold never remounts the screens beside it.
  */
 export function TabBar({
   tabs,
@@ -37,10 +41,7 @@ export function TabBar({
   cartLines?: number;
 }) {
   const insets = useSafeAreaInsets();
-  const win = useWindowDimensions();
-  const wide = isWide(win.width);
-  // Ruling 470: a short wide window (landscape) gets a compact bar; a wide one groups its tabs
-  const short = isShortWide(win.width, win.height);
+  const rail = hasRail(useWindowDimensions().width);
   const items = tabs.map((tab) => {
     const on = tab === current;
     const badge = tab === 'cart' ? tabBadge(cartLines) : null;
@@ -55,9 +56,9 @@ export function TabBar({
         }
         accessibilityState={{ selected: on }}
         onPress={() => onPick(tab)}
-        style={[s.tab, short && s.tabShort]}
+        style={[s.tab, rail && s.tabRail]}
       >
-        {on && <View style={s.marker} testID="tab-marker" />}
+        {on && <View style={rail ? s.markerRail : s.marker} testID="tab-marker" />}
         <View>
           <Icon name={TAB_ICON[tab]} size={24} color={on ? az.link : t.ink900} />
           {badge && (
@@ -84,13 +85,28 @@ export function TabBar({
   return (
     <View
       accessibilityRole="tablist"
-      style={[
-        s.bar,
-        wide && s.barWide,
-        { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
-      ]}
+      style={
+        rail
+          ? [
+              s.rail,
+              {
+                paddingTop: insets.top + 8,
+                paddingBottom: insets.bottom,
+                paddingLeft: insets.left,
+                width: RAIL_WIDTH + insets.left,
+              },
+            ]
+          : [
+              s.bar,
+              {
+                paddingBottom: insets.bottom,
+                paddingLeft: insets.left,
+                paddingRight: insets.right,
+              },
+            ]
+      }
     >
-      {wide ? <View style={s.tabsWide}>{items}</View> : items}
+      {items}
     </View>
   );
 }
@@ -102,9 +118,19 @@ const s = StyleSheet.create({
     borderTopColor: t.line300,
     backgroundColor: t.surface,
   },
-  barWide: { justifyContent: 'center' },
-  tabsWide: { flex: 1, flexDirection: 'row', maxWidth: TABS_MAX },
-  tabShort: { height: 46 },
+  /** Ruling 471: the left rail, over the page's left edge, full height. */
+  rail: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    borderRightWidth: 1,
+    borderRightColor: t.line300,
+    backgroundColor: t.surface,
+  },
+  tabRail: { flex: 0, height: 64 },
   tab: {
     flex: 1,
     height: 54,
@@ -118,6 +144,17 @@ const s = StyleSheet.create({
     width: 48,
     height: 3,
     borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+    backgroundColor: az.link,
+  },
+  /** The open tab's bar on the rail: 3 pt on the item's left edge. */
+  markerRail: {
+    position: 'absolute',
+    left: 0,
+    top: 8,
+    bottom: 8,
+    width: 3,
+    borderTopRightRadius: 2,
     borderBottomRightRadius: 2,
     backgroundColor: az.link,
   },

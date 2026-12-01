@@ -2,6 +2,7 @@ import { useWindowDimensions } from 'react-native';
 import { BANNER_ASPECT } from '@mygronext/shared';
 import {
   contentWidth,
+  creaseRoom,
   gridColumns,
   heroArt,
   isWide,
@@ -19,21 +20,32 @@ export function useContentWidth(): number {
   const { width } = useWindowDimensions();
   const side = useSideInsets();
   // Ruling 470: the Duo's side safe area (about 84 pt in landscape) is not content; a phone held
-  // upright has none, so its width is unchanged.
-  return side > 0 ? contentWidth(width - side) : contentWidth(width);
+  // upright has none, so its width is unchanged. Ruling 471: nor is the navigation rail; the
+  // 960 pt frame holds the rail too, so it is taken off after the cap.
+  return side > 0 ? Math.max(0, contentWidth(width) - side) : contentWidth(width);
 }
 
 /**
- * Left + right safe-area insets, written by the app shell (Home) on each render before its children
+ * Left + right safe-area insets plus the navigation rail's width (Ruling 471), written by the app shell (Home) on each render before its children
  * render (they re-render with it on a fold or rotate); 0 elsewhere (tests, login).
  */
 let sideInsets = 0;
-export function setSideInsets(n: number): void {
+let rightInset = 0;
+export function setSideInsets(n: number, right = 0): void {
   sideInsets = n;
+  rightInset = right;
 }
 
 export function useSideInsets(): number {
   return sideInsets;
+}
+
+/**
+ * Ruling 471: the widest a right-aligned group of actions may be (a sticky bar's price and button)
+ * to stay off the open foldable's centre line. `pad` is the bar's own side padding.
+ */
+export function useCreaseRoom(pad = 16): number {
+  return creaseRoom(useWindowDimensions().width, rightInset, pad);
 }
 
 /** Product-card columns for this window: 2 on a phone, 3 medium, 4 expanded. */
@@ -51,5 +63,8 @@ export function useHeroWidth(): number {
 export function useWindow(): { width: number; height: number; wide: boolean } {
   const { width, height } = useWindowDimensions();
   // Ruling 470: the width the screens can use (less the side safe area; the same on a phone)
-  return { width: width - sideInsets, height, wide: isWide(width) };
+  // Ruling 471: "wide" follows the width the screens really have (a 600 pt window with the rail
+  // is 520 pt of content, so it keeps the phone arrangement); the same on a phone.
+  const usable = width - sideInsets;
+  return { width: usable, height, wide: isWide(usable) };
 }
