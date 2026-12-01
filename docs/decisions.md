@@ -3492,3 +3492,41 @@ On the open iPhone Duo in landscape about 84 pt on one side is the status and ca
 worked out from the window (the For you cards, rails, grids) now use the window less the side insets,
 so the last card is no longer cut under that column. The app shell (Home) passes the insets; a phone
 held upright has none, so nothing changes there.
+
+## Ruling 471: a left navigation rail from 600 pt
+
+From a window width of 600 pt the bottom tab bar becomes a vertical rail on the left: 80 pt wide
+(plus the left safe area), full height, the same four tabs, icons, labels, colours and cart count,
+the open tab marked with a 3 pt teal bar on its left edge. The page's content gives the rail its
+width: the screens, the grids and the swipe-back slide size themselves from the window less the
+rail and the side safe areas. A phone (under 600 pt) keeps the bottom bar exactly as it was. The
+tab component is one tree on every width (only its styles change), so folding or unfolding never
+rebuilds the screens beside it. The old "46 pt short tab bar" and the 520 pt grouped tabs are no
+longer needed and are not used.
+
+## Ruling 472: the open fold is never under a button
+
+An open foldable's fold is at the window's centre. On a wide window the sticky Add to cart bar and
+the checkout (order total and button) bar put the price and the button together at the right edge,
+sized so the group stays right of the centre line. The buttons of centred sheets (Added to cart,
+Share with your customer, the Business Partner switch question) sit in the sheet's right half.
+Phones are unchanged.
+
+## Ruling 473: state survives fold, unfold and rotate
+
+Anything that differs between a phone and a wide window is now only a style, never a different set
+of elements: the product page's two columns are three Views on a phone too (plain columns), the
+sticky bars have the same children on both, the banner's picture layer is always one View, and the
+tab bar is the same tree as a rail. Scroll position, typed text, open sheets, the banner's slide
+and the gallery's photo therefore stay when the window crosses 600 pt. One deliberate exception: the
+product lists (Shop, category, search results) are rows on a phone and cards on a wide window, so
+their cards are rebuilt on a fold (the list's scroll view, the filters, the query and the sort are
+above them and are kept). "Wide" for a screen's own layout now means the width it really has, so a
+600 pt window with the rail (520 pt of content) keeps the phone arrangement.
+
+## Ruling 474: side safe areas on floating pieces
+
+The "Now ordering for" toast, the Added to cart sheet, the Business Partner switch sheet, the
+brand-store sections sheet and the Share sheet keep clear of the left and right safe areas (on the
+Duo about 84 pt on one side; never mirrored). The toast also sits clear of the rail and, with no
+bottom bar, at the bottom. Phones held upright have no side inset, so nothing changes there.
