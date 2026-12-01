@@ -3436,3 +3436,9 @@ error, 20 px bold section titles everywhere.
 - Android stays resizable: the plugin `plugins/large-screens.ts` writes `android:resizeableActivity="true"` on the application and the activity. Android 16 and later ignore the portrait lock on large screens, so the wide layouts also work in landscape. A phone is unchanged.
 - The screenshot block (`src/security/protect.ts`) is untouched. New store builds are needed (native change; an OTA cannot carry it); bump the version and `MIN_APP_VERSION` as usual; the App Store then wants iPad screenshots.
 - Left for later (not built): list + detail side by side, a side navigation rail, a two-pane cart and checkout, a product page with photos beside details, a fixed filter panel.
+
+## Ruling 463: the "Ordering for" strip's side inset is white
+
+On a device with side safe-area insets (the iPhone Duo puts its clock and Wi-Fi at the right edge;
+any phone in landscape), the strip's inset area used to show the page grey next to the white row.
+It is now white like the row. Phones with no side insets are unchanged.

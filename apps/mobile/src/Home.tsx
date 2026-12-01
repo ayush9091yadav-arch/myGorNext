@@ -495,7 +495,14 @@ export function Home({ me }: { me: Me }) {
           </View>
         )}
       </View>
-      <View style={{ paddingLeft: insets.left, paddingRight: insets.right }}>
+      {/* Ruling 463: on a device with side insets (iPhone Duo, landscape) the strip's inset area is
+          white like the row, not the page grey; a phone (no side insets) is unchanged. */}
+      <View
+        style={[
+          { paddingLeft: insets.left, paddingRight: insets.right },
+          strip && (insets.left > 0 || insets.right > 0) && s.stripInset,
+        ]}
+      >
         {/* Review P1 point 12: the "Deliver to" row (the firm strip, with Switch firm) only on
             Home, the cart, checkout, the orders, Outstanding and Documents; else one 12 pt line. */}
         {strip ? (
@@ -786,6 +793,7 @@ const s = StyleSheet.create({
    *  hairline (Ruling 410). */
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
+  stripInset: { backgroundColor: t.surface },
   hidden: { display: 'none' },
   error: {
     padding: 12,
