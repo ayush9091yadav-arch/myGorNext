@@ -256,7 +256,6 @@ export function BannerFace({
 }) {
   const k = art / 390;
   const ox = Math.max(0, (width - art) / 2);
-  const Fore = ox > 0 ? WideArt : Plain;
   const key = slideStage(b);
   const st = HERO_STAGES[key];
   const products = b.products ?? [];
@@ -291,7 +290,7 @@ export function BannerFace({
         <Rect width={width} height={height} fill={`url(#hs${tone})`} />
         <Rect width={width} height={height} fill={`url(#hl${tone})`} />
       </Svg>
-      <Fore left={ox} width={art} height={height}>
+      <WideArt left={ox} width={art} height={height}>
         {products.length === 0 && b.image !== null && (
           <Image source={{ uri: b.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
         )}
@@ -303,7 +302,7 @@ export function BannerFace({
             <Photo id={b.photo.id} size="full" style={s.platePhoto} />
           </View>
         )}
-      </Fore>
+      </WideArt>
       <Svg
         width={width}
         height={fade}
@@ -364,7 +363,10 @@ export function BannerFace({
   );
 }
 
-/** Ruling 464: the foreground of a wide slide, centred on the full-width stage. */
+/**
+ * Ruling 464: the foreground of a slide, centred on the full-width stage. Always the same View
+ * (left 0 and the full width on a phone), so a fold or unfold keeps the same tree (Ruling 471).
+ */
 function WideArt({
   left,
   width,
@@ -382,11 +384,6 @@ function WideArt({
     </View>
   );
 }
-/** On a phone the foreground stays as it was (no extra View). */
-function Plain({ children }: { left: number; width: number; height: number; children: ReactNode }) {
-  return <>{children}</>;
-}
-
 interface CarouselProps {
   banners: readonly HomeBanner[];
   index: number;

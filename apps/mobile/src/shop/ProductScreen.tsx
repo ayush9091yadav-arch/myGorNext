@@ -78,8 +78,8 @@ import {
 } from './ui';
 import { useUsageView } from '../usage';
 import { SkeletonProductPage } from '../ui/Skeleton';
-import { useContentWidth, useWindow } from '../ui/useLayout';
-import { BAR_MAX, galleryWidth } from '../ui/layout';
+import { useContentWidth, useCreaseRoom, useWindow } from '../ui/useLayout';
+import { galleryWidth } from '../ui/layout';
 
 /** Photos: swipe with dots (one photo: no dots). */
 function Gallery({ p }: { p: Product }) {
@@ -419,18 +419,12 @@ export function ProductView({
   return (
     <>
       <Sheet label="Product">
-        {wide ? (
-          // Ruling 467: photos left, the facts and the buy box right
-          <View style={p_.twoCol}>
-            <View style={p_.colGallery}>{gallery}</View>
-            <View style={p_.colFacts}>{facts}</View>
-          </View>
-        ) : (
-          <>
-            {gallery}
-            {facts}
-          </>
-        )}
+        {/* Ruling 467: wide, photos left and the facts right. Ruling 471: the same three Views on a
+            phone (plain columns), so a fold or unfold keeps the gallery's photo and the buy box */}
+        <View style={wide ? p_.twoCol : undefined}>
+          <View style={wide ? p_.colGallery : undefined}>{gallery}</View>
+          <View style={wide ? p_.colFacts : undefined}>{facts}</View>
+        </View>
       </Sheet>
       {about.length > 0 && (
         <Sheet label="About this item">
@@ -795,21 +789,18 @@ export function ProductScreen({
  */
 export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
   const wide = useWindow().wide;
-  const row = (
-    <>
-      <View style={p_.barFig}>
+  // Ruling 471: on a wide window the price and button sit together at the right edge, so the button
+  // is never on the open foldable's centre line. The same elements in the same places on a phone.
+  const room = useCreaseRoom(16);
+  return (
+    <View style={[p_.bar, wide && p_.barWide]} accessibilityLabel="Add to cart bar">
+      <View style={[p_.barFig, wide && { maxWidth: Math.max(0, room - 168 - 12) }]}>
         <PriceFig fig={fig} size={18} />
         <Text style={p_.barGst}> incl. GST</Text>
       </View>
       <View style={p_.barAdd}>
         <QuickAdd productId={p.id} name={p.name} big />
       </View>
-    </>
-  );
-  return (
-    <View style={[p_.bar, wide && p_.barWide]} accessibilityLabel="Add to cart bar">
-      {/* Ruling 468: on a wide window the contents are grouped and centred, the bar stays full width */}
-      {wide ? <View style={p_.barInner}>{row}</View> : row}
     </View>
   );
 }
@@ -934,15 +925,7 @@ const p_ = StyleSheet.create({
     borderTopColor: t.line300,
     backgroundColor: t.surface,
   },
-  barWide: { justifyContent: 'center' },
-  barInner: {
-    width: '100%',
-    maxWidth: BAR_MAX,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
+  barWide: { justifyContent: 'flex-end' },
   barFig: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   barGst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 }, // review P1 point 11
   barAdd: { width: 168 },

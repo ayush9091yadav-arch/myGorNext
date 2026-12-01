@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   ProductResponse,
@@ -37,7 +38,8 @@ import { errorText } from './api';
 import { changeCart, useCart } from './cart-store';
 import { closeAdded, useAdded, type Added } from './added-store';
 import { o } from './ui';
-import { SHEET_MAX } from '../ui/layout';
+import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Reduce Motion (iOS) / Remove animations (Android): the sheet then appears without a slide. */
 function useReducedMotion(): boolean {
@@ -74,6 +76,8 @@ export interface AddedSheetViewProps {
   onAdd: (p: ProductCard) => void;
   onProduct?: (id: string) => void;
   onSeeMore?: (g: RecGroup) => void;
+  /** Ruling 471: a wide window; Cart and Proceed sit in the sheet's right half, off the fold. */
+  wide?: boolean;
 }
 
 /** One suggestion: photo, teal name, the GST-inclusive price and a yellow "+ Add". */
@@ -166,8 +170,12 @@ export function AddedSheetView(p: AddedSheetViewProps) {
           <Text style={o.sub}> incl. GST</Text>
         </View>
       )}
-      <View style={x.btns}>
-        <Pressable accessibilityRole="button" onPress={p.onCart} style={[x.btn, x.btnPlain]}>
+      <View style={[x.btns, p.wide && x.btnsAside]}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={p.onCart}
+          style={[x.btn, x.btnPlain, p.wide && x.btnSmall]}
+        >
           <Text style={x.btnText}>Cart</Text>
         </Pressable>
         <Pressable
@@ -285,6 +293,8 @@ function Shown({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reduced = useReducedMotion();
+  const insets = useSafeAreaInsets();
+  const wide = isWide(useWindowDimensions().width);
   const drag = useRef(new Animated.Value(0)).current;
   const shown = useRef<{ groups: RecGroup[]; title: string } | null>(null);
   useEffect(() => {
@@ -339,7 +349,7 @@ function Shown({
       onRequestClose={closeAdded}
       statusBarTranslucent
     >
-      <View style={x.layer}>
+      <View style={[x.layer, { paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Pressable
           style={x.scrim}
           accessibilityRole="button"
@@ -362,6 +372,7 @@ function Shown({
               busy={busy}
               error={error}
               onClose={closeAdded}
+              wide={wide}
               onCart={go(onCart)}
               onReview={go(onReview)}
               onAdd={(p) => void add(p)}
@@ -435,6 +446,9 @@ const x = StyleSheet.create({
   subRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   sub: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   btns: { flexDirection: 'row', gap: 10 },
+  /** Ruling 471: wide, the two buttons stay in the sheet's right half (the open fold is its centre). */
+  btnsAside: { width: '100%', maxWidth: sheetActionMax(SHEET_MAX, 16), alignSelf: 'flex-end' },
+  btnSmall: { flex: 0, minWidth: 84 },
   btn: {
     flex: 1,
     minHeight: TARGET,

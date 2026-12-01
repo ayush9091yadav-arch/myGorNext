@@ -33,7 +33,8 @@ import { requestBytes } from '../api/client';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t } from '../theme';
 import { base64ToBytes, bytesToBase64 } from './base64';
-import { SHEET_MAX } from '../ui/layout';
+import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /*
  * Owner 27-11-2026: Share on a product makes the customer card (the same layout as the web's,
@@ -286,6 +287,7 @@ export function ShareCardSheet({
   const hasOffers = cardOfferLines(product.offers ?? []).length > 0;
   const svg = useRef<SvgShot | null>(null);
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const photoId = productSharePhotoId(product);
   const usable = phoneUsable(phone);
   // owner 28-11 ("share is not possible"): the phone is optional; only a half-typed number holds Share
@@ -338,7 +340,7 @@ export function ShareCardSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
-        style={s.scrim}
+        style={[s.scrim, { paddingLeft: insets.left, paddingRight: insets.right }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable accessibilityLabel="Close" style={s.outside} onPress={onClose} />
@@ -418,7 +420,12 @@ export function ShareCardSheet({
               accessibilityState={{ disabled: off }}
               disabled={off}
               onPress={share}
-              style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
+              style={({ pressed }) => [
+                s.btn,
+                isWide(width) && s.btnAside,
+                off && s.btnOff,
+                pressed && s.btnOn,
+              ]}
             >
               <Icon
                 name={Platform.OS === 'ios' ? 'share' : 'share-android'}
@@ -522,6 +529,8 @@ const s = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: t.btnPrimary,
   },
+  /** Ruling 471: wide, the Share button sits in the sheet's right half, off the open fold. */
+  btnAside: { width: '100%', maxWidth: sheetActionMax(SHEET_MAX, 16), alignSelf: 'flex-end' },
   btnOn: { backgroundColor: t.btnPrimaryPressed },
   btnOff: { opacity: 0.45 },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.btnText },

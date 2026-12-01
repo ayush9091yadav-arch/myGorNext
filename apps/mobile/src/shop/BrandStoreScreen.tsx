@@ -98,6 +98,7 @@ import { artTopics, artUrl, useDemoArt, type DemoArtManifest } from './demoArt';
 import { useContentWidth, useWindow } from '../ui/useLayout';
 import { gridCellPct, gridColumns, heroImageHeight } from '../ui/layout';
 import { SHEET_MAX } from '../ui/layout';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** The store's kit: the showcase's, else the brand's own (an older API sends none). */
 export function storeKit(d: Pick<BrandStore, 'brand' | 'showcase'>): BrandKit | null {
@@ -760,6 +761,8 @@ function Bar({
   menu: boolean;
   setMenu: (open: boolean) => void;
 }) {
+  // Ruling 471: the sections sheet keeps clear of the side safe areas
+  const insets = useSafeAreaInsets();
   const label = brandSearchLabel(d.brand.name);
   const tabs = brandTabs(d);
   if (search.open)
@@ -874,7 +877,11 @@ function Bar({
       </Pressable>
       {menu && (
         <Modal transparent animationType="fade" onRequestClose={() => setMenu(false)}>
-          <Pressable style={b.scrim} onPress={() => setMenu(false)} accessibilityLabel="Close">
+          <Pressable
+            style={[b.scrim, { paddingLeft: insets.left, paddingRight: insets.right }]}
+            onPress={() => setMenu(false)}
+            accessibilityLabel="Close"
+          >
             <Pressable style={b.sheet} accessibilityRole="menu" onPress={() => undefined}>
               <Text style={b.sheetTitle} accessibilityRole="header">
                 {`${d.brand.name} store`}
