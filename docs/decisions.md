@@ -3601,3 +3601,9 @@ card of a rail stay inside the safe area. The white strip of Ruling 477 is remov
 - Still not bleeding: the one-line loading and not-found `Text` notices (their white box ends at the
   content edge for a moment), the brand store's category banners and picture mosaic tiles, and
   photo-heavy cards over the grey (they are cards, not bands).
+
+## Ruling 479: the Home banner spreads across a wide window
+
+On a wide window the Home banner's words sit on the page gutter (in line with the shortcuts and the
+cards) and its products on the content's right edge, instead of one phone-sized block centred in an
+empty band. A phone is unchanged. Development builds also hide the known "Require cycle" notice.

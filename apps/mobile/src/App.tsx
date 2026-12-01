@@ -5,7 +5,7 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, LogBox, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setOnNetwork, setOnUpgradeRequired } from './api/client';
 import { Home } from './Home';
@@ -18,6 +18,10 @@ import { diskVault } from './offline/disk';
 import { SessionProvider, useSession } from './session';
 import { shortcutInbox } from './shortcuts';
 import { setPendingNotice } from './push/pending';
+
+// Development builds only: the known import cycles are harmless; keep their notice off the screen
+// (a release build never shows it).
+if (typeof __DEV__ !== 'undefined' && __DEV__) LogBox?.ignoreLogs?.(['Require cycle:']);
 import { appPush, pushCapable } from './push/push';
 import { fontFamily, ink } from './theme';
 import { WideFrame } from './ui/WideFrame';

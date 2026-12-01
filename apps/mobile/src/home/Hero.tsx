@@ -258,7 +258,12 @@ export function BannerFace({
   inset?: number;
 }) {
   const k = art / 390;
-  const ox = Math.max(0, (width - inset - art) / 2);
+  // Ruling 479: on a wide stage the words sit on the page gutter (in line with the shortcuts and the
+  // cards) and the products on the content's right edge, not one phone-sized block in the middle.
+  // A phone's stage is the art's width, so both are 0 there, as before.
+  const spare = Math.max(0, width - inset - art);
+  const ox = spare;
+  const tx = spare > 0 ? 16 - 16 * k : 0;
   const key = slideStage(b);
   const st = HERO_STAGES[key];
   const products = b.products ?? [];
@@ -314,7 +319,7 @@ export function BannerFace({
       >
         <Rect width={width} height={fade} fill={`url(#hf${tone})`} />
       </Svg>
-      <View style={{ position: 'absolute', left: ox + 16 * k, top: 28 * k, width: 190 * k }}>
+      <View style={{ position: 'absolute', left: tx + 16 * k, top: 28 * k, width: 190 * k }}>
         {b.eyebrow ? (
           <Text
             style={[
