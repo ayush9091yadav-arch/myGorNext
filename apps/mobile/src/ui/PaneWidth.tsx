@@ -9,9 +9,22 @@ import { useContentWidth, useGridColumns } from './useLayout';
  */
 export const PaneWidthContext = createContext<number | null>(null);
 
+/**
+ * The pane width, or null. The tests expand function components by calling them outside a React
+ * render, where useContext throws; there is no pane then. In a real render it never throws, so
+ * the hook order is the same on every render.
+ */
+function usePane(): number | null {
+  try {
+    return useContext(PaneWidthContext);
+  } catch {
+    return null;
+  }
+}
+
 /** The pane's width, else the content width. */
 export function usePaneContentWidth(): number {
-  const pane = useContext(PaneWidthContext);
+  const pane = usePane();
   const content = useContentWidth();
   return pane ?? content;
 }
@@ -21,7 +34,7 @@ export function usePaneContentWidth(): number {
  * pane's width (and `wide`, which stays the window's, so a 2-column pane is still cards, not rows).
  */
 export function usePaneGrid(phone = 2): { cols: number; wide: boolean } {
-  const pane = useContext(PaneWidthContext);
+  const pane = usePane();
   const win = useGridColumns(phone);
   return { cols: pane === null ? win : paneColumns(pane), wide: win > 2 };
 }

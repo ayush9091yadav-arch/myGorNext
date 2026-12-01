@@ -3492,3 +3492,30 @@ On the open iPhone Duo in landscape about 84 pt on one side is the status and ca
 worked out from the window (the For you cards, rails, grids) now use the window less the side insets,
 so the last card is no longer cut under that column. The app shell (Home) passes the insets; a phone
 held upright has none, so nothing changes there.
+
+## Ruling 480: Orders, list and order side by side on an expanded window
+
+- From 840 pt wide (iPad, the open Fold or Duo in landscape) the Orders page shows the list on the left (40% of the content, at least 320 pt) and the selected order on the right. A tap on a row selects it (the row is shaded); nothing is pushed. The right pane shows "Select an order" until one is picked: no order is opened for you, so no phantom "order viewed" is recorded and no extra read is made.
+- Under 840 pt (medium and phones) a tap pushes the order page exactly as before. The selection is kept in the Orders page, so folding leaves the list as it was and unfolding brings the same order back. The list is the same element in the same place at every width, so its scroll, search text, tab and period survive a fold.
+- The order in the pane has no back row. Sizes inside a pane (rails under the list) follow the pane's width, not the window's (`ui/PaneWidth.tsx`, `ui/panes.ts`).
+
+## Ruling 481: Documents, the same
+
+- Same rule and widths as Ruling 480. The open document is the one `opened` state of the Documents page: a pushed page under 840 pt, the right pane from 840 pt. A document opened from the You page also shows beside the list on a wide window. The first document in the pane has no back row; a related document opened inside it still has one back to the previous document. "Select a document" until one is picked.
+- Folding with a document selected pushes it as a page (as a phone would); unfolding puts it back in the pane. The open document's own related-documents stack restarts at the first document when the pane remounts.
+
+## Ruling 482: Cart, lines left and the summary right on medium and expanded
+
+- From 600 pt the lines, Saved for later and the rails stay in a left column (62% of the content) and the total card with "Proceed to order" is in a right column (38%). The right column does not scroll with the lines, so the total and the button stay in view; the button is never in the centre of a Duo. An empty cart has no right column.
+- A phone keeps the pinned total at the top of the one list, unchanged. Saved-for-later cards and rails size from the left column's width.
+
+## Ruling 483: Filters as a pane on an expanded window
+
+- From 840 pt a 260 pt filter pane stands left of the results (Sort, Category, Item group, Brand, Price, Show only, with Clear all and "Show results"). It uses the same working copy and the same "Show results" button as the sheet, so a person picks several things and applies them once, as today (live apply would reload the list on every price digit). When the applied filters change elsewhere (a chip taken off, Clear all above the list) the pane follows.
+- With the pane on screen the Filters button and the Sort pill are not shown (quick filters and applied chips stay). Medium and phones keep the button and the sheet unchanged.
+- Product columns inside any pane come from the pane's width: as many cards of at least 160 pt as fit, an even count, 2 to 4 (`paneColumns`). Outside a pane they are as Ruling 466. Cards stay cards in a 2-column pane (they do not turn to rows).
+
+## Ruling 484: phones and state
+
+- A window under 600 pt gets no second pane anywhere above (tested at 320 to 599). No colour, font or text changed; a selected row is shaded with the existing pressed colour, the panes use the page grey and a hairline.
+- Screens keep one element tree across widths: the list, the lines column and the results are always the same element in the same place, and a pane is added or removed after them, so a fold does not remount them.

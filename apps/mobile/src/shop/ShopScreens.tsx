@@ -67,7 +67,17 @@ import {
   sortChips,
   type ShopNav,
 } from './model';
-import { FilterBar, FilterSheet, SortPill, draftOf, draftQuery, type FilterDraft } from './Filters';
+import {
+  FilterBar,
+  FilterSheet,
+  FilterSheetView,
+  SortPill,
+  draftOf,
+  draftQuery,
+  type FilterDraft,
+} from './Filters';
+import { PaneWidthContext } from '../ui/PaneWidth';
+import { FILTER_PANE, filtersPane, paneTotal, resultsWidth } from '../ui/panes';
 import {
   BrandAndPrice,
   BundleLinksRead,
@@ -671,6 +681,7 @@ export function ProductListView({
   details = {},
   rowsAddable = false,
   bundles = false,
+  filtersInPane = false,
   empty,
 }: {
   role: Role;
@@ -703,6 +714,8 @@ export function ProductListView({
   empty?: ReactNode;
   /** Ruling 445: the server's `features.bundles`; off, no Bundles filter. */
   bundles?: boolean;
+  /** Ruling 483: the filter options are a pane beside the list (expanded window): no Filters button or Sort pill. */
+  filtersInPane?: boolean;
 }) {
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
   const docTerm = query.q !== undefined && DOC_NUMBER_RE.test(query.q) ? query.q : null;
@@ -731,8 +744,9 @@ export function ProductListView({
             bundles={bundles}
             onFilters={onFilters}
             onQuery={onQuery}
+            inPane={filtersInPane}
             lead={
-              data.total > 0 && sorts.length > 1 ? (
+              data.total > 0 && sorts.length > 1 && !filtersInPane ? (
                 <SortPill label={SORT_CHIP[sort]} onPress={onFilters} />
               ) : undefined
             }
@@ -819,6 +833,13 @@ export function ProductListScreen({
   const [sheet, setSheet] = useState<FilterDraft | null>(null);
   const [allGroups, setAllGroups] = useState(false);
   const [allBrands, setAllBrands] = useState(false);
+  // Ruling 483: on an expanded window the filters are a left pane with the same working copy and
+  // "Show results" as the sheet; the copy follows the applied query when that changes elsewhere
+  // (a chip taken off, Clear all).
+  const win = useWindow();
+  const paneOn = filtersPane(win.width);
+  const [paneDraft, setPaneDraft] = useState<FilterDraft>(() => draftOf(query));
+  useEffect(() => setPaneDraft(draftOf(query)), [query]);
   const q = useAccountQuery(productsPath(query), ProductsResponse);
   // Ruling 398: the category, groups and brands shown (a search is the API's to record).
   useListView(query);
@@ -911,89 +932,119 @@ export function ProductListScreen({
       : null;
   const priceOrderOff = priceOff || withheld;
   return (
-    <>
-      <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
-        <BackRow label={nav.backLabel} onPress={nav.back} />
-        <View style={[m_.head, m_.headTight]}>
-          {/* Ruling 424: the title and the count on one line */}
-          <Text style={m_.titleLine}>
-            <Text style={m_.titleSm} accessibilityRole="header">
-              {title}
-            </Text>
-            {first && (
-              <Text style={m_.sub}>
-                {'  '}
-                {countText(first.total, 'item', 'items')}
-              </Text>
-            )}
-          </Text>
-          {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
-          {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
-          {oneBrand && (
-            <TextLink
-              label={visitStoreLabel(oneBrand.name)}
-              onPress={() => nav.open({ name: 'brand', slug: oneBrand.slug, title: oneBrand.name })}
+    <View style={[m_.fill, paneOn && m_.row]}>
+      {paneOn ? (
+        <View style={m_.filterPane} accessibilityLabel="Filters">
+          {shownData && (
+            <FilterSheetView
+              pane
+              role={role}
+              draft={paneDraft}
+              facets={shownData.facets}
+              bundles={bundles}
+              sorts={sortChips(role, { ...paneDraft.query }, priceOrderOff)}
+              sort={paneDraft.query.sort ?? defaultSort(paneDraft.query)}
+              priceOff={priceOrderOff}
+              allGroups={allGroups}
+              allBrands={allBrands}
+              onDraft={setPaneDraft}
+              onSort={(s) => setPaneDraft((d) => ({ ...d, query: { ...d.query, sort: s } }))}
+              onAllGroups={() => setAllGroups((x) => !x)}
+              onAllBrands={() => setAllBrands((x) => !x)}
+              onClose={() => undefined}
+              onClear={() => setPaneDraft(draftOf(withoutFilters(paneDraft.query)))}
+              onShow={() => setQuery(draftQuery(paneDraft, role))}
             />
           )}
         </View>
-        {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
-        {first?.store && !oneBrand && (
-          <StoreCard
-            store={first.store}
-            onOpen={(b) => nav.open({ name: 'brand', slug: b.slug, title: b.name })}
-          />
-        )}
-        {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
-        {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
-        {first && (
-          <ProductListView
-            addable={addable}
-            role={role}
-            query={query}
-            data={first}
-            items={items}
-            onQuery={setQuery}
-            onFilters={() => setSheet(draftOf(query))}
-            sort={sort}
-            onSort={(s) => setQuery({ ...query, sort: s })}
-            priceOrderOff={priceOrderOff}
-            refusedNote={refusedNote}
-            next={next}
-            moreBusy={moreBusy}
-            moreError={moreError}
-            onMore={() => void showMore()}
-            onOpen={(id) => nav.open({ name: 'product', id })}
-            onFindDocument={nav.findDocument}
-            details={details}
-            rowsAddable={ordering !== null}
-            bundles={bundles}
-            empty={
-              query.q && filterCount(query) === 0 ? (
-                <NoResults term={query.q} nav={nav} />
-              ) : undefined
-            }
-          />
-        )}
-        {rowIds.map((id) => (
-          <DetailFetch key={id} id={id} report={reportDetail} />
-        ))}
-        {first && more === null && (
-          <UnderRails
-            query={query}
-            total={first.total}
-            hasMore={next !== null}
-            items={first.items}
-            facets={first.facets}
-            nav={nav}
-          />
-        )}
-        {first && (
-          <View style={m_.pad}>
-            <HelpCard />
+      ) : null}
+      <PaneWidthContext.Provider value={paneOn ? resultsWidth(paneTotal(win.width)) : null}>
+        <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+          <BackRow label={nav.backLabel} onPress={nav.back} />
+          <View style={[m_.head, m_.headTight]}>
+            {/* Ruling 424: the title and the count on one line */}
+            <Text style={m_.titleLine}>
+              <Text style={m_.titleSm} accessibilityRole="header">
+                {title}
+              </Text>
+              {first && (
+                <Text style={m_.sub}>
+                  {'  '}
+                  {countText(first.total, 'item', 'items')}
+                </Text>
+              )}
+            </Text>
+            {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
+            {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
+            {oneBrand && (
+              <TextLink
+                label={visitStoreLabel(oneBrand.name)}
+                onPress={() =>
+                  nav.open({ name: 'brand', slug: oneBrand.slug, title: oneBrand.name })
+                }
+              />
+            )}
           </View>
-        )}
-        <UpdatedLine asOf={q.asOf} what="Catalogue" />
-      </ScrollView>
+          {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
+          {first?.store && !oneBrand && (
+            <StoreCard
+              store={first.store}
+              onOpen={(b) => nav.open({ name: 'brand', slug: b.slug, title: b.name })}
+            />
+          )}
+          {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
+          {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
+          {first && (
+            <ProductListView
+              addable={addable}
+              role={role}
+              query={query}
+              data={first}
+              items={items}
+              onQuery={setQuery}
+              onFilters={() => setSheet(draftOf(query))}
+              sort={sort}
+              onSort={(s) => setQuery({ ...query, sort: s })}
+              priceOrderOff={priceOrderOff}
+              refusedNote={refusedNote}
+              next={next}
+              moreBusy={moreBusy}
+              moreError={moreError}
+              onMore={() => void showMore()}
+              onOpen={(id) => nav.open({ name: 'product', id })}
+              onFindDocument={nav.findDocument}
+              details={details}
+              rowsAddable={ordering !== null}
+              bundles={bundles}
+              filtersInPane={paneOn}
+              empty={
+                query.q && filterCount(query) === 0 ? (
+                  <NoResults term={query.q} nav={nav} />
+                ) : undefined
+              }
+            />
+          )}
+          {rowIds.map((id) => (
+            <DetailFetch key={id} id={id} report={reportDetail} />
+          ))}
+          {first && more === null && (
+            <UnderRails
+              query={query}
+              total={first.total}
+              hasMore={next !== null}
+              items={first.items}
+              facets={first.facets}
+              nav={nav}
+            />
+          )}
+          {first && (
+            <View style={m_.pad}>
+              <HelpCard />
+            </View>
+          )}
+          <UpdatedLine asOf={q.asOf} what="Catalogue" />
+        </ScrollView>
+      </PaneWidthContext.Provider>
       {shownData && (
         <FilterSheet
           visible={sheet !== null}
@@ -1018,7 +1069,7 @@ export function ProductListScreen({
           }}
         />
       )}
-    </>
+    </View>
   );
 }
 
@@ -1103,6 +1154,16 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
 
 export const m_ = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
+  fill: { flex: 1 },
+  row: { flexDirection: 'row' },
+  filterPane: {
+    width: FILTER_PANE,
+    flexGrow: 0,
+    flexShrink: 0,
+    backgroundColor: t.surface,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: t.line300,
+  },
   docOffer: { gap: 8, padding: 16, backgroundColor: t.surface },
   docOfferText: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   docOfferBtn: {
