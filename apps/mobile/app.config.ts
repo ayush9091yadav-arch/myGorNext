@@ -11,6 +11,7 @@ import {
   APP_SCHEME,
 } from '@mygronext/shared';
 import withAppShortcuts from './plugins/app-shortcuts.ts';
+import withLargeScreens from './plugins/large-screens.ts';
 
 /**
  * Task 14 Minor 1, mirroring the web's `build:release` guard: an EAS build with the `production`
@@ -213,87 +214,109 @@ export const BADGE_PERMISSIONS = [
   'me.everything.badger.permission.BADGE_COUNT_WRITE',
 ] as const;
 
+/** Ruling 462: an iPhone is upright only. */
+export const IPHONE_ORIENTATIONS = ['UIInterfaceOrientationPortrait'] as const;
+
+/** Ruling 462: an iPad (and a big window) turns every way. */
+export const IPAD_ORIENTATIONS = [
+  'UIInterfaceOrientationPortrait',
+  'UIInterfaceOrientationPortraitUpsideDown',
+  'UIInterfaceOrientationLandscapeLeft',
+  'UIInterfaceOrientationLandscapeRight',
+] as const;
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const b = buildEnv(process.env);
   const store = b.profile === 'preview' || b.profile === 'production';
   const problem = appReleaseProblem(b.profile, CONTACT.phone, PRIVACY_NOTICE) ?? appBuildProblem(b);
   if (problem !== null) throw new Error(`release build refused: ${problem}`);
   // App shortcuts (owner 23-11-2026): the long-press quick actions, written at `expo prebuild`.
-  return withAppShortcuts({
-    ...config,
-    name: BRAND.name,
-    slug: 'mygronext',
-    // App shortcuts (owner 23-11-2026): the quick actions open mygronext://<id> (plugins/app-shortcuts.ts).
-    scheme: APP_SCHEME,
-    // The app's version: sent as X-App-Version on every request and checked by the API against
-    // MIN_APP_VERSION (Ruling 225). Raise it for every store build. 0.2.0: the first build that
-    // can carry push (plan 15); infra/rehearsal/smoke.mjs reads this line.
-    version: '0.2.0',
-    orientation: 'portrait',
-    userInterfaceStyle: 'light',
-    // myGroNext logo option A (21-11-2026): the 1024 icon; Android's adaptive foreground keeps
-    // the mark inside the safe zone on the brand black. The launch screen shows this icon until
-    // the expo-splash-screen plugin is added (assets/brand/splash-icon.png is ready for it).
-    icon: './assets/brand/icon.png',
-    // Ruling 227: an OTA only reaches builds of the same app version (same native modules).
-    runtimeVersion: { policy: 'appVersion' },
-    ios: { bundleIdentifier: 'in.gronext.my' },
-    android: {
-      package: 'in.gronext.my',
-      adaptiveIcon: {
-        foregroundImage: './assets/brand/adaptive-icon.png',
-        backgroundColor: '#171717',
+  return withAppShortcuts(
+    withLargeScreens({
+      ...config,
+      name: BRAND.name,
+      slug: 'mygronext',
+      // App shortcuts (owner 23-11-2026): the quick actions open mygronext://<id> (plugins/app-shortcuts.ts).
+      scheme: APP_SCHEME,
+      // The app's version: sent as X-App-Version on every request and checked by the API against
+      // MIN_APP_VERSION (Ruling 225). Raise it for every store build. 0.2.0: the first build that
+      // can carry push (plan 15); infra/rehearsal/smoke.mjs reads this line.
+      version: '0.2.0',
+      orientation: 'portrait',
+      userInterfaceStyle: 'light',
+      // myGroNext logo option A (21-11-2026): the 1024 icon; Android's adaptive foreground keeps
+      // the mark inside the safe zone on the brand black. The launch screen shows this icon until
+      // the expo-splash-screen plugin is added (assets/brand/splash-icon.png is ready for it).
+      icon: './assets/brand/icon.png',
+      // Ruling 227: an OTA only reaches builds of the same app version (same native modules).
+      runtimeVersion: { policy: 'appVersion' },
+      // Ruling 462: iPad is supported (a window of 600 pt or more gets the wide layouts, Ruling
+      // 460). iPhones stay portrait; an iPad turns every way. No library: Info.plist only.
+      ios: {
+        bundleIdentifier: 'in.gronext.my',
+        supportsTablet: true,
+        infoPlist: {
+          UISupportedInterfaceOrientations: [...IPHONE_ORIENTATIONS],
+          'UISupportedInterfaceOrientations~ipad': [...IPAD_ORIENTATIONS],
+        },
       },
-      // Ruling 220: expo-screen-capture asks for media access to detect screenshots on Android
-      // 13 and older; the app never reads the gallery, so the store sees no media permission.
-      // DETECT_SCREEN_CAPTURE (Android 14+) stays.
-      // Ruling 235: expo-secure-store declares the biometric permissions for its optional
-      // `requireAuthentication`, which the app never uses (tokens only, no biometrics).
-      blockedPermissions: blockedPermissions(b.push),
-      // Security review 30-11: no Android backup at all (cloud or adb). The tokens were already
-      // kept out; this also keeps the encrypted offline copies and settings on the phone.
-      allowBackup: false,
-      ...(b.push && b.googleServicesFile !== undefined
-        ? { googleServicesFile: b.googleServicesFile }
-        : {}),
-    },
-    // expo-secure-store (tokens only, Ruling 43): keep its Android backup rules, so the keystore
-    // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
-    plugins: [
-      ['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }],
-      // Plan 15 (Ruling 323): only in an APP_PUSH=on build. White mark on the amber tint; the
-      // Android channel 'documents' is the FCM default (Ruling 459); the iOS APNs entitlement follows the build.
-      ...(b.push
-        ? [
-            [
-              'expo-notifications',
-              {
-                icon: './assets/brand/notification-icon.png',
-                color: '#F8A90D',
-                defaultChannel: 'documents',
-                mode: store ? 'production' : 'development',
-              },
-            ] as [string, unknown],
-          ]
-        : []),
-    ],
-    // Ruling 224: signed updates. The certificate path comes from OTA_CERTIFICATE_PATH (the
-    // committed one is for development only); the private key never enters this repository and
-    // is given to `eas update` by path (scripts/ota-publish.mjs). Updates stay off until the
-    // owner's `eas init` gives EAS_PROJECT_ID.
-    updates: {
-      enabled: b.projectId !== undefined,
-      ...(b.projectId !== undefined ? { url: `https://u.expo.dev/${b.projectId}` } : {}),
-      checkAutomatically: 'ON_LOAD',
-      fallbackToCacheTimeout: 0,
-      codeSigningCertificate: b.certificatePath,
-      codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
-    },
-    extra: {
-      apiBaseUrl: b.apiBaseUrl ?? 'https://my.gronext.in',
-      ...(b.iosAppStoreId !== undefined ? { iosAppStoreId: b.iosAppStoreId } : {}),
-      ...(b.projectId !== undefined ? { eas: { projectId: b.projectId } } : {}),
-      ...(b.push ? { push: true } : {}),
-    },
-  });
+      android: {
+        package: 'in.gronext.my',
+        adaptiveIcon: {
+          foregroundImage: './assets/brand/adaptive-icon.png',
+          backgroundColor: '#171717',
+        },
+        // Ruling 220: expo-screen-capture asks for media access to detect screenshots on Android
+        // 13 and older; the app never reads the gallery, so the store sees no media permission.
+        // DETECT_SCREEN_CAPTURE (Android 14+) stays.
+        // Ruling 235: expo-secure-store declares the biometric permissions for its optional
+        // `requireAuthentication`, which the app never uses (tokens only, no biometrics).
+        blockedPermissions: blockedPermissions(b.push),
+        // Security review 30-11: no Android backup at all (cloud or adb). The tokens were already
+        // kept out; this also keeps the encrypted offline copies and settings on the phone.
+        allowBackup: false,
+        ...(b.push && b.googleServicesFile !== undefined
+          ? { googleServicesFile: b.googleServicesFile }
+          : {}),
+      },
+      // expo-secure-store (tokens only, Ruling 43): keep its Android backup rules, so the keystore
+      // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
+      plugins: [
+        ['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }],
+        // Plan 15 (Ruling 323): only in an APP_PUSH=on build. White mark on the amber tint; the
+        // Android channel 'documents' is the FCM default (Ruling 459); the iOS APNs entitlement follows the build.
+        ...(b.push
+          ? [
+              [
+                'expo-notifications',
+                {
+                  icon: './assets/brand/notification-icon.png',
+                  color: '#F8A90D',
+                  defaultChannel: 'documents',
+                  mode: store ? 'production' : 'development',
+                },
+              ] as [string, unknown],
+            ]
+          : []),
+      ],
+      // Ruling 224: signed updates. The certificate path comes from OTA_CERTIFICATE_PATH (the
+      // committed one is for development only); the private key never enters this repository and
+      // is given to `eas update` by path (scripts/ota-publish.mjs). Updates stay off until the
+      // owner's `eas init` gives EAS_PROJECT_ID.
+      updates: {
+        enabled: b.projectId !== undefined,
+        ...(b.projectId !== undefined ? { url: `https://u.expo.dev/${b.projectId}` } : {}),
+        checkAutomatically: 'ON_LOAD',
+        fallbackToCacheTimeout: 0,
+        codeSigningCertificate: b.certificatePath,
+        codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+      },
+      extra: {
+        apiBaseUrl: b.apiBaseUrl ?? 'https://my.gronext.in',
+        ...(b.iosAppStoreId !== undefined ? { iosAppStoreId: b.iosAppStoreId } : {}),
+        ...(b.projectId !== undefined ? { eas: { projectId: b.projectId } } : {}),
+        ...(b.push ? { push: true } : {}),
+      },
+    }),
+  );
 };

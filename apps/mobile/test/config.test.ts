@@ -11,6 +11,8 @@ import createConfig, {
   appReleaseProblem,
   buildEnv,
   DEV_CERTIFICATE,
+  IPAD_ORIENTATIONS,
+  IPHONE_ORIENTATIONS,
   googleServicesProblem,
   PUSH_ONLY_PERMISSIONS,
 } from '../app.config';
@@ -29,6 +31,22 @@ describe('app.config', () => {
     expect(cfg.name).toBe(BRAND.name);
     expect(cfg.ios?.bundleIdentifier).toBe('in.gronext.my');
     expect(cfg.android?.package).toBe('in.gronext.my');
+  });
+
+  it('supports iPad: phones stay upright, an iPad turns every way, Android stays resizable (Ruling 462)', () => {
+    expect(cfg.ios?.supportsTablet).toBe(true);
+    expect(cfg.orientation).toBe('portrait');
+    expect(cfg.ios?.infoPlist?.['UISupportedInterfaceOrientations']).toEqual([
+      ...IPHONE_ORIENTATIONS,
+    ]);
+    expect(IPHONE_ORIENTATIONS).toEqual(['UIInterfaceOrientationPortrait']);
+    expect(cfg.ios?.infoPlist?.['UISupportedInterfaceOrientations~ipad']).toEqual([
+      ...IPAD_ORIENTATIONS,
+    ]);
+    expect(IPAD_ORIENTATIONS).toHaveLength(4);
+    expect(readFileSync(join(root, 'apps/mobile/plugins/large-screens.ts'), 'utf8')).toContain(
+      "'android:resizeableActivity'] = 'true'",
+    );
   });
 
   it('Android app backup is off: nothing of the app goes to a cloud or adb backup (security review 30-11)', () => {
