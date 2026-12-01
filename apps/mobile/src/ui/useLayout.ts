@@ -38,17 +38,18 @@ export function useSideInsets(): number {
 
 /** Product-card columns for this window: 2 on a phone, 3 medium, 4 expanded. */
 export function useGridColumns(phone = 2): number {
-  return gridColumns(useWindowDimensions().width, phone);
+  return gridColumns(useWindowDimensions().width - sideInsets, phone);
 }
 
 /** The Home banner's art width (Rulings 460, 466): the content width on a phone, held on a wide window. */
 export function useHeroWidth(): number {
   const { width, height } = useWindowDimensions();
-  return heroArt(width, height, BANNER_ASPECT);
+  return heroArt(width - sideInsets, height, BANNER_ASPECT);
 }
 
 /** The window's width and height in one read (for sizes that follow both). */
 export function useWindow(): { width: number; height: number; wide: boolean } {
   const { width, height } = useWindowDimensions();
-  return { width, height, wide: isWide(width) };
+  // Ruling 470: the width the screens can use (less the side safe area; the same on a phone)
+  return { width: width - sideInsets, height, wide: isWide(width) };
 }
