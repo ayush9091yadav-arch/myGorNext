@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { PaneWidthContext } from '../ui/PaneWidth';
 import { listDetailSplit, listDetailWidths, paneTotal } from '../ui/panes';
-import { useWindow } from '../ui/useLayout';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeInsetContext, useWindow } from '../ui/useLayout';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   DocumentsResponse,
   DocumentsSummaryResponse,
@@ -134,7 +135,7 @@ export function DocRow({
 export function DocSearch({ text, onText }: { text: string; onText: (v: string) => void }) {
   const ok = docTermOk(text.trim());
   return (
-    <View style={d.searchWrap}>
+    <Band style={d.searchWrap}>
       <View style={[d.search, !ok && d.searchBad]}>
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
@@ -166,7 +167,7 @@ export function DocSearch({ text, onText }: { text: string; onText: (v: string) 
           {DOC_TERM_PROBLEM}
         </Text>
       )}
-    </View>
+    </Band>
   );
 }
 
@@ -301,17 +302,17 @@ export function DocumentsScreen({
   );
 
   const list = (
-    <ScrollView
+    <EdgeScroll
       style={h.scroll}
       contentContainerStyle={readable(h.body)}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
       <PageHead title="Documents" sub="Totals include GST" onBack={onBack} />
-      <View style={d.filters}>
+      <Band style={d.filters}>
         <DocSearch text={text} onText={setText} />
         <PeriodPicker value={range} onChange={setRange} today={today} until="today" />
-        <ScrollView
+        <EdgeScroll
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={o_.chips}
@@ -325,9 +326,9 @@ export function DocumentsScreen({
               onPress={() => setType(x.value)}
             />
           ))}
-        </ScrollView>
+        </EdgeScroll>
         {statusChipsShown(type) && (
-          <ScrollView
+          <EdgeScroll
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={[o_.chips, d.statusRow]}
@@ -341,9 +342,9 @@ export function DocumentsScreen({
                 onPress={() => setStatus(x.value)}
               />
             ))}
-          </ScrollView>
+          </EdgeScroll>
         )}
-      </View>
+      </Band>
       <Notice q={q} loading={<SkeletonListRows rows={6} thumb={false} />} />
       {first && items.length === 0 && <Text style={o_.emptyBig}>No documents found</Text>}
       {first && narrowed && items.length > 0 && (
@@ -394,7 +395,7 @@ export function DocumentsScreen({
       <View style={o_.pad}>
         <HelpCard />
       </View>
-    </ScrollView>
+    </EdgeScroll>
   );
 
   // Ruling 388: the list stays mounted under a document opened from it (its scroll and "Load
@@ -403,17 +404,20 @@ export function DocumentsScreen({
   // the You page); the document goes in the right pane.
   return (
     <View style={[d.fill, split && d.row]}>
-      <PaneWidthContext.Provider value={split ? widths.list : null}>
-        <View style={split ? [d.listPane, { width: widths.list }] : d.fill}>
-          <StackView
-            onBack={closeOpen}
-            layers={[
-              ...(!split && outside && opened ? [] : [{ key: 'list', node: list }]),
-              ...(!split && opened ? [{ key: `doc-${opened.id}`, node: detail }] : []),
-            ]}
-          />
-        </View>
-      </PaneWidthContext.Provider>
+      {/* Ruling 478: the list pane is not at the screen edge; the document pane (right) is */}
+      <EdgeInsetContext.Provider value={split ? 0 : null}>
+        <PaneWidthContext.Provider value={split ? widths.list : null}>
+          <View style={split ? [d.listPane, { width: widths.list }] : d.fill}>
+            <StackView
+              onBack={closeOpen}
+              layers={[
+                ...(!split && outside && opened ? [] : [{ key: 'list', node: list }]),
+                ...(!split && opened ? [{ key: `doc-${opened.id}`, node: detail }] : []),
+              ]}
+            />
+          </View>
+        </PaneWidthContext.Provider>
+      </EdgeInsetContext.Provider>
       {split && (
         <PaneWidthContext.Provider value={widths.detail}>
           <View style={[d.detailPane, { width: widths.detail }]} accessibilityLabel="Document">

@@ -1,4 +1,5 @@
-import { ScrollView } from 'react-native';
+import {} from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import { orderRef } from '@mygronext/shared';
 import { BackRow } from '../shop/ui';
 import { CartScreen } from './CartScreen';
@@ -58,14 +59,14 @@ export function OrderingStack({
       );
     case 'sent':
       return (
-        <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
+        <EdgeScroll style={o.scroll} contentContainerStyle={o.gap}>
           <BackRow label={from} onPress={close} />
           <SentView
             orderRef={top.ref || orderRef(top.id)}
             onOrder={() => open({ name: 'order', id: top.id })}
             onShop={onShop}
           />
-        </ScrollView>
+        </EdgeScroll>
       );
     case 'orders':
       return (

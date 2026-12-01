@@ -1,5 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Band } from '../ui/Bleed';
 import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
@@ -360,9 +361,9 @@ export function StateBadge({ state }: { state: OrderState }) {
 /** A white block between the floor bands. */
 export function Block({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <View style={o.block} accessibilityLabel={label}>
+    <Band style={o.block} accessibilityLabel={label}>
       {children}
-    </View>
+    </Band>
   );
 }
 

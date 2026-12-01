@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   CatalogueHome,
   DOC_NUMBER_RE,
@@ -115,7 +116,7 @@ import { SearchScreen } from './SearchScreen';
 import { BrandLogo } from './BrandLogo';
 import { CategoryBand } from './CategoryBand';
 import { BundlesContext } from './bundles';
-import { useContentWidth, useWindow } from '../ui/useLayout';
+import { EdgeInsetContext, useContentWidth, useWindow } from '../ui/useLayout';
 import { cappedOnWide } from '../ui/layout';
 
 type HomeData = CatalogueHome['data'];
@@ -615,16 +616,16 @@ export function ShopMenuScreen({
     [catCode],
   );
   return (
-    <ScrollView
+    <EdgeScroll
       style={m_.scroll}
       contentContainerStyle={m_.body}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={m_.head}>
+      <Band style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
           Shop
         </Text>
-      </View>
+      </Band>
       <CatalogueNotice q={q} loading={<SkeletonProductGrid cards={6} />} />
       {d && (
         <ShopMenuView
@@ -653,7 +654,7 @@ export function ShopMenuScreen({
         </View>
       )}
       <UpdatedLine asOf={q.asOf} what="Catalogue" />
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 
@@ -724,7 +725,7 @@ export function ProductListView({
   return (
     <>
       {docTerm !== null && onFindDocument && (
-        <View style={m_.docOffer}>
+        <Band style={m_.docOffer}>
           <Text style={m_.docOfferText}>Looking for a document with this number?</Text>
           <Pressable
             accessibilityRole="button"
@@ -733,10 +734,10 @@ export function ProductListView({
           >
             <Text style={m_.docOfferBtnText}>Find document {docTerm}</Text>
           </Pressable>
-        </View>
+        </Band>
       )}
       {(data.total > 0 || filtered) && (
-        <View style={m_.filters}>
+        <Band style={m_.filters}>
           {/* Ruling 424: one row: Filters, the Sort pill, quick filters, applied filters */}
           <FilterBar
             query={query}
@@ -751,7 +752,7 @@ export function ProductListView({
               ) : undefined
             }
           />
-        </View>
+        </Band>
       )}
       {items.length === 0 && empty ? (
         empty
@@ -935,33 +936,35 @@ export function ProductListScreen({
     <View style={[m_.fill, paneOn && m_.row]}>
       {paneOn ? (
         <View style={m_.filterPane} accessibilityLabel="Filters">
-          {shownData && (
-            <FilterSheetView
-              pane
-              role={role}
-              draft={paneDraft}
-              facets={shownData.facets}
-              bundles={bundles}
-              sorts={sortChips(role, { ...paneDraft.query }, priceOrderOff)}
-              sort={paneDraft.query.sort ?? defaultSort(paneDraft.query)}
-              priceOff={priceOrderOff}
-              allGroups={allGroups}
-              allBrands={allBrands}
-              onDraft={setPaneDraft}
-              onSort={(s) => setPaneDraft((d) => ({ ...d, query: { ...d.query, sort: s } }))}
-              onAllGroups={() => setAllGroups((x) => !x)}
-              onAllBrands={() => setAllBrands((x) => !x)}
-              onClose={() => undefined}
-              onClear={() => setPaneDraft(draftOf(withoutFilters(paneDraft.query)))}
-              onShow={() => setQuery(draftQuery(paneDraft, role))}
-            />
-          )}
+          <EdgeInsetContext.Provider value={0}>
+            {shownData && (
+              <FilterSheetView
+                pane
+                role={role}
+                draft={paneDraft}
+                facets={shownData.facets}
+                bundles={bundles}
+                sorts={sortChips(role, { ...paneDraft.query }, priceOrderOff)}
+                sort={paneDraft.query.sort ?? defaultSort(paneDraft.query)}
+                priceOff={priceOrderOff}
+                allGroups={allGroups}
+                allBrands={allBrands}
+                onDraft={setPaneDraft}
+                onSort={(s) => setPaneDraft((d) => ({ ...d, query: { ...d.query, sort: s } }))}
+                onAllGroups={() => setAllGroups((x) => !x)}
+                onAllBrands={() => setAllBrands((x) => !x)}
+                onClose={() => undefined}
+                onClear={() => setPaneDraft(draftOf(withoutFilters(paneDraft.query)))}
+                onShow={() => setQuery(draftQuery(paneDraft, role))}
+              />
+            )}
+          </EdgeInsetContext.Provider>
         </View>
       ) : null}
       <PaneWidthContext.Provider value={paneOn ? resultsWidth(paneTotal(win.width)) : null}>
-        <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+        <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
           <BackRow label={nav.backLabel} onPress={nav.back} />
-          <View style={[m_.head, m_.headTight]}>
+          <Band style={[m_.head, m_.headTight]}>
             {/* Ruling 424: the title and the count on one line */}
             <Text style={m_.titleLine}>
               <Text style={m_.titleSm} accessibilityRole="header">
@@ -984,7 +987,7 @@ export function ProductListScreen({
                 }
               />
             )}
-          </View>
+          </Band>
           {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
           {first?.store && !oneBrand && (
             <StoreCard
@@ -1043,7 +1046,7 @@ export function ProductListScreen({
             </View>
           )}
           <UpdatedLine asOf={q.asOf} what="Catalogue" />
-        </ScrollView>
+        </EdgeScroll>
       </PaneWidthContext.Provider>
       {shownData && (
         <FilterSheet
@@ -1081,12 +1084,13 @@ export function StoreCard({
   store: { slug: string; name: string };
   onOpen: (b: { slug: string; name: string }) => void;
 }) {
+  const bleed = useBleed();
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`Visit the ${storeLabel(store.name)}`}
       onPress={() => onOpen(store)}
-      style={m_.storeCard}
+      style={bleed(m_.storeCard)}
     >
       <View style={m_.storeLogo}>
         {hasBrandLogo(store.slug) ? (
@@ -1121,13 +1125,13 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
   const items = byLastBought(q.state === 'ok' && q.data ? q.data.boughtBefore : []);
   const ordering = useContext(OrderingContext);
   return (
-    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+    <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
       <BackRow label={nav.backLabel} onPress={nav.back} />
-      <View style={m_.head}>
+      <Band style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
           Bought before
         </Text>
-      </View>
+      </Band>
       <CatalogueNotice q={q} loading={<SkeletonProductGrid cards={6} />} />
       {q.state === 'ok' && (
         <Sheet label="Bought before">
@@ -1148,7 +1152,7 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
         </Sheet>
       )}
       <UpdatedLine asOf={q.asOf} what="Catalogue" />
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

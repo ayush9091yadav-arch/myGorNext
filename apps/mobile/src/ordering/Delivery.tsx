@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import {
   branchText,
   collectorText,
@@ -128,7 +129,7 @@ export function DeliveryChoiceView({
           {options.days.length === 0 ? (
             <Text style={o.sub}>No pickup days are open this week. Choose delivery.</Text>
           ) : (
-            <ScrollView
+            <EdgeScroll
               horizontal
               showsHorizontalScrollIndicator={false}
               accessibilityLabel="Day"
@@ -157,7 +158,7 @@ export function DeliveryChoiceView({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </EdgeScroll>
           )}
 
           {day && (

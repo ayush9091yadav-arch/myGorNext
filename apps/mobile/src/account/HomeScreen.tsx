@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import {
   AccountSummaryResponse,
   OutstandingResponse,
@@ -165,7 +166,7 @@ export function HomeScreen({
           key: 'list',
           node: (
             <View style={h.fill}>
-              <ScrollView
+              <EdgeScroll
                 style={h.scroll}
                 contentContainerStyle={h.body}
                 keyboardShouldPersistTaps="handled"
@@ -282,7 +283,7 @@ export function HomeScreen({
                 <TeamSheet onReport={report} />
                 <GroNextSlides />
                 {q.asOf && <AsOf asOf={q.asOf} />}
-              </ScrollView>
+              </EdgeScroll>
             </View>
           ),
         },

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import { Photo } from '../shop/ui';
 import type { OrderSummary } from '@mygronext/shared';
 import { istParts, SectionHeader, Sheet } from '../account/ui';
@@ -27,7 +28,7 @@ export function OrdersRailView({
   return (
     <Sheet label="Your Orders" dense>
       <SectionHeader quiet title="Your Orders" link="See all" onLink={onAll} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={y.rail}>
+      <EdgeScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={y.rail}>
         {items.slice(0, RAIL_MAX).map((x) => (
           <Pressable
             key={x.id}
@@ -49,7 +50,7 @@ export function OrdersRailView({
             <StatusText state={x.state} />
           </Pressable>
         ))}
-      </ScrollView>
+      </EdgeScroll>
     </Sheet>
   );
 }

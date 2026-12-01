@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   HomeRecentResponse,
   ORDER_PERIODS,
@@ -53,7 +54,7 @@ export function OrderControls({
 }) {
   const [text, setText] = useState(search);
   return (
-    <View style={x.wrap}>
+    <Band style={x.wrap}>
       <View style={x.searchRow}>
         <View style={x.box}>
           <Icon name="search" size={18} color={t.ink600} />
@@ -73,7 +74,7 @@ export function OrderControls({
           />
         </View>
       </View>
-      <ScrollView
+      <EdgeScroll
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={x.tabs}
@@ -90,14 +91,14 @@ export function OrderControls({
             <Text style={[x.tabText, tab === k && x.tabTextOn]}>{ORDER_TAB_LABELS[k]}</Text>
           </Pressable>
         ))}
-      </ScrollView>
+      </EdgeScroll>
       {count !== undefined && (
         <View style={x.countRow}>
           <Text style={x.count}>
             <Text style={x.countB}>{`${count} ${count === 1 ? 'order' : 'orders'}`}</Text>
             {search ? ` for “${search}”` : ''} in
           </Text>
-          <ScrollView
+          <EdgeScroll
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={x.periods}
@@ -115,10 +116,10 @@ export function OrderControls({
                 </Text>
               </Pressable>
             ))}
-          </ScrollView>
+          </EdgeScroll>
         </View>
       )}
-    </View>
+    </Band>
   );
 }
 
@@ -147,7 +148,7 @@ export function OrderPager({
     </Pressable>
   );
   return (
-    <View style={x.pager}>
+    <Band style={x.pager}>
       {btn('Previous', page - 1, false, page <= 1)}
       {pageNumbers(page, pages).map((n, i) =>
         n === null ? (
@@ -159,7 +160,7 @@ export function OrderPager({
         ),
       )}
       {btn('Next', page + 1, false, page >= pages)}
-    </View>
+    </Band>
   );
 }
 
@@ -283,9 +284,9 @@ export function BuyAgainTab({ onProduct }: { onProduct: (id: string) => void }) 
   const again = home.state === 'ok' ? (home.data?.boughtBefore ?? []) : [];
   if (again.length === 0)
     return (
-      <View style={x.empty}>
+      <Band style={x.empty}>
         <Text style={x.emptyText}>Products your firm bought before show here.</Text>
-      </View>
+      </Band>
     );
   return (
     <Sheet label="Buy again">

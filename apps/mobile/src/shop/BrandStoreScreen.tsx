@@ -12,7 +12,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import {
   View,
   type ScrollViewInstance,
 } from 'react-native';
+import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   BRAND_STORE_LETTERS,
   BRAND_STORE_TITLE,
@@ -95,7 +95,7 @@ import {
 } from './ui';
 import { az, bannerTone } from '../amazon';
 import { artTopics, artUrl, useDemoArt, type DemoArtManifest } from './demoArt';
-import { useContentWidth, useWindow } from '../ui/useLayout';
+import { useContentWidth, useRightInset, useWindow } from '../ui/useLayout';
 import { gridCellPct, gridColumns, heroImageHeight } from '../ui/layout';
 import { SHEET_MAX } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -179,11 +179,11 @@ function AllProducts({
           nav.open({ name: 'products', query });
         }}
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={b.sorts}>
+      <EdgeScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={b.sorts}>
         {sorts.map((x) => (
           <Chip key={x} label={SORT_CHIP[x]} on={x === sort} onPress={() => setSort(x)} />
         ))}
-      </ScrollView>
+      </EdgeScroll>
       <CatalogueNotice q={q} loading={<SkeletonProductGrid cards={6} />} />
       {data && (
         <ProductGrid
@@ -247,7 +247,7 @@ function Welcome({ d, role, look }: { d: BrandStore; role: Role; look: StoreLook
   const aspect =
     d.showcase.logo !== null ? (facts?.aspect ?? kit?.logo ?? 2) : (facts?.aspect ?? kit?.logo);
   return (
-    <View style={b.welcome}>
+    <Band style={b.welcome}>
       <View style={[b.slant, { backgroundColor: look.band }]} importantForAccessibility="no" />
       <View style={b.welcomeRow}>
         {uri !== null && aspect != null && kit !== null ? (
@@ -274,7 +274,7 @@ function Welcome({ d, role, look }: { d: BrandStore; role: Role; look: StoreLook
         </View>
       </View>
       {!mayPrice(role) && <Text style={b.note}>{NO_PRICE_ROLE}</Text>}
-    </View>
+    </Band>
   );
 }
 
@@ -307,13 +307,15 @@ function StoreHero({
   const text = storeHeroText(d);
   if (art === null && slide === null && photos.length === 0)
     return (
-      <View style={b.heroPlain}>
+      <Band style={b.heroPlain}>
         <SeeProducts total={total} onPress={onAll} />
-      </View>
+      </Band>
     );
   const pictured = art !== null || slide?.image != null;
+  // Ruling 478: the picture runs under the right safe area; its words stay inside it
+  const inset = useRightInset();
   return (
-    <View style={[b.heroBox, { height: h }]}>
+    <Band style={[b.heroBox, { height: h }]}>
       <ArtOr art={art}>
         {slide?.image ? (
           <FocalArt img={slide.image} aspect={width / h} style={StyleSheet.absoluteFill} />
@@ -322,7 +324,7 @@ function StoreHero({
         )}
       </ArtOr>
       {pictured && <View style={b.heroShade} importantForAccessibility="no" />}
-      <View style={[b.heroWords, !pictured && b.heroWordsShelf]}>
+      <View style={[b.heroWords, !pictured && b.heroWordsShelf, { right: 14 + inset }]}>
         <Text
           style={[b.heroHead, !pictured && b.heroInk]}
           numberOfLines={2}
@@ -338,7 +340,7 @@ function StoreHero({
       <View style={b.seeWrap}>
         <SeeProducts total={total} onPress={onAll} />
       </View>
-    </View>
+    </Band>
   );
 }
 
@@ -357,6 +359,7 @@ export function SchemeSpot({
   items: readonly LetterCard[];
   onOpen: (id: string) => void;
 }) {
+  const bleed = useBleed();
   const top = items[0];
   if (!top) return null;
   const m = letterMeta(top);
@@ -369,7 +372,7 @@ export function SchemeSpot({
       accessibilityRole="link"
       accessibilityLabel={`${tag}: ${top.title}. Read the letter`}
       onPress={() => onOpen(top.id)}
-      style={b.scheme}
+      style={bleed(b.scheme)}
     >
       <View style={b.schemeIc}>
         <Icon name="percent" size={24} color="#0F1111" />
@@ -767,7 +770,7 @@ function Bar({
   const tabs = brandTabs(d);
   if (search.open)
     return (
-      <View style={b.bar}>
+      <Band style={b.bar}>
         <View style={b.searchRow}>
           <TextInput
             style={b.field}
@@ -798,13 +801,13 @@ function Bar({
             <Icon name="close" size={20} color={t.ink900} />
           </Pressable>
         </View>
-      </View>
+      </Band>
     );
   const on = offers
     ? tabs.find((x) => x.key === 'offers')
     : tabs.find((x) => 'group' in x && x.group === group && group !== undefined);
   return (
-    <View style={b.bar}>
+    <Band style={b.bar}>
       {tabs.length > 0 && (
         <Pressable
           accessibilityRole="button"
@@ -828,7 +831,7 @@ function Bar({
         {/* owner 27-11 ("hp page in mobile is very bland"): the store's tabs in the pinned bar,
             sideways, as the laptop's */}
         {on === undefined && tabs.length > 1 && (
-          <ScrollView
+          <EdgeScroll
             horizontal
             showsHorizontalScrollIndicator={false}
             accessibilityRole="tablist"
@@ -851,7 +854,7 @@ function Bar({
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </EdgeScroll>
         )}
         {on !== undefined && (
           <Pressable
@@ -912,7 +915,7 @@ function Bar({
           </Pressable>
         </Modal>
       )}
-    </View>
+    </Band>
   );
 }
 
@@ -959,10 +962,10 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
 
   if (!d)
     return (
-      <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+      <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
         <BackRow label={nav.backLabel} onPress={nav.back} />
         <CatalogueNotice q={q} notFound="This brand is not in the catalogue." />
-      </ScrollView>
+      </EdgeScroll>
     );
 
   return (
@@ -1123,7 +1126,7 @@ export function BrandStoreView({
 
   return (
     <PhotoOnWhite.Provider value>
-      <ScrollView
+      <EdgeScroll
         ref={scrollRef}
         style={m_.scroll}
         contentContainerStyle={m_.body}
@@ -1253,7 +1256,7 @@ export function BrandStoreView({
           </Sheet>
         )}
         <UpdatedLine asOf={asOf} what="Catalogue" />
-      </ScrollView>
+      </EdgeScroll>
     </PhotoOnWhite.Provider>
   );
 }

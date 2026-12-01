@@ -8,12 +8,12 @@ import {
   PanResponder,
   PixelRatio,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
   type GestureResponderHandlers,
 } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   cardTitle,
@@ -43,7 +43,7 @@ import { fontFamily, lift, t, TARGET } from '../theme';
 import { az, compactInr, SHORTCUT_TINT } from '../amazon';
 import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
 import { heroCardWidth } from '../ui/layout';
-import { useContentWidth, useHeroWidth, useWindow } from '../ui/useLayout';
+import { useContentWidth, useHeroWidth, useRightInset, useWindow } from '../ui/useLayout';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -114,7 +114,7 @@ export function ShortcutRowView({
   const shownBrands = onBrand ? brands : [];
   if (tiles.length === 0 && shownBrands.length === 0) return null;
   return (
-    <ScrollView
+    <EdgeScroll
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={s.shortcuts}
@@ -163,7 +163,7 @@ export function ShortcutRowView({
           </Text>
         </Pressable>
       ))}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 
@@ -246,6 +246,7 @@ export function BannerFace({
   width,
   height,
   art = width,
+  inset = 0,
 }: {
   b: HomeBanner;
   tone: number;
@@ -253,9 +254,11 @@ export function BannerFace({
   height: number;
   /** Ruling 464: the slide's design width (the words and products); the stage fills `width`. */
   art?: number;
+  /** Ruling 478: the part of `width` under the right safe area: the stage fills it, the art does not. */
+  inset?: number;
 }) {
   const k = art / 390;
-  const ox = Math.max(0, (width - art) / 2);
+  const ox = Math.max(0, (width - inset - art) / 2);
   const key = slideStage(b);
   const st = HERO_STAGES[key];
   const products = b.products ?? [];
@@ -390,6 +393,8 @@ interface CarouselProps {
   width: number;
   /** Ruling 464: the slide's design width on a wide window (defaults to `width`). */
   art?: number;
+  /** Ruling 478: the right safe area `width` includes (the stage runs under it; the art stays clear). */
+  inset?: number;
   panHandlers?: GestureResponderHandlers;
   /** The track's offset (all slides in a row, the first again at the end for the wrap). */
   x?: Animated.Value;
@@ -408,6 +413,7 @@ export function BannerView({
   index,
   width,
   art = width,
+  inset = 0,
   panHandlers,
   x,
   onHold,
@@ -456,7 +462,7 @@ export function BannerView({
                 }}
                 onPress={() => onOpen(b)}
               >
-                <BannerFace b={b} tone={i} width={width} height={height} art={art} />
+                <BannerFace b={b} tone={i} width={width} height={height} art={art} inset={inset} />
               </Pressable>
             );
           })}
@@ -489,7 +495,9 @@ export function BannerCarousel({
   /** Called once per banner when it is first shown (the banner_view event). */
   onShown?: (b: HomeBanner) => void;
 }) {
-  const width = useContentWidth();
+  // Ruling 478: the stage runs out under the right safe area (the page pads it again)
+  const inset = useRightInset();
+  const width = useContentWidth() + inset;
   const art = useHeroWidth();
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
@@ -583,6 +591,7 @@ export function BannerCarousel({
       index={at}
       width={width}
       art={art}
+      inset={inset}
       panHandlers={pan.panHandlers}
       x={x}
       onHold={setHeld}
@@ -621,7 +630,7 @@ export function HeroCardsView({
   // Ruling 466: on a wide window the cards share the content width (a phone keeps CARD_W)
   const cardW = win.wide ? heroCardWidth(win.width, cards.length, CARD_W) : undefined;
   return (
-    <ScrollView
+    <EdgeScroll
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={s.cards}
@@ -641,7 +650,7 @@ export function HeroCardsView({
           <HeroCardBody c={c} />
         </Pressable>
       ))}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

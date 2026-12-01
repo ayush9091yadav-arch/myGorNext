@@ -1,17 +1,10 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  StyleSheet,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Pressable, Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import { gridCellPct } from '../ui/layout';
 import { PaneWidthContext, usePaneGrid } from '../ui/PaneWidth';
 import { cartSplit, cartWidths, paneTotal } from '../ui/panes';
-import { useWindow } from '../ui/useLayout';
+import { EdgeInsetContext, useRightInset, useWindow } from '../ui/useLayout';
 import {
   PLACE_ORDER_OFFLINE,
   ProductResponse,
@@ -305,11 +298,11 @@ export function cartBlocks({
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
   const blocks: ReactElement[] = [
-    <View key="head" style={o.head}>
+    <Band key="head" style={o.head}>
       <Text style={o.title} accessibilityRole="header">
         Shopping Cart
       </Text>
-    </View>,
+    </Band>,
   ];
   let sticky: number | null = null;
   if (empty)
@@ -522,12 +515,12 @@ export function CartScreen({
     );
   if (state === 'error')
     before.push(
-      <View key="error" style={c.noticeBox}>
+      <Band key="error" style={c.noticeBox}>
         <Text style={o.error}>Your cart could not be loaded.</Text>
         <Pressable accessibilityRole="button" onPress={q.retry}>
           <Text style={o.link}>Try again</Text>
         </Pressable>
-      </View>,
+      </Band>,
     );
   const view =
     state === 'ok' && cart
@@ -563,38 +556,42 @@ export function CartScreen({
   // right column (62 / 38); the lines, Saved for later and the rails stay in the left one.
   const win = useWindow();
   const widths = cartWidths(paneTotal(win.width));
+  const inset = useRightInset();
   const summary =
     cartSplit(win.width) && view.sticky !== null ? view.blocks[view.sticky] : undefined;
   const blocks = summary ? view.blocks.filter((b) => b !== summary) : view.blocks;
   // Ruling 429: the subtotal card stays pinned at the top while the lines scroll
   return (
     <View style={[o.scroll, summary !== undefined && c.split]}>
-      <PaneWidthContext.Provider value={summary ? widths.main : null}>
-        <ScrollView
-          style={summary ? [o.scroll, c.mainPane, { width: widths.main }] : o.scroll}
-          contentContainerStyle={o.gap}
-          stickyHeaderIndices={
-            view.sticky === null || summary ? undefined : [before.length + view.sticky]
-          }
-        >
-          {[
-            ...before,
-            ...blocks,
-            // owner 27-11 (Amazon): also bought, related, buy again, recently viewed, new launches
-            state === 'ok' ? (
-              <CartExtras key="extras" cart={cart} onProduct={onProduct} onShop={onShop} />
-            ) : null,
-          ]}
-        </ScrollView>
-      </PaneWidthContext.Provider>
+      {/* Ruling 478: the lines pane is not at the screen edge; the summary (right) is */}
+      <EdgeInsetContext.Provider value={summary ? 0 : null}>
+        <PaneWidthContext.Provider value={summary ? widths.main : null}>
+          <EdgeScroll
+            style={summary ? [o.scroll, c.mainPane, { width: widths.main }] : o.scroll}
+            contentContainerStyle={o.gap}
+            stickyHeaderIndices={
+              view.sticky === null || summary ? undefined : [before.length + view.sticky]
+            }
+          >
+            {[
+              ...before,
+              ...blocks,
+              // owner 27-11 (Amazon): also bought, related, buy again, recently viewed, new launches
+              state === 'ok' ? (
+                <CartExtras key="extras" cart={cart} onProduct={onProduct} onShop={onShop} />
+              ) : null,
+            ]}
+          </EdgeScroll>
+        </PaneWidthContext.Provider>
+      </EdgeInsetContext.Provider>
       {summary && (
-        <ScrollView
-          style={[c.sidePane, { width: widths.side }]}
+        <EdgeScroll
+          style={[c.sidePane, { width: widths.side + inset }]}
           contentContainerStyle={o.gap}
           accessibilityLabel="Order summary"
         >
           {summary}
-        </ScrollView>
+        </EdgeScroll>
       )}
     </View>
   );

@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   cardList,
   WISHLIST_UNLISTED_TEXT,
@@ -217,7 +218,7 @@ export function WishlistView({
   const n = list.items.length;
   return (
     <>
-      <View style={o.head}>
+      <Band style={o.head}>
         <Text style={o.title} accessibilityRole="header">
           Your Wish List
         </Text>
@@ -226,7 +227,7 @@ export function WishlistView({
             {n} {n === 1 ? 'product' : 'products'}
           </Text>
         )}
-      </View>
+      </Band>
       {error !== '' && (
         <Block>
           <Text style={o.error} accessibilityRole="alert">
@@ -288,7 +289,7 @@ export function WishlistScreen({
     }
   };
   return (
-    <ScrollView style={o.scroll} contentContainerStyle={readable(o.gap)}>
+    <EdgeScroll style={o.scroll} contentContainerStyle={readable(o.gap)}>
       <BackRow label="You" onPress={onBack} />
       {q.state === 'ok' && q.data ? (
         <WishlistView
@@ -318,14 +319,14 @@ export function WishlistScreen({
       ) : q.state === 'loading' ? (
         <SkeletonListRows rows={3} />
       ) : (
-        <View style={w.noticeBox}>
+        <Band style={w.noticeBox}>
           <Text style={o.error}>Your Wish List could not be loaded.</Text>
           <Pressable accessibilityRole="button" onPress={q.retry}>
             <Text style={o.link}>Try again</Text>
           </Pressable>
-        </View>
+        </Band>
       )}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

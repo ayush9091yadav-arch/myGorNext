@@ -4,7 +4,6 @@ import { useCallback, useContext, useRef, useState, type ReactNode } from 'react
 import {
   Platform,
   Pressable,
-  ScrollView,
   Share,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { EdgeScroll, useEdgePad } from '../ui/Bleed';
 import {
   CATEGORY_NAMES,
   HomeRecentResponse,
@@ -106,7 +106,7 @@ function Gallery({ p }: { p: Product }) {
     setAt(Math.round(e.nativeEvent.contentOffset.x / w));
   return (
     <View>
-      <ScrollView
+      <EdgeScroll
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -124,7 +124,7 @@ function Gallery({ p }: { p: Product }) {
             />
           </View>
         ))}
-      </ScrollView>
+      </EdgeScroll>
       <View style={p_.dots}>
         {ids.map((id, i) => (
           <View
@@ -271,7 +271,7 @@ export function ProductOffers({
       {open && (
         <View style={p_.custBody}>
           {cards.length > 0 ? (
-            <ScrollView
+            <EdgeScroll
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={p_.brow}
@@ -279,7 +279,7 @@ export function ProductOffers({
               {cards.map((c) => (
                 <BenefitTile key={c.key} c={c} onOpen={openOffer} />
               ))}
-            </ScrollView>
+            </EdgeScroll>
           ) : (
             p.offers.map((o) => (
               <Text key={o.id} style={p_.item} onPress={() => openOffer(o.id)}>
@@ -671,7 +671,7 @@ export function ProductScreen({
   const model = p ? modelText(p.model) : null;
   const page = (
     <View style={p_.screen}>
-      <ScrollView
+      <EdgeScroll
         style={m_.scroll}
         contentContainerStyle={m_.body}
         scrollEventThrottle={64}
@@ -743,7 +743,7 @@ export function ProductScreen({
         <UpdatedLine asOf={q.asOf} what="Catalogue" />
         {/* room for the bar */}
         {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
-      </ScrollView>
+      </EdgeScroll>
       {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
       {p && sharing && (
         <ShareCardSheet
@@ -792,8 +792,12 @@ export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
   // Ruling 471: on a wide window the price and button sit together at the right edge, so the button
   // is never on the open foldable's centre line. The same elements in the same places on a phone.
   const room = useCreaseRoom(16);
+  const edgePad = useEdgePad();
   return (
-    <View style={[p_.bar, wide && p_.barWide]} accessibilityLabel="Add to cart bar">
+    <View
+      style={[p_.bar, wide && p_.barWide, edgePad(p_.bar)]}
+      accessibilityLabel="Add to cart bar"
+    >
       <View style={[p_.barFig, wide && { maxWidth: Math.max(0, room - 168 - 12) }]}>
         <PriceFig fig={fig} size={18} />
         <Text style={p_.barGst}> incl. GST</Text>

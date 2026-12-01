@@ -573,9 +573,8 @@ export function Home({ me }: { me: Me }) {
                 },
               ]}
             >
-              {/* Ruling 477: the Duo's status column (the right safe area) is white like the top bar,
-                  not the page grey; 0 wide on a phone, so nothing changes there */}
-              <View pointerEvents="none" style={[s.insetStrip, { width: insets.right }]} />
+              {/* Ruling 478: the stack inside runs out under this padding (backgrounds reach the
+                  screen edge, content stays inside the safe area); the Ruling 477 white strip is gone */}
               <StackView
                 onBack={() => setOrderStack(popOrder)}
                 gestureEnabled={!picking}
@@ -831,7 +830,6 @@ const s = StyleSheet.create({
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
   body: { flex: 1, backgroundColor: t.floor },
-  insetStrip: { position: 'absolute', top: 0, right: 0, bottom: 0, backgroundColor: t.surface },
   stripInset: { backgroundColor: t.surface },
   hidden: { display: 'none' },
   error: {

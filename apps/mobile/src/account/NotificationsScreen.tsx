@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { setAppBadge } from '../push/push';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   NotificationCountResponse,
   NotificationsResponse,
@@ -224,9 +225,9 @@ export function NotificationsScreen({
   };
 
   return (
-    <ScrollView style={n.scroll} contentContainerStyle={readable(n.content)}>
+    <EdgeScroll style={n.scroll} contentContainerStyle={readable(n.content)}>
       <BackRow label="Home" onPress={onBack} />
-      <View style={n.head}>
+      <Band style={n.head}>
         <Text style={n.h1} accessibilityRole="header">
           Notifications
         </Text>
@@ -235,7 +236,7 @@ export function NotificationsScreen({
             <Text style={n.allText}>Mark all as read</Text>
           </Pressable>
         )}
-      </View>
+      </Band>
       {error !== '' && (
         <Text style={[n.bad, n.pad]} accessibilityRole="alert">
           {error}
@@ -259,7 +260,7 @@ export function NotificationsScreen({
       <View style={n.pad}>
         <HelpCard />
       </View>
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

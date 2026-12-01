@@ -201,3 +201,38 @@ describe('quad cells follow the card (Ruling 467)', () => {
     expect(quadCell(669, 1, 290)).toBe(280);
   });
 });
+
+import { bleedRight, scrollPadRight } from '../src/ui/layout';
+
+describe('bleeding under the right safe area (Ruling 478)', () => {
+  it('a phone has no inset: nothing changes', () => {
+    expect(bleedRight(0, { paddingHorizontal: 16 })).toBeNull();
+    expect(scrollPadRight(0, { paddingHorizontal: 16 })).toBeNull();
+    expect(bleedRight(0, undefined)).toBeNull();
+  });
+
+  it('a band goes out to the edge and pads its words back in', () => {
+    expect(bleedRight(84, { paddingHorizontal: 16 })).toEqual({
+      marginRight: -84,
+      paddingRight: 100,
+    });
+    expect(bleedRight(84, { padding: 12, paddingRight: 56 })).toEqual({
+      marginRight: -84,
+      paddingRight: 140,
+    });
+    expect(bleedRight(84, undefined)).toEqual({ marginRight: -84, paddingRight: 84 });
+  });
+
+  it('keeps an existing negative margin', () => {
+    expect(bleedRight(84, { marginHorizontal: -16 })).toEqual({
+      marginRight: -100,
+      paddingRight: 84,
+    });
+  });
+
+  it('a scroller pads its content by the inset on top of its own padding', () => {
+    expect(scrollPadRight(84, { paddingHorizontal: 12 })).toBe(96);
+    expect(scrollPadRight(84, { gap: 10 })).toBe(84);
+    expect(scrollPadRight(84, { paddingLeft: 5, paddingRight: 7 })).toBe(91);
+  });
+});

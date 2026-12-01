@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import { LOGIN_SLIDES_PATH, LoginSlides } from '@mygronext/shared';
 import { apiGet, PORTAL_ORIGIN } from '../api/client';
 import { serverSlides, type SlideSource } from '../login/logic';
@@ -36,7 +37,7 @@ export function GroNextSlidesView({ slides }: { slides: readonly SlideSource[] }
   return (
     <Sheet label="From GroNext">
       <SectionHeader title="From GroNext" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={g.rail}>
+      <EdgeScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={g.rail}>
         {slides.map((x) => (
           <View key={x.uri} style={g.slide}>
             <Image
@@ -49,7 +50,7 @@ export function GroNextSlidesView({ slides }: { slides: readonly SlideSource[] }
             />
           </View>
         ))}
-      </ScrollView>
+      </EdgeScroll>
     </Sheet>
   );
 }

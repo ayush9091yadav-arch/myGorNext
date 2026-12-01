@@ -17,7 +17,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useContentWidth } from '../ui/useLayout';
+import { useContentWidth, useRightInset } from '../ui/useLayout';
 import {
   canGoBack,
   claimOnMove,
@@ -107,6 +107,9 @@ export function StackView({
   gestureEnabled?: boolean;
 }) {
   const width = useContentWidth();
+  // Ruling 478: the stack runs out to the screen edge under the right safe area; each screen is
+  // padded by the inset again, so only its backgrounds reach the edge (0 on a phone).
+  const inset = useRightInset();
   const reduce = useReduceMotion();
   const tr = transitionFor(reduce, Platform.OS);
   const progress = useRef(new Animated.Value(0)).current;
@@ -272,7 +275,7 @@ export function StackView({
     e.touchHistory.numberActiveTouches === 1 && mayClaim() && claimOnScroll(touch.current);
   return (
     <View
-      style={s.fill}
+      style={inset > 0 ? [s.fill, { marginRight: -inset }] : s.fill}
       {...pan.panHandlers}
       {...({ onScrollShouldSetResponderCapture: onScrollCapture } as object)}
     >
@@ -288,6 +291,7 @@ export function StackView({
             accessibilityElementsHidden={!isTop}
             style={[
               s.layer,
+              inset > 0 && { paddingRight: inset },
               !isTop && !isUnder && s.hidden,
               isTop &&
                 moving && [
@@ -297,7 +301,7 @@ export function StackView({
                       {
                         translateX: progress.interpolate({
                           inputRange: [0, 1],
-                          outputRange: [0, width],
+                          outputRange: [0, width + inset],
                         }),
                       },
                     ],
@@ -336,6 +340,7 @@ export function StackView({
 /** A bottom tab change: a quick fade in (150 ms), never a slide; none with Reduce Motion. */
 export function TabFade({ tab, children }: { tab: string; children: ReactNode }) {
   const reduce = useReduceMotion();
+  const inset = useRightInset();
   const opacity = useRef(new Animated.Value(1)).current;
   const [shown, setShown] = useState(tab);
   const ms = tabFadeFor(reduce);
@@ -357,7 +362,14 @@ export function TabFade({ tab, children }: { tab: string; children: ReactNode })
     a.start();
     return () => a.stop();
   }, [shown, ms, opacity]);
-  return <Animated.View style={[s.fill, { opacity }]}>{children}</Animated.View>;
+  // Ruling 478: as the stack, out to the edge and padded by the inset again.
+  return (
+    <Animated.View
+      style={[s.fill, inset > 0 && { marginRight: -inset, paddingRight: inset }, { opacity }]}
+    >
+      {children}
+    </Animated.View>
+  );
 }
 
 const s = StyleSheet.create({

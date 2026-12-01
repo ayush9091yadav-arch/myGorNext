@@ -1,6 +1,7 @@
 import { useContext, useState, type ReactNode } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import {
   buyAgainUnits,
   can,
@@ -677,7 +678,7 @@ function DocumentPage({
 
   const page = (
     <View style={x.fill}>
-      <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
+      <EdgeScroll style={h.scroll} contentContainerStyle={readable(h.body)}>
         <View style={x.head}>
           {(prev || !inPane) && (
             <Pressable
@@ -811,7 +812,7 @@ function DocumentPage({
         )}
         {openProduct && <DocRails lines={lines} title={title} onProduct={openProduct} />}
         {q.asOf && <AsOf asOf={q.asOf} />}
-      </ScrollView>
+      </EdgeScroll>
     </View>
   );
 

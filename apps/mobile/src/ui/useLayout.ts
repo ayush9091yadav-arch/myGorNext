@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { BANNER_ASPECT } from '@mygronext/shared';
 import {
@@ -38,6 +39,27 @@ export function setSideInsets(n: number, right = 0): void {
 
 export function useSideInsets(): number {
   return sideInsets;
+}
+
+/**
+ * Ruling 478: a pane that is not at the screen's right edge (the left pane of two) sets this to 0
+ * for what it holds, so nothing there reaches out under the safe area. null: the real inset.
+ */
+export const EdgeInsetContext = createContext<number | null>(null);
+
+/**
+ * Ruling 478: the right safe area alone (the Duo's status column), 0 on a phone and inside a pane
+ * that is not at the edge. Tests expand components outside a React render, where useContext
+ * throws; there is no pane then.
+ */
+export function useRightInset(): number {
+  let o: number | null = null;
+  try {
+    o = useContext(EdgeInsetContext);
+  } catch {
+    o = null;
+  }
+  return o ?? rightInset;
 }
 
 /**

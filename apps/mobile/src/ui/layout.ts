@@ -231,3 +231,47 @@ export const sheetActionMax = (max: number, pad: number): number =>
  */
 export const barJustify = (width: number): 'space-between' | 'flex-end' =>
   width >= MEDIUM_FROM ? 'flex-end' : 'space-between';
+
+/** The first of these set (padding sides, most specific first), else 0. */
+function side(
+  specific: number | undefined,
+  horizontal: number | undefined,
+  all: number | undefined,
+): number {
+  return specific ?? horizontal ?? all ?? 0;
+}
+
+export interface BleedBase {
+  padding?: unknown;
+  paddingHorizontal?: unknown;
+  paddingRight?: unknown;
+  margin?: unknown;
+  marginHorizontal?: unknown;
+  marginRight?: unknown;
+}
+
+const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
+
+/**
+ * Ruling 478: a white band (sheet, bar, section) that runs under the right safe area: its right
+ * margin goes `inset` out to the screen edge and its right padding grows by `inset`, so its words
+ * stay where they were. null when there is no inset (a phone: the style is left untouched).
+ */
+export function bleedRight(
+  inset: number,
+  base: BleedBase | undefined,
+): { marginRight: number; paddingRight: number } | null {
+  if (!(inset > 0)) return null;
+  const b = base ?? {};
+  return {
+    marginRight: side(num(b.marginRight), num(b.marginHorizontal), num(b.margin)) - inset,
+    paddingRight: side(num(b.paddingRight), num(b.paddingHorizontal), num(b.padding)) + inset,
+  };
+}
+
+/** A scroll view's content padding when its frame runs `inset` further right: the same plus `inset`. */
+export function scrollPadRight(inset: number, base: BleedBase | undefined): number | null {
+  if (!(inset > 0)) return null;
+  const b = base ?? {};
+  return side(num(b.paddingRight), num(b.paddingHorizontal), num(b.padding)) + inset;
+}

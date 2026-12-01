@@ -2,8 +2,9 @@ import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useReadable } from '../ui/Readable';
 import { PaneWidthContext } from '../ui/PaneWidth';
 import { listDetailSplit, listDetailWidths, paneTotal } from '../ui/panes';
-import { useWindow } from '../ui/useLayout';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeInsetContext, useWindow } from '../ui/useLayout';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   CHANGE_REQUEST_LABELS,
   LINE_OUTCOME_LABELS,
@@ -113,19 +114,19 @@ export function OrdersView({
 }) {
   return (
     <>
-      <View style={o.head}>
+      <Band style={o.head}>
         <Text style={[o.title, l.title]} accessibilityRole="header">
           Your orders
         </Text>
         <Text style={o.sub}>Order requests of your firm from the last 180 days</Text>
-      </View>
+      </Band>
       {controls}
       {hideList ? null : items.length === 0 ? (
         <Block>
           <Text style={o.body}>{emptyText}</Text>
         </Block>
       ) : (
-        <View style={l.list} accessibilityLabel="Your order requests">
+        <Band style={l.list} accessibilityLabel="Your order requests">
           {items.map((x, i) => {
             // owner 27-11 ("looks empty"; Amazon's phone orders): the first product by name
             // with its photo, and how many more; an older API: the first photo and counts
@@ -135,7 +136,7 @@ export function OrdersView({
             const more = x.lineCount - 1;
             const by = byName(x.placedBy);
             return (
-              <View key={x.id} style={l.item}>
+              <Band key={x.id} style={l.item}>
                 {i > 0 && <View style={l.hair} />}
                 <Pressable
                   accessibilityRole="link"
@@ -180,10 +181,10 @@ export function OrdersView({
                 {buyAgain && (
                   <View style={[l.rowBuy, photo !== undefined && l.rowBuyIn]}>{buyAgain(x)}</View>
                 )}
-              </View>
+              </Band>
             );
           })}
-        </View>
+        </Band>
       )}
     </>
   );
@@ -281,7 +282,7 @@ export function OrderView({
   const steps = orderTracker(d, deliveries);
   return (
     <>
-      <View style={o.head}>
+      <Band style={o.head}>
         <Text style={[o.title, l.title]} accessibilityRole="header">
           Order {d.ref}
         </Text>
@@ -306,7 +307,7 @@ export function OrderView({
           )
         )}
         {orderStillMoving(d.state) && <Text style={o.sub}>{ORDER_STATUS_DELAY_NOTE}</Text>}
-      </View>
+      </Band>
       {steps.length > 0 && (
         <Block label="Progress">
           <Text style={o.h2} accessibilityRole="header">
@@ -579,66 +580,70 @@ export function OrdersScreen({
   const selected = split && sel !== null && items?.some((x) => x.id === sel) ? sel : null;
   return (
     <View style={[o.scroll, split && p.row]}>
-      <PaneWidthContext.Provider value={split ? widths.list : null}>
-        <ScrollView
-          style={split ? [o.scroll, p.listPane, { width: widths.list }] : o.scroll}
-          contentContainerStyle={readable(o.gap)}
-          automaticallyAdjustKeyboardInsets
-        >
-          {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
-          {!items && !failed && <SkeletonListRows rows={4} />}
-          {/* review P1 point 64: the error block */}
-          {failed && <ErrorState what="Your orders" onRetry={() => setN((x) => x + 1)} />}
-          {items && (
-            <OrdersView
-              items={paged.items}
-              onOpen={split ? setSel : onOpen}
-              selectedId={split ? selected : undefined}
-              emptyText={empty}
-              hideList={tab === 'buy_again'}
-              controls={
-                <OrderControls
-                  tab={tab}
-                  onTab={(k) => {
-                    setTab(k);
-                    setPage(1);
-                  }}
-                  search={search}
-                  onSearch={(q) => {
-                    setSearch(q);
-                    setPage(1);
-                    if (tab === 'buy_again') setTab('orders');
-                  }}
-                  period={period}
-                  onPeriod={(p) => {
-                    setPeriod(p);
-                    setPage(1);
-                  }}
-                  count={tab === 'buy_again' ? undefined : shown.length}
-                />
-              }
-              buyAgain={
-                ordering
-                  ? (x) => (
-                      <BuyAgainButton
-                        body={{ orderId: x.id }}
-                        a11y={`Buy order ${x.ref} again`}
-                        compact
-                      />
-                    )
-                  : undefined
-              }
-            />
-          )}
-          {items && tab !== 'buy_again' && (
-            <OrderPager page={paged.page} pages={paged.pages} onPage={setPage} />
-          )}
-          {items && tab === 'buy_again' && onProduct && <BuyAgainTab onProduct={onProduct} />}
-          {items && onProduct && (
-            <OrderRails orders={items} onProduct={onProduct} onShop={onShop} />
-          )}
-        </ScrollView>
-      </PaneWidthContext.Provider>
+      {/* Ruling 478: the list pane is not at the screen edge, so nothing in it reaches under the
+          safe area; the detail pane (right) does */}
+      <EdgeInsetContext.Provider value={split ? 0 : null}>
+        <PaneWidthContext.Provider value={split ? widths.list : null}>
+          <EdgeScroll
+            style={split ? [o.scroll, p.listPane, { width: widths.list }] : o.scroll}
+            contentContainerStyle={readable(o.gap)}
+            automaticallyAdjustKeyboardInsets
+          >
+            {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
+            {!items && !failed && <SkeletonListRows rows={4} />}
+            {/* review P1 point 64: the error block */}
+            {failed && <ErrorState what="Your orders" onRetry={() => setN((x) => x + 1)} />}
+            {items && (
+              <OrdersView
+                items={paged.items}
+                onOpen={split ? setSel : onOpen}
+                selectedId={split ? selected : undefined}
+                emptyText={empty}
+                hideList={tab === 'buy_again'}
+                controls={
+                  <OrderControls
+                    tab={tab}
+                    onTab={(k) => {
+                      setTab(k);
+                      setPage(1);
+                    }}
+                    search={search}
+                    onSearch={(q) => {
+                      setSearch(q);
+                      setPage(1);
+                      if (tab === 'buy_again') setTab('orders');
+                    }}
+                    period={period}
+                    onPeriod={(p) => {
+                      setPeriod(p);
+                      setPage(1);
+                    }}
+                    count={tab === 'buy_again' ? undefined : shown.length}
+                  />
+                }
+                buyAgain={
+                  ordering
+                    ? (x) => (
+                        <BuyAgainButton
+                          body={{ orderId: x.id }}
+                          a11y={`Buy order ${x.ref} again`}
+                          compact
+                        />
+                      )
+                    : undefined
+                }
+              />
+            )}
+            {items && tab !== 'buy_again' && (
+              <OrderPager page={paged.page} pages={paged.pages} onPage={setPage} />
+            )}
+            {items && tab === 'buy_again' && onProduct && <BuyAgainTab onProduct={onProduct} />}
+            {items && onProduct && (
+              <OrderRails orders={items} onProduct={onProduct} onShop={onShop} />
+            )}
+          </EdgeScroll>
+        </PaneWidthContext.Provider>
+      </EdgeInsetContext.Provider>
       {split && (
         <PaneWidthContext.Provider value={widths.detail}>
           <View style={[p.detailPane, { width: widths.detail }]} accessibilityLabel="Order">
@@ -738,7 +743,7 @@ export function OrderScreen({
   };
 
   return (
-    <ScrollView
+    <EdgeScroll
       style={o.scroll}
       contentContainerStyle={readable(o.gap)}
       keyboardShouldPersistTaps="handled"
@@ -779,7 +784,7 @@ export function OrderScreen({
       )}
       {/* Ruling 405: help with an order GroNext received (Owner and Purchaser, like the order). */}
       {state === 'ok' && d && <OrderHelp orderId={d.id} canAsk={d.state !== 'not_sent'} />}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

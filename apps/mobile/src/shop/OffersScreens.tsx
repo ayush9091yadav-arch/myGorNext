@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   CATEGORY_NAMES,
   NO_PRICE_ROLE,
@@ -86,9 +87,9 @@ export function OffersView({
   return (
     <>
       {(d.categories.length > 1 || d.brands.length > 1) && (
-        <View style={m_.filters}>
+        <Band style={m_.filters}>
           {d.categories.length > 1 && (
-            <ScrollView
+            <EdgeScroll
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={m_.chips}
@@ -103,10 +104,10 @@ export function OffersView({
                   onPress={() => onFilter({ category: c.code })}
                 />
               ))}
-            </ScrollView>
+            </EdgeScroll>
           )}
           {d.brands.length > 1 && (
-            <ScrollView
+            <EdgeScroll
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={m_.chips}
@@ -125,9 +126,9 @@ export function OffersView({
                   onPress={() => onFilter({ ...f, brand: b.slug })}
                 />
               ))}
-            </ScrollView>
+            </EdgeScroll>
           )}
-        </View>
+        </Band>
       )}
       {groups.length === 0 && !f.brand && (
         <Sheet>
@@ -164,16 +165,16 @@ export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopN
   useUsageView('offer_list_view');
   const d = q.state === 'ok' ? q.data : undefined;
   return (
-    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+    <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
       <BackRow label={nav.backLabel} onPress={nav.back} />
-      <View style={m_.head}>
+      <Band style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
           Customer offers
         </Text>
         {d && d.offers.length > 0 && (
           <Text style={m_.sub}>{countText(d.offers.length, 'offer', 'offers')}</Text>
         )}
-      </View>
+      </Band>
       <CatalogueNotice q={q} loading={<SkeletonListRows rows={4} thumb={false} />} />
       {d && <OffersView d={d} f={f} onFilter={setF} nav={nav} />}
       {d && d.offers.length > 0 && (
@@ -182,7 +183,7 @@ export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopN
         </View>
       )}
       <UpdatedLine asOf={q.asOf} what="Offers" />
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 
@@ -355,7 +356,7 @@ export function OfferScreen({ id, role, nav }: { id: string; role: Role; nav: Sh
   const o = q.state === 'ok' ? q.data : undefined;
   const ordering = useContext(OrderingContext);
   return (
-    <ScrollView style={m_.scroll} contentContainerStyle={m_.body}>
+    <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
       <BackRow label={nav.backLabel} onPress={nav.back} />
       <CatalogueNotice q={q} notFound="This offer is not running now." />
       {o && (
@@ -373,7 +374,7 @@ export function OfferScreen({ id, role, nav }: { id: string; role: Role; nav: Sh
         </View>
       )}
       <UpdatedLine asOf={q.asOf} what="Offers" />
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

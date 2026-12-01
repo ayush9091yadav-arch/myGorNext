@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   ISSUE_STATUS_LABELS,
   ISSUE_TEXT_MAX,
@@ -141,13 +142,13 @@ export function ReportScreen({
   };
 
   return (
-    <ScrollView
+    <EdgeScroll
       style={q.scroll}
       contentContainerStyle={readable(q.body)}
       keyboardShouldPersistTaps="handled"
     >
       <BackRow label={backLabel} onPress={onBack} />
-      <View style={q.head}>
+      <Band style={q.head}>
         <Text style={q.title} accessibilityRole="header">
           Report a problem
         </Text>
@@ -155,7 +156,7 @@ export function ReportScreen({
           Tell us what is wrong and the right person at GroNext picks it up. We reply within 1
           working day.
         </Text>
-      </View>
+      </Band>
 
       <Sheet label="New report">
         <SectionHeader title="New report" />
@@ -224,7 +225,7 @@ export function ReportScreen({
       <View style={q.pad}>
         <HelpCard lead="Rather talk to us?" />
       </View>
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

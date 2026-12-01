@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  type ScrollViewInstance,
-} from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import { z } from 'zod';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import {
@@ -340,7 +333,7 @@ export function RecentInvoicesView({
   return (
     <Sheet label="Recent invoices" dense>
       <SectionHeader quiet title="Recent invoices" link="See all" onLink={onAll} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={a.rail}>
+      <EdgeScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={a.rail}>
         {rows.map((x) => (
           <Pressable
             key={x.id}
@@ -360,7 +353,7 @@ export function RecentInvoicesView({
             <DeliveryChip delivery={x.delivery} />
           </Pressable>
         ))}
-      </ScrollView>
+      </EdgeScroll>
     </Sheet>
   );
 }
@@ -440,8 +433,8 @@ export function AccountScreen({
   const od = qo.state === 'ok' ? qo.data : undefined;
 
   return (
-    <ScrollView ref={scroll} style={h.scroll} contentContainerStyle={readable(h.body)}>
-      <View style={a.head}>
+    <EdgeScroll ref={scroll} style={h.scroll} contentContainerStyle={readable(h.body)}>
+      <Band style={a.head}>
         <View style={a.headText}>
           <Text style={a.hello} accessibilityRole="header" numberOfLines={2}>
             Hello, {me.firm.name}
@@ -450,7 +443,7 @@ export function AccountScreen({
             {me.displayName}, mobile ending {me.mobileLast4}
           </Text>
         </View>
-      </View>
+      </Band>
       {/* Ruling 446 (amends 433(i)): the Business Partner card under the hello, 2+ only */}
       {onSwitchFirm && <PartnerCard me={me} onPress={onSwitchFirm} />}
       <YouGrid
@@ -529,7 +522,7 @@ export function AccountScreen({
           resizeMode="contain"
         />
       </View>
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

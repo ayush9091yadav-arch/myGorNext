@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   INVALIDATES,
   LETTER_KIND_LABEL,
@@ -135,18 +136,18 @@ export function LettersScreen({
     <Chip key={key} label={label} on={on} onPress={() => setF(on ? {} : next)} />
   );
   const list = (
-    <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
+    <EdgeScroll style={h.scroll} contentContainerStyle={readable(h.body)}>
       <PageHead title="Letters" sub="Schemes, price changes and notices" onBack={onBack} />
       <Notice q={q} />
       {d && d.letters.length === 0 && (
-        <View style={ui.sheet}>
+        <Band style={ui.sheet}>
           <Text style={l.empty}>No letters yet</Text>
-        </View>
+        </Band>
       )}
       {d && d.letters.length > 0 && (
         <>
           {(d.kinds.length > 1 || d.brands.length > 0) && (
-            <ScrollView
+            <EdgeScroll
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={o_.chips}
@@ -157,29 +158,29 @@ export function LettersScreen({
               {d.brands.map((b) =>
                 chip(`b-${b.code}`, b.name, f.brand === b.code, { brand: b.code }),
               )}
-            </ScrollView>
+            </EdgeScroll>
           )}
-          <View style={ui.sheet}>
+          <Band style={ui.sheet}>
             <SectionHeader title={`Current (${current.length})`} />
             {current.length === 0 ? (
               <Text style={l.empty}>No current letters</Text>
             ) : (
               current.map((x) => <LetterRow key={x.id} letter={x} onOpen={setOpen} />)
             )}
-          </View>
+          </Band>
           {older.length > 0 && (
-            <View style={ui.sheet}>
+            <Band style={ui.sheet}>
               <SectionHeader title={`Older (${older.length})`} />
               <Text style={l.note}>Ended letters stay here for 12 months.</Text>
               {older.map((x) => (
                 <LetterRow key={x.id} letter={x} onOpen={setOpen} />
               ))}
-            </View>
+            </Band>
           )}
         </>
       )}
       {q.asOf && <AsOf asOf={q.asOf} />}
-    </ScrollView>
+    </EdgeScroll>
   );
 
   // Ruling 449: a letter opened from the list is a screen of its own over it (was swapped in its
@@ -243,18 +244,18 @@ export function LetterScreen({ id, onBack }: { id: string; onBack: () => void })
   }, [x]);
   const m = x ? letterMeta(x) : null;
   return (
-    <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
+    <EdgeScroll style={h.scroll} contentContainerStyle={readable(h.body)}>
       <PageHead title="Letter" onBack={onBack} backLabel="Letters" />
       {q.state === 'not_found' ? (
-        <View style={ui.sheet}>
+        <Band style={ui.sheet}>
           <Text style={l.empty}>This letter is no longer shown.</Text>
-        </View>
+        </Band>
       ) : (
         <Notice q={q} />
       )}
       {x && m && (
         <>
-          <View style={[ui.sheet, l.head]}>
+          <Band style={[ui.sheet, l.head]}>
             <Mark brand={x.brand} />
             <View style={l.main}>
               <Text style={l.bigTitle} accessibilityRole="header">
@@ -266,21 +267,21 @@ export function LetterScreen({ id, onBack }: { id: string; onBack: () => void })
                 {m.valid && <Text style={x.older ? l.ended : l.valid}>{`  ${m.valid}`}</Text>}
               </Text>
             </View>
-          </View>
+          </Band>
           {x.note && (
-            <View style={ui.sheet}>
+            <Band style={ui.sheet}>
               <Text style={l.text}>{x.note}</Text>
-            </View>
+            </Band>
           )}
-          <View style={ui.sheet}>
+          <Band style={ui.sheet}>
             {x.files.map((file) => (
               <LetterFileView key={file.id} letter={x} file={file} />
             ))}
-          </View>
+          </Band>
         </>
       )}
       {q.asOf && <AsOf asOf={q.asOf} />}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 
@@ -299,7 +300,7 @@ export function LettersStrip({
   const fresh = (d?.letters ?? []).filter((x) => x.unread && !x.older);
   if (!may || fresh.length === 0) return null;
   return (
-    <View style={ui.sheet}>
+    <Band style={ui.sheet}>
       <SectionHeader
         accent
         title={`New letters (${d?.unread ?? fresh.length})`}
@@ -309,7 +310,7 @@ export function LettersStrip({
       {fresh.slice(0, 3).map((x) => (
         <LetterRow key={x.id} letter={x} onOpen={onOpen} />
       ))}
-    </View>
+    </Band>
   );
 }
 

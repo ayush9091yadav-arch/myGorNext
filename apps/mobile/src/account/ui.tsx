@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Band } from '../ui/Bleed';
 import {
   AGEING_KEYS,
   AGEING_LABEL,
@@ -32,9 +33,9 @@ export function Sheet({
   dense?: boolean;
 }) {
   return (
-    <View style={[s.sheet, dense && s.sheetDense]} accessibilityLabel={label}>
+    <Band style={[s.sheet, dense && s.sheetDense]} accessibilityLabel={label}>
       {children}
-    </View>
+    </Band>
   );
 }
 
@@ -56,7 +57,7 @@ export function PageHead({
   children?: ReactNode;
 }) {
   return (
-    <View style={s.pageHead}>
+    <Band style={s.pageHead}>
       <View style={s.pageRow}>
         {onBack && (
           <Pressable
@@ -75,7 +76,7 @@ export function PageHead({
       </View>
       {sub !== undefined && <Text style={[s.pageSub, onBack && s.pageSubIn]}>{sub}</Text>}
       {children}
-    </View>
+    </Band>
   );
 }
 

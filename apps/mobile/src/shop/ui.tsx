@@ -11,7 +11,6 @@ import {
 import {
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -21,6 +20,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   AUDIENCE_LABEL,
   EXPLAIN_STRINGS,
@@ -533,7 +533,7 @@ export function ProductGrid({
   // shows "Last bought" has no card line for it, so it stays rows inside the capped width.
   if (rows && !(wide && !showLastBought))
     return (
-      <View style={u.rows} accessibilityLabel="Products">
+      <Band style={u.rows} accessibilityLabel="Products">
         <PrefetchFirst ids={items.map((p) => p.id)} />
         {items.map((p) => (
           <ProductRow
@@ -544,7 +544,7 @@ export function ProductGrid({
             showLastBought={showLastBought}
           />
         ))}
-      </View>
+      </Band>
     );
   return (
     <View style={[u.grid, wide && u.gridWide]} accessibilityLabel="Products">
@@ -596,13 +596,13 @@ export function ProductRail({
   const cw = usePaneContentWidth();
   const width = railCardWidth(cw, railVisible(cw));
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
+    <EdgeScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {lead?.(width)}
       {items.map((p) => (
         <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
       ))}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 
@@ -934,12 +934,13 @@ export function BackRow({
   onPress: () => void;
   spelled?: boolean;
 }) {
+  const bleed = useBleed();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
       onPress={onPress}
-      style={u.back}
+      style={bleed(u.back)}
     >
       <Icon name="back" size={18} color={t.link} />
       <Text style={u.backText} numberOfLines={1}>

@@ -3574,3 +3574,30 @@ on a phone. A phone keeps the full-width sheet.
 The right safe area of the open iPhone Duo (its clock, Wi-Fi and camera column, about 84 pt) is
 painted white like the top bar instead of the page grey, so it no longer reads as an empty grey
 column. It is 0 wide on a phone.
+
+## Ruling 478: backgrounds run under the right safe area, content stays inside it (amends 468, replaces 477)
+
+On a device with a right safe area (the open iPhone Duo's status column, about 84 pt), page and band
+backgrounds reach the screen edge, as in well-made iOS apps; text, buttons, cards, rows and the last
+card of a rail stay inside the safe area. The white strip of Ruling 477 is removed.
+
+- Mechanism: Home's body keeps its right padding, and every `StackView` (and `TabFade`) runs out under
+  it with a negative right margin, then pads each screen layer by the same inset. A screen is
+  therefore inside the safe area by default, and what must reach the edge says so. Slide distance is
+  the width plus the inset. The inset comes from the existing module (`useRightInset`, beside
+  `useSideInsets`); a pane that is not at the right edge sets `EdgeInsetContext` to 0 for what it
+  holds (the Orders and Documents lists, the Cart lines, the filter pane).
+- `ui/Bleed.tsx`: `EdgeScroll` is the ScrollView whose frame reaches the edge (the grey page floor
+  bleeds; a vertical page's content, and a horizontal rail's last card, are padded by the inset so
+  they scroll clear); `Band` / `useBleed` give a white band (sheet, header, bar) a right margin of
+  minus the inset and the same added to its right padding; `useEdgePad` does it for an absolutely
+  placed bar (Add to cart, Place order). `Sheet`, `Block`, page heads, filter bars, list rows and
+  skeletons use them, so most screens needed no edit.
+- Banner and hero: Home's banner stage and the brand store's hero picture fill to the edge; the
+  slide's art and words keep the content width (`BannerFace` takes the inset and centres its art in
+  the rest).
+- Pure helpers `bleedRight` and `scrollPadRight` (layout.ts) are tested; with no inset (every phone
+  held upright) they return nothing and every style and element is exactly as before.
+- Still not bleeding: the one-line loading and not-found `Text` notices (their white box ends at the
+  content edge for a moment), the brand store's category banners and picture mosaic tiles, and
+  photo-heavy cards over the grey (they are cards, not bands).

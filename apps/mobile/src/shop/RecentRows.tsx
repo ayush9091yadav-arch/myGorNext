@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import {
   HomeRecentResponse,
   INVALIDATES,
@@ -152,7 +153,7 @@ export function RecentRowsView({
       {keep.length > 0 && (
         <Sheet label="Keep shopping for">
           <SectionHeader accent title="Keep shopping for" />
-          <ScrollView
+          <EdgeScroll
             horizontal
             scrollEnabled={keep.length > 2}
             showsHorizontalScrollIndicator={false}
@@ -161,7 +162,7 @@ export function RecentRowsView({
             {keep.map((g) => (
               <KeepCard key={g.group.slug} g={g} open={open} size={size} />
             ))}
-          </ScrollView>
+          </EdgeScroll>
         </Sheet>
       )}
       {data.recentlyViewed.length > 0 && (

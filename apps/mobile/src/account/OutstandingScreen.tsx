@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { HowToPay, HowToPayGeneral } from './HowToPay';
 import { RecentInvoices } from './RecentInvoices';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import {
   OutstandingResponse,
   ageingOf,
@@ -196,7 +197,7 @@ export function OutstandingScreen({
           key: 'list',
           node: (
             <View style={o_.fill}>
-              <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
+              <EdgeScroll style={h.scroll} contentContainerStyle={readable(h.body)}>
                 <PageHead title="Outstanding" onBack={onBack} />
                 <Notice q={q} loading={<SkeletonOutstanding />} />
                 {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
@@ -218,7 +219,7 @@ export function OutstandingScreen({
                         <Text style={h.sub}>Amounts include GST</Text>
                         <AgeingBar ageing={ageingOf(o.items, today)} />
                       </View>
-                      <ScrollView
+                      <EdgeScroll
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={h.rail}
@@ -248,10 +249,10 @@ export function OutstandingScreen({
                             <Text style={h.cardNote}>{c.note}</Text>
                           </Pressable>
                         ))}
-                      </ScrollView>
+                      </EdgeScroll>
                     </View>
 
-                    <ScrollView
+                    <EdgeScroll
                       horizontal
                       showsHorizontalScrollIndicator={false}
                       style={o_.chipsWrap}
@@ -272,7 +273,7 @@ export function OutstandingScreen({
                           onPress={() => setShow(g.key)}
                         />
                       ))}
-                    </ScrollView>
+                    </EdgeScroll>
 
                     <Sheet label="Open items" dense>
                       {visible.map((g) => (
@@ -347,7 +348,7 @@ export function OutstandingScreen({
                   </>
                 )}
                 {o && q.asOf && <AsOf asOf={q.asOf} />}
-              </ScrollView>
+              </EdgeScroll>
             </View>
           ),
         },

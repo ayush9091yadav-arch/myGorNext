@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import {
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { EdgeScroll, Band } from '../ui/Bleed';
 import { SHEET_MAX, centrePad, contentWidth } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -212,7 +212,7 @@ export function FilterSheetView({
           </Pressable>
         )}
       </View>
-      <ScrollView
+      <EdgeScroll
         style={f.scroll}
         contentContainerStyle={f.body}
         keyboardShouldPersistTaps="handled"
@@ -367,7 +367,7 @@ export function FilterSheetView({
             />
           )}
         </Section>
-      </ScrollView>
+      </EdgeScroll>
       <View style={[f.foot, { paddingBottom: 12 + bottomInset }]}>
         <Pressable accessibilityRole="button" onPress={onClear} style={f.clear}>
           <Text style={f.clearText}>Clear all</Text>
@@ -484,8 +484,8 @@ export function FilterBar({
         ]),
   ];
   return (
-    <View style={f.bar}>
-      <ScrollView
+    <Band style={f.bar}>
+      <EdgeScroll
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={f.barRow}
@@ -514,9 +514,9 @@ export function FilterBar({
               <Text style={f.quickText}>{x.label}</Text>
             </Pressable>
           ))}
-      </ScrollView>
+      </EdgeScroll>
       {chips.length > 0 && (
-        <ScrollView
+        <EdgeScroll
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={f.barRow}
@@ -544,9 +544,9 @@ export function FilterBar({
               <Text style={f.clearText}>Clear all</Text>
             </Pressable>
           )}
-        </ScrollView>
+        </EdgeScroll>
       )}
-    </View>
+    </Band>
   );
 }
 

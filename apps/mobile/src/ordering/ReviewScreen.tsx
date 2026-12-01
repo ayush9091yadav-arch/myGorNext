@@ -4,12 +4,12 @@ import {
   Keyboard,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { EdgeScroll, Band, useEdgePad } from '../ui/Bleed';
 import {
   INVALIDATES,
   ORDER_STATUS_DELAY_NOTE,
@@ -301,21 +301,22 @@ export function ReviewView({
   const wide = useWindow().wide;
   // Ruling 471: wide, the total and button are grouped at the right edge, off the foldable's centre
   const room = useCreaseRoom(16);
+  const edgePad = useEdgePad();
   return (
     <View style={v.screen}>
-      <ScrollView
+      <EdgeScroll
         style={o.scroll}
         contentContainerStyle={o.gap}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
         {top}
-        <View style={o.head}>
+        <Band style={o.head}>
           <Text style={o.title} accessibilityRole="header">
             {reviewing ? 'Review your order' : 'Delivery'}
           </Text>
           <CheckoutSteps at={reviewing ? 2 : 1} />
-        </View>
+        </Band>
         {!reviewing &&
           (how ? (
             <Block label="How do you want it?">
@@ -490,10 +491,10 @@ export function ReviewView({
         )}
         {/* room for the bar, so the last block scrolls clear of it */}
         <View style={{ height: keyboardOpen ? 0 : barHeight }} />
-      </ScrollView>
+      </EdgeScroll>
       {/* the total and the one yellow button, always in reach (same as Add to cart) */}
       <View
-        style={[v.bar, keyboardOpen && v.barAway]}
+        style={[v.bar, edgePad(v.bar), keyboardOpen && v.barAway]}
         onLayout={(e) => onBarLayout?.(Math.ceil(e.nativeEvent.layout.height))}
       >
         {error !== '' && (
@@ -549,7 +550,7 @@ export function SentView({
 }) {
   return (
     <>
-      <View style={[o.head, v.sentHead]}>
+      <Band style={[o.head, v.sentHead]}>
         <View style={v.tick}>
           <Icon name="check" size={30} color={t.green700} />
         </View>
@@ -562,7 +563,7 @@ export function SentView({
           Your orders.
         </Text>
         <Text style={[o.sub, v.center]}>{ORDER_STATUS_DELAY_NOTE}</Text>
-      </View>
+      </Band>
       <Block>
         <View style={v.sentBtns}>
           <Btn label="View order" onPress={onOrder} />
@@ -794,7 +795,7 @@ export function ReviewScreen({
       />
     );
   return (
-    <ScrollView style={o.scroll} contentContainerStyle={o.gap} keyboardShouldPersistTaps="handled">
+    <EdgeScroll style={o.scroll} contentContainerStyle={o.gap} keyboardShouldPersistTaps="handled">
       {back}
       {state === 'loading' && <Text style={v.notice}>Getting your order ready…</Text>}
       {state === 'error' && (
@@ -809,7 +810,7 @@ export function ReviewScreen({
           </Text>
         </Block>
       )}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

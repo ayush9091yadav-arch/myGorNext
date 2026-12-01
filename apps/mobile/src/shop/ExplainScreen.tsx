@@ -1,14 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import Svg, { Circle, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import {
   EXPLAIN_STRINGS,
@@ -79,7 +71,7 @@ export function ExplainScreen({
   const o = qo.state === 'ok' ? qo.data : undefined;
   const offers: ExplainOffer[] | undefined = p ? p.offers : o ? [o] : undefined;
   return (
-    <ScrollView
+    <EdgeScroll
       style={m_.scroll}
       contentContainerStyle={m_.body}
       keyboardShouldPersistTaps="handled"
@@ -93,7 +85,7 @@ export function ExplainScreen({
           firmName={firmName}
         />
       )}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 

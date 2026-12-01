@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, StyleSheet, View, type DimensionValue } from 'react-native';
+import { Band } from './Bleed';
 import { useReduceMotion } from '../nav/StackView';
 import { r, skeleton, t } from '../theme';
 import { GRID_GAP, gridCellPct } from './layout';
@@ -101,14 +102,14 @@ export function SkeletonCardRail({
   return (
     <SkeletonPulse>
       {Array.from({ length: rails }, (_, j) => (
-        <View key={j} style={k.sheet}>
+        <Band key={j} style={k.sheet}>
           <SkeletonBlock height={18} width="46%" style={k.head} />
           <View style={k.rail}>
             {Array.from({ length: cards }, (_, i) => (
               <CardShape key={i} width={cardWidth} />
             ))}
           </View>
-        </View>
+        </Band>
       ))}
     </SkeletonPulse>
   );
@@ -119,7 +120,7 @@ export function SkeletonProductGrid({ cards = 4 }: { cards?: number }) {
   // Ruling 460: the same column count as ProductGrid (a phone: today's two columns)
   const { cols, wide } = usePaneGrid();
   return (
-    <View style={k.sheet}>
+    <Band style={k.sheet}>
       <SkeletonPulse>
         <View style={[k.grid, wide && k.gridWide]}>
           {Array.from({ length: wide ? cols * 2 : cards }, (_, i) =>
@@ -136,14 +137,14 @@ export function SkeletonProductGrid({ cards = 4 }: { cards?: number }) {
           )}
         </View>
       </SkeletonPulse>
-    </View>
+    </Band>
   );
 }
 
 /** A product page: the gallery, brand, name, price and the add row. */
 export function SkeletonProductPage() {
   return (
-    <View style={k.sheet}>
+    <Band style={k.sheet}>
       <SkeletonPulse>
         <SkeletonBlock radius={r.tile} style={k.gallery} />
         <SkeletonBlock height={12} width="28%" style={k.gapTop} />
@@ -152,7 +153,7 @@ export function SkeletonProductPage() {
         <SkeletonBlock height={26} width="40%" style={k.gapTop} />
         <SkeletonBlock height={44} radius={r.pill} style={k.gapTop} />
       </SkeletonPulse>
-    </View>
+    </Band>
   );
 }
 
@@ -161,14 +162,14 @@ export function SkeletonListRows({ rows = 4, thumb = true }: { rows?: number; th
   return (
     <SkeletonPulse>
       {Array.from({ length: rows }, (_, i) => (
-        <View key={i} style={k.row}>
+        <Band key={i} style={k.row}>
           {thumb && <SkeletonBlock width={56} height={56} radius={r.tile} />}
           <View style={k.rowMain}>
             <SkeletonBlock height={14} width="58%" />
             <SkeletonBlock height={12} width="82%" />
             <SkeletonBlock height={12} width="36%" />
           </View>
-        </View>
+        </Band>
       ))}
     </SkeletonPulse>
   );
@@ -178,7 +179,7 @@ export function SkeletonListRows({ rows = 4, thumb = true }: { rows?: number; th
 export function SkeletonOutstanding() {
   return (
     <SkeletonPulse>
-      <View style={k.sheet}>
+      <Band style={k.sheet}>
         <SkeletonBlock height={14} width="44%" />
         <SkeletonBlock height={32} width="60%" style={k.gapSm} />
         <SkeletonBlock height={10} radius={r.pill} style={k.gapTop} />
@@ -187,15 +188,15 @@ export function SkeletonOutstanding() {
             <SkeletonBlock key={i} width={132} height={72} radius={r.card} />
           ))}
         </View>
-      </View>
+      </Band>
       {[0, 1, 2].map((i) => (
-        <View key={i} style={k.row}>
+        <Band key={i} style={k.row}>
           <View style={k.rowMain}>
             <SkeletonBlock height={14} width="40%" />
             <SkeletonBlock height={12} width="64%" />
           </View>
           <SkeletonBlock height={16} width={84} />
-        </View>
+        </Band>
       ))}
     </SkeletonPulse>
   );

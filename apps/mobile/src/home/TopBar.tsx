@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
 import {
   DocumentsResponse,
   OutstandingResponse,
@@ -226,7 +227,7 @@ export function SummaryCardsView({
     });
   if (cards.length === 0) return null;
   return (
-    <ScrollView
+    <EdgeScroll
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={b.cards}
@@ -249,7 +250,7 @@ export function SummaryCardsView({
           </Text>
         </Pressable>
       ))}
-    </ScrollView>
+    </EdgeScroll>
   );
 }
 
