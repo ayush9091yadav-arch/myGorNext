@@ -466,7 +466,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderRadius: 12,
-    backgroundColor: '#EAEDED',
+    backgroundColor: t.floor,
   },
   preview: {
     overflow: 'hidden',

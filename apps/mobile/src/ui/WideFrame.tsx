@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { t } from '../theme';
 import { CONTENT_MAX, isWide } from './layout';
 
 /**
@@ -18,7 +19,7 @@ export function WideFrame({ children }: { children: ReactNode }) {
 
 const f = StyleSheet.create({
   outer: { flex: 1 },
-  outerWide: { alignItems: 'center', backgroundColor: '#EAEDED' },
+  outerWide: { alignItems: 'center', backgroundColor: t.floor },
   inner: { flex: 1 },
   innerWide: { width: '100%', maxWidth: CONTENT_MAX, overflow: 'hidden' },
 });

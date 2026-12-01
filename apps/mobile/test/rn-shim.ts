@@ -32,6 +32,7 @@ export const rnMock = () => ({
     openURL: vi.fn(() => Promise.resolve()),
     openSettings: vi.fn(() => Promise.resolve()),
   },
+  useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   Platform: { OS: 'ios', select: <T>(o: { ios?: T; default?: T }) => o.ios ?? o.default },
 });
 

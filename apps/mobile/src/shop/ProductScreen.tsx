@@ -78,12 +78,15 @@ import {
 } from './ui';
 import { useUsageView } from '../usage';
 import { SkeletonProductPage } from '../ui/Skeleton';
-import { useContentWidth } from '../ui/useLayout';
+import { useContentWidth, useWindow } from '../ui/useLayout';
+import { BAR_MAX, galleryWidth } from '../ui/layout';
 
 /** Photos: swipe with dots (one photo: no dots). */
 function Gallery({ p }: { p: Product }) {
   const width = useContentWidth();
-  const w = Math.max(200, width - 32);
+  const win = useWindow();
+  // Ruling 467: on a wide window the gallery is the product page's left column
+  const w = win.wide ? galleryWidth(win.width, win.height) : Math.max(200, width - 32);
   const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
   const [at, setAt] = useState(0);
   const glyph = productGlyph(p.name, p.category);
@@ -351,67 +354,83 @@ export function ProductView({
   const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
   const rule = brandRule(p.brandSlug);
+  const wide = useWindow().wide;
+  const facts = (
+    <>
+      {/* Ruling 418: Amazon's "Visit the HP store" under the gallery. */}
+      {p.brandSlug ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={visitStoreLabel(p.brand)}
+          hitSlop={8}
+          onPress={() => onOpen({ name: 'brand', slug: p.brandSlug ?? '', title: p.brand })}
+          style={[
+            p_.storeRow,
+            rule !== null && { borderLeftWidth: 4, borderLeftColor: rule, paddingLeft: 10 },
+          ]}
+        >
+          {/* Ruling 429: the brand's 4 px colour block and its logo on a white chip */}
+          {hasLogo(p.brandSlug) && (
+            <View style={p_.storeChip}>
+              <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} />
+            </View>
+          )}
+          <Text style={[p_.brand, p_.store, p_.storeText]}>{visitStoreLabel(p.brand)}</Text>
+        </Pressable>
+      ) : (
+        <Text style={p_.brand}>{p.brand}</Text>
+      )}
+      {/* review P1 point 40: brand, family and model; the whole name for screen readers and in
+            the Specifications table; never cut */}
+      {/* owner 28-11: the item's whole SAP name as the title */}
+      <Text style={p_.name} accessibilityRole="header">
+        {p.name}
+      </Text>
+      {/* Ruling 408: every badge that applies. */}
+      <PageBadges p={p} />
+      {(model || partNo) && (
+        <View style={p_.chips}>
+          {model && (
+            <Text style={p_.chip}>
+              <Text style={p_.chipKey}>Model </Text>
+              {model}
+            </Text>
+          )}
+          {partNo && (
+            <Text style={p_.chip}>
+              <Text style={p_.chipKey}>Part </Text>
+              {partNo}
+            </Text>
+          )}
+        </View>
+      )}
+      {/* Ruling 429: the price box as a floating white card */}
+      <View style={p_.buyCard}>
+        <PriceBlock p={p} priced={mayPrice(role)} />
+        {add !== undefined && priceView(p)?.kind === 'price' && add}
+        {deskLine}
+      </View>
+      {/* owner 27-11 (Amazon, phone order): the family's buttons, then Top highlights */}
+      {family}
+      <Highlights p={p} />
+      <BundleBlock p={p} />
+    </>
+  );
   return (
     <>
       <Sheet label="Product">
-        {gallery}
-        {/* Ruling 418: Amazon's "Visit the HP store" under the gallery. */}
-        {p.brandSlug ? (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={visitStoreLabel(p.brand)}
-            hitSlop={8}
-            onPress={() => onOpen({ name: 'brand', slug: p.brandSlug ?? '', title: p.brand })}
-            style={[
-              p_.storeRow,
-              rule !== null && { borderLeftWidth: 4, borderLeftColor: rule, paddingLeft: 10 },
-            ]}
-          >
-            {/* Ruling 429: the brand's 4 px colour block and its logo on a white chip */}
-            {hasLogo(p.brandSlug) && (
-              <View style={p_.storeChip}>
-                <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} />
-              </View>
-            )}
-            <Text style={[p_.brand, p_.store, p_.storeText]}>{visitStoreLabel(p.brand)}</Text>
-          </Pressable>
-        ) : (
-          <Text style={p_.brand}>{p.brand}</Text>
-        )}
-        {/* review P1 point 40: brand, family and model; the whole name for screen readers and in
-            the Specifications table; never cut */}
-        {/* owner 28-11: the item's whole SAP name as the title */}
-        <Text style={p_.name} accessibilityRole="header">
-          {p.name}
-        </Text>
-        {/* Ruling 408: every badge that applies. */}
-        <PageBadges p={p} />
-        {(model || partNo) && (
-          <View style={p_.chips}>
-            {model && (
-              <Text style={p_.chip}>
-                <Text style={p_.chipKey}>Model </Text>
-                {model}
-              </Text>
-            )}
-            {partNo && (
-              <Text style={p_.chip}>
-                <Text style={p_.chipKey}>Part </Text>
-                {partNo}
-              </Text>
-            )}
+        {wide ? (
+          // Ruling 467: photos left, the facts and the buy box right
+          <View style={p_.twoCol}>
+            <View style={p_.colGallery}>{gallery}</View>
+            <View style={p_.colFacts}>{facts}</View>
           </View>
+        ) : (
+          <>
+            {gallery}
+            {facts}
+          </>
         )}
-        {/* Ruling 429: the price box as a floating white card */}
-        <View style={p_.buyCard}>
-          <PriceBlock p={p} priced={mayPrice(role)} />
-          {add !== undefined && priceView(p)?.kind === 'price' && add}
-          {deskLine}
-        </View>
-        {/* owner 27-11 (Amazon, phone order): the family's buttons, then Top highlights */}
-        {family}
-        <Highlights p={p} />
-        <BundleBlock p={p} />
       </Sheet>
       {about.length > 0 && (
         <Sheet label="About this item">
@@ -775,8 +794,9 @@ export function ProductScreen({
  * request or a withheld price. A plain absolutely placed View (no new dependency).
  */
 export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
-  return (
-    <View style={p_.bar} accessibilityLabel="Add to cart bar">
+  const wide = useWindow().wide;
+  const row = (
+    <>
       <View style={p_.barFig}>
         <PriceFig fig={fig} size={18} />
         <Text style={p_.barGst}> incl. GST</Text>
@@ -784,6 +804,12 @@ export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
       <View style={p_.barAdd}>
         <QuickAdd productId={p.id} name={p.name} big />
       </View>
+    </>
+  );
+  return (
+    <View style={[p_.bar, wide && p_.barWide]} accessibilityLabel="Add to cart bar">
+      {/* Ruling 468: on a wide window the contents are grouped and centred, the bar stays full width */}
+      {wide ? <View style={p_.barInner}>{row}</View> : row}
     </View>
   );
 }
@@ -886,6 +912,10 @@ const p_ = StyleSheet.create({
   gst: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   figLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   screen: { flex: 1 },
+  // Ruling 467: the wide product page's two columns (the gallery column sizes itself)
+  twoCol: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
+  colGallery: { flexShrink: 0 },
+  colFacts: { flex: 1, minWidth: 0 },
   barRoom: { height: 64 },
   // Ruling 424: the sticky Add to cart bar (phone), above the tab bar
   bar: {
@@ -903,6 +933,15 @@ const p_ = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: t.line300,
     backgroundColor: t.surface,
+  },
+  barWide: { justifyContent: 'center' },
+  barInner: {
+    width: '100%',
+    maxWidth: BAR_MAX,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   barFig: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   barGst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 }, // review P1 point 11

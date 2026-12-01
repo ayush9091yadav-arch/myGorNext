@@ -1,5 +1,6 @@
 import { useWindowDimensions } from 'react-native';
-import { contentWidth, gridColumns, heroWidth, layoutClass, type LayoutClass } from './layout';
+import { BANNER_ASPECT } from '@mygronext/shared';
+import { contentWidth, gridColumns, heroArt, isWide, layoutClass, type LayoutClass } from './layout';
 
 /** compact (< 600) / medium (600-839) / expanded (>= 840), from the window; live on fold and rotate. */
 export function useLayoutClass(): LayoutClass {
@@ -16,7 +17,14 @@ export function useGridColumns(phone = 2): number {
   return gridColumns(useWindowDimensions().width, phone);
 }
 
-/** The Home banner's width (Ruling 460). */
+/** The Home banner's art width (Rulings 460, 466): the content width on a phone, held on a wide window. */
 export function useHeroWidth(): number {
-  return heroWidth(useWindowDimensions().width);
+  const { width, height } = useWindowDimensions();
+  return heroArt(width, height, BANNER_ASPECT);
+}
+
+/** The window's width and height in one read (for sizes that follow both). */
+export function useWindow(): { width: number; height: number; wide: boolean } {
+  const { width, height } = useWindowDimensions();
+  return { width, height, wide: isWide(width) };
 }

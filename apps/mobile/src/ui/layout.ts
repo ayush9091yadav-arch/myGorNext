@@ -56,3 +56,77 @@ export function railVisible(width: number): number {
   const c = layoutClass(width);
   return c === 'expanded' ? 5.5 : c === 'medium' ? 4.5 : 2.5;
 }
+
+/** Ruling 466: the Home banner is at most this share of the window's height on a wide window. */
+export const BANNER_HEIGHT_SHARE = 0.42;
+/** Ruling 466: the banner's words never scale below a phone's (art width floor, pt). */
+export const BANNER_ART_MIN = 360;
+
+/**
+ * Ruling 466: the banner's art width (its words and products scale from art / 390, its height is
+ * art / aspect). A phone: exactly heroWidth. A wide window: held so the banner is no taller than
+ * BANNER_HEIGHT_SHARE of the window (an open Duo is 669 pt high), never narrower than BANNER_ART_MIN.
+ */
+export function heroArt(width: number, windowHeight: number, aspect: number): number {
+  const w = heroWidth(width);
+  if (width < MEDIUM_FROM) return w;
+  const byHeight = Math.round(windowHeight * BANNER_HEIGHT_SHARE * aspect);
+  return Math.min(w, Math.max(BANNER_ART_MIN, byHeight));
+}
+
+/**
+ * A size held down on a wide window only: `value` on a phone, `Math.min(value, limit)` from 600 pt.
+ * Used for photo heights, minimum heights and the like.
+ */
+export const cappedOnWide = (width: number, value: number, limit: number): number =>
+  width >= MEDIUM_FROM ? Math.min(value, limit) : value;
+
+/** A maxWidth for a wide window only: undefined (no cap) on a phone. */
+export const wideMax = (width: number, max: number): number | undefined =>
+  width >= MEDIUM_FROM ? max : undefined;
+
+/** A readable column (lists of rows) is at most this wide, centred, on a wide window. */
+export const READABLE_MAX = 720;
+/** The search field's widest on a wide window. */
+export const SEARCH_MAX = 640;
+/** A form / login card's widest on a wide window. */
+export const FORM_MAX = 440;
+/** A sticky bar's contents' widest on a wide window. */
+export const BAR_MAX = 640;
+/** The tab bar's row of tabs' widest on a wide window. */
+export const TABS_MAX = 520;
+/** A window shorter than this (landscape phone / Duo) gets a compact tab bar. */
+export const SHORT_WINDOW = 700;
+
+/** Landscape vertical budget: a wide window that is also short. */
+export const isShortWide = (width: number, height: number): boolean =>
+  width >= MEDIUM_FROM && height < SHORT_WINDOW;
+
+/** Landing's quad cards per row: 2 on a phone (today), 3 on medium, 4 on expanded. */
+export const quadsPerRow = (width: number): number => gridColumns(width, 2);
+
+/**
+ * Product page gallery width. A phone: the window less its 32 pt margins (today). A wide window:
+ * 45% of the content width, no taller than 70% of the window (the photo is square), at most 480.
+ */
+export function galleryWidth(width: number, windowHeight: number): number {
+  if (width < MEDIUM_FROM) return width - 32;
+  const c = contentWidth(width);
+  return Math.round(Math.min(c * 0.45, windowHeight * 0.7, 480));
+}
+
+/** A hero image's height (brand store): `phoneH` on a phone, held to 40% of the window on a wide one. */
+export const heroImageHeight = (width: number, phoneH: number, windowHeight: number): number =>
+  width >= MEDIUM_FROM ? Math.min(phoneH, Math.round(windowHeight * 0.4)) : phoneH;
+
+/**
+ * Ruling 466: a Home "For you" card's width. A phone: `phoneW` (today). A wide window: up to 6
+ * cards share the content width equally (12 pt gutters, `gap` between); more than 6 scroll at
+ * contentWidth / 5.5.
+ */
+export function heroCardWidth(width: number, count: number, phoneW: number, gap = 10): number {
+  if (width < MEDIUM_FROM) return phoneW;
+  const c = contentWidth(width);
+  if (count > 6) return Math.round(c / 5.5);
+  return Math.floor((c - 24 - gap * (count - 1)) / Math.max(1, count));
+}

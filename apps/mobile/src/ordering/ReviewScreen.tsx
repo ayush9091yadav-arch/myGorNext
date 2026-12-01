@@ -45,6 +45,8 @@ import { success, warning } from '../haptics';
 import { errorCode, errorText, orderingApi } from './api';
 import { unitsText } from './model';
 import { Block, Btn, o } from './ui';
+import { useWindow } from '../ui/useLayout';
+import { BAR_MAX } from '../ui/layout';
 import { GstRows, useGstSplit, type GstSplit } from './gst';
 
 /** The ship-to picker: the firm's SAP addresses only (Ruling 247). */
@@ -297,6 +299,47 @@ export function ReviewView({
   const reviewing = stage === 'review';
   const shipTo = shipTos.find((a) => a.id === shipToId);
   const hasNote = remarks.trim() !== '' || partnerRef.trim() !== '';
+  const wide = useWindow().wide;
+  const barBody = (
+    <>
+      {error !== '' && (
+        <Text style={[o.error, v.barMsg]} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      {offline && reviewing && <Text style={[o.error, v.barMsg]}>{PLACE_ORDER_OFFLINE}</Text>}
+      <View style={v.barRow}>
+        <View
+          style={v.barFig}
+          accessible
+          accessibilityLabel={`Order total ${rupees(review.totalInclGst)} incl. GST`}
+        >
+          <Text style={v.barKey}>Order total</Text>
+          <PriceFig fig={rupees(review.totalInclGst)} size={20} />
+          <Text style={v.barKey}>incl. GST</Text>
+        </View>
+        <View style={v.barBtn}>
+          {reviewing ? (
+            <Btn
+              label={busy ? 'Please wait…' : 'Send order request'}
+              tone="gold"
+              busy={busy}
+              disabled={sendOff}
+              onPress={onSend}
+            />
+          ) : (
+            <Btn
+              label="Continue"
+              tone="gold"
+              busy={busy}
+              disabled={!pickup && shipToId === null}
+              onPress={() => onContinue?.()}
+            />
+          )}
+        </View>
+      </View>
+    </>
+  );
   return (
     <View style={v.screen}>
       <ScrollView
@@ -489,45 +532,10 @@ export function ReviewView({
       </ScrollView>
       {/* the total and the one yellow button, always in reach (same as Add to cart) */}
       <View
-        style={[v.bar, keyboardOpen && v.barAway]}
+        style={[v.bar, keyboardOpen && v.barAway, wide && v.barWide]}
         onLayout={(e) => onBarLayout?.(Math.ceil(e.nativeEvent.layout.height))}
       >
-        {error !== '' && (
-          <Text style={[o.error, v.barMsg]} accessibilityRole="alert">
-            {error}
-          </Text>
-        )}
-        {offline && reviewing && <Text style={[o.error, v.barMsg]}>{PLACE_ORDER_OFFLINE}</Text>}
-        <View style={v.barRow}>
-          <View
-            style={v.barFig}
-            accessible
-            accessibilityLabel={`Order total ${rupees(review.totalInclGst)} incl. GST`}
-          >
-            <Text style={v.barKey}>Order total</Text>
-            <PriceFig fig={rupees(review.totalInclGst)} size={20} />
-            <Text style={v.barKey}>incl. GST</Text>
-          </View>
-          <View style={v.barBtn}>
-            {reviewing ? (
-              <Btn
-                label={busy ? 'Please wait…' : 'Send order request'}
-                tone="gold"
-                busy={busy}
-                disabled={sendOff}
-                onPress={onSend}
-              />
-            ) : (
-              <Btn
-                label="Continue"
-                tone="gold"
-                busy={busy}
-                disabled={!pickup && shipToId === null}
-                onPress={() => onContinue?.()}
-              />
-            )}
-          </View>
-        </View>
+        {wide ? <View style={v.barInnerWide}>{barBody}</View> : barBody}
       </View>
     </View>
   );
@@ -868,6 +876,9 @@ const v = StyleSheet.create({
     backgroundColor: t.surface,
   },
   barMsg: { fontSize: 13, lineHeight: 18 },
+  // Ruling 468: wide window, the bar's contents are grouped and centred (the bar stays full width)
+  barWide: { alignItems: 'center' },
+  barInnerWide: { width: '100%', maxWidth: BAR_MAX, gap: 6 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   barFig: { flexShrink: 1, minWidth: 0 },
   barKey: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },

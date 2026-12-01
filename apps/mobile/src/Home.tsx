@@ -549,227 +549,235 @@ export function Home({ me }: { me: Me }) {
       <PhotoAuth.Provider value={photoAuth}>
         <nav.Provider value={nav.root}>
           <OrderingContext.Provider value={ordering}>
-            <StackView
-              onBack={() => setOrderStack(popOrder)}
-              gestureEnabled={!picking}
-              layers={[
-                {
-                  key: 'tab',
-                  // The cart is read when it opens: under the ordering screens it is mounted only
-                  // while a swipe reveals it.
-                  lazy: tab === 'cart',
-                  node: (
-                    <TabFade tab={tab}>
-                      {tab === 'home' && (
-                        <StackView
-                          onBack={() => setNotifying(false)}
-                          gestureEnabled={!picking}
-                          layers={[
-                            {
-                              key: 'home',
-                              lazy: true,
-                              node: (
-                                <HomeScreen
-                                  me={me}
-                                  today={today}
-                                  go={go}
-                                  shop={mayShop ? openShop : undefined}
-                                  report={openReport}
-                                  letter={pages.includes('letters') ? openLetter : undefined}
-                                  orders={
-                                    mayViewOrders(me) ? () => openOrdering(ORDERS_ROUTE) : undefined
-                                  }
-                                />
-                              ),
-                            },
-                            ...(notifying
-                              ? [
-                                  {
-                                    key: 'notifications',
-                                    node: (
-                                      <NotificationsScreen
-                                        firmName={me.firm.name}
-                                        messages={me.features.messages}
-                                        push={me.features.push}
-                                        openId={openNotice}
-                                        onOpened={() => setOpenNotice(null)}
-                                        onBack={() => setNotifying(false)}
-                                        onGo={goNotice}
-                                        onUnread={setUnread}
-                                      />
-                                    ),
-                                  },
-                                ]
-                              : []),
-                          ]}
-                        />
-                      )}
-                      {tab === 'shop' && mayShop && (
-                        <ShopTab
-                          stack={stack}
-                          role={me.role}
-                          from={from === 'cart' ? 'home' : from}
-                          outsideLabel={from === 'cart' ? 'Cart' : undefined}
-                          open={openShop}
-                          back={backShop}
-                          findDocument={findDocument}
-                          openLetter={openLetter}
-                          openLetters={openLetters}
-                          firmName={me.firm.name}
-                          firmCity={me.firms.find((f) => f.id === me.firm.id)?.city ?? null}
-                          firmPhone={me.mobile ?? ''}
-                          bundles={me.features.bundles === true}
-                        />
-                      )}
-                      {tab === 'cart' && ordering && (
-                        <CartScreen
-                          onReview={() => openOrdering({ name: 'review' })}
-                          onOrders={() => openOrdering(ORDERS_ROUTE)}
-                          onShop={mayShop ? goShop : undefined}
-                          onProduct={mayShop ? openFromCart : undefined}
-                          onList={
-                            mayShop ? (query) => openShop({ name: 'products', query }) : undefined
-                          }
-                        />
-                      )}
-                      {tab === 'account' && (
-                        <StackView
-                          onBack={page !== null ? backToYou : () => setReporting(false)}
-                          gestureEnabled={!picking}
-                          layers={[
-                            {
-                              key: 'you',
-                              lazy: true,
-                              node: (
-                                <AccountScreen
-                                  me={me}
-                                  today={today}
-                                  onAllOut={() => void reload()}
-                                  onReport={openReport}
-                                  go={go}
-                                  orders={mayViewOrders(me)}
-                                  onOrders={() => openOrdering(ORDERS_ROUTE)}
-                                  onOrder={(id) => openOrdering(orderRouteOf(id))}
-                                  onDocument={openDocument}
-                                  onMessages={me.features.messages ? openNotifications : undefined}
-                                  onLogout={() => void doLogout()}
-                                  onSwitchFirm={multiFirm ? () => setPicking(true) : undefined}
-                                  shop={mayShop ? openShop : undefined}
-                                />
-                              ),
-                            },
-                            ...(page !== null
-                              ? [
-                                  {
-                                    key: `page-${page}`,
-                                    node: (
-                                      <View style={s.grow}>
-                                        {page === 'outstanding' && (
-                                          <OutstandingScreen
-                                            today={today}
-                                            go={go}
-                                            onBack={backToYou}
-                                            mayDetail={can(me.role, 'documents.pdf')}
-                                            openProduct={
-                                              mayShop
-                                                ? (id) => openShop({ name: 'product', id })
-                                                : undefined
-                                            }
-                                            role={me.role}
-                                            firmName={me.firm.name}
-                                          />
-                                        )}
-                                        {page === 'wishlist' && (
-                                          <WishlistScreen
-                                            onBack={backToYou}
-                                            onShop={mayShop ? goShop : undefined}
-                                            openProduct={
-                                              mayShop
-                                                ? (id) => openShop({ name: 'product', id })
-                                                : undefined
-                                            }
-                                          />
-                                        )}
-                                        {page === 'letters' && (
-                                          <LettersScreen
-                                            key={letterOpen.n}
-                                            initialOpen={letterOpen.id}
-                                            initialBrand={letterOpen.brand}
-                                            onBack={backToYou}
-                                          />
-                                        )}
-                                        {page === 'documents' && (
-                                          <DocumentsScreen
-                                            key={docQuery.n}
-                                            today={today}
-                                            mayPdf={can(me.role, 'documents.pdf')}
-                                            initialQuery={docQuery.q}
-                                            initialOpen={docQuery.open}
-                                            onCloseOpen={backToYou}
-                                            onBack={backToYou}
-                                            openProduct={
-                                              mayShop
-                                                ? (id) => openShop({ name: 'product', id })
-                                                : undefined
-                                            }
-                                            role={me.role}
-                                            firmName={me.firm.name}
-                                            openOutstanding={() => go('outstanding')}
-                                          />
-                                        )}
-                                      </View>
-                                    ),
-                                  },
-                                ]
-                              : reporting
+            {/* Ruling 468: side insets (the Duo's right edge, a landscape phone) are kept clear of the
+                screens; a phone upright has none, so the padding is 0 */}
+            <View style={[s.body, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+              <StackView
+                onBack={() => setOrderStack(popOrder)}
+                gestureEnabled={!picking}
+                layers={[
+                  {
+                    key: 'tab',
+                    // The cart is read when it opens: under the ordering screens it is mounted only
+                    // while a swipe reveals it.
+                    lazy: tab === 'cart',
+                    node: (
+                      <TabFade tab={tab}>
+                        {tab === 'home' && (
+                          <StackView
+                            onBack={() => setNotifying(false)}
+                            gestureEnabled={!picking}
+                            layers={[
+                              {
+                                key: 'home',
+                                lazy: true,
+                                node: (
+                                  <HomeScreen
+                                    me={me}
+                                    today={today}
+                                    go={go}
+                                    shop={mayShop ? openShop : undefined}
+                                    report={openReport}
+                                    letter={pages.includes('letters') ? openLetter : undefined}
+                                    orders={
+                                      mayViewOrders(me)
+                                        ? () => openOrdering(ORDERS_ROUTE)
+                                        : undefined
+                                    }
+                                  />
+                                ),
+                              },
+                              ...(notifying
                                 ? [
                                     {
-                                      key: 'report',
-                                      node: <ReportScreen onBack={() => setReporting(false)} />,
+                                      key: 'notifications',
+                                      node: (
+                                        <NotificationsScreen
+                                          firmName={me.firm.name}
+                                          messages={me.features.messages}
+                                          push={me.features.push}
+                                          openId={openNotice}
+                                          onOpened={() => setOpenNotice(null)}
+                                          onBack={() => setNotifying(false)}
+                                          onGo={goNotice}
+                                          onUnread={setUnread}
+                                        />
+                                      ),
                                     },
                                   ]
                                 : []),
-                          ]}
-                        />
-                      )}
-                    </TabFade>
-                  ),
-                },
-                // Plan 13: the ordering screens over the open tab; only the top one is mounted (read
-                // fresh each time), and the one under it only while a swipe reveals it.
-                ...orderStack.map((r, i) => ({
-                  key: `layer-${i}-${JSON.stringify(r)}`,
-                  lazy: true,
-                  node: (
-                    <OrderingStack
-                      stack={orderStack.slice(0, i + 1)}
-                      from={
-                        notifying
-                          ? 'Notifications'
-                          : tab === 'account' && page !== null
-                            ? PAGE_LABEL[page]
-                            : TAB_LABEL[tab]
-                      }
-                      open={openOrdering}
-                      onProduct={mayShop ? openFromCart : undefined}
-                      deliveries={me.features.deliveries}
-                      back={() => setOrderStack(popOrder)}
-                      close={() => setOrderStack([])}
-                      onDocument={(n) => {
-                        setOrderStack([]);
-                        findDocument(n);
-                      }}
-                      onShop={() => {
-                        setOrderStack([]);
-                        setStack([SHOP_ROOT]);
-                        setFrom('shop');
-                        setTab(mayShop ? 'shop' : 'home');
-                      }}
-                    />
-                  ),
-                })),
-              ]}
-            />
+                            ]}
+                          />
+                        )}
+                        {tab === 'shop' && mayShop && (
+                          <ShopTab
+                            stack={stack}
+                            role={me.role}
+                            from={from === 'cart' ? 'home' : from}
+                            outsideLabel={from === 'cart' ? 'Cart' : undefined}
+                            open={openShop}
+                            back={backShop}
+                            findDocument={findDocument}
+                            openLetter={openLetter}
+                            openLetters={openLetters}
+                            firmName={me.firm.name}
+                            firmCity={me.firms.find((f) => f.id === me.firm.id)?.city ?? null}
+                            firmPhone={me.mobile ?? ''}
+                            bundles={me.features.bundles === true}
+                          />
+                        )}
+                        {tab === 'cart' && ordering && (
+                          <CartScreen
+                            onReview={() => openOrdering({ name: 'review' })}
+                            onOrders={() => openOrdering(ORDERS_ROUTE)}
+                            onShop={mayShop ? goShop : undefined}
+                            onProduct={mayShop ? openFromCart : undefined}
+                            onList={
+                              mayShop ? (query) => openShop({ name: 'products', query }) : undefined
+                            }
+                          />
+                        )}
+                        {tab === 'account' && (
+                          <StackView
+                            onBack={page !== null ? backToYou : () => setReporting(false)}
+                            gestureEnabled={!picking}
+                            layers={[
+                              {
+                                key: 'you',
+                                lazy: true,
+                                node: (
+                                  <AccountScreen
+                                    me={me}
+                                    today={today}
+                                    onAllOut={() => void reload()}
+                                    onReport={openReport}
+                                    go={go}
+                                    orders={mayViewOrders(me)}
+                                    onOrders={() => openOrdering(ORDERS_ROUTE)}
+                                    onOrder={(id) => openOrdering(orderRouteOf(id))}
+                                    onDocument={openDocument}
+                                    onMessages={
+                                      me.features.messages ? openNotifications : undefined
+                                    }
+                                    onLogout={() => void doLogout()}
+                                    onSwitchFirm={multiFirm ? () => setPicking(true) : undefined}
+                                    shop={mayShop ? openShop : undefined}
+                                  />
+                                ),
+                              },
+                              ...(page !== null
+                                ? [
+                                    {
+                                      key: `page-${page}`,
+                                      node: (
+                                        <View style={s.grow}>
+                                          {page === 'outstanding' && (
+                                            <OutstandingScreen
+                                              today={today}
+                                              go={go}
+                                              onBack={backToYou}
+                                              mayDetail={can(me.role, 'documents.pdf')}
+                                              openProduct={
+                                                mayShop
+                                                  ? (id) => openShop({ name: 'product', id })
+                                                  : undefined
+                                              }
+                                              role={me.role}
+                                              firmName={me.firm.name}
+                                            />
+                                          )}
+                                          {page === 'wishlist' && (
+                                            <WishlistScreen
+                                              onBack={backToYou}
+                                              onShop={mayShop ? goShop : undefined}
+                                              openProduct={
+                                                mayShop
+                                                  ? (id) => openShop({ name: 'product', id })
+                                                  : undefined
+                                              }
+                                            />
+                                          )}
+                                          {page === 'letters' && (
+                                            <LettersScreen
+                                              key={letterOpen.n}
+                                              initialOpen={letterOpen.id}
+                                              initialBrand={letterOpen.brand}
+                                              onBack={backToYou}
+                                            />
+                                          )}
+                                          {page === 'documents' && (
+                                            <DocumentsScreen
+                                              key={docQuery.n}
+                                              today={today}
+                                              mayPdf={can(me.role, 'documents.pdf')}
+                                              initialQuery={docQuery.q}
+                                              initialOpen={docQuery.open}
+                                              onCloseOpen={backToYou}
+                                              onBack={backToYou}
+                                              openProduct={
+                                                mayShop
+                                                  ? (id) => openShop({ name: 'product', id })
+                                                  : undefined
+                                              }
+                                              role={me.role}
+                                              firmName={me.firm.name}
+                                              openOutstanding={() => go('outstanding')}
+                                            />
+                                          )}
+                                        </View>
+                                      ),
+                                    },
+                                  ]
+                                : reporting
+                                  ? [
+                                      {
+                                        key: 'report',
+                                        node: <ReportScreen onBack={() => setReporting(false)} />,
+                                      },
+                                    ]
+                                  : []),
+                            ]}
+                          />
+                        )}
+                      </TabFade>
+                    ),
+                  },
+                  // Plan 13: the ordering screens over the open tab; only the top one is mounted (read
+                  // fresh each time), and the one under it only while a swipe reveals it.
+                  ...orderStack.map((r, i) => ({
+                    key: `layer-${i}-${JSON.stringify(r)}`,
+                    lazy: true,
+                    node: (
+                      <OrderingStack
+                        stack={orderStack.slice(0, i + 1)}
+                        from={
+                          notifying
+                            ? 'Notifications'
+                            : tab === 'account' && page !== null
+                              ? PAGE_LABEL[page]
+                              : TAB_LABEL[tab]
+                        }
+                        open={openOrdering}
+                        onProduct={mayShop ? openFromCart : undefined}
+                        deliveries={me.features.deliveries}
+                        back={() => setOrderStack(popOrder)}
+                        close={() => setOrderStack([])}
+                        onDocument={(n) => {
+                          setOrderStack([]);
+                          findDocument(n);
+                        }}
+                        onShop={() => {
+                          setOrderStack([]);
+                          setStack([SHOP_ROOT]);
+                          setFrom('shop');
+                          setTab(mayShop ? 'shop' : 'home');
+                        }}
+                      />
+                    ),
+                  })),
+                ]}
+              />
+            </View>
             {ordering && (
               <AddedSheet
                 onCart={() => openOrdering({ name: 'cart' })}
@@ -793,6 +801,7 @@ const s = StyleSheet.create({
    *  hairline (Ruling 410). */
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
+  body: { flex: 1, backgroundColor: t.floor },
   stripInset: { backgroundColor: t.surface },
   hidden: { display: 'none' },
   error: {

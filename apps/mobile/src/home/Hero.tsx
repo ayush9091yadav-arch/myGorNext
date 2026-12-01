@@ -42,7 +42,8 @@ import { CardPrice, ClampedName, Photo, PhotoAuth } from '../shop/ui';
 import { fontFamily, lift, t, TARGET } from '../theme';
 import { az, compactInr, SHORTCUT_TINT } from '../amazon';
 import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
-import { useContentWidth, useHeroWidth } from '../ui/useLayout';
+import { heroCardWidth } from '../ui/layout';
+import { useContentWidth, useHeroWidth, useWindow } from '../ui/useLayout';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -618,7 +619,10 @@ export function HeroCardsView({
   cards: readonly HeroCard[];
   onOpen: (c: HeroCard) => void;
 }) {
+  const win = useWindow();
   if (cards.length === 0) return null;
+  // Ruling 466: on a wide window the cards share the content width (a phone keeps CARD_W)
+  const cardW = win.wide ? heroCardWidth(win.width, cards.length, CARD_W) : undefined;
   return (
     <ScrollView
       horizontal
@@ -632,7 +636,7 @@ export function HeroCardsView({
           accessibilityRole="link"
           accessibilityLabel={cardLabel(c)}
           onPress={() => onOpen(c)}
-          style={s.card}
+          style={cardW === undefined ? s.card : [s.card, { width: cardW }]}
         >
           <Text style={s.cardTitle} numberOfLines={2}>
             {c.title}

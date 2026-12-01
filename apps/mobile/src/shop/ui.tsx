@@ -61,9 +61,9 @@ import { badge, fontFamily, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
-import { GRID_GAP, gridCellPct } from '../ui/layout';
+import { GRID_GAP, SEARCH_MAX, gridCellPct } from '../ui/layout';
 import { railVisible } from '../ui/layout';
-import { useContentWidth, useGridColumns } from '../ui/useLayout';
+import { useContentWidth, useGridColumns, useWindow } from '../ui/useLayout';
 
 /**
  * The Shop's building blocks (plan 8), the app's version of the web's catalogue cards: the same
@@ -872,15 +872,20 @@ export function SearchField({
 }) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   // Ruling 422 (f): the hint is whole; Home's band also holds the bell, so it needs the short one
-  const screen = useContentWidth();
+  // Ruling 469: on a wide window the field is held to SEARCH_MAX, so the hint follows that width
+  const win = useWindow();
+  const cw = useContentWidth();
+  const screen = win.wide ? Math.min(cw, 520) : cw;
   const hint = searchHint(right !== undefined ? screen - 48 : screen);
   useEffect(() => {
     if (focusKey > 0) input.current?.focus();
   }, [focusKey]);
   return (
-    <View style={[u.searchBand, right !== undefined && u.searchBandTop]}>
+    <View
+      style={[u.searchBand, right !== undefined && u.searchBandTop, win.wide && u.searchBandWide]}
+    >
       <Pressable
-        style={u.search}
+        style={[u.search, win.wide && u.searchWide]}
         disabled={!onOpen}
         onPress={onOpen}
         accessible={!!onOpen}
@@ -1241,6 +1246,9 @@ export const u = StyleSheet.create({
   },
   /** On Home the band is the top bar itself, which already draws the hairline. */
   searchBandTop: { paddingRight: 2, borderBottomWidth: 0 },
+  // Ruling 469: wide window, the field and the bell sit together, centred
+  searchBandWide: { justifyContent: 'center' },
+  searchWide: { maxWidth: SEARCH_MAX },
   // Owner 27-11 (Amazon): a 44 pt field, 8 radius, a 1 px grey edge
   search: {
     flex: 1,

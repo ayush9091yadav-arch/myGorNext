@@ -95,7 +95,8 @@ import {
 } from './ui';
 import { az, bannerTone } from '../amazon';
 import { artTopics, artUrl, useDemoArt, type DemoArtManifest } from './demoArt';
-import { useContentWidth } from '../ui/useLayout';
+import { useContentWidth, useWindow } from '../ui/useLayout';
+import { gridCellPct, gridColumns, heroImageHeight } from '../ui/layout';
 import { SHEET_MAX } from '../ui/layout';
 
 /** The store's kit: the showcase's, else the brand's own (an older API sends none). */
@@ -297,7 +298,9 @@ function StoreHero({
 }) {
   const photos = heroPhotos(d);
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
-  const h = Math.round(width * 0.62);
+  const win = useWindow();
+  // Ruling 467: on a wide window the hero is held to 40% of the window's height
+  const h = heroImageHeight(win.width, Math.round(width * 0.62), win.height);
   const total = d.groups.reduce((n, g) => n + g.count, 0) || d.total;
   const slide = art === null ? storeHeroSlide(d) : null;
   const text = storeHeroText(d);
@@ -401,6 +404,11 @@ export function CategoryTiles({
   onGroup: (g: string) => void;
 }) {
   const glyph = CATEGORY_GLYPH[d.categories[0] ?? 'OTHER'];
+  const win = useWindow();
+  // Ruling 467: 3 or 4 tiles a row on a wide window, so a tile stays about a phone tile's size
+  const ctWide = win.wide
+    ? { width: `${gridCellPct(gridColumns(win.width)) - 2}%` as const }
+    : null;
   const title = (g: BrandStore['groups'][number]) =>
     d.showcase.sections.find(
       (x) => x.kind === 'category' && x.groups.length === 1 && x.groups[0] === g.slug,
@@ -415,7 +423,7 @@ export function CategoryTiles({
             accessibilityRole="button"
             accessibilityLabel={`${title(g)}, ${productsText(g.count)}`}
             onPress={() => onGroup(g.slug)}
-            style={[b.ctTile, { backgroundColor: i % 2 === 1 ? look.soft2 : look.soft }]}
+            style={[b.ctTile, ctWide, { backgroundColor: i % 2 === 1 ? look.soft2 : look.soft }]}
           >
             <View style={b.ctTileHead}>
               <Text style={b.ctTileBrand} numberOfLines={1}>
@@ -466,11 +474,16 @@ export function MosaicTiles({
   part: 'feature' | 'rest';
 }) {
   const list = part === 'feature' ? tiles.slice(0, 1) : tiles.slice(1);
+  const win = useWindow();
   return (
     <>
       {list.map((t) => {
         const feature = part === 'feature';
-        const h = Math.round(width * (feature ? 0.62 : 0.56));
+        const h = heroImageHeight(
+          win.width,
+          Math.round(width * (feature ? 0.62 : 0.56)),
+          win.height,
+        );
         return (
           <Pressable
             key={t.key}
@@ -628,6 +641,7 @@ export function bannerTopics(r: Pick<StoreRange, 'title' | 'kind'>): string[] {
 export function StoreRow({ p, onOpen }: { p: ProductCard; onOpen: (id: string) => void }) {
   const v = priceView(p);
   const spec = p.specLine || modelText(p.model) || null;
+  const wide = useWindow().wide;
   return (
     <Pressable
       accessibilityRole="link"
@@ -647,7 +661,11 @@ export function StoreRow({ p, onOpen }: { p: ProductCard; onOpen: (id: string) =
         {v?.kind === 'price' && <PriceFig fig={v.fig} size={26} />}
         {v?.kind === 'ask' && <Text style={b.srowSpec}>Price on request</Text>}
       </View>
-      <Photo id={p.photo?.id} similar={p.photo?.similar} style={b.srowPhoto} />
+      <Photo
+        id={p.photo?.id}
+        similar={p.photo?.similar}
+        style={[b.srowPhoto, wide && b.srowPhotoWide]}
+      />
     </Pressable>
   );
 }
@@ -664,6 +682,7 @@ function Shelf({
   glyph?: (typeof CATEGORY_GLYPH)[keyof typeof CATEGORY_GLYPH];
   height?: number;
 }) {
+  const wide = useWindow().wide;
   return (
     <View
       style={[b.shelf, { backgroundColor: look.soft }, height !== undefined && { height }]}
@@ -676,7 +695,11 @@ function Shelf({
           id={id}
           glyph={glyph}
           blend={look.soft}
-          style={[b.shelfPhoto, ids.length === 3 && i === 1 && b.shelfMid]}
+          style={[
+            b.shelfPhoto,
+            wide && b.shelfPhotoWide,
+            ids.length === 3 && i === 1 && b.shelfMid,
+          ]}
         />
       ))}
     </View>
@@ -1435,6 +1458,7 @@ const b = StyleSheet.create({
   srowText: { flex: 1, minWidth: 0, gap: 6 },
   srowName: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 23, color: '#0F1111' },
   srowSpec: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink700 },
+  srowPhotoWide: { maxWidth: 180 },
   srowPhoto: { width: '40%', aspectRatio: 1, alignSelf: 'center', backgroundColor: 'transparent' },
   barMid: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   onChip: {
@@ -1507,6 +1531,7 @@ const b = StyleSheet.create({
     paddingBottom: 10,
   },
   shelfPhoto: { width: '33%', aspectRatio: 1, borderRadius: 0 },
+  shelfPhotoWide: { maxWidth: 220 },
   shelfMid: { width: '38%' },
   mark: {
     width: 96,
