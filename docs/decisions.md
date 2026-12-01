@@ -3414,3 +3414,25 @@ error, 20 px bold section titles everywhere.
 
 - The one `alerts` channel is replaced by six, one per notify group: documents, payments, deliveries, orders (high importance) and offers, launches (default). The app creates only these and deletes `alerts`; FCM sends `channel_id` = the notice's group. The list is `PUSH_CHANNELS` in `@mygronext/shared`, so the worker and the app agree. The manifest's default channel is `documents`.
 - Why: owner's word; a person can silence offers without losing invoices. Undo: one channel again.
+
+## Ruling 460 (owner 01-12-2026): wide screens follow the window; a phone stays exactly as it is
+
+- **One rule:** a window under 600 pt wide (every phone, a closed Fold or Duo, a split-screen sliver) looks and behaves exactly as before. Only 600 pt and wider get the new arrangement. Text sizes, colours, fonts, icons and the Amazon look do not change anywhere.
+- **Classes, from the window only** (never the device model or the orientation; live on fold, unfold, rotate, split screen): compact under 600, medium 600-839, expanded 840 and up. `apps/mobile/src/ui/layout.ts` (pure, tested) and `useLayoutClass()` / `useContentWidth()` / `useGridColumns()` in `src/ui/useLayout.ts`.
+- **Content is centred and held to 960 pt** on a wider window (`WideFrame` at the app's root, and again inside the two full-screen Modals, Filters and Search). The side bands show the page grey. The frame is the same two Views on a phone, so a fold or unfold never remounts a screen and no state is lost. Screens that size things from the window width (rails, tile grids, the product gallery, Keep shopping, the brand store, the swipe-back slide) use the content width. Bottom sheets are centred at 640 pt at most (their width is the window's on a phone).
+- **Home banner** scales from width / 390, so on a wide window its width is held to 720 pt and centred (a banner 960 wide would scale its words 2.5 times).
+- **Skeletons** use the same column count as the lists they stand for, so nothing jumps.
+- Why: owner's word ("absolutely do not change the design"). Undo: remove `WideFrame` from `App.tsx` (everything else is inert below 600 pt).
+
+## Ruling 461 (owner 01-12-2026): product grids and tiles on a wide window (amends 424 for wide only)
+
+- Product cards: 2 columns on a phone (today), 3 on medium, 4 on expanded. A card's cell is an equal share of the row (a percentage, so it fits any sheet padding), 12 pt between cards. Tile grids (Shop panes, Results, brand tiles) with no count of their own: 3 on a phone and medium, 4 on expanded; Landing's brand tiles and Home's 6 on a wide window.
+- **Ruling 424's rows stay on a phone.** On a wide window the Shop, category and search lists show the same cards in 3 or 4 columns (as the website and Amazon do on a big screen). The one exception is "Bought before", whose "Last bought" line a card has no place for: it stays a list of rows, inside the capped width.
+- Why: the website's wide screens are the reference; a single row list 960 pt wide wastes the screen and a 2-column row layout adds a third layout to keep. Undo: `ProductGrid` in `src/shop/ui.tsx` (the `wide` branches).
+
+## Ruling 462 (owner 01-12-2026): iPad and resizable Android
+
+- `ios.supportsTablet: true`; Info.plist `UISupportedInterfaceOrientations` is portrait only (iPhones stay upright) and `UISupportedInterfaceOrientations~ipad` lists all four. `orientation: 'portrait'` stays. No library (not expo-screen-orientation).
+- Android stays resizable: the plugin `plugins/large-screens.ts` writes `android:resizeableActivity="true"` on the application and the activity. Android 16 and later ignore the portrait lock on large screens, so the wide layouts also work in landscape. A phone is unchanged.
+- The screenshot block (`src/security/protect.ts`) is untouched. New store builds are needed (native change; an OTA cannot carry it); bump the version and `MIN_APP_VERSION` as usual; the App Store then wants iPad screenshots.
+- Left for later (not built): list + detail side by side, a side navigation rail, a two-pane cart and checkout, a product page with photos beside details, a fixed filter panel.
