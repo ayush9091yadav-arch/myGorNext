@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react';
+import { useReadable } from '../ui/Readable';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   cardList,
@@ -139,9 +140,7 @@ export function WishRowView({
       <Pressable
         accessibilityRole={id !== null ? 'link' : undefined}
         accessibilityLabel={
-          id !== null
-            ? `Open ${p.name}${badgeWords(cardList(item.badges))}`
-            : undefined
+          id !== null ? `Open ${p.name}${badgeWords(cardList(item.badges))}` : undefined
         }
         disabled={id === null}
         onPress={() => id !== null && onOpen(id)}
@@ -269,6 +268,7 @@ export function WishlistScreen({
   openProduct?: (id: string) => void;
   onShop?: () => void;
 }) {
+  const readable = useReadable();
   const q = useWishlist();
   const ordering = useContext(OrderingContext);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -288,7 +288,7 @@ export function WishlistScreen({
     }
   };
   return (
-    <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
+    <ScrollView style={o.scroll} contentContainerStyle={readable(o.gap)}>
       <BackRow label="You" onPress={onBack} />
       {q.state === 'ok' && q.data ? (
         <WishlistView

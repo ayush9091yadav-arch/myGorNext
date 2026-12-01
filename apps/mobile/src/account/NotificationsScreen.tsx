@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadable } from '../ui/Readable';
 import { setAppBadge } from '../push/push';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
@@ -174,6 +175,7 @@ export function NotificationsScreen({
   onGo: (l: NotificationLink) => void;
   onUnread: (n: number) => void;
 }) {
+  const readable = useReadable();
   const q = useAccountQuery('/notifications', NotificationsResponse);
   const [read, setRead] = useState<ReadonlySet<string>>(new Set());
   const [allRead, setAllRead] = useState(false);
@@ -222,7 +224,7 @@ export function NotificationsScreen({
   };
 
   return (
-    <ScrollView style={n.scroll} contentContainerStyle={n.content}>
+    <ScrollView style={n.scroll} contentContainerStyle={readable(n.content)}>
       <BackRow label="Home" onPress={onBack} />
       <View style={n.head}>
         <Text style={n.h1} accessibilityRole="header">

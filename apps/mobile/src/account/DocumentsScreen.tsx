@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useReadable } from '../ui/Readable';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   DocumentsResponse,
@@ -199,6 +200,7 @@ export function DocumentsScreen({
   /** Owner 27-11: "See Outstanding" under the document's Payment. */
   openOutstanding?: () => void;
 }) {
+  const readable = useReadable();
   const [opened, setOpened] = useState<DocumentRow | null>(initialOpen);
   const [outside, setOutside] = useState(initialOpen !== null);
   const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'today'));
@@ -286,7 +288,12 @@ export function DocumentsScreen({
   );
 
   const list = (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={h.scroll}
+      contentContainerStyle={readable(h.body)}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
       <PageHead title="Documents" sub="Totals include GST" onBack={onBack} />
       <View style={d.filters}>
         <DocSearch text={text} onText={setText} />

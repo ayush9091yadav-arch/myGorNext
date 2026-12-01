@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { useReadable } from '../ui/Readable';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   CHANGE_REQUEST_LABELS,
@@ -519,6 +520,7 @@ export function OrdersScreen({
   onProduct?: (productId: string) => void;
   onShop?: () => void;
 }) {
+  const readable = useReadable();
   const ordering = useContext(OrderingContext);
   const [items, setItems] = useState<OrderSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -551,7 +553,11 @@ export function OrdersScreen({
             ? 'No cancelled orders in this period.'
             : 'No orders in this period.';
   return (
-    <ScrollView style={o.scroll} contentContainerStyle={o.gap}>
+    <ScrollView
+      style={o.scroll}
+      contentContainerStyle={readable(o.gap)}
+      automaticallyAdjustKeyboardInsets
+    >
       {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
       {!items && !failed && <SkeletonListRows rows={4} />}
       {/* review P1 point 64: the error block */}
@@ -619,6 +625,7 @@ export function OrderScreen({
   /** Deliveries on (Me features): the tracker ends with Delivered. */
   deliveries?: boolean;
 }) {
+  const readable = useReadable();
   const ordering = useContext(OrderingContext);
   const [d, setD] = useState<OrderDetail | null>(null);
   useUsageView('order_view', id);
@@ -680,7 +687,12 @@ export function OrderScreen({
   };
 
   return (
-    <ScrollView style={o.scroll} contentContainerStyle={o.gap} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={o.scroll}
+      contentContainerStyle={readable(o.gap)}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
       <BackRow label={backLabel} onPress={onBack} />
       {state === 'loading' && <SkeletonListRows rows={3} />}
       {state === 'not_found' && (

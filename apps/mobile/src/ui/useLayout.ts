@@ -1,6 +1,13 @@
 import { useWindowDimensions } from 'react-native';
 import { BANNER_ASPECT } from '@mygronext/shared';
-import { contentWidth, gridColumns, heroArt, isWide, layoutClass, type LayoutClass } from './layout';
+import {
+  contentWidth,
+  gridColumns,
+  heroArt,
+  isWide,
+  layoutClass,
+  type LayoutClass,
+} from './layout';
 
 /** compact (< 600) / medium (600-839) / expanded (>= 840), from the window; live on fold and rotate. */
 export function useLayoutClass(): LayoutClass {

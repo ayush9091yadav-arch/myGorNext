@@ -1,4 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
+import { useReadable } from '../ui/Readable';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   INVALIDATES,
@@ -121,6 +122,7 @@ export function LettersScreen({
   /** Ruling 418: opened from a brand store, on that brand's letters. */
   initialBrand?: string;
 }) {
+  const readable = useReadable();
   const [open, setOpen] = useState<string | null>(initialOpen);
   const q = useAccountQuery('/letters', LettersResponse);
   const [f, setF] = useState<Filter>(initialBrand === undefined ? {} : { brand: initialBrand });
@@ -133,7 +135,7 @@ export function LettersScreen({
     <Chip key={key} label={label} on={on} onPress={() => setF(on ? {} : next)} />
   );
   const list = (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+    <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
       <PageHead title="Letters" sub="Schemes, price changes and notices" onBack={onBack} />
       <Notice q={q} />
       {d && d.letters.length === 0 && (

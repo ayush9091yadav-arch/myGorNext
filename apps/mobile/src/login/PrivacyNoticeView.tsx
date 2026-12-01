@@ -1,5 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { noticeBlocks, type NoticeSpan } from '@mygronext/shared';
+import { cappedOnWide } from '../ui/layout';
+import { useWindow } from '../ui/useLayout';
 import { fontFamily, ink, TARGET } from '../theme';
 
 const spans = (s: readonly NoticeSpan[]) =>
@@ -14,12 +16,17 @@ const spans = (s: readonly NoticeSpan[]) =>
  * opened from "Read the full privacy notice" on the consent step. Reading it agrees to nothing.
  */
 export function PrivacyNoticeView({ onBack }: { onBack: () => void }) {
+  const win = useWindow();
   return (
     <View>
       <Pressable accessibilityRole="button" onPress={onBack} style={n.back}>
         <Text style={n.backText}>Back</Text>
       </Pressable>
-      <ScrollView style={n.box} contentContainerStyle={n.boxIn} nestedScrollEnabled>
+      <ScrollView
+        style={[n.box, win.wide && { maxHeight: cappedOnWide(win.width, 520, win.height * 0.5) }]}
+        contentContainerStyle={n.boxIn}
+        nestedScrollEnabled
+      >
         {noticeBlocks().map((b, i) => {
           if (b.kind === 'rule') return <View key={i} style={n.rule} />;
           if (b.kind === 'heading')

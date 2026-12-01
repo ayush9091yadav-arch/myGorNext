@@ -105,7 +105,8 @@ import { SearchScreen } from './SearchScreen';
 import { BrandLogo } from './BrandLogo';
 import { CategoryBand } from './CategoryBand';
 import { BundlesContext } from './bundles';
-import { useContentWidth } from '../ui/useLayout';
+import { useContentWidth, useWindow } from '../ui/useLayout';
+import { cappedOnWide } from '../ui/layout';
 
 type HomeData = CatalogueHome['data'];
 
@@ -281,6 +282,7 @@ export function ShopMenuView({
   };
   extra?: MenuExtra;
 }) {
+  const win = useWindow();
   const entries = menuEntries(d, {
     all: extra.all?.items,
     brands: extra.all?.brands.length ?? 0,
@@ -318,7 +320,12 @@ export function ShopMenuView({
       )}
       {d.categories.length === 0 && <Text style={m_.notice}>The catalogue is being set up.</Text>}
       {sel && (
-        <View style={m_.menu}>
+        <View
+          style={[
+            m_.menu,
+            win.wide && { minHeight: cappedOnWide(win.width, 420, win.height * 0.5) },
+          ]}
+        >
           <View style={m_.rail} accessibilityLabel="Shop sections">
             {entries.map((e) => {
               const on = e.id === sel;

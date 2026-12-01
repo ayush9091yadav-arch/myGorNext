@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useReadable } from '../ui/Readable';
 import { HowToPay, HowToPayGeneral } from './HowToPay';
 import { RecentInvoices } from './RecentInvoices';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -164,6 +165,7 @@ export function OutstandingScreen({
   role?: Role;
   firmName?: string;
 }) {
+  const readable = useReadable();
   const q = useAccountQuery('/account/outstanding', OutstandingResponse);
   useUsageView('outstanding_view');
   const o = q.state === 'ok' ? q.data : undefined;
@@ -194,7 +196,7 @@ export function OutstandingScreen({
           key: 'list',
           node: (
             <View style={o_.fill}>
-              <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+              <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
                 <PageHead title="Outstanding" onBack={onBack} />
                 <Notice q={q} loading={<SkeletonOutstanding />} />
                 {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}

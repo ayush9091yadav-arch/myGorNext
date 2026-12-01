@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadable } from '../ui/Readable';
 import {
   Image,
   Pressable,
@@ -420,6 +421,7 @@ export function AccountScreen({
   /** Ruling 446: 2+ Business Partners only; the card under the hello opens the sheet. */
   onSwitchFirm?: () => void;
 }) {
+  const readable = useReadable();
   const scroll = useRef<ScrollViewInstance>(null);
   const devicesAt = useRef(0);
   const pickLink = (k: LinkKey) => {
@@ -438,7 +440,7 @@ export function AccountScreen({
   const od = qo.state === 'ok' ? qo.data : undefined;
 
   return (
-    <ScrollView ref={scroll} style={h.scroll} contentContainerStyle={h.body}>
+    <ScrollView ref={scroll} style={h.scroll} contentContainerStyle={readable(h.body)}>
       <View style={a.head}>
         <View style={a.headText}>
           <Text style={a.hello} accessibilityRole="header" numberOfLines={2}>

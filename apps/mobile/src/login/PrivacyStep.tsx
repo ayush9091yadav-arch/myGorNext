@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FULL_NOTICE_LINK, type PrivacyNotice } from '@mygronext/shared';
 import { fontFamily, ink, TARGET } from '../theme';
+import { cappedOnWide } from '../ui/layout';
+import { useWindow } from '../ui/useLayout';
 import { PrivacyNoticeView } from './PrivacyNoticeView';
 import { Button, Lede, Msg, Title } from './ui';
 
@@ -24,6 +26,7 @@ interface Props {
  * is not supplied yet has no tab.
  */
 export function PrivacyStep({ privacy, error, onAccept }: Props) {
+  const win = useWindow();
   const langs = LANGS.filter((l) => privacy[l.key].trim().length > 0);
   const [lang, setLang] = useState<Lang>(langs[0]?.key ?? 'en');
   const [busy, setBusy] = useState(false);
@@ -63,7 +66,14 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
           })}
         </View>
       )}
-      <ScrollView style={s.notice} contentContainerStyle={s.noticeIn} nestedScrollEnabled>
+      <ScrollView
+        style={[
+          s.notice,
+          win.wide && { maxHeight: cappedOnWide(win.width, 320, win.height * 0.5) },
+        ]}
+        contentContainerStyle={s.noticeIn}
+        nestedScrollEnabled
+      >
         {privacy[lang].split('\n\n').map((para) => (
           <Text key={para} style={s.para}>
             {para}

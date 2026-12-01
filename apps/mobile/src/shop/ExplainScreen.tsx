@@ -41,6 +41,7 @@ import { m_ } from './ShopScreens';
 import { BrandLogo } from './BrandLogo';
 import { BackRow, CatalogueNotice, Photo } from './ui';
 import type { ShopNav, ShopRoute } from './model';
+import { useWindow } from '../ui/useLayout';
 
 /*
  * Ruling 416 (owner 23-11-2026): "Explain to customer" on the phone. A screen on the Shop stack
@@ -413,6 +414,7 @@ function BenefitRow({ b }: { b: ExplainBenefit }) {
 
 /** What the customer sees (the image and the text carry the same). */
 export function CustomerCard({ v }: { v: ExplainView }) {
+  const wide = useWindow().wide;
   const kit = v.brandSlug ? brandLogo(v.brandSlug) : null;
   return (
     <View style={x_.card} accessibilityLabel="Customer view">
@@ -425,7 +427,11 @@ export function CustomerCard({ v }: { v: ExplainView }) {
       </View>
       {v.product ? (
         <View style={x_.top}>
-          <Photo id={v.product.photoId} size="full" style={x_.photo} />
+          <Photo
+            id={v.product.photoId}
+            size="full"
+            style={wide ? [x_.photo, x_.photoWide] : x_.photo}
+          />
           <Text style={x_.name}>{v.product.name}</Text>
         </View>
       ) : (
@@ -664,6 +670,8 @@ const x_ = StyleSheet.create({
   brand: { fontFamily: fontFamily.bold, fontSize: 22, letterSpacing: 0.4, color: t.ink900 },
   top: { gap: 8 },
   photo: { width: '100%', height: 220, backgroundColor: t.cardBg },
+  // Ruling 467: on a wide window the photo is held to 480 pt, centred
+  photoWide: { maxWidth: 480, alignSelf: 'center' },
   name: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: t.ink900 },
   heading: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink600 },
   row: {
