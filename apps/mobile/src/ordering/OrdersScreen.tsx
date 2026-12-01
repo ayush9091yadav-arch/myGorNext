@@ -1,5 +1,8 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { useReadable } from '../ui/Readable';
+import { PaneWidthContext } from '../ui/PaneWidth';
+import { listDetailSplit, listDetailWidths, paneTotal } from '../ui/panes';
+import { useWindow } from '../ui/useLayout';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   CHANGE_REQUEST_LABELS,
@@ -93,6 +96,7 @@ export function OrdersView({
   controls,
   emptyText = 'No order requests yet.',
   hideList = false,
+  selectedId,
 }: {
   items: readonly OrderSummary[];
   onOpen: (id: string) => void;
@@ -104,6 +108,8 @@ export function OrdersView({
   emptyText?: string;
   /** The Buy again tab shows products, not orders. */
   hideList?: boolean;
+  /** Ruling 480: the order open in the detail pane (a wide window); its row is marked. */
+  selectedId?: string | null;
 }) {
   return (
     <>
@@ -134,8 +140,11 @@ export function OrdersView({
                 <Pressable
                   accessibilityRole="link"
                   accessibilityLabel={`Order ${x.ref}`}
+                  accessibilityState={
+                    selectedId === undefined ? undefined : { selected: selectedId === x.id }
+                  }
                   onPress={() => onOpen(x.id)}
-                  style={({ pressed }) => [l.card, pressed && l.pressed]}
+                  style={({ pressed }) => [l.card, (pressed || selectedId === x.id) && l.pressed]}
                 >
                   {photo && (
                     <View style={l.photo}>
@@ -511,11 +520,19 @@ export function OrdersScreen({
   onOpen,
   onProduct,
   onShop,
+  onDocument,
+  deliveries = false,
 }: {
   /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
   backLabel?: string;
   onBack?: () => void;
   onOpen: (id: string) => void;
+  /**
+   * Ruling 480: given, an expanded window shows the open order beside the list (a tap selects it
+   * instead of pushing a page); `onDocument` and `deliveries` are the order page's own.
+   */
+  onDocument?: (n: string) => void;
+  deliveries?: boolean;
   /** Owner 27-11: the rails' products open their page (absent: no rails). */
   onProduct?: (productId: string) => void;
   onShop?: () => void;
@@ -529,6 +546,13 @@ export function OrdersScreen({
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<OrderPeriod>(DEFAULT_ORDER_PERIOD);
   const [page, setPage] = useState(1);
+  // Ruling 480: the order shown in the detail pane. Kept here (not in the pane), so folding to a
+  // phone-width window leaves the list as it was and unfolding brings the same order back.
+  const win = useWindow();
+  const total = paneTotal(win.width);
+  const split = onDocument !== undefined && listDetailSplit(win.width);
+  const widths = listDetailWidths(total);
+  const [sel, setSel] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     setFailed(false);
@@ -552,62 +576,88 @@ export function OrdersScreen({
           : tab === 'cancelled'
             ? 'No cancelled orders in this period.'
             : 'No orders in this period.';
+  const selected = split && sel !== null && items?.some((x) => x.id === sel) ? sel : null;
   return (
-    <ScrollView
-      style={o.scroll}
-      contentContainerStyle={readable(o.gap)}
-      automaticallyAdjustKeyboardInsets
-    >
-      {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
-      {!items && !failed && <SkeletonListRows rows={4} />}
-      {/* review P1 point 64: the error block */}
-      {failed && <ErrorState what="Your orders" onRetry={() => setN((x) => x + 1)} />}
-      {items && (
-        <OrdersView
-          items={paged.items}
-          onOpen={onOpen}
-          emptyText={empty}
-          hideList={tab === 'buy_again'}
-          controls={
-            <OrderControls
-              tab={tab}
-              onTab={(k) => {
-                setTab(k);
-                setPage(1);
-              }}
-              search={search}
-              onSearch={(q) => {
-                setSearch(q);
-                setPage(1);
-                if (tab === 'buy_again') setTab('orders');
-              }}
-              period={period}
-              onPeriod={(p) => {
-                setPeriod(p);
-                setPage(1);
-              }}
-              count={tab === 'buy_again' ? undefined : shown.length}
+    <View style={[o.scroll, split && p.row]}>
+      <PaneWidthContext.Provider value={split ? widths.list : null}>
+        <ScrollView
+          style={split ? [o.scroll, p.listPane, { width: widths.list }] : o.scroll}
+          contentContainerStyle={readable(o.gap)}
+          automaticallyAdjustKeyboardInsets
+        >
+          {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
+          {!items && !failed && <SkeletonListRows rows={4} />}
+          {/* review P1 point 64: the error block */}
+          {failed && <ErrorState what="Your orders" onRetry={() => setN((x) => x + 1)} />}
+          {items && (
+            <OrdersView
+              items={paged.items}
+              onOpen={split ? setSel : onOpen}
+              selectedId={split ? selected : undefined}
+              emptyText={empty}
+              hideList={tab === 'buy_again'}
+              controls={
+                <OrderControls
+                  tab={tab}
+                  onTab={(k) => {
+                    setTab(k);
+                    setPage(1);
+                  }}
+                  search={search}
+                  onSearch={(q) => {
+                    setSearch(q);
+                    setPage(1);
+                    if (tab === 'buy_again') setTab('orders');
+                  }}
+                  period={period}
+                  onPeriod={(p) => {
+                    setPeriod(p);
+                    setPage(1);
+                  }}
+                  count={tab === 'buy_again' ? undefined : shown.length}
+                />
+              }
+              buyAgain={
+                ordering
+                  ? (x) => (
+                      <BuyAgainButton
+                        body={{ orderId: x.id }}
+                        a11y={`Buy order ${x.ref} again`}
+                        compact
+                      />
+                    )
+                  : undefined
+              }
             />
-          }
-          buyAgain={
-            ordering
-              ? (x) => (
-                  <BuyAgainButton
-                    body={{ orderId: x.id }}
-                    a11y={`Buy order ${x.ref} again`}
-                    compact
-                  />
-                )
-              : undefined
-          }
-        />
+          )}
+          {items && tab !== 'buy_again' && (
+            <OrderPager page={paged.page} pages={paged.pages} onPage={setPage} />
+          )}
+          {items && tab === 'buy_again' && onProduct && <BuyAgainTab onProduct={onProduct} />}
+          {items && onProduct && (
+            <OrderRails orders={items} onProduct={onProduct} onShop={onShop} />
+          )}
+        </ScrollView>
+      </PaneWidthContext.Provider>
+      {split && (
+        <PaneWidthContext.Provider value={widths.detail}>
+          <View style={[p.detailPane, { width: widths.detail }]} accessibilityLabel="Order">
+            {selected !== null && onDocument ? (
+              <OrderScreen
+                key={selected}
+                id={selected}
+                onDocument={onDocument}
+                deliveries={deliveries}
+              />
+            ) : (
+              <View style={p.prompt}>
+                <Text style={o.sub}>Select an order</Text>
+              </View>
+            )}
+          </View>
+        </PaneWidthContext.Provider>
       )}
-      {items && tab !== 'buy_again' && (
-        <OrderPager page={paged.page} pages={paged.pages} onPage={setPage} />
-      )}
-      {items && tab === 'buy_again' && onProduct && <BuyAgainTab onProduct={onProduct} />}
-      {items && onProduct && <OrderRails orders={items} onProduct={onProduct} onShop={onShop} />}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -619,8 +669,9 @@ export function OrderScreen({
   deliveries = false,
 }: {
   id: string;
-  backLabel: string;
-  onBack: () => void;
+  /** Absent in the detail pane of a wide window (Ruling 480): no back row. */
+  backLabel?: string;
+  onBack?: () => void;
   onDocument: (n: string) => void;
   /** Deliveries on (Me features): the tracker ends with Delivered. */
   deliveries?: boolean;
@@ -693,7 +744,7 @@ export function OrderScreen({
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      <BackRow label={backLabel} onPress={onBack} />
+      {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
       {state === 'loading' && <SkeletonListRows rows={3} />}
       {state === 'not_found' && (
         <Text style={l.notice}>This order is not in your firm’s orders.</Text>
@@ -731,6 +782,21 @@ export function OrderScreen({
     </ScrollView>
   );
 }
+
+/** Ruling 480: the two panes. */
+const p = StyleSheet.create({
+  row: { flexDirection: 'row' },
+  listPane: { flexGrow: 0, flexShrink: 0 },
+  detailPane: {
+    flexGrow: 0,
+    flexShrink: 0,
+    overflow: 'hidden',
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: t.line300,
+    backgroundColor: t.floor,
+  },
+  prompt: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+});
 
 const l = StyleSheet.create({
   ready: { fontFamily: fontFamily.semibold, color: t.green700 },
