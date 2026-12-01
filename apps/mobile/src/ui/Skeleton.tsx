@@ -2,6 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, StyleSheet, View, type DimensionValue } from 'react-native';
 import { useReduceMotion } from '../nav/StackView';
 import { r, skeleton, t } from '../theme';
+import { GRID_GAP, gridCellPct } from './layout';
+import { useGridColumns } from './useLayout';
 
 /**
  * Ruling 406: skeleton placeholders. On a first load (no copy held) a screen shows grey blocks
@@ -114,13 +116,25 @@ export function SkeletonCardRail({
 
 /** A product list: two columns of cards (as ProductGrid). */
 export function SkeletonProductGrid({ cards = 4 }: { cards?: number }) {
+  // Ruling 460: the same column count as ProductGrid (a phone: today's two columns)
+  const cols = useGridColumns();
+  const wide = cols > 2;
   return (
     <View style={k.sheet}>
       <SkeletonPulse>
-        <View style={k.grid}>
-          {Array.from({ length: cards }, (_, i) => (
-            <CardShape key={i} width="48.5%" />
-          ))}
+        <View style={[k.grid, wide && k.gridWide]}>
+          {Array.from({ length: wide ? cols * 2 : cards }, (_, i) =>
+            wide ? (
+              <View
+                key={i}
+                style={{ width: `${gridCellPct(cols)}%`, paddingHorizontal: GRID_GAP / 2 }}
+              >
+                <CardShape width="100%" />
+              </View>
+            ) : (
+              <CardShape key={i} width="48.5%" />
+            ),
+          )}
         </View>
       </SkeletonPulse>
     </View>
@@ -227,6 +241,7 @@ const k = StyleSheet.create({
   head: { marginBottom: 14 },
   rail: { flexDirection: 'row', gap: 10, overflow: 'hidden' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 16 },
+  gridWide: { justifyContent: 'flex-start', marginHorizontal: -GRID_GAP / 2 },
   card: { gap: 6 },
   cardPhoto: { aspectRatio: 1.25 },
   gallery: { aspectRatio: 1 },
