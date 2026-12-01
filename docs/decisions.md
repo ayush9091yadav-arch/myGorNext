@@ -3442,3 +3442,16 @@ error, 20 px bold section titles everywhere.
 On a device with side safe-area insets (the iPhone Duo puts its clock and Wi-Fi at the right edge;
 any phone in landscape), the strip's inset area used to show the page grey next to the white row.
 It is now white like the row. Phones with no side insets are unchanged.
+
+## Ruling 464: a wide banner's stage fills the width
+
+On a wide window the Home banner's colour stage fills the full content width; only the words and
+products stay at the 720 pt design width, centred. No grey bands beside the banner, and the Home
+cards sit on the stage edge to edge. A phone is unchanged (the stage and the design width are the
+same, no extra View).
+
+## Ruling 465: rails show more cards on wide windows
+
+Horizontal rails (Buy again, New launches and the rest) show 2.5 cards on a phone as before, 4.5 on
+a medium window (open Fold / Duo) and 5.5 on an expanded one (iPad), so each card stays about a
+phone card's size instead of growing to 370 pt.

@@ -47,3 +47,12 @@ export const heroWidth = (width: number): number => Math.min(contentWidth(width)
 
 /** A bottom sheet's widest: on a wide window it is centred at this width (a phone's is the window). */
 export const SHEET_MAX = 640;
+
+/**
+ * Ruling 465: how many cards a horizontal rail shows. A phone keeps 2.5 (railCardWidth's
+ * default); a wide window shows more cards of about a phone card's size, not 2.5 giant ones.
+ */
+export function railVisible(width: number): number {
+  const c = layoutClass(width);
+  return c === 'expanded' ? 5.5 : c === 'medium' ? 4.5 : 2.5;
+}

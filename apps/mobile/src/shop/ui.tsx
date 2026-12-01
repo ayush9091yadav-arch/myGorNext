@@ -62,6 +62,7 @@ import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
 import { GRID_GAP, gridCellPct } from '../ui/layout';
+import { railVisible } from '../ui/layout';
 import { useContentWidth, useGridColumns } from '../ui/useLayout';
 
 /**
@@ -591,7 +592,8 @@ export function ProductRail({
   /** Ruling 428: a lead tile before the cards (Home's Bundles and New launches). */
   lead?: (cardWidth: number) => ReactNode;
 }) {
-  const width = railCardWidth(useContentWidth());
+  const cw = useContentWidth();
+  const width = railCardWidth(cw, railVisible(cw));
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
       <PrefetchFirst ids={items.map((p) => p.id)} />

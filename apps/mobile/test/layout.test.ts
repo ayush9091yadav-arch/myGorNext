@@ -64,3 +64,12 @@ describe('content width', () => {
     expect(heroWidth(1366)).toBe(HERO_MAX);
   });
 });
+
+describe('railVisible (Ruling 465)', () => {
+  it('keeps 2.5 cards on every phone width and shows more on wide windows', async () => {
+    const { railVisible } = await import('../src/ui/layout');
+    for (const w of [320, 360, 375, 390, 393, 414, 430, 599]) expect(railVisible(w)).toBe(2.5);
+    expect(railVisible(700)).toBe(4.5);
+    expect(railVisible(1024)).toBe(5.5);
+  });
+});

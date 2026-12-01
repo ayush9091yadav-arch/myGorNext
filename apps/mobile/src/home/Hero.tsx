@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -42,7 +42,7 @@ import { CardPrice, ClampedName, Photo, PhotoAuth } from '../shop/ui';
 import { fontFamily, lift, t, TARGET } from '../theme';
 import { az, compactInr, SHORTCUT_TINT } from '../amazon';
 import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
-import { useHeroWidth } from '../ui/useLayout';
+import { useContentWidth, useHeroWidth } from '../ui/useLayout';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -244,13 +244,18 @@ export function BannerFace({
   tone,
   width,
   height,
+  art = width,
 }: {
   b: HomeBanner;
   tone: number;
   width: number;
   height: number;
+  /** Ruling 464: the slide's design width (the words and products); the stage fills `width`. */
+  art?: number;
 }) {
-  const k = width / 390;
+  const k = art / 390;
+  const ox = Math.max(0, (width - art) / 2);
+  const Fore = ox > 0 ? WideArt : Plain;
   const key = slideStage(b);
   const st = HERO_STAGES[key];
   const products = b.products ?? [];
@@ -268,9 +273,9 @@ export function BannerFace({
           </LinearGradient>
           <RadialGradient
             id={`hl${tone}`}
-            cx={width * 0.74}
+            cx={ox + art * 0.74}
             cy={height * 0.46}
-            rx={width * 0.46}
+            rx={art * 0.46}
             ry={height * 0.62}
             gradientUnits="userSpaceOnUse"
           >
@@ -285,17 +290,19 @@ export function BannerFace({
         <Rect width={width} height={height} fill={`url(#hs${tone})`} />
         <Rect width={width} height={height} fill={`url(#hl${tone})`} />
       </Svg>
-      {products.length === 0 && b.image !== null && (
-        <Image source={{ uri: b.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      )}
-      {placed.map((at) => (
-        <StandingProduct key={products[at.index]!.code} p={products[at.index]!} at={at} k={k} />
-      ))}
-      {placed.length === 0 && b.image === null && b.photo !== null && (
-        <View style={[s.plate, { right: 16 * k, top: 40 * k, width: 150 * k, height: 150 * k }]}>
-          <Photo id={b.photo.id} size="full" style={s.platePhoto} />
-        </View>
-      )}
+      <Fore left={ox} width={art} height={height}>
+        {products.length === 0 && b.image !== null && (
+          <Image source={{ uri: b.image }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        )}
+        {placed.map((at) => (
+          <StandingProduct key={products[at.index]!.code} p={products[at.index]!} at={at} k={k} />
+        ))}
+        {placed.length === 0 && b.image === null && b.photo !== null && (
+          <View style={[s.plate, { right: 16 * k, top: 40 * k, width: 150 * k, height: 150 * k }]}>
+            <Photo id={b.photo.id} size="full" style={s.platePhoto} />
+          </View>
+        )}
+      </Fore>
       <Svg
         width={width}
         height={fade}
@@ -304,7 +311,7 @@ export function BannerFace({
       >
         <Rect width={width} height={fade} fill={`url(#hf${tone})`} />
       </Svg>
-      <View style={{ position: 'absolute', left: 16 * k, top: 28 * k, width: 190 * k }}>
+      <View style={{ position: 'absolute', left: ox + 16 * k, top: 28 * k, width: 190 * k }}>
         {b.eyebrow ? (
           <Text
             style={[
@@ -356,10 +363,35 @@ export function BannerFace({
   );
 }
 
+/** Ruling 464: the foreground of a wide slide, centred on the full-width stage. */
+function WideArt({
+  left,
+  width,
+  height,
+  children,
+}: {
+  left: number;
+  width: number;
+  height: number;
+  children: ReactNode;
+}) {
+  return (
+    <View style={{ position: 'absolute', left, top: 0, width, height }} pointerEvents="box-none">
+      {children}
+    </View>
+  );
+}
+/** On a phone the foreground stays as it was (no extra View). */
+function Plain({ children }: { left: number; width: number; height: number; children: ReactNode }) {
+  return <>{children}</>;
+}
+
 interface CarouselProps {
   banners: readonly HomeBanner[];
   index: number;
   width: number;
+  /** Ruling 464: the slide's design width on a wide window (defaults to `width`). */
+  art?: number;
   panHandlers?: GestureResponderHandlers;
   /** The track's offset (all slides in a row, the first again at the end for the wrap). */
   x?: Animated.Value;
@@ -377,6 +409,7 @@ export function BannerView({
   banners,
   index,
   width,
+  art = width,
   panHandlers,
   x,
   onHold,
@@ -385,10 +418,10 @@ export function BannerView({
 }: CarouselProps) {
   const n = banners.length;
   if (n === 0) return null;
-  const height = Math.round(width / BANNER_ASPECT);
+  const height = Math.round(art / BANNER_ASPECT);
   const row = n > 1 ? [...banners, banners[0]!] : banners;
   return (
-    <View style={{ width, height, overflow: 'hidden', alignSelf: 'center' }}>
+    <View style={{ width, height, overflow: 'hidden' }}>
       <View
         {...panHandlers}
         onTouchStart={() => onHold?.(true)}
@@ -425,7 +458,7 @@ export function BannerView({
                 }}
                 onPress={() => onOpen(b)}
               >
-                <BannerFace b={b} tone={i} width={width} height={height} />
+                <BannerFace b={b} tone={i} width={width} height={height} art={art} />
               </Pressable>
             );
           })}
@@ -458,7 +491,8 @@ export function BannerCarousel({
   /** Called once per banner when it is first shown (the banner_view event). */
   onShown?: (b: HomeBanner) => void;
 }) {
-  const width = useHeroWidth();
+  const width = useContentWidth();
+  const art = useHeroWidth();
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
@@ -550,6 +584,7 @@ export function BannerCarousel({
       banners={banners}
       index={at}
       width={width}
+      art={art}
       panHandlers={pan.panHandlers}
       x={x}
       onHold={setHeld}

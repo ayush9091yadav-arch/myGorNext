@@ -15,6 +15,7 @@ import { homeRails, type Group, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
 import { fontFamily, t } from '../theme';
 import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
+import { railVisible } from '../ui/layout';
 import { useContentWidth } from '../ui/useLayout';
 
 /** A brand with its product count (the list's brand facet). */
@@ -178,7 +179,7 @@ export function HomeRailsLoading({ cardWidth }: { cardWidth: number }) {
 export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
   const q = useCatalogueHome();
   const width = useContentWidth();
-  const cardWidth = railCardWidth(width);
+  const cardWidth = railCardWidth(width, railVisible(width));
   if (q.state === 'loading') return <HomeRailsLoading cardWidth={cardWidth} />;
   // Review P1 point 64: a failed catalogue keeps a box of its own on Home and says so there,
   // apart from the account card.
