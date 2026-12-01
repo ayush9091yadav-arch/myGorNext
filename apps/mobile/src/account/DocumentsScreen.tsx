@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useReadable } from '../ui/Readable';
+import { PaneWidthContext } from '../ui/PaneWidth';
+import { listDetailSplit, listDetailWidths, paneTotal } from '../ui/panes';
+import { useWindow } from '../ui/useLayout';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   DocumentsResponse,
@@ -62,17 +65,21 @@ export function DocRow({
   today,
   mayPdf,
   onOpen,
+  selected,
 }: {
   x: DocumentRow;
   today: string;
   mayPdf: boolean;
   onOpen?: (x: DocumentRow) => void;
+  /** Ruling 481: the document open in the detail pane of a wide window. */
+  selected?: boolean;
 }) {
   return (
-    <View style={o_.row}>
+    <View style={[o_.row, selected === true && d.selected]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${x.code} ${x.number}`}
+        accessibilityState={selected === undefined ? undefined : { selected }}
         disabled={onOpen === undefined}
         onPress={() => onOpen?.(x)}
         style={d.open}
@@ -201,6 +208,12 @@ export function DocumentsScreen({
   openOutstanding?: () => void;
 }) {
   const readable = useReadable();
+  // Ruling 481: expanded windows show the open document beside the list. `opened` is the one
+  // state for both: a pushed page on a narrower window, the detail pane here, so a fold or
+  // unfold keeps the same document.
+  const win = useWindow();
+  const split = listDetailSplit(win.width);
+  const widths = listDetailWidths(paneTotal(win.width));
   const [opened, setOpened] = useState<DocumentRow | null>(initialOpen);
   const [outside, setOutside] = useState(initialOpen !== null);
   const [range, setRange] = useState<Range>(() => thisFinancialYear(today, 'today'));
@@ -351,7 +364,14 @@ export function DocumentsScreen({
                   }`}
                 />
                 {g.rows.map((x) => (
-                  <DocRow key={x.id} x={x} today={today} mayPdf={mayPdf} onOpen={setOpened} />
+                  <DocRow
+                    key={x.id}
+                    x={x}
+                    today={today}
+                    mayPdf={mayPdf}
+                    onOpen={setOpened}
+                    selected={split ? opened?.id === x.id : undefined}
+                  />
                 ))}
               </View>
             );
@@ -379,18 +399,64 @@ export function DocumentsScreen({
 
   // Ruling 388: the list stays mounted under a document opened from it (its scroll and "Load
   // more" pages are kept); a document opened from the You page has no list under it.
+  // On a wide window the list is the only layer (and stays when the document was opened from
+  // the You page); the document goes in the right pane.
   return (
-    <StackView
-      onBack={closeOpen}
-      layers={[
-        ...(outside && opened ? [] : [{ key: 'list', node: list }]),
-        ...(opened ? [{ key: `doc-${opened.id}`, node: detail }] : []),
-      ]}
-    />
+    <View style={[d.fill, split && d.row]}>
+      <PaneWidthContext.Provider value={split ? widths.list : null}>
+        <View style={split ? [d.listPane, { width: widths.list }] : d.fill}>
+          <StackView
+            onBack={closeOpen}
+            layers={[
+              ...(!split && outside && opened ? [] : [{ key: 'list', node: list }]),
+              ...(!split && opened ? [{ key: `doc-${opened.id}`, node: detail }] : []),
+            ]}
+          />
+        </View>
+      </PaneWidthContext.Provider>
+      {split && (
+        <PaneWidthContext.Provider value={widths.detail}>
+          <View style={[d.detailPane, { width: widths.detail }]} accessibilityLabel="Document">
+            {opened ? (
+              <DocumentDetailScreen
+                key={opened.id}
+                row={opened}
+                today={today}
+                mayPdf={mayPdf}
+                onBack={closeOpen}
+                backLabel={outside && onCloseOpen ? 'You' : 'Documents'}
+                inPane
+                openProduct={openProduct}
+                role={role}
+                firmName={firmName}
+                openOutstanding={openOutstanding}
+              />
+            ) : (
+              <View style={d.prompt}>
+                <Text style={h.sub}>Select a document</Text>
+              </View>
+            )}
+          </View>
+        </PaneWidthContext.Provider>
+      )}
+    </View>
   );
 }
 
 const d = StyleSheet.create({
+  fill: { flex: 1 },
+  row: { flexDirection: 'row' },
+  listPane: { flexGrow: 0, flexShrink: 0, overflow: 'hidden' },
+  detailPane: {
+    flexGrow: 0,
+    flexShrink: 0,
+    overflow: 'hidden',
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: t.line300,
+    backgroundColor: t.floor,
+  },
+  prompt: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  selected: { backgroundColor: t.btnSecondaryPressed },
   pv: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   pvPhoto: { width: 40, height: 40, borderRadius: 6 },
   pvName: { flex: 1, color: t.ink700 },
