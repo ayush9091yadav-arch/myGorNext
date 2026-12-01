@@ -31,7 +31,7 @@ import {
 import { SectionHeader, Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { QuickAdd } from '../ordering/ui';
-import { fontFamily, r, t } from '../theme';
+import { fontFamily, t } from '../theme';
 import { RailFetch, RailSheet, type Report } from './Landing';
 import { EmptyState } from '../ui/EmptyState';
 import type { ShopNav } from './model';

@@ -12,7 +12,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type GestureResponderHandlers,
 } from 'react-native';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
@@ -43,6 +42,7 @@ import { CardPrice, ClampedName, Photo, PhotoAuth } from '../shop/ui';
 import { fontFamily, lift, t, TARGET } from '../theme';
 import { az, compactInr, SHORTCUT_TINT } from '../amazon';
 import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
+import { useHeroWidth } from '../ui/useLayout';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -388,7 +388,7 @@ export function BannerView({
   const height = Math.round(width / BANNER_ASPECT);
   const row = n > 1 ? [...banners, banners[0]!] : banners;
   return (
-    <View style={{ width, height, overflow: 'hidden' }}>
+    <View style={{ width, height, overflow: 'hidden', alignSelf: 'center' }}>
       <View
         {...panHandlers}
         onTouchStart={() => onHold?.(true)}
@@ -458,7 +458,7 @@ export function BannerCarousel({
   /** Called once per banner when it is first shown (the banner_view event). */
   onShown?: (b: HomeBanner) => void;
 }) {
-  const { width } = useWindowDimensions();
+  const width = useHeroWidth();
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [held, setHeld] = useState(false);
@@ -711,7 +711,13 @@ export const s = StyleSheet.create({
   // Ruling 424: the shortcuts and the cards start on the 16px page gutter
   shortcuts: { gap: az.circleGap, paddingHorizontal: 10, paddingTop: 10, paddingBottom: 8 },
   // owner 27-11: every label on one line, whole words: the column is as wide as its word
-  shortcut: { minWidth: az.circleColumn, paddingHorizontal: 2, alignItems: 'center', gap: 5, minHeight: TARGET },
+  shortcut: {
+    minWidth: az.circleColumn,
+    paddingHorizontal: 2,
+    alignItems: 'center',
+    gap: 5,
+    minHeight: TARGET,
+  },
   circle: {
     width: az.circle,
     height: az.circle,

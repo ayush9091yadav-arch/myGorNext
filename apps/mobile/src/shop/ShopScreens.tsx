@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   CatalogueHome,
   DOC_NUMBER_RE,
@@ -105,6 +105,7 @@ import { SearchScreen } from './SearchScreen';
 import { BrandLogo } from './BrandLogo';
 import { CategoryBand } from './CategoryBand';
 import { BundlesContext } from './bundles';
+import { useContentWidth } from '../ui/useLayout';
 
 type HomeData = CatalogueHome['data'];
 
@@ -129,7 +130,7 @@ export function ShopSearch({
   // Ruling 439: the full-screen search (Amazon's app); the band's box only opens it
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
-  const hint = searchHint(useWindowDimensions().width - 48);
+  const hint = searchHint(useContentWidth() - 48);
   useEffect(() => {
     if (focusKey && focusKey > 0) setOpen(true);
   }, [focusKey]);
@@ -287,7 +288,7 @@ export function ShopMenuView({
   });
   const sel = pickSection(entries, open);
   const cat = d.categories.find((c) => c.code === sel);
-  const pane = paneWidth(useWindowDimensions().width);
+  const pane = paneWidth(useContentWidth());
   const blocks: MenuBlock[] =
     sel === 'top'
       ? topPicks(d)

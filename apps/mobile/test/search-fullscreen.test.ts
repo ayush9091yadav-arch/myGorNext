@@ -70,7 +70,13 @@ describe('Ruling 439: the search screen (phone app)', () => {
     expect(modal?.props['presentationStyle']).toBe('fullScreen');
     (modal?.props['onRequestClose'] as () => void)();
     expect(calls.back).toBe(1);
-    const screen = flatten(all[1]?.props['style'] as never);
+    // Ruling 460: the screen sits inside the WideFrame (two plain flex Views on a phone)
+    const screen = flatten(
+      all.find(
+        (e) =>
+          e.props['style'] !== undefined && flatten(e.props['style'] as never)['paddingTop'] === 47,
+      )?.props['style'] as never,
+    );
     expect(screen['flex']).toBe(1);
     expect(screen['backgroundColor']).toBe(t.surface);
     expect(screen['paddingTop']).toBe(47);

@@ -16,8 +16,8 @@ import {
   Platform,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from 'react-native';
+import { useContentWidth } from '../ui/useLayout';
 import {
   canGoBack,
   claimOnMove,
@@ -106,7 +106,7 @@ export function StackView({
   /** Off while a sheet or picker is open over the screen. */
   gestureEnabled?: boolean;
 }) {
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const reduce = useReduceMotion();
   const tr = transitionFor(reduce, Platform.OS);
   const progress = useRef(new Animated.Value(0)).current;

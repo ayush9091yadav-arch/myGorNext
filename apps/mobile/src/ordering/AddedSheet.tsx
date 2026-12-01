@@ -37,6 +37,7 @@ import { errorText } from './api';
 import { changeCart, useCart } from './cart-store';
 import { closeAdded, useAdded, type Added } from './added-store';
 import { o } from './ui';
+import { SHEET_MAX } from '../ui/layout';
 
 /** Reduce Motion (iOS) / Remove animations (Android): the sheet then appears without a slide. */
 function useReducedMotion(): boolean {
@@ -409,6 +410,9 @@ const x = StyleSheet.create({
   },
   sheet: {
     maxHeight: '85%',
+    width: '100%',
+    maxWidth: SHEET_MAX,
+    alignSelf: 'center',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     backgroundColor: t.surface,

@@ -30,10 +30,10 @@ import {
   type CardProduct,
 } from '@mygronext/shared';
 import { requestBytes } from '../api/client';
-import { shareImage } from '../account/pdf';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t } from '../theme';
 import { base64ToBytes, bytesToBase64 } from './base64';
+import { SHEET_MAX } from '../ui/layout';
 
 /*
  * Owner 27-11-2026: Share on a product makes the customer card (the same layout as the web's,
@@ -444,6 +444,9 @@ const s = StyleSheet.create({
   outside: { flex: 1 },
   sheet: {
     maxHeight: '92%',
+    width: '100%',
+    maxWidth: SHEET_MAX,
+    alignSelf: 'center',
     paddingTop: 8,
     borderTopLeftRadius: r.sheet,
     borderTopRightRadius: r.sheet,

@@ -22,6 +22,7 @@ import { Icon } from '../account/icons';
 import { Pill } from '../account/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { SORT_CHIP, fromSlug, mayPrice } from './model';
+import { WideFrame } from '../ui/WideFrame';
 
 /*
  * Ruling 342: the Shop list's filters on the phone, as Sales Connect's Stocks page has them,
@@ -363,7 +364,9 @@ export function FilterSheet(
   const { visible, ...rest } = props;
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={props.onClose}>
-      <FilterSheetView {...rest} topInset={insets.top} bottomInset={insets.bottom} />
+      <WideFrame>
+        <FilterSheetView {...rest} topInset={insets.top} bottomInset={insets.bottom} />
+      </WideFrame>
     </Modal>
   );
 }

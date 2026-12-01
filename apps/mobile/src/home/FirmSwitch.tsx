@@ -28,6 +28,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { SHEET_MAX } from '../ui/layout';
 
 /**
  * Ruling 433 (Switch firm, review point 81; amends Ruling 432(a) and (c)): the firm's name is the
@@ -444,6 +445,9 @@ const f = StyleSheet.create({
   outside: { flex: 1 },
   sheet: {
     maxHeight: '85%',
+    width: '100%',
+    maxWidth: SHEET_MAX,
+    alignSelf: 'center',
     paddingTop: 8,
     borderTopLeftRadius: r.sheet,
     borderTopRightRadius: r.sheet,

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useContentWidth, useLayoutClass } from '../ui/useLayout';
 import {
   ProductsResponse,
   RAIL_ITEMS,
@@ -163,6 +164,7 @@ export function BrandAndPrice({
   nav: Pick<ShopNav, 'open'>;
   cards?: readonly ProductCard[];
 }) {
+  const wideBrands = useLayoutClass() !== 'compact';
   if (brands.length === 0 && bands.length === 0) return null;
   return (
     <Sheet label="Top brands and prices">
@@ -172,7 +174,7 @@ export function BrandAndPrice({
           <TileGrid
             label="Top brands"
             wordmarks
-            columns={4}
+            columns={wideBrands ? 6 : 4}
             tiles={brandTiles(brands, cards, category ? { category } : {})}
             onOpen={(x) => {
               if ('list' in x.open) nav.open({ name: 'products', query: x.open.list });
@@ -216,7 +218,7 @@ export function QuadRow({
   quads: readonly LandingQuad[];
   nav: Pick<ShopNav, 'open'>;
 }) {
-  const screen = useWindowDimensions().width;
+  const screen = useContentWidth();
   if (quads.length === 0) return null;
   const card = quads.length === 1 ? screen - 24 : (screen - 24 - 8) / 2;
   const inner = card - 20;

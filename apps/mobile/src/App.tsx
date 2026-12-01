@@ -20,6 +20,7 @@ import { shortcutInbox } from './shortcuts';
 import { setPendingNotice } from './push/pending';
 import { appPush, pushCapable } from './push/push';
 import { fontFamily, ink } from './theme';
+import { WideFrame } from './ui/WideFrame';
 
 // Ruling 396: the saved copies live in one encrypted file (attached before the session reads it).
 queryCache.setStorage(diskVault);
@@ -96,13 +97,15 @@ export default function App({ shortcutUrl }: { shortcutUrl?: string }) {
   }, []);
   return (
     <SafeAreaProvider>
-      {upgrade ? (
-        <UpgradeScreen />
-      ) : (
-        <SessionProvider>
-          <Root />
-        </SessionProvider>
-      )}
+      <WideFrame>
+        {upgrade ? (
+          <UpgradeScreen />
+        ) : (
+          <SessionProvider>
+            <Root />
+          </SessionProvider>
+        )}
+      </WideFrame>
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );

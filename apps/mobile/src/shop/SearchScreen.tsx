@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { WideFrame } from '../ui/WideFrame';
 
 /**
  * Ruling 439 (owner 25-11-2026, "full screen like amazon"): the search as its own screen, as in
@@ -39,51 +40,53 @@ export function SearchScreen({
       statusBarTranslucent
       onRequestClose={onBack}
     >
-      <View
-        style={[
-          s.screen,
-          { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right },
-        ]}
-      >
-        <View style={s.bar}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={onBack}
-            style={s.back}
-            hitSlop={4}
-          >
-            <Icon name="back" size={22} color={t.ink900} />
-          </Pressable>
-          <View style={s.field}>
-            <TextInput
-              autoFocus
-              value={value}
-              onChangeText={onChange}
-              onSubmitEditing={onSubmit}
-              placeholder={hint}
-              placeholderTextColor={t.ink600}
-              returnKeyType="search"
-              autoCorrect={false}
-              autoCapitalize="none"
-              maxLength={120}
-              accessibilityLabel="Search products"
-              style={s.input}
-            />
-            {value !== '' && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                onPress={onClear}
-                style={s.clear}
-              >
-                <Icon name="close" size={18} color={t.ink700} />
-              </Pressable>
-            )}
+      <WideFrame>
+        <View
+          style={[
+            s.screen,
+            { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right },
+          ]}
+        >
+          <View style={s.bar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              onPress={onBack}
+              style={s.back}
+              hitSlop={4}
+            >
+              <Icon name="back" size={22} color={t.ink900} />
+            </Pressable>
+            <View style={s.field}>
+              <TextInput
+                autoFocus
+                value={value}
+                onChangeText={onChange}
+                onSubmitEditing={onSubmit}
+                placeholder={hint}
+                placeholderTextColor={t.ink600}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
+                maxLength={120}
+                accessibilityLabel="Search products"
+                style={s.input}
+              />
+              {value !== '' && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  onPress={onClear}
+                  style={s.clear}
+                >
+                  <Icon name="close" size={18} color={t.ink700} />
+                </Pressable>
+              )}
+            </View>
           </View>
+          <View style={[s.body, { paddingBottom: insets.bottom }]}>{children}</View>
         </View>
-        <View style={[s.body, { paddingBottom: insets.bottom }]}>{children}</View>
-      </View>
+      </WideFrame>
     </Modal>
   );
 }

@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
@@ -67,7 +66,6 @@ import { RailFetch, RailSheet } from './Landing';
 import { m_ } from './ShopScreens';
 import {
   BackRow,
-  CATEGORY_GLYPH,
   productGlyph,
   CatalogueNotice,
   ExplainLink,
@@ -80,10 +78,11 @@ import {
 } from './ui';
 import { useUsageView } from '../usage';
 import { SkeletonProductPage } from '../ui/Skeleton';
+import { useContentWidth } from '../ui/useLayout';
 
 /** Photos: swipe with dots (one photo: no dots). */
 function Gallery({ p }: { p: Product }) {
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const w = Math.max(200, width - 32);
   const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
   const [at, setAt] = useState(0);

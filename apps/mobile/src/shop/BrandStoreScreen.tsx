@@ -18,7 +18,6 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
 import {
@@ -96,6 +95,8 @@ import {
 } from './ui';
 import { az, bannerTone } from '../amazon';
 import { artTopics, artUrl, useDemoArt, type DemoArtManifest } from './demoArt';
+import { useContentWidth } from '../ui/useLayout';
+import { SHEET_MAX } from '../ui/layout';
 
 /** The store's kit: the showcase's, else the brand's own (an older API sends none). */
 export function storeKit(d: Pick<BrandStore, 'brand' | 'showcase'>): BrandKit | null {
@@ -910,7 +911,7 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
     marked.add(s);
     recordUsage('brand_view', slug, s);
   };
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const [words, setWords] = useState('');
@@ -1453,6 +1454,9 @@ const b = StyleSheet.create({
   sheet: {
     paddingTop: 12,
     paddingBottom: 28,
+    width: '100%',
+    maxWidth: SHEET_MAX,
+    alignSelf: 'center',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     backgroundColor: t.cardBg,

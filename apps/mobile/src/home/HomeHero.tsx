@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
+import { useHeroWidth } from '../ui/useLayout';
 import {
   BANNER_ASPECT,
   BANNER_CARD_OVERLAP,
@@ -209,7 +210,7 @@ export function HomeHero({
   // Ruling 433 (review point 13): while the banners load, a grey box the banner's own size
   // (BANNER_ASPECT, shared with the web's --hero-ratio-phone), the cards over its foot.
   const loadingHero = shop !== undefined && qh.state === 'loading';
-  const { width } = useWindowDimensions();
+  const width = useHeroWidth();
 
   return (
     <View>
@@ -221,7 +222,12 @@ export function HomeHero({
       />
       {loadingHero && (
         <SkeletonPulse label="Loading the highlights">
-          <SkeletonBlock width={width} height={Math.round(width / BANNER_ASPECT)} radius={0} />
+          <SkeletonBlock
+            width={width}
+            height={Math.round(width / BANNER_ASPECT)}
+            radius={0}
+            style={{ alignSelf: 'center' }}
+          />
         </SkeletonPulse>
       )}
       {banners.length > 0 && (

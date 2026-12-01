@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   ProductsResponse,
   allBrands,
@@ -15,6 +15,7 @@ import { homeRails, type Group, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
 import { fontFamily, t } from '../theme';
 import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
+import { useContentWidth } from '../ui/useLayout';
 
 /** A brand with its product count (the list's brand facet). */
 export interface BrandCount {
@@ -176,7 +177,7 @@ export function HomeRailsLoading({ cardWidth }: { cardWidth: number }) {
  */
 export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
   const q = useCatalogueHome();
-  const width = useWindowDimensions().width;
+  const width = useContentWidth();
   const cardWidth = railCardWidth(width);
   if (q.state === 'loading') return <HomeRailsLoading cardWidth={cardWidth} />;
   // Review P1 point 64: a failed catalogue keeps a box of its own on Home and says so there,
@@ -199,7 +200,7 @@ export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
 export function CatalogueBrands({ open }: { open: (r: ShopRoute) => void }) {
   const q = useCatalogueHome();
   const all = useAccountQuery(productsPath({}), ProductsResponse);
-  const width = useWindowDimensions().width;
+  const width = useContentWidth();
   if (q.state !== 'ok' || !q.data) return null;
   const brands = all.state === 'ok' && all.data ? all.data.facets.brands : [];
   return <BrandSheet brands={brands} open={open} width={width} />;
@@ -230,7 +231,7 @@ const st = StyleSheet.create({
  */
 export function YouBuyAgain({ open }: { open: (r: ShopRoute) => void }) {
   const q = useCatalogueHome();
-  const width = useWindowDimensions().width;
+  const width = useContentWidth();
   if (q.state !== 'ok' || !q.data) return null;
   const rails = homeRails(q.data).filter((r) => r.id === 'buy-again');
   return <HomeRailsView rails={rails} open={open} width={width} />;

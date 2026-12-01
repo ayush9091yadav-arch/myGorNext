@@ -16,7 +16,6 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
   type StyleProp,
   type TextInputInstance,
   type TextStyle,
@@ -35,6 +34,7 @@ import {
   lastBoughtText,
   modelText,
   railCardWidth,
+  PHONE_COLUMNS,
   rupees,
   searchHint,
   tileGrid,
@@ -61,6 +61,8 @@ import { badge, fontFamily, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
+import { GRID_GAP, gridCellPct } from '../ui/layout';
+import { useContentWidth, useGridColumns } from '../ui/useLayout';
 
 /**
  * The Shop's building blocks (plan 8), the app's version of the web's catalogue cards: the same
@@ -522,7 +524,12 @@ export function ProductGrid({
   /** Review P1 point 25: the rows' "Last bought …" line (Bought before). */
   showLastBought?: boolean;
 }) {
-  if (rows)
+  // Ruling 460: a phone keeps today's two columns (and rows); a wide window shows 3 or 4 columns
+  const cols = useGridColumns();
+  const wide = cols > 2;
+  // Wide, Shop/category/search lists are cards too (the rows are a phone's list); a list that
+  // shows "Last bought" has no card line for it, so it stays rows inside the capped width.
+  if (rows && !(wide && !showLastBought))
     return (
       <View style={u.rows} accessibilityLabel="Products">
         <PrefetchFirst ids={items.map((p) => p.id)} />
@@ -538,14 +545,29 @@ export function ProductGrid({
       </View>
     );
   return (
-    <View style={u.grid} accessibilityLabel="Products">
+    <View style={[u.grid, wide && u.gridWide]} accessibilityLabel="Products">
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {items.map((p) =>
         addable && priceView(p)?.kind === 'price' ? (
           // Ruling 422: the add sits at the foot, level across the row
-          <View key={p.id} style={[u.cardHalf, u.cardStack]}>
+          <View
+            key={p.id}
+            style={[
+              wide
+                ? { width: `${gridCellPct(cols)}%`, paddingHorizontal: GRID_GAP / 2 }
+                : u.cardHalf,
+              u.cardStack,
+            ]}
+          >
             <ProductTile p={p} onOpen={onOpen} width={-1} />
             <QuickAdd productId={p.id} name={p.name} />
+          </View>
+        ) : wide ? (
+          <View
+            key={p.id}
+            style={{ width: `${gridCellPct(cols)}%`, paddingHorizontal: GRID_GAP / 2 }}
+          >
+            <ProductTile p={p} onOpen={onOpen} width={-1} />
           </View>
         ) : (
           <ProductTile key={p.id} p={p} onOpen={onOpen} />
@@ -569,7 +591,7 @@ export function ProductRail({
   /** Ruling 428: a lead tile before the cards (Home's Bundles and New launches). */
   lead?: (cardWidth: number) => ReactNode;
 }) {
-  const width = railCardWidth(useWindowDimensions().width);
+  const width = railCardWidth(useContentWidth());
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
       <PrefetchFirst ids={items.map((p) => p.id)} />
@@ -706,8 +728,10 @@ export function TileGrid({
    */
   wordmarks?: boolean;
 }) {
-  const screen = useWindowDimensions().width;
-  const g = tileGrid(width ?? screen - 32, columns);
+  const screen = useContentWidth();
+  // Ruling 460: unless a screen gives its own count, 3 tiles a row (4 on an expanded window)
+  const wideCols = useGridColumns(PHONE_COLUMNS);
+  const g = tileGrid(width ?? screen - 32, columns ?? wideCols);
   const brandOf = (x: MenuTile): string | undefined =>
     'brand' in x.open ? x.open.brand : 'list' in x.open ? x.open.list.brand : undefined;
   return (
@@ -846,7 +870,7 @@ export function SearchField({
 }) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   // Ruling 422 (f): the hint is whole; Home's band also holds the bell, so it needs the short one
-  const screen = useWindowDimensions().width;
+  const screen = useContentWidth();
   const hint = searchHint(right !== undefined ? screen - 48 : screen);
   useEffect(() => {
     if (focusKey > 0) input.current?.focus();
@@ -1106,6 +1130,8 @@ export const u = StyleSheet.create({
   ask: { marginTop: 2, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   held: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  // Ruling 460: 3 or 4 columns on a wide window, cards left to right with a fixed gap
+  gridWide: { justifyContent: 'flex-start', marginHorizontal: -GRID_GAP / 2 },
   rail: { gap: 10, paddingRight: 16 },
   ochips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   ochip: {

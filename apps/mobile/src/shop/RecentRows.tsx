@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   HomeRecentResponse,
   INVALIDATES,
@@ -16,6 +16,7 @@ import { fontFamily, r, t, TARGET } from '../theme';
 import { usage } from '../usage';
 import type { ShopRoute } from './model';
 import { Photo, ProductRail } from './ui';
+import { useContentWidth } from '../ui/useLayout';
 
 /**
  * Ruling 406: Home's own rows after the catalogue rails, Amazon's "Keep shopping for" and "Your
@@ -187,7 +188,7 @@ export function refreshRecent(): void {
 /** The read and the view; nothing while it loads or when it failed. */
 export function RecentRows({ open }: { open: (r: ShopRoute) => void }) {
   const q = useAccountQuery(RECENT_PATH, HomeRecentResponse);
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   useEffect(refreshRecent, []);
   return <RecentRowsView data={q.state === 'ok' ? q.data : undefined} open={open} width={width} />;
 }
