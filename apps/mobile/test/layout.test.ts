@@ -37,14 +37,17 @@ describe('product-card columns', () => {
       expect(gridColumns(w, 3)).toBe(3);
     }
   });
-  it('3 columns on medium, 4 on expanded', () => {
-    expect(gridColumns(600)).toBe(3);
-    expect(gridColumns(839)).toBe(3);
+  it('an even 4 columns on medium and expanded (Duo crease, Ruling 466)', () => {
+    expect(gridColumns(600)).toBe(4);
+    expect(gridColumns(669)).toBe(4);
+    expect(gridColumns(839)).toBe(4);
+    expect(gridColumns(600, 3)).toBe(4);
     expect(gridColumns(840)).toBe(4);
     expect(gridColumns(1200)).toBe(4);
   });
   it('a cell is an equal share of the row', () => {
     expect(gridCellPct(3)).toBeCloseTo(33.333, 2);
+    expect(gridCellPct(4)).toBe(25);
     expect(gridCellPct(4)).toBe(25);
   });
 });

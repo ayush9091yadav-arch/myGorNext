@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { az } from '../amazon';
 import { fontFamily, t } from '../theme';
 import { Icon, type IconName } from './icons';
 import { TAB_LABEL, type Tab } from './model';
+import { TABS_MAX, isShortWide, isWide } from '../ui/layout';
 
 const TAB_ICON: Record<Tab, IconName> = {
   home: 'home',
@@ -36,54 +37,60 @@ export function TabBar({
   cartLines?: number;
 }) {
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
+  const wide = isWide(win.width);
+  // Ruling 470: a short wide window (landscape) gets a compact bar; a wide one groups its tabs
+  const short = isShortWide(win.width, win.height);
+  const items = tabs.map((tab) => {
+    const on = tab === current;
+    const badge = tab === 'cart' ? tabBadge(cartLines) : null;
+    return (
+      <Pressable
+        key={tab}
+        accessibilityRole="tab"
+        accessibilityLabel={
+          badge
+            ? `${TAB_LABEL[tab]}, ${cartLines} ${cartLines === 1 ? 'item' : 'items'}`
+            : TAB_LABEL[tab]
+        }
+        accessibilityState={{ selected: on }}
+        onPress={() => onPick(tab)}
+        style={[s.tab, short && s.tabShort]}
+      >
+        {on && <View style={s.marker} testID="tab-marker" />}
+        <View>
+          <Icon name={TAB_ICON[tab]} size={24} color={on ? az.link : t.ink900} />
+          {badge && (
+            <View
+              style={s.badge}
+              testID="tab-badge"
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Text style={s.badgeText}>{badge}</Text>
+            </View>
+          )}
+        </View>
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          style={[s.label, tabs.length > 5 && s.labelSix, on && s.labelOn]}
+        >
+          {TAB_LABEL[tab]}
+        </Text>
+      </Pressable>
+    );
+  });
   return (
     <View
       accessibilityRole="tablist"
       style={[
         s.bar,
+        wide && s.barWide,
         { paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right },
       ]}
     >
-      {tabs.map((tab) => {
-        const on = tab === current;
-        const badge = tab === 'cart' ? tabBadge(cartLines) : null;
-        return (
-          <Pressable
-            key={tab}
-            accessibilityRole="tab"
-            accessibilityLabel={
-              badge
-                ? `${TAB_LABEL[tab]}, ${cartLines} ${cartLines === 1 ? 'item' : 'items'}`
-                : TAB_LABEL[tab]
-            }
-            accessibilityState={{ selected: on }}
-            onPress={() => onPick(tab)}
-            style={s.tab}
-          >
-            {on && <View style={s.marker} testID="tab-marker" />}
-            <View>
-              <Icon name={TAB_ICON[tab]} size={24} color={on ? az.link : t.ink900} />
-              {badge && (
-                <View
-                  style={s.badge}
-                  testID="tab-badge"
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  <Text style={s.badgeText}>{badge}</Text>
-                </View>
-              )}
-            </View>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-              style={[s.label, tabs.length > 5 && s.labelSix, on && s.labelOn]}
-            >
-              {TAB_LABEL[tab]}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {wide ? <View style={s.tabsWide}>{items}</View> : items}
     </View>
   );
 }
@@ -95,6 +102,9 @@ const s = StyleSheet.create({
     borderTopColor: t.line300,
     backgroundColor: t.surface,
   },
+  barWide: { justifyContent: 'center' },
+  tabsWide: { flex: 1, flexDirection: 'row', maxWidth: TABS_MAX },
+  tabShort: { height: 46 },
   tab: {
     flex: 1,
     height: 54,

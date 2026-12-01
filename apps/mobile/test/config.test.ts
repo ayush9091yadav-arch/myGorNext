@@ -49,6 +49,17 @@ describe('app.config', () => {
     );
   });
 
+  it('the Android activity keeps its state on a fold: configChanges includes density and the rest (Ruling 466)', async () => {
+    const { mergeConfigChanges, CONFIG_CHANGES } = await import('../plugins/large-screens');
+    const merged = mergeConfigChanges(
+      'keyboard|keyboardHidden|orientation|screenSize|uiMode',
+    ).split('|');
+    for (const c of CONFIG_CHANGES) expect(merged).toContain(c);
+    expect(merged.filter((x) => x === 'screenSize')).toHaveLength(1);
+    expect(mergeConfigChanges('locale|density').split('|')).toContain('locale');
+    expect(mergeConfigChanges(undefined).split('|')).toContain('density');
+  });
+
   it('Android app backup is off: nothing of the app goes to a cloud or adb backup (security review 30-11)', () => {
     expect(cfg.android?.allowBackup).toBe(false);
   });

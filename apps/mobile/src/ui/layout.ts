@@ -27,10 +27,13 @@ export function contentWidth(width: number): number {
   return width >= MEDIUM_FROM ? Math.min(width, CONTENT_MAX) : width;
 }
 
-/** Product-card columns: the phone's own count (2) below 600, 3 on medium, 4 on expanded. */
+/**
+ * Product-card columns: the phone's own count (2) below 600, then always an even 4 (Ruling 466:
+ * nothing interactive sits on a Duo's centre crease). A 4-column cell is 237 pt on the Duo's
+ * 951 pt landscape and 240 pt at the 960 pt content cap.
+ */
 export function gridColumns(width: number, phone = 2): number {
-  const c = layoutClass(width);
-  return c === 'expanded' ? 4 : c === 'medium' ? 3 : phone;
+  return layoutClass(width) === 'compact' ? phone : 4;
 }
 
 /** Space between product cards on a wide screen: each cell carries half of it on both sides. */
@@ -102,8 +105,11 @@ export const SHORT_WINDOW = 700;
 export const isShortWide = (width: number, height: number): boolean =>
   width >= MEDIUM_FROM && height < SHORT_WINDOW;
 
-/** Landing's quad cards per row: 2 on a phone (today), 3 on medium, 4 on expanded. */
-export const quadsPerRow = (width: number): number => gridColumns(width, 2);
+/** Landing's quad cards per row: 2 on a phone (today) and on medium (an even count, Ruling 466), 4 on expanded. */
+export const quadsPerRow = (width: number): number => {
+  const c = layoutClass(width);
+  return c === 'expanded' ? 4 : 2;
+};
 
 /**
  * Product page gallery width. A phone: the window less its 32 pt margins (today). A wide window:
@@ -129,4 +135,27 @@ export function heroCardWidth(width: number, count: number, phoneW: number, gap 
   const c = contentWidth(width);
   if (count > 6) return Math.round(c / 5.5);
   return Math.floor((c - 24 - gap * (count - 1)) / Math.max(1, count));
+}
+
+/**
+ * Landing's quad card width inside `screen` (12 pt gutters, 8 pt gaps). A phone: full width for one
+ * card, else two to a row (today). A wide window: quadsPerRow cards a row (fewer when there are fewer).
+ */
+export function quadCardWidth(width: number, count: number, screen: number): number {
+  if (width < MEDIUM_FROM) return count === 1 ? screen - 24 : (screen - 24 - 8) / 2;
+  const cols = Math.max(1, Math.min(quadsPerRow(width), count));
+  return Math.floor((screen - 24 - 8 * (cols - 1)) / cols);
+}
+
+/**
+ * A form's side gutter. A phone: `side`. A wide window: wide enough that the form (inside `usable`
+ * pt, the content width less side insets) is at most FORM_MAX across, centred.
+ */
+export function formGutter(width: number, usable: number, side: number): number {
+  return width < MEDIUM_FROM ? side : Math.max(side, Math.floor((usable - FORM_MAX) / 2));
+}
+
+/** Side padding that centres a column of at most `max` pt in `usable` pt: 0 on a phone. */
+export function centrePad(width: number, usable: number, max: number): number {
+  return width < MEDIUM_FROM ? 0 : Math.max(0, Math.floor((usable - max) / 2));
 }

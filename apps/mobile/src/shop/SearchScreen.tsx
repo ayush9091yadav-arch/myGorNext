@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { READABLE_MAX, centrePad, contentWidth } from '../ui/layout';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { WideFrame } from '../ui/WideFrame';
@@ -32,6 +33,14 @@ export function SearchScreen({
   /** The search panel (recent, Trending, stores, categories; the suggestions while typing). */
   children?: ReactNode;
 }) {
+  // Ruling 467: on a wide window the search panel is at most READABLE_MAX, centred (the bar's
+  // band stays full width); a phone: 0
+  const win = useWindowDimensions();
+  const cap = centrePad(
+    win.width,
+    contentWidth(win.width) - insets.left - insets.right,
+    READABLE_MAX,
+  );
   return (
     <Modal
       visible
@@ -47,7 +56,7 @@ export function SearchScreen({
             { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right },
           ]}
         >
-          <View style={s.bar}>
+          <View style={[s.bar, cap > 0 && { paddingLeft: 4 + cap, paddingRight: 12 + cap }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Back"
@@ -84,7 +93,15 @@ export function SearchScreen({
               )}
             </View>
           </View>
-          <View style={[s.body, { paddingBottom: insets.bottom }]}>{children}</View>
+          <View
+            style={[
+              s.body,
+              { paddingBottom: insets.bottom },
+              cap > 0 && { paddingLeft: cap, paddingRight: cap },
+            ]}
+          >
+            {children}
+          </View>
         </View>
       </WideFrame>
     </Modal>

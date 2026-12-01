@@ -8,6 +8,8 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { gridCellPct, gridColumns } from '../ui/layout';
+import { useWindow } from '../ui/useLayout';
 import {
   PLACE_ORDER_OFFLINE,
   ProductResponse,
@@ -187,9 +189,17 @@ export function SavedLineView({
 }) {
   const movable = l.problem !== 'not_listed' && l.problem !== 'price_on_request';
   const open = l.problem === 'not_listed' ? undefined : onOpen;
-  // owner 27-11 (Amazon): a card in a two-column grid
+  // owner 27-11 (Amazon): a card in a two-column grid (Ruling 467: 3 or 4 on a wide window)
+  const win = useWindow();
   return (
-    <View style={c.savedCard} accessibilityLabel={l.product.name}>
+    <View
+      style={
+        win.wide
+          ? [c.savedCard, { width: `${gridCellPct(gridColumns(win.width)) - 2}%` }]
+          : c.savedCard
+      }
+      accessibilityLabel={l.product.name}
+    >
       <OpenProduct
         name={l.product.name}
         onOpen={open}

@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { SHEET_MAX, centrePad, contentWidth } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CATEGORY_NAMES,
@@ -138,6 +148,8 @@ export function FilterSheetView({
   bundles = false,
   topInset = 0,
   bottomInset = 0,
+  leftInset = 0,
+  rightInset = 0,
 }: {
   role: Role;
   draft: FilterDraft;
@@ -158,6 +170,9 @@ export function FilterSheetView({
   bundles?: boolean;
   topInset?: number;
   bottomInset?: number;
+  /** Side insets (the Duo's right edge) plus the wide window's 640 pt cap, as side padding. */
+  leftInset?: number;
+  rightInset?: number;
 }) {
   const q = draft.query;
   const set = (next: ListQuery) => onDraft({ ...draft, query: next });
@@ -172,7 +187,13 @@ export function FilterSheetView({
   const band = priceRange(withPriceRange(q, rupeesOf(draft.minText), rupeesOf(draft.maxText)));
   const n = chosenFilterCount(draftQuery(draft, role));
   return (
-    <View style={[f.sheet, { paddingTop: topInset }]}>
+    <View
+      style={[
+        f.sheet,
+        { paddingTop: topInset },
+        (leftInset > 0 || rightInset > 0) && { paddingLeft: leftInset, paddingRight: rightInset },
+      ]}
+    >
       <View style={f.head}>
         <Text style={f.title} accessibilityRole="header">
           Filters{n > 0 ? ` (${n})` : ''}
@@ -361,11 +382,20 @@ export function FilterSheet(
   },
 ) {
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
   const { visible, ...rest } = props;
+  // Ruling 467: side insets, and on a wide window the body held to SHEET_MAX, centred
+  const cap = centrePad(win.width, contentWidth(win.width) - insets.left - insets.right, SHEET_MAX);
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={props.onClose}>
       <WideFrame>
-        <FilterSheetView {...rest} topInset={insets.top} bottomInset={insets.bottom} />
+        <FilterSheetView
+          {...rest}
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          leftInset={insets.left + cap}
+          rightInset={insets.right + cap}
+        />
       </WideFrame>
     </Modal>
   );

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useContentWidth, useLayoutClass } from '../ui/useLayout';
+import { useContentWidth, useLayoutClass, useWindow } from '../ui/useLayout';
+import { quadCardWidth } from '../ui/layout';
 import {
   ProductsResponse,
   RAIL_ITEMS,
@@ -219,8 +220,10 @@ export function QuadRow({
   nav: Pick<ShopNav, 'open'>;
 }) {
   const screen = useContentWidth();
+  const win = useWindow();
   if (quads.length === 0) return null;
-  const card = quads.length === 1 ? screen - 24 : (screen - 24 - 8) / 2;
+  // Ruling 467: 3 (medium) or 4 (expanded) cards a row on a wide window
+  const card = quadCardWidth(win.width, quads.length, screen);
   const inner = card - 20;
   return (
     <View style={l.quads} accessibilityLabel="More to explore">

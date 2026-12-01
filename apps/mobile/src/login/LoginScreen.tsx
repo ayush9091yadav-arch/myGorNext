@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { contentWidth, formGutter } from '../ui/layout';
 import {
   callUrl,
   PRIVACY_NOTICE,
@@ -51,6 +52,8 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const side = width < 375 ? 16 : 20;
+  // Ruling 467: on a wide window the form and card are held to 440 pt, centred
+  const formSide = formGutter(width, contentWidth(width) - insets.left - insets.right, side);
   const reduced = useReducedMotion();
   const turnstile = useRef<TurnstileHandle>(null);
   // Code I2: the transitions are logic.ts's loginReducer, tested without React Native.
@@ -246,8 +249,8 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
                 s.form,
                 {
                   paddingBottom: 20 + insets.bottom,
-                  paddingLeft: side + insets.left,
-                  paddingRight: side + insets.right,
+                  paddingLeft: formSide + insets.left,
+                  paddingRight: formSide + insets.right,
                 },
               ]}
             >
@@ -274,7 +277,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
           style={s.fill}
           contentContainerStyle={[
             s.card,
-            { paddingLeft: side + insets.left, paddingRight: side + insets.right },
+            { paddingLeft: formSide + insets.left, paddingRight: formSide + insets.right },
           ]}
           keyboardShouldPersistTaps="handled"
         >
