@@ -294,7 +294,16 @@ function Shown({
   const [error, setError] = useState<string | null>(null);
   const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const wide = isWide(useWindowDimensions().width);
+  const win = useWindowDimensions();
+  const wide = isWide(win.width);
+  // Ruling 476: on a wide window the sheet sits wholly in the right half, clear of the open fold
+  // (the window's centre), like the system's own sheets; a phone keeps the full-width sheet.
+  const aside = wide
+    ? {
+        alignSelf: 'flex-end' as const,
+        maxWidth: Math.min(SHEET_MAX, win.width / 2 - insets.right - 12),
+      }
+    : null;
   const drag = useRef(new Animated.Value(0)).current;
   const shown = useRef<{ groups: RecGroup[]; title: string } | null>(null);
   useEffect(() => {
@@ -357,7 +366,7 @@ function Shown({
           onPress={closeAdded}
         />
         <Animated.View
-          style={[x.sheet, { transform: [{ translateY: drag }] }]}
+          style={[x.sheet, aside, { transform: [{ translateY: drag }] }]}
           accessibilityViewIsModal
           {...pan.panHandlers}
         >
@@ -372,7 +381,6 @@ function Shown({
               busy={busy}
               error={error}
               onClose={closeAdded}
-              wide={wide}
               onCart={go(onCart)}
               onReview={go(onReview)}
               onAdd={(p) => void add(p)}

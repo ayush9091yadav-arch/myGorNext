@@ -3562,3 +3562,15 @@ bottom bar, at the bottom. Phones held upright have no side inset, so nothing ch
 
 On a wide window (the rail's content area 600 pt or more) Home's "Shop by category" tiles show four
 a row instead of two giant ones; a phone keeps two a row.
+
+## Ruling 476: the Added to cart sheet sits in the right half on a wide window
+
+On a wide window (an open foldable) the Added to cart sheet sits wholly in the window's right half,
+clear of the fold at the centre, as the system's own sheets do; inside it the buttons are laid out as
+on a phone. A phone keeps the full-width sheet.
+
+## Ruling 477: the Duo's status column is white
+
+The right safe area of the open iPhone Duo (its clock, Wi-Fi and camera column, about 84 pt) is
+painted white like the top bar instead of the page grey, so it no longer reads as an empty grey
+column. It is 0 wide on a phone.
