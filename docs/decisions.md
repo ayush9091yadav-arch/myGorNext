@@ -3613,3 +3613,10 @@ empty band. A phone is unchanged. Development builds also hide the known "Requir
 In the Added to cart sheet each suggestion group's name ("Often bought together", "Mouse") is a
 plain grey subheading under "Recommended products with this ...", without the grey filled bar and
 without the item count in brackets. This applies on every size (owner, 01-12-2026).
+
+## Ruling 481: Home's banner art and cards use the Duo's right column
+
+The open Duo's right safe area holds only the clock and camera at its top. Below the top bar, Home's
+"For you" cards share the width up to 12 pt from the screen edge (so the row ends as it starts) and
+the banner's products line up with the cards' right edge. The top bar, shortcuts and other screens
+keep Ruling 478. A phone has no such column and is unchanged.

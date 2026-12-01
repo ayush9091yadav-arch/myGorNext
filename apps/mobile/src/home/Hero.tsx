@@ -8,6 +8,7 @@ import {
   PanResponder,
   PixelRatio,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -261,7 +262,9 @@ export function BannerFace({
   // Ruling 479: on a wide stage the words sit on the page gutter (in line with the shortcuts and the
   // cards) and the products on the content's right edge, not one phone-sized block in the middle.
   // A phone's stage is the art's width, so both are 0 there, as before.
-  const spare = Math.max(0, width - inset - art);
+  // Ruling 481: the Duo's right column holds only the clock and camera at the top, so below the top
+  // bar the art may use the stage to its edge; the products line up with the cards' right edge.
+  const spare = Math.max(0, width - art - (inset > 0 ? 16 - 16 * k : 0));
   const ox = spare;
   const tx = spare > 0 ? 16 - 16 * k : 0;
   const key = slideStage(b);
@@ -631,13 +634,17 @@ export function HeroCardsView({
   onOpen: (c: HeroCard) => void;
 }) {
   const win = useWindow();
+  const inset = useRightInset();
   if (cards.length === 0) return null;
-  // Ruling 466: on a wide window the cards share the content width (a phone keeps CARD_W)
-  const cardW = win.wide ? heroCardWidth(win.width, cards.length, CARD_W) : undefined;
+  // Ruling 466: on a wide window the cards share the content width (a phone keeps CARD_W).
+  // Ruling 481: on the open Duo they also take the right column's width (it holds only the clock
+  // and camera at the top), so the row ends 12 pt from the screen edge like it starts.
+  const cardW = win.wide ? heroCardWidth(win.width + inset, cards.length, CARD_W) : undefined;
   return (
-    <EdgeScroll
+    <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={inset > 0 ? { marginRight: -inset } : undefined}
       contentContainerStyle={s.cards}
       accessibilityLabel="For you"
     >
@@ -655,7 +662,7 @@ export function HeroCardsView({
           <HeroCardBody c={c} />
         </Pressable>
       ))}
-    </EdgeScroll>
+    </ScrollView>
   );
 }
 
