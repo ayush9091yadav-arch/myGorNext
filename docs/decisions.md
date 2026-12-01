@@ -3485,3 +3485,10 @@ phone card's size instead of growing to 370 pt.
 - Tab bar: on a window 600 pt or wider and under 700 pt high (landscape) the tabs are 46 pt high instead of 54. On any wide window the tab row is at most 520 pt, centred; the bar's background stays full width. The Deliver-to row and announcement bar are unchanged.
 - Order, Orders and Documents scroll views adjust for the keyboard on iOS (the checkout screen already did). With no keyboard nothing moves.
 - The wide side bands use the page-grey theme token (`floor`), not a typed colour.
+
+## Ruling 470: content width leaves out the side safe area
+
+On the open iPhone Duo in landscape about 84 pt on one side is the status and camera column. Widths
+worked out from the window (the For you cards, rails, grids) now use the window less the side insets,
+so the last card is no longer cut under that column. The app shell (Home) passes the insets; a phone
+held upright has none, so nothing changes there.

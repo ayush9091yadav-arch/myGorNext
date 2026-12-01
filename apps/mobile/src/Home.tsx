@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setSideInsets } from './ui/useLayout';
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -476,6 +477,8 @@ export function Home({ me }: { me: Me }) {
     else if (l.target === 'help') openReport();
   };
 
+  // Ruling 470: the screens below size their content without the side safe area.
+  setSideInsets(insets.left + insets.right);
   return (
     <View style={s.screen}>
       {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home and Shop, then
