@@ -255,8 +255,10 @@ describe('app: Added to cart (owner 27-11)', () => {
     expect(said).toContain('Added to cart');
     expect(said).toContain('Cart subtotal (5 items): ₹50,15702 incl. GST');
     expect(said).toContain('Recommended products with this laptop');
-    expect(said).toContain('Mouse (3)');
-    expect(said).toContain('Laptop Bag (1)');
+    // Ruling 480: a plain subheading, no count
+    expect(said).toContain('with this laptopMouseOrbit');
+    expect(said).toContain('See moreLaptop BagNova');
+    expect(said).not.toContain('(3)');
     expect(said).not.toMatch(/MRP|% off|protect|in stock/i);
     press(buttons(t).find((b) => textOf(b) === 'Cart'));
     expect(p.onCart).toHaveBeenCalled();

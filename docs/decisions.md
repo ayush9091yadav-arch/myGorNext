@@ -3607,3 +3607,9 @@ card of a rail stay inside the safe area. The white strip of Ruling 477 is remov
 On a wide window the Home banner's words sit on the page gutter (in line with the shortcuts and the
 cards) and its products on the content's right edge, instead of one phone-sized block centred in an
 empty band. A phone is unchanged. Development builds also hide the known "Require cycle" notice.
+
+## Ruling 480: Added to cart suggestions, plain subheadings
+
+In the Added to cart sheet each suggestion group's name ("Often bought together", "Mouse") is a
+plain grey subheading under "Recommended products with this ...", without the grey filled bar and
+without the item count in brackets. This applies on every size (owner, 01-12-2026).

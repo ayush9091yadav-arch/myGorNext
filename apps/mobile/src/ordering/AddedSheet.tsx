@@ -195,9 +195,8 @@ export function AddedSheetView(p: AddedSheetViewProps) {
       )}
       {p.groups.map((g) => (
         <View key={g.key} style={x.group} accessibilityLabel={g.title}>
-          <Text style={x.gh}>
-            {g.title} ({g.count})
-          </Text>
+          {/* Ruling 480: a plain subheading (no grey bar, no count), like the shop's own sections */}
+          <Text style={x.gh}>{g.title}</Text>
           {g.items.map((c) => (
             <Row
               key={c.id}
@@ -479,13 +478,9 @@ const x = StyleSheet.create({
   },
   group: { gap: 4 },
   gh: {
-    marginTop: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 4,
-    backgroundColor: t.floor,
-    fontFamily: fontFamily.bold,
-    fontSize: 13,
+    marginTop: 6,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
     color: t.ink600,
   },
   row: {
