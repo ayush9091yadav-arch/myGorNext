@@ -3620,3 +3620,15 @@ The open Duo's right safe area holds only the clock and camera at its top. Below
 "For you" cards share the width up to 12 pt from the screen edge (so the row ends as it starts) and
 the banner's products line up with the cards' right edge. The top bar, shortcuts and other screens
 keep Ruling 478. A phone has no such column and is unchanged.
+
+## Ruling 482: content spans to the screen edge below the top bars; the Duo's right inset is not kept clear (amends 468, 470, 478)
+
+- Cause of the "short by about 84 pt" content seen on the open Duo (You, Orders, product page, sticky bar): Ruling 478 padded every screen layer by the right safe area while white bands bled out under it, so cards, rows, search boxes and buttons ended about 100 pt before their white section; in a centred 720 pt readable column the bleeding bands also ran out of the column. The status column holds the clock and camera at the top only, so below the top bars nothing needs to stay clear of it.
+- Fix: Home's shell now gives the screens a right inset of 0 (`setSideInsets(rail + left, 0)`, no right body padding). Every Ruling 478 mechanism (StackView margin and padding, Band, EdgeScroll, useEdgePad, the Home hero workarounds) is inert at 0 and stays for a device that needs it. The top bar, "Ordering for" strip and search keep the real inset. Widths now come from the window less the rail (871 pt on the open Duo), so a section's padding is the same on both sides and the 720 pt Orders / You columns are centred with equal bands. Phones have no right inset: unchanged.
+- Side effect, intended by Rulings 480-483: the open Duo is now 871 pt of content, so Orders and Documents show list + detail and Filters show as a pane (they were hidden by the double subtraction).
+- Panes (Cart lines and summary, Orders and Documents list) set `flexBasis: 'auto'`: they inherited `flex: 1` (basis 0), which ignored their width and collapsed the cart's lines to 0 wide, leaving only the summary card.
+
+## Ruling 483: sheets in the right half, capped action buttons
+
+- Every centred bottom sheet (Business Partner switch, Share with your customer; Added to cart already) sits wholly in the window's right half on a wide window (`sheetAsideMax`), hugging its content; inside, buttons are full width as on a phone.
+- `Btn` (Add all to cart, Proceed to order, Place order, Buy all again, Add to cart box ...) is held to 360 pt on a wide window (`actionMax`, via `actionMaxNow` set by the shell), left aligned in its column. A phone is unchanged.

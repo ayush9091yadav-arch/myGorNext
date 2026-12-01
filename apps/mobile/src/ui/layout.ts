@@ -226,6 +226,21 @@ export const sheetActionMax = (max: number, pad: number): number =>
   Math.max(0, Math.floor(max / 2) - pad - CREASE_GAP);
 
 /**
+ * Ruling 483: a bottom sheet on a wide window sits wholly in the window's right half (clear of the
+ * open fold), at most SHEET_MAX wide. `rightInset` is the scrim's right padding. undefined on a
+ * phone (its sheet is the window's width).
+ */
+export const sheetAsideMax = (width: number, rightInset: number): number | undefined =>
+  width >= MEDIUM_FROM ? Math.min(SHEET_MAX, Math.max(0, width / 2 - rightInset - 12)) : undefined;
+
+/** The most wide a primary action button (Add all to cart, Proceed, Place order, Buy again) grows. */
+export const ACTION_MAX = 360;
+
+/** An action button's maxWidth on a wide window; undefined (full width, as today) on a phone. */
+export const actionMax = (width: number): number | undefined =>
+  width >= MEDIUM_FROM ? ACTION_MAX : undefined;
+
+/**
  * How a sticky bar spreads its price and button: a phone spaces them out as today; a wide window
  * groups them at the right edge, so the button is never on the centre line.
  */

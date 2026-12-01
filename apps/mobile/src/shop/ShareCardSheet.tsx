@@ -33,7 +33,7 @@ import { requestBytes } from '../api/client';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t } from '../theme';
 import { base64ToBytes, bytesToBase64 } from './base64';
-import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
+import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /*
@@ -336,7 +336,9 @@ export function ShareCardSheet({
   };
 
   // the card on a grey mat (12 each side), as the web; its border never clipped
-  const prev = Math.min(width - 32 - 24, 340);
+  // Ruling 483: on a wide window the sheet sits in the right half, clear of the open fold
+  const aside = sheetAsideMax(width, insets.right);
+  const prev = Math.min((aside ?? width) - 32 - 24, 340);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -344,7 +346,13 @@ export function ShareCardSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable accessibilityLabel="Close" style={s.outside} onPress={onClose} />
-        <View style={s.sheet} accessibilityViewIsModal>
+        <View
+          style={[
+            s.sheet,
+            aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside },
+          ]}
+          accessibilityViewIsModal
+        >
           <View style={s.head}>
             <Text style={s.title} accessibilityRole="header">
               Share with your customer
@@ -422,7 +430,6 @@ export function ShareCardSheet({
               onPress={share}
               style={({ pressed }) => [
                 s.btn,
-                isWide(width) && s.btnAside,
                 off && s.btnOff,
                 pressed && s.btnOn,
               ]}
@@ -529,8 +536,6 @@ const s = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: t.btnPrimary,
   },
-  /** Ruling 471: wide, the Share button sits in the sheet's right half, off the open fold. */
-  btnAside: { width: '100%', maxWidth: sheetActionMax(SHEET_MAX, 16), alignSelf: 'flex-end' },
   btnOn: { backgroundColor: t.btnPrimaryPressed },
   btnOff: { opacity: 0.45 },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.btnText },

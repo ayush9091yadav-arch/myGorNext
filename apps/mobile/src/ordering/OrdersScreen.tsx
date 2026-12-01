@@ -791,7 +791,7 @@ export function OrderScreen({
 /** Ruling 480: the two panes. */
 const p = StyleSheet.create({
   row: { flexDirection: 'row' },
-  listPane: { flexGrow: 0, flexShrink: 0 },
+  listPane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   detailPane: {
     flexGrow: 0,
     flexShrink: 0,

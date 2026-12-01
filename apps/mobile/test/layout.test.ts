@@ -236,3 +236,30 @@ describe('bleeding under the right safe area (Ruling 478)', () => {
     expect(scrollPadRight(84, { paddingLeft: 5, paddingRight: 7 })).toBe(91);
   });
 });
+
+describe('Ruling 483: sheets in the right half, capped action buttons', () => {
+  it('a phone gets no aside width and no action cap', async () => {
+    const m = await import('../src/ui/layout');
+    expect(m.sheetAsideMax(390, 0)).toBeUndefined();
+    expect(m.sheetAsideMax(599, 0)).toBeUndefined();
+    expect(m.actionMax(390)).toBeUndefined();
+  });
+  it('a wide sheet fits right of the window centre and never passes SHEET_MAX', async () => {
+    const m = await import('../src/ui/layout');
+    for (const [w, inset] of [
+      [951, 84],
+      [951, 0],
+      [600, 0],
+      [1280, 0],
+    ] as const) {
+      const max = m.sheetAsideMax(w, inset) as number;
+      expect(max).toBeLessThanOrEqual(m.SHEET_MAX);
+      // the sheet's left edge (window - inset - max) is right of the centre line
+      expect(w - inset - max).toBeGreaterThan(w / 2);
+    }
+  });
+  it('a wide action button is held to ACTION_MAX', async () => {
+    const m = await import('../src/ui/layout');
+    expect(m.actionMax(951)).toBe(m.ACTION_MAX);
+  });
+});

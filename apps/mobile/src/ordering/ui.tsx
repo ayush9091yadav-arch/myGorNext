@@ -7,6 +7,7 @@ import { fontFamily, r, t, TARGET } from '../theme';
 import { tap, warning } from '../haptics';
 import { OrderingContext } from './context';
 import { cartBadge, clampUnits, stateTone, typedUnits } from './model';
+import { actionMaxNow } from '../ui/useLayout';
 
 /**
  * The ordering screens' building blocks (plan 13): the units stepper, the two buttons (gold "Add
@@ -122,6 +123,7 @@ export function Btn({
   disabled?: boolean;
 }) {
   const off = disabled || busy;
+  const maxW = actionMaxNow();
   return (
     <Pressable
       accessibilityRole="button"
@@ -133,6 +135,8 @@ export function Btn({
         tone === 'gold' ? o.gold : tone === 'amber' ? o.amber : o.plain,
         pressed && (tone === 'gold' ? o.goldOn : tone === 'amber' ? o.amberOn : o.plainOn),
         off && o.off,
+        // Ruling 483: a wide window holds a button to ACTION_MAX, at the left of its column
+        maxW !== undefined && { maxWidth: maxW },
       ]}
     >
       <Text style={o.btnText}>{label}</Text>

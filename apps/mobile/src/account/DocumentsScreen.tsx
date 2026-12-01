@@ -450,7 +450,7 @@ export function DocumentsScreen({
 const d = StyleSheet.create({
   fill: { flex: 1 },
   row: { flexDirection: 'row' },
-  listPane: { flexGrow: 0, flexShrink: 0, overflow: 'hidden' },
+  listPane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', overflow: 'hidden' },
   detailPane: {
     flexGrow: 0,
     flexShrink: 0,

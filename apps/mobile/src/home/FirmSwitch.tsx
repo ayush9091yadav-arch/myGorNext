@@ -29,7 +29,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
-import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
+import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 
 /**
  * Ruling 433 (Switch firm, review point 81; amends Ruling 432(a) and (c)): the firm's name is the
@@ -191,8 +191,8 @@ export interface FirmSheetView {
   error: string;
   /** The home bar's height (safe area), kept clear under the last row. */
   bottom: number;
-  /** Ruling 471: a wide window; the question's buttons sit in the sheet's right half, off the fold. */
-  wide?: boolean;
+  /** Ruling 483: on a wide window the sheet sits in the window's right half, this wide at most. */
+  aside?: number;
 }
 
 /** The sheet's inside, hook-free (for tests): the grab, the head, the search, the rows or the question. */
@@ -213,7 +213,14 @@ export function FirmSheetBody({
 }) {
   const shown = v.rows.filter((x) => firmMatches(x, v.term));
   return (
-    <View style={[f.sheet, { paddingBottom: v.bottom + 16 }]} accessibilityViewIsModal>
+    <View
+      style={[
+        f.sheet,
+        v.aside !== undefined && { alignSelf: 'flex-end', maxWidth: v.aside },
+        { paddingBottom: v.bottom + 16 },
+      ]}
+      accessibilityViewIsModal
+    >
       <View style={f.grab} testID="fs-grab" />
       <View style={f.head}>
         <View style={f.grow}>
@@ -239,14 +246,14 @@ export function FirmSheetBody({
             accessibilityState={{ busy: v.busy, disabled: v.busy }}
             disabled={v.busy}
             onPress={onSwitch}
-            style={[f.btn, f.btnYellow, v.wide && f.btnAside]}
+            style={[f.btn, f.btnYellow]}
           >
             <Text style={f.btnText}>{v.busy ? SWITCHING : 'Switch'}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             onPress={onStay}
-            style={[f.btn, f.btnWhite, v.wide && f.btnAside]}
+            style={[f.btn, f.btnWhite]}
           >
             <Text style={f.btnText}>Stay</Text>
           </Pressable>
@@ -333,7 +340,7 @@ export function FirmSheet({
     target,
     error,
     bottom: insets.bottom,
-    wide: isWide(useWindowDimensions().width),
+    aside: sheetAsideMax(useWindowDimensions().width, insets.right),
   };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -594,7 +601,6 @@ const f = StyleSheet.create({
     borderRadius: r.pill,
     borderWidth: 1,
   },
-  btnAside: { width: '100%', maxWidth: sheetActionMax(SHEET_MAX, 16), alignSelf: 'flex-end' },
   btnYellow: { backgroundColor: t.btnPrimary, borderColor: '#FCD200' },
   btnWhite: { backgroundColor: t.btnSecondary, borderColor: t.btnSecondaryEdge },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: INK },

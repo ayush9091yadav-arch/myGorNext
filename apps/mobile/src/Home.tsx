@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { setSideInsets } from './ui/useLayout';
+import { setSideInsets, setWindowWidth } from './ui/useLayout';
 import { railTotal } from './ui/layout';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -89,7 +89,13 @@ export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
   const windowWidth = useWindowDimensions().width;
   // Ruling 471: the shell's side space is only for the signed-in screens; login starts from 0.
-  useEffect(() => () => setSideInsets(0), []);
+  useEffect(
+    () => () => {
+      setSideInsets(0);
+      setWindowWidth(0);
+    },
+    [],
+  );
   const { logout, reload, switchFirm } = useSession();
   const tabs = tabsFor(me.role, mayOrder(me));
   const pages = youPagesFor(me.role);
@@ -486,7 +492,12 @@ export function Home({ me }: { me: Me }) {
   // screens' left padding is the rail's width and their own left inset is 0.
   const rail = railTotal(windowWidth, insets.left);
   const left = rail > 0 ? 0 : insets.left;
-  setSideInsets(rail + left + insets.right, insets.right);
+  // Ruling 482: below the top bars the right safe area (the Duo's status column holds the clock and
+  // camera at the top only) is not kept clear: content spans to the screen edge, so a section's
+  // padding is the same on both sides. The top bars below still keep it. The module's right inset
+  // stays 0, which turns every Ruling 478 bleed (StackView, Band, EdgeScroll) into a plain View.
+  setSideInsets(rail + left, 0);
+  setWindowWidth(windowWidth);
   return (
     <View style={[s.screen, rail > 0 && { paddingLeft: rail }]}>
       {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home and Shop, then
@@ -567,7 +578,6 @@ export function Home({ me }: { me: Me }) {
                 s.body,
                 {
                   paddingLeft: left,
-                  paddingRight: insets.right,
                   // no bottom tab bar on the rail: the home-indicator area is kept clear here
                   paddingBottom: rail > 0 ? insets.bottom : 0,
                 },

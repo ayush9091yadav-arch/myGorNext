@@ -599,8 +599,8 @@ export function CartScreen({
 
 const c = StyleSheet.create({
   split: { flexDirection: 'row' },
-  mainPane: { flexGrow: 0, flexShrink: 0 },
-  sidePane: { flexGrow: 0, flexShrink: 0, backgroundColor: t.floor },
+  mainPane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  sidePane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', backgroundColor: t.floor },
   line: {
     flexDirection: 'row',
     gap: 12,

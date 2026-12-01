@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { BANNER_ASPECT } from '@mygronext/shared';
 import {
+  actionMax,
   contentWidth,
   creaseRoom,
   gridColumns,
@@ -35,6 +36,20 @@ let rightInset = 0;
 export function setSideInsets(n: number, right = 0): void {
   sideInsets = n;
   rightInset = right;
+}
+
+/**
+ * Ruling 483: the window's width, written by the app shell with the insets (0 elsewhere), for the
+ * few hook-free views that need to know whether the window is wide (a primary button's cap).
+ */
+let windowW = 0;
+export function setWindowWidth(n: number): void {
+  windowW = n;
+}
+
+/** A primary button's maxWidth now: ACTION_MAX on a wide window, undefined (as today) on a phone. */
+export function actionMaxNow(): number | undefined {
+  return actionMax(windowW);
 }
 
 export function useSideInsets(): number {
