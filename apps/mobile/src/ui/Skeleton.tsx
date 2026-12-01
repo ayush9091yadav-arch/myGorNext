@@ -3,7 +3,7 @@ import { Animated, StyleSheet, View, type DimensionValue } from 'react-native';
 import { useReduceMotion } from '../nav/StackView';
 import { r, skeleton, t } from '../theme';
 import { GRID_GAP, gridCellPct } from './layout';
-import { useGridColumns } from './useLayout';
+import { usePaneGrid } from './PaneWidth';
 
 /**
  * Ruling 406: skeleton placeholders. On a first load (no copy held) a screen shows grey blocks
@@ -117,8 +117,7 @@ export function SkeletonCardRail({
 /** A product list: two columns of cards (as ProductGrid). */
 export function SkeletonProductGrid({ cards = 4 }: { cards?: number }) {
   // Ruling 460: the same column count as ProductGrid (a phone: today's two columns)
-  const cols = useGridColumns();
-  const wide = cols > 2;
+  const { cols, wide } = usePaneGrid();
   return (
     <View style={k.sheet}>
       <SkeletonPulse>

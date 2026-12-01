@@ -75,6 +75,8 @@ export function OrderingStack({
           onOpen={(id) => open({ name: 'order', id })}
           onProduct={onProduct}
           onShop={onShop}
+          onDocument={onDocument}
+          deliveries={deliveries}
         />
       );
     case 'order':

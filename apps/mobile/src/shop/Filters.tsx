@@ -150,6 +150,7 @@ export function FilterSheetView({
   bottomInset = 0,
   leftInset = 0,
   rightInset = 0,
+  pane = false,
 }: {
   role: Role;
   draft: FilterDraft;
@@ -173,6 +174,8 @@ export function FilterSheetView({
   /** Side insets (the Duo's right edge) plus the wide window's 640 pt cap, as side padding. */
   leftInset?: number;
   rightInset?: number;
+  /** Ruling 483: the persistent left pane of an expanded window: no Close button. */
+  pane?: boolean;
 }) {
   const q = draft.query;
   const set = (next: ListQuery) => onDraft({ ...draft, query: next });
@@ -198,14 +201,16 @@ export function FilterSheetView({
         <Text style={f.title} accessibilityRole="header">
           Filters{n > 0 ? ` (${n})` : ''}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close filters"
-          onPress={onClose}
-          style={f.close}
-        >
-          <Icon name="close" size={22} />
-        </Pressable>
+        {!pane && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close filters"
+            onPress={onClose}
+            style={f.close}
+          >
+            <Icon name="close" size={22} />
+          </Pressable>
+        )}
       </View>
       <ScrollView
         style={f.scroll}
@@ -430,9 +435,12 @@ export function FilterBar({
   onFilters,
   onQuery,
   lead,
+  inPane = false,
 }: {
   query: ListQuery;
   facets: Facets;
+  /** Ruling 483: the filter pane is on screen (expanded window): no Filters button. */
+  inPane?: boolean;
   /** Ruling 445: the server's `features.bundles`; off, no Bundles chip. */
   bundles?: boolean;
   onFilters: () => void;
@@ -482,15 +490,17 @@ export function FilterBar({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={f.barRow}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={n > 0 ? `Filters, ${n} on` : 'Filters'}
-          onPress={onFilters}
-          style={[f.barBtn, n > 0 && f.barBtnOn]}
-        >
-          <Icon name="filter" size={18} color={t.ink900} />
-          <Text style={f.barBtnText}>Filters{n > 0 ? ` (${n})` : ''}</Text>
-        </Pressable>
+        {!inPane && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={n > 0 ? `Filters, ${n} on` : 'Filters'}
+            onPress={onFilters}
+            style={[f.barBtn, n > 0 && f.barBtnOn]}
+          >
+            <Icon name="filter" size={18} color={t.ink900} />
+            <Text style={f.barBtnText}>Filters{n > 0 ? ` (${n})` : ''}</Text>
+          </Pressable>
+        )}
         {lead}
         {quick
           .filter((x) => !x.on)

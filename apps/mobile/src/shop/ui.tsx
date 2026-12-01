@@ -64,6 +64,7 @@ import { BrandLogo, hasLogoFile } from './BrandLogo';
 import { GRID_GAP, SEARCH_MAX, gridCellPct } from '../ui/layout';
 import { railVisible } from '../ui/layout';
 import { useContentWidth, useGridColumns, useWindow } from '../ui/useLayout';
+import { usePaneContentWidth, usePaneGrid } from '../ui/PaneWidth';
 
 /**
  * The Shop's building blocks (plan 8), the app's version of the web's catalogue cards: the same
@@ -526,8 +527,8 @@ export function ProductGrid({
   showLastBought?: boolean;
 }) {
   // Ruling 460: a phone keeps today's two columns (and rows); a wide window shows 3 or 4 columns
-  const cols = useGridColumns();
-  const wide = cols > 2;
+  // Ruling 483: inside a pane the count follows the pane's width (still an even count)
+  const { cols, wide } = usePaneGrid();
   // Wide, Shop/category/search lists are cards too (the rows are a phone's list); a list that
   // shows "Last bought" has no card line for it, so it stays rows inside the capped width.
   if (rows && !(wide && !showLastBought))
@@ -592,7 +593,7 @@ export function ProductRail({
   /** Ruling 428: a lead tile before the cards (Home's Bundles and New launches). */
   lead?: (cardWidth: number) => ReactNode;
 }) {
-  const cw = useContentWidth();
+  const cw = usePaneContentWidth();
   const width = railCardWidth(cw, railVisible(cw));
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>

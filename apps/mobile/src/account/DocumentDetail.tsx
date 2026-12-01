@@ -526,6 +526,8 @@ interface DetailProps {
   firmName?: string;
   /** Opens Outstanding ("See Outstanding" under Payment), when the screen offers it. */
   openOutstanding?: () => void;
+  /** Ruling 481: shown in the detail pane of a wide window: the first document has no back row. */
+  inPane?: boolean;
 }
 
 /**
@@ -611,6 +613,7 @@ function DocumentPage({
   openProduct,
   openOutstanding,
   backLabel = 'Documents',
+  inPane = false,
   role = 'viewer',
   firmName = '',
 }: DetailProps & { prev?: DocumentRow; onRelated: (rel: RelatedDocument) => void }) {
@@ -676,18 +679,20 @@ function DocumentPage({
     <View style={x.fill}>
       <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
         <View style={x.head}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Back to ${(prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel).toLowerCase()}`}
-            onPress={back}
-            style={x.back}
-            hitSlop={6}
-          >
-            <Icon name="back" size={18} color={t.link} />
-            <Text style={x.backText}>
-              {prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel}
-            </Text>
-          </Pressable>
+          {(prev || !inPane) && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Back to ${(prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel).toLowerCase()}`}
+              onPress={back}
+              style={x.back}
+              hitSlop={6}
+            >
+              <Icon name="back" size={18} color={t.link} />
+              <Text style={x.backText}>
+                {prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel}
+              </Text>
+            </Pressable>
+          )}
           <Text style={x.h1} accessibilityRole="header">
             {documentHeading(doc.code)}
           </Text>
