@@ -242,6 +242,7 @@ function side(
 }
 
 export interface BleedBase {
+  [key: string]: unknown;
   padding?: unknown;
   paddingHorizontal?: unknown;
   paddingRight?: unknown;
