@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useReadable } from '../ui/Readable';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   ISSUE_STATUS_LABELS,
@@ -108,6 +109,7 @@ export function ReportScreen({
   initialText?: string;
   backLabel?: string;
 }) {
+  const readable = useReadable();
   const [type, setType] = useState<IssueType | ''>('');
   const [text, setText] = useState(initialText);
   const [busy, setBusy] = useState(false);
@@ -139,7 +141,11 @@ export function ReportScreen({
   };
 
   return (
-    <ScrollView style={q.scroll} contentContainerStyle={q.body} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={q.scroll}
+      contentContainerStyle={readable(q.body)}
+      keyboardShouldPersistTaps="handled"
+    >
       <BackRow label={backLabel} onPress={onBack} />
       <View style={q.head}>
         <Text style={q.title} accessibilityRole="header">

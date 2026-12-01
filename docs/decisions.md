@@ -3476,7 +3476,7 @@ phone card's size instead of growing to 370 pt.
 
 - The body under the top bars (Home's stack of screens) has padding equal to the left and right safe-area insets, on the page grey, so nothing sits under the Duo's right-edge inset (about 84 pt in landscape). A phone upright has 0, so nothing changes. Screens that add insets themselves (login, Filters, Search, the top bars and the tab bar) are outside it, so none is doubled.
 - Sticky bars (product Add to cart, checkout total and button): the bar stays full width; on a wide window its contents are grouped and centred, at most 640 pt.
-- Long row lists (Orders, one order, Documents, Outstanding, Notifications, Letters, Wish list, You) hold their rows to 720 pt, centred, on a wide window (`ui/Readable.tsx`; a phone gets its own style unchanged).
+- Long row lists (Orders, one order, Documents and its detail, Outstanding, Notifications, Letters and one letter, Wish list, Report a problem, and You with everything inside it: devices, log out, privacy, alerts, team) hold their rows to 720 pt, centred, on a wide window (`ui/Readable.tsx`; a phone gets its own style unchanged).
 
 ## Ruling 469: login, search field, tab bar, privacy notice and keyboard
 

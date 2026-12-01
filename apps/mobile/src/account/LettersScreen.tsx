@@ -231,6 +231,7 @@ function LetterFileView({ letter, file }: { letter: Letter; file: Letter['files'
 
 /** One letter: the note and its files. Opening it is a `letter_view`; the list re-reads. */
 export function LetterScreen({ id, onBack }: { id: string; onBack: () => void }) {
+  const readable = useReadable();
   const q = useAccountQuery(`/letters/${id}`, LetterResponse);
   const x = q.state === 'ok' ? q.data : undefined;
   const seen = useRef(false);
@@ -242,7 +243,7 @@ export function LetterScreen({ id, onBack }: { id: string; onBack: () => void })
   }, [x]);
   const m = x ? letterMeta(x) : null;
   return (
-    <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+    <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
       <PageHead title="Letter" onBack={onBack} backLabel="Letters" />
       {q.state === 'not_found' ? (
         <View style={ui.sheet}>

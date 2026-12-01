@@ -1,4 +1,5 @@
 import { useContext, useState, type ReactNode } from 'react';
+import { useReadable } from '../ui/Readable';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   buyAgainUnits,
@@ -613,6 +614,7 @@ function DocumentPage({
   role = 'viewer',
   firmName = '',
 }: DetailProps & { prev?: DocumentRow; onRelated: (rel: RelatedDocument) => void }) {
+  const readable = useReadable();
   const ordering = useContext(OrderingContext);
   const [reporting, setReporting] = useState(false);
   const [openTo, setOpenTo] = useState(false);
@@ -672,7 +674,7 @@ function DocumentPage({
 
   const page = (
     <View style={x.fill}>
-      <ScrollView style={h.scroll} contentContainerStyle={h.body}>
+      <ScrollView style={h.scroll} contentContainerStyle={readable(h.body)}>
         <View style={x.head}>
           <Pressable
             accessibilityRole="button"
