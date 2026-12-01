@@ -264,7 +264,7 @@ export function BannerFace({
   // A phone's stage is the art's width, so both are 0 there, as before.
   // Ruling 481: the Duo's right column holds only the clock and camera at the top, so below the top
   // bar the art may use the stage to its edge; the products line up with the cards' right edge.
-  const spare = Math.max(0, width - art - (inset > 0 ? 16 - 16 * k : 0));
+  const spare = Math.max(0, width - art - (inset > 0 ? 16 : 0));
   const ox = spare;
   const tx = spare > 0 ? 16 - 16 * k : 0;
   const key = slideStage(b);
