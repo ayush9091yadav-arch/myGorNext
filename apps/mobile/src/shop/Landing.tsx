@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useContentWidth, useLayoutClass, useWindow } from '../ui/useLayout';
-import { quadCardWidth } from '../ui/layout';
+import { quadCardWidth, quadCell } from '../ui/layout';
 import {
   ProductsResponse,
   RAIL_ITEMS,
@@ -228,7 +228,7 @@ export function QuadRow({
   return (
     <View style={l.quads} accessibilityLabel="More to explore">
       {quads.map((q) => {
-        const cell = q.items.length === 4 ? (inner - 8) / 2 : inner;
+        const cell = quadCell(win.width, q.items.length, inner);
         return (
           <View key={q.id} style={[l.quad, { width: card }]}>
             <Text style={l.quadTitle} numberOfLines={2} accessibilityRole="header">

@@ -3455,3 +3455,33 @@ same, no extra View).
 Horizontal rails (Buy again, New launches and the rest) show 2.5 cards on a phone as before, 4.5 on
 a medium window (open Fold / Duo) and 5.5 on an expanded one (iPad), so each card stays about a
 phone card's size instead of growing to 370 pt.
+
+## Ruling 466: even columns, a shorter banner, no restart on fold (Duo and foldables)
+
+- Product-card and tile grids are an **even 4 columns** on every wide window (medium and expanded), 2 on a phone. Nothing interactive sits on the Duo's centre crease. This amends Ruling 461 (which said 3 on medium); a 4-column cell is about 237 pt on the open Duo. Skeletons share the same function, so they match.
+- Home banner: on a wide window it is held to 42% of the window's height (words and products scale to match), never narrower than a 360 pt art. Its overlap and skeleton use the same height. A phone is unchanged.
+- Home "For you" cards: on a wide window up to 6 cards share the content width equally; more than 6 scroll at content width / 5.5. A phone keeps its 150 pt cards.
+- Android: the activity's `configChanges` always includes keyboard, keyboardHidden, orientation, screenSize, smallestScreenSize, screenLayout, uiMode and density (existing values kept), so folding or unfolding does not restart it and lose state.
+
+## Ruling 467: product page, brand store and Shop on a wide window
+
+- Product page: two columns. The gallery is on the left (45% of the content, never taller than 70% of the window, at most 480 pt); brand, title, price and buy box, family and highlights are on the right. Sections below (About, Offers, Specifications) stay full width.
+- Brand store: the hero and the mosaic pictures are no taller than 40% of the window. Category tiles are 4 a row. Row photos and shelf photos have a maximum width.
+- Landing quad cards: 2 a row on medium, 4 on expanded (even counts). Each card keeps its 2 x 2 grid; a photo cell is worked out from the card's own width and held to 140 pt. Saved-for-later cards in the cart follow the grid columns.
+- "Keep shopping for" cards are sized like a phone's (from 390 pt), not stretched to 430 pt with one photo.
+- Shop menu minimum height is the smaller of 420 pt and half the window. The explain screen's photo is at most 480 pt, centred. Filters and the full-screen search are centred at 640 and 720 pt, with side insets.
+- Why: a 928 pt square photo and half-empty cards were seen on the Duo. Undo: the wide branches only; a phone never takes them.
+
+## Ruling 468: side insets, bars and long lists
+
+- The body under the top bars (Home's stack of screens) has padding equal to the left and right safe-area insets, on the page grey, so nothing sits under the Duo's right-edge inset (about 84 pt in landscape). A phone upright has 0, so nothing changes. Screens that add insets themselves (login, Filters, Search, the top bars and the tab bar) are outside it, so none is doubled.
+- Sticky bars (product Add to cart, checkout total and button): the bar stays full width; on a wide window its contents are grouped and centred, at most 640 pt.
+- Long row lists (Orders, one order, Documents, Outstanding, Notifications, Letters, Wish list, You) hold their rows to 720 pt, centred, on a wide window (`ui/Readable.tsx`; a phone gets its own style unchanged).
+
+## Ruling 469: login, search field, tab bar, privacy notice and keyboard
+
+- Login: on a wide window the form and the card are at most 440 pt, centred. The privacy text boxes are no taller than half the window on a wide window.
+- Home and Shop search field: at most 640 pt on a wide window, centred with the bell beside it; its hint is chosen for at most 520 pt.
+- Tab bar: on a window 600 pt or wider and under 700 pt high (landscape) the tabs are 46 pt high instead of 54. On any wide window the tab row is at most 520 pt, centred; the bar's background stays full width. The Deliver-to row and announcement bar are unchanged.
+- Order, Orders and Documents scroll views adjust for the keyboard on iOS (the checkout screen already did). With no keyboard nothing moves.
+- The wide side bands use the page-grey theme token (`floor`), not a typed colour.

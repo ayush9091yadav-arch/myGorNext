@@ -76,3 +76,128 @@ describe('railVisible (Ruling 465)', () => {
     expect(railVisible(1024)).toBe(5.5);
   });
 });
+
+// Ruling 466 to 470: every new sizing function gives today's value on every phone width.
+import {
+  BANNER_HEIGHT_SHARE,
+  cappedOnWide,
+  centrePad,
+  formGutter,
+  galleryWidth,
+  heroArt,
+  heroCardWidth,
+  heroImageHeight,
+  isShortWide,
+  keepWidth,
+  quadCardWidth,
+  quadCell,
+  quadsPerRow,
+  wideMax,
+} from '../src/ui/layout';
+
+const ASPECT = 390 / 320;
+
+describe('phones are unchanged by the new sizing functions', () => {
+  it('banner art is the window width on every phone, whatever the height', () => {
+    for (const w of PHONES)
+      for (const h of [320, 568, 844, 932]) expect(heroArt(w, h, ASPECT)).toBe(w);
+  });
+  it('caps and maxWidths do nothing on a phone', () => {
+    for (const w of PHONES) {
+      expect(cappedOnWide(w, 420, 100)).toBe(420);
+      expect(wideMax(w, 640)).toBeUndefined();
+      expect(heroImageHeight(w, 241, 300)).toBe(241);
+      expect(centrePad(w, w, 440)).toBe(0);
+      expect(formGutter(w, w, 20)).toBe(20);
+      expect(isShortWide(w, 300)).toBe(false);
+      expect(quadsPerRow(w)).toBe(2);
+      expect(galleryWidth(w, 300)).toBe(w - 32);
+      expect(heroCardWidth(w, 5, 150)).toBe(150);
+      expect(quadCardWidth(w, 1, w)).toBe(w - 24);
+      expect(quadCardWidth(w, 4, w)).toBe((w - 24 - 8) / 2);
+    }
+  });
+});
+
+describe('wide windows (Duo 669 x 951 and 951 x 669, iPad)', () => {
+  it('the banner is no taller than 42% of a short window, never narrower than 360', () => {
+    // 42% of 669 would be a 342 pt art: the 360 floor wins (a 295 pt banner, not 591)
+    expect(heroArt(951, 669, ASPECT)).toBe(360);
+    expect(heroArt(951, 1000, ASPECT)).toBe(Math.round(1000 * BANNER_HEIGHT_SHARE * ASPECT));
+    expect(heroArt(951, 100, ASPECT)).toBe(360);
+    expect(heroArt(1366, 1024, ASPECT)).toBe(524);
+    expect(heroArt(1366, 2000, ASPECT)).toBe(720);
+    expect(heroArt(669, 951, ASPECT)).toBe(487);
+  });
+  it('the product gallery is 45% of the content, no taller than 70% of the window, at most 480', () => {
+    expect(galleryWidth(951, 669)).toBe(428);
+    expect(galleryWidth(669, 951)).toBe(301);
+    expect(galleryWidth(1366, 1024)).toBe(432);
+    expect(galleryWidth(2000, 2000)).toBe(432);
+  });
+  it('hero images are held to 40% of the window height', () => {
+    expect(heroImageHeight(951, 590, 669)).toBe(268);
+    expect(heroImageHeight(951, 200, 669)).toBe(200);
+  });
+  it('the For you cards share the content width; more than 6 scroll', () => {
+    expect(heroCardWidth(951, 5, 150)).toBe(Math.floor((951 - 24 - 40) / 5));
+    expect(heroCardWidth(1366, 5, 150)).toBe(Math.floor((960 - 24 - 40) / 5));
+    expect(heroCardWidth(951, 7, 150)).toBe(Math.round(951 / 5.5));
+  });
+  it('quads: 2 a row on medium, 4 on expanded', () => {
+    expect(quadsPerRow(669)).toBe(2);
+    expect(quadsPerRow(951)).toBe(4);
+    expect(quadCardWidth(951, 2, 951)).toBe(Math.floor((951 - 24 - 8) / 2));
+  });
+  it('a short wide window gets the compact tab bar', () => {
+    expect(isShortWide(951, 669)).toBe(true);
+    expect(isShortWide(669, 951)).toBe(false);
+  });
+  it('forms and panels are centred', () => {
+    expect(formGutter(951, 951, 20)).toBe(255);
+    expect(centrePad(951, 951, 640)).toBe(155);
+  });
+});
+
+describe('even grid columns (Ruling 466)', () => {
+  it('a phone keeps its count; every wide window is 4', () => {
+    for (const w of PHONES) expect(gridColumns(w)).toBe(2);
+    for (const w of [600, 669, 840, 951, 1366]) expect(gridColumns(w) % 2).toBe(0);
+  });
+});
+
+describe('Readable (Ruling 468)', () => {
+  it('is the same style on a phone and capped at 720 on a wide window', async () => {
+    const { readableStyle, READABLE_STYLE } = await import('../src/ui/layout');
+    const base = { gap: 8 };
+    expect(readableStyle(false, base)).toBe(base);
+    expect(readableStyle(true, base)).toEqual([base, READABLE_STYLE]);
+    expect(READABLE_STYLE.maxWidth).toBe(720);
+  });
+});
+
+describe('Keep shopping for (Ruling 471)', () => {
+  it('a phone sizes from its own width; a wide window from a phone card', () => {
+    for (const w of PHONES) expect(keepWidth(w, w)).toBe(w);
+    expect(keepWidth(951, 951)).toBe(390);
+    expect(keepWidth(1366, 960)).toBe(390);
+  });
+});
+
+describe('quad cells follow the card (Ruling 467)', () => {
+  it('phones keep the plain share of the card', () => {
+    for (const w of PHONES) {
+      const card = quadCardWidth(w, 2, w);
+      const inner = card - 20;
+      expect(quadCell(w, 4, inner)).toBe((inner - 8) / 2);
+      expect(quadCell(w, 1, inner)).toBe(inner);
+      expect(quadCell(w, 2, inner)).toBe(inner);
+    }
+  });
+  it('a wide card keeps a 2 x 2 grid of capped cells from its own width', () => {
+    const inner = quadCardWidth(951, 4, 951) - 20;
+    expect(quadCell(951, 4, inner)).toBe((inner - 8) / 2);
+    expect(quadCell(669, 4, 290)).toBe(140);
+    expect(quadCell(669, 1, 290)).toBe(280);
+  });
+});

@@ -159,3 +159,34 @@ export function formGutter(width: number, usable: number, side: number): number 
 export function centrePad(width: number, usable: number, max: number): number {
   return width < MEDIUM_FROM ? 0 : Math.max(0, Math.floor((usable - max) / 2));
 }
+
+/** The style that holds a long list of rows to READABLE_MAX, centred (Ruling 468). */
+export const READABLE_STYLE = {
+  width: '100%',
+  maxWidth: READABLE_MAX,
+  alignSelf: 'center',
+} as const;
+
+/** A scroll content style with the readable cap added on a wide window; on a phone `base` itself. */
+export function readableStyle<T>(wide: boolean, base: T): T | readonly [T, typeof READABLE_STYLE] {
+  return wide ? [base, READABLE_STYLE] : base;
+}
+
+/** The width "Keep shopping for" sizes its cards from: the content width on a phone, a phone's 390 on a wide window. */
+export const keepWidth = (width: number, content: number): number =>
+  width >= MEDIUM_FROM ? 390 : content;
+
+/** A quad cell never grows past this on a wide window, so a card stays about a phone card's height. */
+export const QUAD_CELL_MAX = 140;
+
+/**
+ * A quad card's photo cell, from the card's own inner width (never the content width). A phone:
+ * the plain share (half of `inner` for 4 photos, all of it for 1 or 2). A wide window: held to
+ * QUAD_CELL_MAX (twice that for 1 or 2 photos).
+ */
+export function quadCell(width: number, photos: number, inner: number): number {
+  const cell = photos === 4 ? (inner - 8) / 2 : inner;
+  return width < MEDIUM_FROM
+    ? cell
+    : Math.min(cell, photos === 4 ? QUAD_CELL_MAX : QUAD_CELL_MAX * 2);
+}
