@@ -15,7 +15,7 @@ import { homeRails, type Group, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
 import { fontFamily, t } from '../theme';
 import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
-import { railVisible } from '../ui/layout';
+import { MEDIUM_FROM, railVisible } from '../ui/layout';
 import { useContentWidth } from '../ui/useLayout';
 
 /** A brand with its product count (the list's brand facet). */
@@ -41,7 +41,9 @@ export function CategoryTiles({
   onOpen: (g: Group) => void;
   onAll: () => void;
 }) {
-  const w = Math.floor((width - 16) / 2);
+  // Ruling 475: four tiles a row on a wide window (even, for the fold); two on a phone as before
+  const cols = width >= MEDIUM_FROM ? 4 : 2;
+  const w = Math.floor((width - 16 * (cols - 1)) / cols);
   return (
     <View>
       <View style={st.tiles}>

@@ -3557,3 +3557,8 @@ bottom bar, at the bottom. Phones held upright have no side inset, so nothing ch
 
 - A window under 600 pt gets no second pane anywhere above (tested at 320 to 599). No colour, font or text changed; a selected row is shaded with the existing pressed colour, the panes use the page grey and a hairline.
 - Screens keep one element tree across widths: the list, the lines column and the results are always the same element in the same place, and a pane is added or removed after them, so a fold does not remount them.
+
+## Ruling 475: Home's Shop by category tiles, four a row on a wide window
+
+On a wide window (the rail's content area 600 pt or more) Home's "Shop by category" tiles show four
+a row instead of two giant ones; a phone keeps two a row.
