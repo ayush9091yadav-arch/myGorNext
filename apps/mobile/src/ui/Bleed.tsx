@@ -85,7 +85,10 @@ export function EdgeScroll({
       onScroll={
         watch
           ? (e) => {
-              setPageScrolled(e.nativeEvent.contentOffset.y > 4);
+              setPageScrolled(
+                e.nativeEvent.contentOffset.y > 4,
+                (e.nativeEvent as { target?: unknown }).target ?? e.currentTarget,
+              );
               onScroll?.(e);
             }
           : onScroll

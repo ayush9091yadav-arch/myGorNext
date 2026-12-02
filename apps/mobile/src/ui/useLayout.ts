@@ -61,11 +61,23 @@ export function useStatusColumn(): number {
  * slides under a cap beside the column instead of under the clock). Written by EdgeScroll.
  */
 let pageScrolled = false;
+let scrolledBy: unknown = null;
 const scrolledSubs = new Set<() => void>();
-export function setPageScrolled(v: boolean): void {
+/**
+ * `from` names the scroller: only the one that set it clears it (a page with a side rail and a
+ * body, the rail at its top must not hide the cap the body asked for). No `from`: a page change.
+ */
+export function setPageScrolled(v: boolean, from?: unknown): void {
+  if (v && from !== undefined) scrolledBy = from;
+  else if (!v && from !== undefined && from !== scrolledBy) return;
+  if (!v) scrolledBy = null;
   if (v === pageScrolled) return;
   pageScrolled = v;
   scrolledSubs.forEach((f) => f());
+}
+/** The flag now (tests). */
+export function pageScrolledNow(): boolean {
+  return pageScrolled;
 }
 export function usePageScrolled(): boolean {
   return useSyncExternalStore(

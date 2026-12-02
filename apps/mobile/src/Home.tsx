@@ -509,7 +509,7 @@ export function Home({ me }: { me: Me }) {
   const scrolled = usePageScrolled();
   const [bodyY, setBodyY] = useState(0);
   // Ruling 496: a page change starts the new page at its top (the cap hides until it scrolls)
-  useEffect(() => setPageScrolled(false), [tab, stack, orderStack, page, notifying]);
+  useEffect(() => setPageScrolled(false), [tab, stack.length, orderStack.length, page, notifying]);
   setSideInsets(rail + left, 0);
   setStatusColumnRight(column ? insets.right : 0);
   const capH = STATUS_COLUMN_CLEAR - bodyY;
@@ -878,6 +878,9 @@ const s = StyleSheet.create({
     right: 0,
     backgroundColor: t.surface,
     borderBottomLeftRadius: 12,
+    // above the stack's layers (they stack with zIndex)
+    zIndex: 50,
+    elevation: 50,
   },
   stripInset: { backgroundColor: t.surface },
   stripRule: { position: 'absolute', right: 0, bottom: 0, height: 1, backgroundColor: t.line200 },
