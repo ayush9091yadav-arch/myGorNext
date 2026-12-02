@@ -66,7 +66,7 @@ export function TeamSheetView({
 }: {
   team?: Team;
   onReport: () => void;
-  /** false where the page lists Report a problem itself (You, Ruling 502). */
+  /** false where the page lists Report a problem itself (You, Ruling 511). */
   showReport?: boolean;
 }) {
   return (

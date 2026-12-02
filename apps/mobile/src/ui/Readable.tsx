@@ -4,7 +4,7 @@ import { useWindow } from './useLayout';
 
 /**
  * Long row lists (Orders, Documents, Outstanding, Notifications, Letters, Wish list, You) hold
- * their rows to READABLE_MAX pt, centred, on a wide window (Ruling 502: never on a
+ * their rows to READABLE_MAX pt, centred, on a wide window (Ruling 511: never on a
  * Fold's 590 pt column). Use as `contentContainerStyle={readable(styles.body)}`; a phone gets
  * `styles.body` unchanged.
  */

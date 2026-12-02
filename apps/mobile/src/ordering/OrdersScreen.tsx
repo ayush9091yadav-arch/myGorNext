@@ -823,7 +823,7 @@ const l = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 16,
-    // Ruling 502: ends on the 16 pt gutter like it starts (the search box above has it)
+    // Ruling 511: ends on the 16 pt gutter like it starts (the search box above has it)
     right: 16,
     height: StyleSheet.hairlineWidth,
     backgroundColor: t.line300,

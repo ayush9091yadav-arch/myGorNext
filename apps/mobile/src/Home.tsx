@@ -83,7 +83,7 @@ import {
 import { appPush, pushCapable } from './push/push';
 import { fontFamily, t } from './theme';
 
-/** Ruling 502: the search words of a results page, undefined on any other screen. */
+/** Ruling 511: the search words of a results page, undefined on any other screen. */
 function resultsQuery(r: ShopRoute | undefined): string | undefined {
   return r?.name === 'products' ? r.query.q : undefined;
 }

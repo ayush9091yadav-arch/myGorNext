@@ -109,7 +109,7 @@ describe('team sheet (Home)', () => {
     expect(onReport).toHaveBeenCalledOnce();
   });
 
-  it('Ruling 502: the You page hides the link (its list has Report a problem)', () => {
+  it('Ruling 511: the You page hides the link (its list has Report a problem)', () => {
     const text = textOf(render(team.TeamSheetView, { onReport: vi.fn(), showReport: false }));
     expect(text).toContain('Your GroNext team');
     expect(text).not.toContain('Report a problem');

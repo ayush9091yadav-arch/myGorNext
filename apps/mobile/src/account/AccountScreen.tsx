@@ -278,7 +278,7 @@ export function YouGrid({
             <Text style={a.gridText} numberOfLines={1}>
               {YOU_BUTTON_LABEL[b]}
             </Text>
-            {/* Ruling 502: a long line ("Invoices, credit notes, returns") wraps, not "note…" */}
+            {/* Ruling 511: a long line ("Invoices, credit notes, returns") wraps, not "note…" */}
             <Text style={[a.gridSub, alert[b] && a.gridSubAlert]} numberOfLines={2}>
               {sub}
             </Text>
@@ -505,7 +505,7 @@ export function AccountScreen({
         <Devices onAllOut={onAllOut} {...(onLogout ? { onLogout } : {})} />
       </View>
 
-      {/* Ruling 502: Report a problem is in the list below; the team sheet does not repeat it */}
+      {/* Ruling 511: Report a problem is in the list below; the team sheet does not repeat it */}
       <TeamSheet onReport={onReport} showReport={false} />
 
       <Sheet label="Account and help" dense>

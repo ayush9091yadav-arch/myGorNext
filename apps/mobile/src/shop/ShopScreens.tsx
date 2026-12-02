@@ -138,7 +138,7 @@ export function ShopSearch({
   right?: ReactNode;
   /** App shortcuts: a new value opens the search (Ruling 439). */
   focusKey?: number;
-  /** The words of the results page now on top, if any; the box shows them there and is empty elsewhere (Ruling 502). */
+  /** The words of the results page now on top, if any; the box shows them there and is empty elsewhere (Ruling 511). */
   activeQuery?: string;
 }) {
   const [text, setText] = useState('');
@@ -149,7 +149,7 @@ export function ShopSearch({
   useEffect(() => {
     if (focusKey && focusKey > 0) setOpen(true);
   }, [focusKey]);
-  // Ruling 502: once the search is left, the box holds the results page's words, else nothing
+  // Ruling 511: once the search is left, the box holds the results page's words, else nothing
   useEffect(() => {
     if (!open) setText(activeQuery ?? '');
   }, [open, activeQuery]);

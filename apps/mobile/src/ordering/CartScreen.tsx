@@ -294,7 +294,7 @@ export interface CartViewProps {
   /** Owner 27-11 (Amazon cart): a line's "See more like this" and "Share" (absent: none). */
   onSeeMore?: (productId: string) => void;
   onShare?: (line: CartLine) => void;
-  /** Ruling 502: the subtotal card on the lines' 16 pt gutter (a Fold's width), not 8. */
+  /** Ruling 511: the subtotal card on the lines' 16 pt gutter (a Fold's width), not 8. */
   wideCart?: boolean;
 }
 
@@ -719,7 +719,7 @@ const c = StyleSheet.create({
   emptyGo: { marginTop: 8 },
   // Ruling 429: the subtotal as a floating white card
   sumWrap: { paddingHorizontal: 8, paddingVertical: 4, backgroundColor: t.floor },
-  // Ruling 502: from a Fold's width the card sits on the lines' 16 pt gutter
+  // Ruling 511: from a Fold's width the card sits on the lines' 16 pt gutter
   sumWrapWide: { paddingHorizontal: 16 },
   sumCard: {
     paddingHorizontal: 16,

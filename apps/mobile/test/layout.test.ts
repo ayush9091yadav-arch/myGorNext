@@ -99,11 +99,11 @@ const ASPECT = 390 / 320;
 
 describe('phones are unchanged by the new sizing functions', () => {
   it('banner art is the window width on every phone, whatever the height', () => {
-    // Ruling 502: from 520 pt (a Fold's column) the banner is held to a phone banner's height
+    // Ruling 511: from 520 pt (a Fold's column) the banner is held to a phone banner's height
     for (const w of PHONES.filter((x) => x < 520))
       for (const h of [320, 568, 844, 932]) expect(heroArt(w, h, ASPECT)).toBe(w);
   });
-  it('Ruling 502: a Fold column (520-599) holds its banner to 300 pt high', () => {
+  it('Ruling 511: a Fold column (520-599) holds its banner to 300 pt high', () => {
     expect(heroArt(593, 841, ASPECT)).toBe(Math.round(300 * ASPECT));
     expect(heroArt(593, 841, ASPECT) / ASPECT).toBeLessThan(301);
     expect(heroArt(519, 841, ASPECT)).toBe(519);
@@ -180,7 +180,7 @@ describe('Readable (Ruling 468)', () => {
     expect(readableStyle(true, base)).toEqual([base, READABLE_STYLE]);
     expect(READABLE_STYLE.maxWidth).toBe(720);
   });
-  it('Ruling 502: a Fold column (560-639, tall window) is capped at 520; others as before', async () => {
+  it('Ruling 511: a Fold column (560-639, tall window) is capped at 520; others as before', async () => {
     const m = await import('../src/ui/layout');
     expect(m.readableMax(593)).toBeNull(); // Fold lists stay full width (Ruling 491)
     expect(m.readableMax(593)).toBeNull(); // a landscape phone
@@ -284,7 +284,7 @@ describe('Ruling 483: sheets in the right half, capped action buttons', () => {
     const m = await import('../src/ui/layout');
     expect(m.actionMax(951)).toBe(m.ACTION_MAX);
   });
-  it('Ruling 502: a Fold window (673) lets the button fill its card', async () => {
+  it('Ruling 511: a Fold window (673) lets the button fill its card', async () => {
     const m = await import('../src/ui/layout');
     expect(m.actionMax(673)).toBeUndefined();
     expect(m.actionMax(744)).toBe(m.ACTION_MAX);

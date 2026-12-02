@@ -65,7 +65,7 @@ export const BANNER_HEIGHT_SHARE = 0.42;
 /** Ruling 466: the banner's words never scale below a phone's (art width floor, pt). */
 export const BANNER_ART_MIN = 360;
 
-/** Ruling 502: from this content width (pt) a window below MEDIUM_FROM holds its banner to HERO_FOLD_HEIGHT. */
+/** Ruling 511: from this content width (pt) a window below MEDIUM_FROM holds its banner to HERO_FOLD_HEIGHT. */
 export const HERO_FOLD_FROM = 520;
 export const HERO_FOLD_HEIGHT = 300;
 
@@ -76,7 +76,7 @@ export const HERO_FOLD_HEIGHT = 300;
  */
 export function heroArt(width: number, windowHeight: number, aspect: number): number {
   const w = heroWidth(width);
-  // Ruling 502: a Fold's 590 pt column is below MEDIUM_FROM but not a phone; its banner is held to a
+  // Ruling 511: a Fold's 590 pt column is below MEDIUM_FROM but not a phone; its banner is held to a
   // phone banner's height (HERO_FOLD_HEIGHT) instead of 487 pt of it
   if (width >= HERO_FOLD_FROM && width < MEDIUM_FROM)
     return Math.min(w, Math.max(BANNER_ART_MIN, Math.round(HERO_FOLD_HEIGHT * aspect)));
@@ -107,7 +107,7 @@ export const READABLE_FROM = READABLE_MAX + 240;
 /** Whether a content width holds its rows to READABLE_MAX. */
 export const readableCapped = (width: number): boolean => width >= READABLE_FROM;
 /**
- * Ruling 502 (Android Fold pass): an open Fold gives a 590 pt content column beside its rail. Lists of
+ * Ruling 511 (Android Fold pass): an open Fold gives a 590 pt content column beside its rail. Lists of
  * rows stay full width there (Ruling 491: no grey side bands; ~560 pt rows read fine). Only the
  * product page centres its column at COMFORT_MAX on such a tall window (its white sheets still reach
  * the edges); see columnPad.
@@ -292,7 +292,7 @@ export const actionMax = (width: number): number | undefined =>
   width >= ACTION_CAP_FROM ? ACTION_MAX : undefined;
 
 /**
- * Ruling 502: below this window width the button fills its column (a Fold's 673 pt window leaves
+ * Ruling 511: below this window width the button fills its column (a Fold's 673 pt window leaves
  * "Proceed to order" a blank right third at ACTION_MAX); iPad, the Duo and wider keep the cap.
  */
 export const ACTION_CAP_FROM = 700;

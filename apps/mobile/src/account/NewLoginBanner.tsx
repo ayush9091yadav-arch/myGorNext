@@ -45,7 +45,7 @@ export function NewLoginBannerView({
   return (
     <View style={b.banner} accessibilityRole="alert">
       <Text style={b.text}>
-        {/* Ruling 502: the API names a device from its user agent; the app's own (okhttp, CFNetwork)
+        {/* Ruling 511: the API names a device from its user agent; the app's own (okhttp, CFNetwork)
             names nothing, so "Unknown device" reads as another device */}
         New login on{' '}
         <Text style={b.bold}>{label === UNKNOWN_DEVICE ? 'another device' : label}</Text>.
@@ -130,7 +130,7 @@ const b = StyleSheet.create({
   text: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.ink900 },
   bold: { fontFamily: fontFamily.semibold },
   acts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
-  // Ruling 502: 36 pt buttons with a 4 pt hit slop (44 pt to touch) keep the banner short on a phone
+  // Ruling 511: 36 pt buttons with a 4 pt hit slop (44 pt to touch) keep the banner short on a phone
   out: {
     minHeight: 36,
     paddingHorizontal: 14,

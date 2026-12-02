@@ -783,7 +783,7 @@ const CARD_W = 150;
 
 export const s = StyleSheet.create({
   shortcutBand: { backgroundColor: t.cardBg },
-  // Ruling 424: the shortcuts and the cards start on the 16px page gutter; Ruling 502: the first
+  // Ruling 424: the shortcuts and the cards start on the 16px page gutter; Ruling 511: the first
   // word ("Buy again", wider than its circle) starts on it, not 3 pt left of it
   shortcuts: { gap: az.circleGap, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 },
   // owner 27-11: every label on one line, whole words: the column is as wide as its word

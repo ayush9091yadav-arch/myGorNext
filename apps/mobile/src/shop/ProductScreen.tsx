@@ -87,7 +87,7 @@ function Gallery({ p }: { p: Product }) {
   const width = useContentWidth();
   const win = useWindow();
   // Ruling 467: on a wide window the gallery is the product page's left column
-  // Ruling 502: below the wide layout the photo is held to 360 pt (centred) from a Fold's width
+  // Ruling 511: below the wide layout the photo is held to 360 pt (centred) from a Fold's width
   const w = win.wide ? galleryWidth(win.width, win.height) : photoSide(width);
   const centred = !win.wide && w < width - 32;
   const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
@@ -674,7 +674,7 @@ export function ProductScreen({
   const v = p ? priceView(p) : null;
   const model = p ? modelText(p.model) : null;
   const pageWin = useWindow();
-  // Ruling 502: a Fold's column is centred at COMFORT_MAX; the white sheets still reach the edges
+  // Ruling 511: a Fold's column is centred at COMFORT_MAX; the white sheets still reach the edges
   const colPad = columnPad(pageWin.width, pageWin.height);
   const photoBox =
     !pageWin.wide && pageWin.width >= 520

@@ -1634,7 +1634,7 @@ const b = StyleSheet.create({
     backgroundColor: t.btnBuy,
   },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  // Ruling 502: the panel's edges are on the page gutter like the heading above it (was 8 pt out)
+  // Ruling 511: the panel's edges are on the page gutter like the heading above it (was 8 pt out)
   railPanel: { paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10 },
   more: {
     position: 'absolute',

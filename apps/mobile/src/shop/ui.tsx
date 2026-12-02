@@ -606,7 +606,7 @@ export function ProductRail({
     <EdgeScroll
       horizontal
       showsHorizontalScrollIndicator={false}
-      // Ruling 502: from a Fold's width the rail runs on through its card's 16 pt padding to the
+      // Ruling 511: from a Fold's width the rail runs on through its card's 16 pt padding to the
       // card's edge, so the cut-off last card reads as "scroll" (its own paddingRight keeps the gutter)
       style={bleed && cw >= RAIL_BLEED_FROM ? { marginRight: -(16 + sheetPad) } : undefined}
       contentContainerStyle={u.rail}
@@ -1120,7 +1120,7 @@ export const u = StyleSheet.create({
   rows: { marginHorizontal: -16, backgroundColor: t.surface },
   // owner 27-11 (Amazon's results): a 120 pt photo on light grey at left, tighter rows
   row: {
-    // Ruling 502: the 16 pt page gutter, like the headings above the list (was 12)
+    // Ruling 511: the 16 pt page gutter, like the headings above the list (was 12)
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 12,

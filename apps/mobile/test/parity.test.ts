@@ -479,7 +479,7 @@ describe('new-login banner (Ruling 216)', () => {
     expect(textOf(failed)).toContain('That did not go through. Try again.');
   });
 
-  it('Ruling 502: an unnamed device reads "another device"', () => {
+  it('Ruling 511: an unnamed device reads "another device"', () => {
     const tree = render(nb.NewLoginBannerView, {
       label: 'Unknown device',
       busy: false,

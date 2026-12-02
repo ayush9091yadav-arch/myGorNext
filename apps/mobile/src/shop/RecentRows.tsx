@@ -141,7 +141,7 @@ export function RecentRowsView({
   width = 390,
   bleed = false,
 }: {
-  /** Ruling 502: the Keep shopping rail runs to its card's edge (a Fold's width and up). */
+  /** Ruling 511: the Keep shopping rail runs to its card's edge (a Fold's width and up). */
   bleed?: boolean;
   data: HomeRecent | undefined;
   open: (r: ShopRoute) => void;
@@ -160,7 +160,7 @@ export function RecentRowsView({
             horizontal
             scrollEnabled={keep.length > 2}
             showsHorizontalScrollIndicator={false}
-            // Ruling 502: from a Fold's width the rail runs to its card's edge (a scroll peek)
+            // Ruling 511: from a Fold's width the rail runs to its card's edge (a scroll peek)
             style={bleed ? { marginRight: -16 } : undefined}
             contentContainerStyle={k.rail}
           >

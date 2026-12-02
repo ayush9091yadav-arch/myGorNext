@@ -72,7 +72,7 @@ export function EdgeScroll({
   const pad = scrollPadRight(inset, flat);
   // Ruling 490: on the rail the scroller reaches the window's foot; its end stays above the
   // home indicator
-  // Ruling 502: only a vertical page scroller; a sideways rail or chip row padded by the inset left
+  // Ruling 511: only a vertical page scroller; a sideways rail or chip row padded by the inset left
   // an empty band under it (Orders, Documents, grids, Outstanding)
   const foot =
     bottom > 0 && vertical

@@ -888,7 +888,7 @@ const x = StyleSheet.create({
   shipNote: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   track: {
     marginBottom: 4,
-    // Ruling 502: 8 pt at the sides gives each stage 4 pt more, so two dates never touch
+    // Ruling 511: 8 pt at the sides gives each stage 4 pt more, so two dates never touch
     paddingHorizontal: 8,
     paddingVertical: 12,
     borderRadius: r.tile,

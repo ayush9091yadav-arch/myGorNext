@@ -24,7 +24,7 @@ import type { AccountQuery } from './useAccountQuery';
  * the account pages' tighter sheet.
  */
 /**
- * Ruling 502: extra side padding every Sheet below adds (the product page centres its column on a
+ * Ruling 511: extra side padding every Sheet below adds (the product page centres its column on a
  * Fold while the white bands still reach the edges). 0 elsewhere.
  */
 export const SheetPadContext = createContext(0);
