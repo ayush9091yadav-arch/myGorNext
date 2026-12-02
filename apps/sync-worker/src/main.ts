@@ -2,7 +2,11 @@ import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { Redis } from 'ioredis';
 import pg from 'pg';
-import { ORDER_ISSUE_STATUS_PULL_MINUTES, ORDER_STATUS_PULL_MINUTES } from '@mygronext/shared';
+import {
+  ACCOUNT_DELETION_STATUS_PULL_MINUTES,
+  ORDER_ISSUE_STATUS_PULL_MINUTES,
+  ORDER_STATUS_PULL_MINUTES,
+} from '@mygronext/shared';
 import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
 import { pdfSourceFor } from './account/pdf-source-config.js';
@@ -35,6 +39,13 @@ import {
   type OrderChannel,
   type OrderIssueChannel,
 } from './orders/channel.js';
+import {
+  type AccountDeletionChannel,
+  FakeAccountDeletionChannel,
+  HttpAccountDeletionChannel,
+} from './account-deletion/channel.js';
+import { AccountDeletionPushJob } from './account-deletion/push.js';
+import { AccountDeletionStatusJob } from './account-deletion/status.js';
 import { OrderIssuePushJob } from './order-issues/push.js';
 import { OrderIssueStatusJob } from './order-issues/status.js';
 import { OrderPushJob } from './orders/push.js';
@@ -654,6 +665,32 @@ async function main(): Promise<void> {
     );
   }
 
+  // "Delete my account" (Ruling 502): the outbox every 30 seconds, the status pull every 5
+  // minutes (an approval erases the person), unless ACCOUNT_DELETION is off (requests wait).
+  let fakeAccountDeletions: FakeAccountDeletionChannel | undefined;
+  if (config.accountDeletion.mode !== 'off') {
+    // loadConfig allows the fake only in development or test.
+    let channel: AccountDeletionChannel;
+    if (config.accountDeletion.mode === 'http')
+      channel = new HttpAccountDeletionChannel({
+        pushUrl: config.accountDeletion.pushUrl,
+        statusUrl: config.accountDeletion.statusUrl,
+        keys: config.accountDeletion.keys,
+      });
+    else channel = fakeAccountDeletions = new FakeAccountDeletionChannel(config.nodeEnv);
+    const deletionPush = new AccountDeletionPushJob({ pool: db, channel, log });
+    const deletionStatus = new AccountDeletionStatusJob({ pool: db, channel, log });
+    jobs.push(every('account_deletion_push', 30_000, () => deletionPush.runOnce(), log));
+    jobs.push(
+      every(
+        'account_deletion_status',
+        ACCOUNT_DELETION_STATUS_PULL_MINUTES * 60_000,
+        () => deletionStatus.runOnce(),
+        log,
+      ),
+    );
+  } else log.warn('account deletion: ACCOUNT_DELETION is off; requests wait in their outbox');
+
   const health = buildHealthServer(
     {
       checkRedis: async () => (await healthRedis.ping()) === 'PONG',
@@ -668,6 +705,7 @@ async function main(): Promise<void> {
     config.nodeEnv === 'development' ? fakeNotify : undefined,
     config.nodeEnv === 'development' ? fakeOrders : undefined,
     config.nodeEnv === 'development' ? push.fakes : undefined,
+    config.nodeEnv === 'development' ? fakeAccountDeletions : undefined,
   );
   await health.listen({ host: config.healthHost, port: config.healthPort });
   log.info(

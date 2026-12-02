@@ -57,7 +57,24 @@ received by GroNext - please call your salesperson".
 
 `{ v: 1, kind: "account_deletion_cancel", id, cancelledAt }` on the same push URL, only while Sales Connect still says
 `requested` or `in_review`. Answer: signed `account_deletion_ack`. A signed 409 `already_decided` means it was decided
-first; the portal then follows the status pull.
+first; the portal then follows the status pull. Its body is `{ "v": 1, "kind": "account_deletion_error", "id": "<the
+request id>", "error": "already_decided" }`, signed like every answer. A cancel for an id Sales Connect does not know
+is a signed 422 (final).
+
+#### Golden vector
+
+The signature of a push, as in `docs/order-request-contract.md`. `apps/sync-worker/test/account-deletion.test.ts` reads
+this section, checks the body against the portal's shape and signs it with the worker's code, so the two cannot drift.
+
+- Key (base64): `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=` (the 32 bytes `00 01 02 … 1f`)
+- Key id: `a1`
+- Timestamp: `1795000000`
+- Event id: `00000000-0000-4000-8000-000000000005`
+- Body: `{"v":1,"kind":"account_deletion_request","id":"00000000-0000-4000-8000-0000000000c1","personRef":"PU-00001","name":"Partner One","mobileLast4":"1234","firms":[{"cardCode":"C00012","role":"owner"},{"cardCode":"C00034","role":"purchaser"}],"lastOwnerOf":["C00012"],"source":"app","reason":"Closing the shop","createdAt":"2026-12-01T06:00:00.000Z"}`
+- Signature: `dPVwSGmLVEie+6EJZiGPItwZ6yadeRcwbFs85aw9cf0=`
+
+The signing string is `keyId + "\n" + timestamp + "\n" + eventId + "\n" + body`, HMAC-SHA256, base64. The body is verified
+as received (the portal sends these exact bytes: keys in the order above, no spaces).
 
 ## 3. The status pull (`account_deletion_status_request` / `account_deletion_status`)
 
@@ -87,8 +104,8 @@ In one transaction, for the `personRef`:
 - the person row keeps only `personRef` (a tombstone) and `erased_at`; mobile, email and display name are cleared;
 - orders and order help the person placed keep `placedBy.ref` but show **"Former user"** instead of the name;
 - a `provisioning.user_erased` audit event (personRef, time, the Sales Connect document name; no personal data);
-- a later `user.upsert` for an erased `personRef` is rejected `erased` (it can never come back). A new login for the
-  same human needs a new Partner User.
+- a later `user.upsert` for an erased `personRef` is rejected `erased` (it can never come back; `user.logout_all` and
+  `user.unlock_login` for it are rejected `erased` too). A new login for the same human needs a new Partner User.
 
 ## 5. What Sales Connect builds
 

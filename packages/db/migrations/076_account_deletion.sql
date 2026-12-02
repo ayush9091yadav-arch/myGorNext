@@ -83,9 +83,11 @@ CREATE TABLE auth.deletion_request (
   CHECK ((push_state = 'sent') = (sc_name IS NOT NULL AND pushed_at IS NOT NULL)),
   CHECK ((status = 'rejected') = (partner_reason IS NOT NULL))
 );
--- One open request per person, held by the database (two taps cannot make two).
+-- One open request per person, held by the database (two taps cannot make two). A request Sales
+-- Connect refused for good (push_state 'refused': "Not received by GroNext") is not open: the person
+-- may ask again.
 CREATE UNIQUE INDEX deletion_request_one_open ON auth.deletion_request (person_id)
-  WHERE status IN ('requested', 'in_review');
+  WHERE status IN ('requested', 'in_review') AND push_state <> 'refused';
 CREATE INDEX deletion_request_person_idx ON auth.deletion_request (person_id, created_at DESC);
 CREATE INDEX deletion_request_push_idx ON auth.deletion_request (next_push_at)
   WHERE push_state = 'pending';
@@ -116,6 +118,7 @@ BEGIN
   DELETE FROM otp.fail_log f WHERE f.mobile = p_mobile;
   DELETE FROM otp.number_lock nl WHERE nl.mobile = p_mobile;
   DELETE FROM otp.burnt_code b WHERE b.mobile = p_mobile;
+  DELETE FROM otp.lock_log l WHERE l.mobile = p_mobile;
   DELETE FROM auth.message_outbox o WHERE o.person_id = p_person;
 END
 $$;

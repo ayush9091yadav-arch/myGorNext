@@ -52,7 +52,8 @@ beforeEach(async () => {
 const stored = async () =>
   (await admin.query<{ doc: unknown }>('SELECT doc FROM catalogue.pickup_settings')).rows;
 const alerts = async () =>
-  (await admin.query<{ code: string; detail: unknown }>('SELECT code, detail FROM audit.alert')).rows;
+  (await admin.query<{ code: string; detail: unknown }>('SELECT code, detail FROM audit.alert'))
+    .rows;
 
 describe('pickup settings sync (Ruling 402)', () => {
   it('a good feed is stored as the one row; the next replaces it', async () => {

@@ -59,6 +59,8 @@ interface PersonRow {
   email: string | null;
   status: 'active' | 'blocked';
   display_name: string;
+  /** Ruling 504: the person was erased (a tombstone); no event can bring it back. */
+  erased: boolean;
   /** The last applied seq (provisioning.person_seq), 0 if none. */
   seq: number;
 }
@@ -250,7 +252,8 @@ async function massBlockCheck(run: Run): Promise<void> {
 
 async function lockPerson(db: Db, personRef: string): Promise<PersonRow | undefined> {
   const r = await db.query<Omit<PersonRow, 'seq'> & { seq: string }>(
-    `SELECT p.id, p.mobile, p.email, p.status, p.display_name, coalesce(s.seq, 0) AS seq
+    `SELECT p.id, p.mobile, p.email, p.status, p.display_name, p.erased_at IS NOT NULL AS erased,
+            coalesce(s.seq, 0) AS seq
        FROM auth.person p LEFT JOIN provisioning.person_seq s ON s.person_ref = p.ext_ref
       WHERE p.ext_ref = $1 FOR UPDATE OF p`,
     [personRef],
@@ -336,6 +339,8 @@ async function pendingHolds(db: Db, personRef: string): Promise<PendingHold[]> {
 async function upsert(run: Run, ev: UserUpsert): Promise<Result> {
   const { db } = run;
   const p = await lockPerson(db, ev.personRef);
+  // Ruling 504: an erased person never comes back; a new login needs a new Partner User.
+  if (p?.erased === true) return rejected('erased', ev.personRef);
   if (p !== undefined && ev.seq <= p.seq) return rejected('stale', ev.personRef);
 
   // Firm rules (security design §5, §7): activated on portal-core, one group, more than 3 needs a
@@ -615,6 +620,7 @@ async function updatePerson(
 async function logoutAll(run: Run, ev: UserLogoutAll): Promise<Result> {
   const p = await lockPerson(run.db, ev.personRef);
   if (p === undefined) return rejected('unknown_person', ev.personRef);
+  if (p.erased) return rejected('erased', ev.personRef);
   if (ev.seq <= p.seq) return rejected('stale', ev.personRef);
   await run.db.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [p.id]);
   await setSeq(run.db, ev.personRef, ev.seq);
@@ -632,6 +638,7 @@ async function logoutAll(run: Run, ev: UserLogoutAll): Promise<Result> {
 async function unlockLogin(run: Run, ev: UserUnlockLogin): Promise<Result> {
   const p = await lockPerson(run.db, ev.personRef);
   if (p === undefined) return rejected('unknown_person', ev.personRef);
+  if (p.erased) return rejected('erased', ev.personRef);
   if (ev.seq <= p.seq) return rejected('stale', ev.personRef);
   const u = await run.db.query<{ was_locked: boolean; burnt: number }>(
     'SELECT was_locked, burnt FROM auth.unlock_number($1)',
