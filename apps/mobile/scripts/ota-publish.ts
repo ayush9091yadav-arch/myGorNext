@@ -537,6 +537,18 @@ function main(): void {
         },
       );
       if (r.status !== 0) fail('expo export failed', r.status ?? 1);
+      // This Expo version does not write expoConfig.json: ask for the public config (the same
+      // app.config.ts, the same environment). It becomes `extra.expoClient` of every manifest,
+      // which is where expo-constants reads the version and extra.apiBaseUrl after an update.
+      if (!existsSync(join(scratch, 'expoConfig.json'))) {
+        const c = spawnSync('npx', ['expo', 'config', '--json', '--type', 'public'], {
+          cwd: MOBILE_ROOT,
+          encoding: 'utf8',
+          env: { ...env, APP_ENV: channel, NODE_ENV: 'production' },
+        });
+        if (c.status !== 0) fail(`expo config failed: ${c.stderr}`, c.status ?? 1);
+        writeFileSync(join(scratch, 'expoConfig.json'), c.stdout);
+      }
       const res = publishExport({
         dist: scratch,
         outDir,
