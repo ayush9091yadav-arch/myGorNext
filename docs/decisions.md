@@ -3676,3 +3676,7 @@ BANNER_AUTO_MS 5000 -> 8000 in packages/shared: every platform (phone, web, Duo,
 ## Ruling 493: the Amazon way, one page on every window (owner 02-12-2026)
 
 After the Duo check the owner chose Amazon's iPad approach over two panes split at the fold: no list-detail (Orders, Documents), no cart summary column and no persistent filter pane on any window. Each is one full-width page as on a phone (an order or document opens as its own page; the cart's subtotal card is on top; filters are a sheet). The left rail stays. `TWO_PANES = false` in `ui/panes.ts` switches them off; the width rules are kept for a later change of mind. Rulings 480-483, 488 (cart summary column) and 489 no longer show while it is off.
+
+## Ruling 494: the checkout bar spans the width (owner 02-12-2026, the Amazon way)
+
+Delivery and Review's foot bar no longer groups the total and the button in the right half (Ruling 471, a split-at-the-fold rule). On every width the total sits at the left under the page's text and the yellow button at the right, as on a phone.

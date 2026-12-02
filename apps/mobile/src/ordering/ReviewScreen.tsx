@@ -46,7 +46,6 @@ import { errorCode, errorText, orderingApi } from './api';
 import { unitsText } from './model';
 import { Block, Btn, o } from './ui';
 import { useReadable } from '../ui/Readable';
-import { useCreaseRoom, useWindow } from '../ui/useLayout';
 import { GstRows, useGstSplit, type GstSplit } from './gst';
 
 /** The ship-to picker: the firm's SAP addresses only (Ruling 247). */
@@ -299,9 +298,6 @@ export function ReviewView({
   const reviewing = stage === 'review';
   const shipTo = shipTos.find((a) => a.id === shipToId);
   const hasNote = remarks.trim() !== '' || partnerRef.trim() !== '';
-  const wide = useWindow().wide;
-  // Ruling 471: wide, the total and button are grouped at the right edge, off the foldable's centre
-  const room = useCreaseRoom(16);
   const edgePad = useEdgePad();
   // Ruling 484: wide, the blocks are one readable column, not 870 pt-wide forms
   const readable = useReadable();
@@ -506,7 +502,8 @@ export function ReviewView({
           </Text>
         )}
         {offline && reviewing && <Text style={[o.error, v.barMsg]}>{PLACE_ORDER_OFFLINE}</Text>}
-        <View style={[v.barRow, wide && { alignSelf: 'flex-end', width: '100%', maxWidth: room }]}>
+        {/* Ruling 494 (the Amazon way): the total at the left, the button at the right, on every width */}
+        <View style={v.barRow}>
           <View
             style={v.barFig}
             accessible
