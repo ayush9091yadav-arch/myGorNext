@@ -1,0 +1,243 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ProductsResponse,
+  allBrands,
+  brandTiles,
+  productsPath,
+  railCardWidth,
+  tileName,
+} from '@mygronext/shared';
+import { useAccountQuery } from '../account/useAccountQuery';
+import { SectionHeader, Sheet } from '../account/ui';
+import { SkeletonCardRail } from '../ui/Skeleton';
+import { ErrorState } from '../ui/EmptyState';
+import { homeRails, type Group, type HomeRail, type ShopRoute } from './model';
+import { useCatalogueHome } from './ShopScreens';
+import { fontFamily, t } from '../theme';
+import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
+import { MEDIUM_FROM, railVisible } from '../ui/layout';
+import { useContentWidth, useStatusColumn } from '../ui/useLayout';
+
+/** A brand with its product count (the list's brand facet). */
+export interface BrandCount {
+  slug: string;
+  name: string;
+  count: number;
+}
+
+/**
+ * Ruling 433 (review point 77), Shop by category on the phone: two tiles a row (each a 4:3 photo
+ * area on white, the label 14 pt under it), the first six types, then "See all categories". A
+ * type without a good photo shows its category's icon.
+ */
+export function CategoryTiles({
+  width,
+  groups,
+  onOpen,
+  onAll,
+}: {
+  width: number;
+  groups: readonly Group[];
+  onOpen: (g: Group) => void;
+  onAll: () => void;
+}) {
+  // Ruling 475: four tiles a row on a wide window (even, for the fold); two on a phone as before
+  // Ruling 496: three on the folded Duo (466 pt: two were 215 pt tiles); a phone keeps two
+  const column = useStatusColumn();
+  const cols = width >= MEDIUM_FROM ? 4 : column > 0 ? 3 : 2;
+  const w = Math.floor((width - 16 * (cols - 1)) / cols);
+  return (
+    <View>
+      <View style={st.tiles}>
+        {groups.map((g) => (
+          <Pressable
+            key={`${g.category}-${g.slug}`}
+            accessibilityRole="link"
+            accessibilityLabel={tileName(g.name)}
+            onPress={() => onOpen(g)}
+            style={{ width: w }}
+          >
+            <Photo
+              id={g.photo?.id}
+              glyph={CATEGORY_GLYPH[g.category]}
+              style={[st.tilePhoto, { width: w, height: Math.round((w * 3) / 4) }]}
+            />
+            <Text style={st.tileLabel} numberOfLines={1}>
+              {tileName(g.name)}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      <Pressable accessibilityRole="link" onPress={onAll} style={st.all} hitSlop={8}>
+        <Text style={st.allText}>See all categories</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * One Home rail as a white sheet with a "See all" header (study 1.10). Review P1 points 14, 16:
+ * the category tiles are Shop's own "Shop by type" tiles (the photo in a light square, the label
+ * under it; no dark stage, glow or tint) and a product rail has no lead tile.
+ */
+function Rail({
+  rail,
+  open,
+  width,
+}: {
+  rail: HomeRail;
+  open: (r: ShopRoute) => void;
+  width: number;
+}) {
+  return (
+    <Sheet label={rail.title}>
+      <SectionHeader title={rail.title} link="See all" onLink={() => open(rail.more)} accent />
+      {rail.kind === 'tiles' && (
+        <CategoryTiles
+          width={width - 32}
+          groups={rail.groups}
+          onOpen={(g) => open({ name: 'products', query: { category: g.category, group: g.slug } })}
+          onAll={() => open(rail.more)}
+        />
+      )}
+      {rail.kind === 'products' && (
+        <ProductRail items={rail.items} onOpen={(id) => open({ name: 'product', id })} />
+      )}
+    </Sheet>
+  );
+}
+
+/**
+ * Ruling 428: "Shop by brand", every brand A to Z, no cap; opens the brand's store. Review P1
+ * point 15: Shop's own brand tiles (the brand's logo on white, its name in the square when it has
+ * no logo, the name under it), one size.
+ */
+export function BrandSheet({
+  brands,
+  open,
+  width = 390,
+}: {
+  brands: readonly BrandCount[];
+  open: (r: ShopRoute) => void;
+  width?: number;
+}) {
+  const list = allBrands(brands);
+  if (list.length === 0) return null;
+  return (
+    <Sheet label="Shop by brand">
+      <SectionHeader
+        title="Shop by brand"
+        link="See all"
+        onLink={() => open({ name: 'shop' })}
+        accent
+      />
+      <TileGrid
+        label="Brands"
+        width={width - 32}
+        // Fable 24-11: four to a row on a phone (a shorter Home; every brand, one size)
+        columns={width >= 600 ? 6 : 4}
+        tiles={brandTiles(list, [], {}, list.length)}
+        onOpen={(x) => {
+          if ('brand' in x.open) open({ name: 'brand', slug: x.open.brand });
+        }}
+      />
+    </Sheet>
+  );
+}
+
+/** Owner 24-11: every brand the dealer can buy, A to Z, no cap (an "all brands" place favours none). */
+export const topBrands = (brands: readonly BrandCount[]): BrandCount[] => allBrands(brands);
+
+/**
+ * Home's commerce rails, hook-free (Rulings 127, 137, 344; review P1 points 7, 8): Buy again,
+ * Shop by category, Bundles, New launches; nothing when empty. "Shop by brand" is lower on Home
+ * (`CatalogueBrands`). Brand offers are not on Home (owner 23-11).
+ */
+export function HomeRailsView({
+  rails,
+  open,
+  width = 390,
+}: {
+  rails: readonly HomeRail[];
+  open: (r: ShopRoute) => void;
+  width?: number;
+}) {
+  return (
+    <>
+      {rails.map((r) => (
+        <Rail key={r.id} rail={r} open={open} width={width} />
+      ))}
+    </>
+  );
+}
+
+/** The Home rails' first-load shape, hook-free. */
+export function HomeRailsLoading({ cardWidth }: { cardWidth: number }) {
+  return <SkeletonCardRail cardWidth={cardWidth} rails={2} />;
+}
+
+/**
+ * Ruling 406: on a first load (no copy held) two rail-shaped skeletons; nothing when the read
+ * failed or the catalogue is not set up (an empty rail never shows a placeholder).
+ */
+export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
+  const q = useCatalogueHome();
+  const width = useContentWidth();
+  const cardWidth = railCardWidth(width, railVisible(width));
+  if (q.state === 'loading') return <HomeRailsLoading cardWidth={cardWidth} />;
+  // Review P1 point 64: a failed catalogue keeps a box of its own on Home and says so there,
+  // apart from the account card.
+  if (q.state === 'error')
+    return (
+      <Sheet label="Shop">
+        <SectionHeader title="Shop" />
+        <ErrorState what="The catalogue" code={q.code} onRetry={q.retry} />
+      </Sheet>
+    );
+  if (q.state !== 'ok' || !q.data) return null;
+  return <HomeRailsView rails={homeRails(q.data)} open={open} width={width} />;
+}
+
+/**
+ * Review P1 point 7: Home's "Shop by brand", after the recent rows; only once the catalogue has
+ * answered (as the rails above).
+ */
+export function CatalogueBrands({ open }: { open: (r: ShopRoute) => void }) {
+  const q = useCatalogueHome();
+  const all = useAccountQuery(productsPath({}), ProductsResponse);
+  const width = useContentWidth();
+  if (q.state !== 'ok' || !q.data) return null;
+  const brands = all.state === 'ok' && all.data ? all.data.facets.brands : [];
+  return <BrandSheet brands={brands} open={open} width={width} />;
+}
+
+const st = StyleSheet.create({
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
+  tilePhoto: {
+    aspectRatio: undefined,
+    backgroundColor: t.cardBg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.line200,
+  },
+  tileLabel: {
+    marginTop: 6,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 18,
+    color: t.btnText,
+  },
+  all: { alignSelf: 'flex-start', marginTop: 12, minHeight: 44, justifyContent: 'center' },
+  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+});
+
+/**
+ * Owner 27-11 ("looks empty"; the Amazon app's "You" page, as on the web): under You, the Buy
+ * again rail from the catalogue's home data. Nothing while it loads, fails or is empty.
+ */
+export function YouBuyAgain({ open }: { open: (r: ShopRoute) => void }) {
+  const q = useCatalogueHome();
+  const width = useContentWidth();
+  if (q.state !== 'ok' || !q.data) return null;
+  const rails = homeRails(q.data).filter((r) => r.id === 'buy-again');
+  return <HomeRailsView rails={rails} open={open} width={width} />;
+}

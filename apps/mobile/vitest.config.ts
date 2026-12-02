@@ -1,3 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { name: 'mobile', include: ['test/**/*.test.ts'] } });
+export default defineConfig({
+  // Components are read as element trees in node (test/rn-shim.ts), so JSX compiles normally.
+  esbuild: { jsx: 'automatic' },
+  test: { name: 'mobile', include: ['test/**/*.test.ts'] },
+});

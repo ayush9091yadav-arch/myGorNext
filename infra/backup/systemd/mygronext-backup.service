@@ -1,0 +1,22 @@
+# Nightly encrypted backup on the core VM (Ruling 165). Install (as root):
+#   cp mygronext-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload
+#   systemctl enable --now mygronext-backup.timer
+# /etc/mygronext/backup.env (0600, root) holds:
+#   BACKUP_AGE_PUBKEY=age1...            (public key only; the identity stays off this VM)
+#   BACKUP_CONTAINER=mygronext-core-postgres-1
+#   BACKUP_DIR=/var/backups/mygronext
+#   BACKUP_OFFBOX=<rsync target, e.g. backup@nas.gronext.lan:/backups/mygronext/>   (owner)
+#   BACKUP_KEEP_DAYS=30
+[Unit]
+Description=myGroNext encrypted Postgres backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/mygronext/backup.env
+WorkingDirectory=/opt/mygronext
+ExecStart=/opt/mygronext/infra/backup/pg-backup.sh ${BACKUP_DIR}
+# The R440 has one disk: a copy must leave the box (owner gives the target).
+ExecStart=/usr/bin/rsync -a --ignore-existing ${BACKUP_DIR}/ ${BACKUP_OFFBOX}
+ExecStart=/opt/mygronext/infra/backup/pg-backup-prune.sh ${BACKUP_DIR} ${BACKUP_KEEP_DAYS}

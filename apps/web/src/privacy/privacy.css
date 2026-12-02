@@ -1,0 +1,298 @@
+/* The public privacy policy (owner 26-11-2026). myGroNext's Amazon look (Ruling 410): a grey-white
+   page, one white card, dark readable text, dark-amber links; light only; prints cleanly. */
+.pp {
+  min-height: 100dvh;
+  background: var(--page-bg);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+}
+
+.pp-top {
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+.pp-top-in {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.pp-logo {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.pp-logo img {
+  display: block;
+  height: 26px;
+  width: auto;
+}
+.pp-print {
+  min-height: 36px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-btn);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pp-print:hover {
+  background: var(--color-surface-2);
+}
+
+.pp-main {
+  flex: 1;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: var(--space-4) 0 var(--space-6);
+}
+.pp-card {
+  background: var(--card-bg);
+  box-shadow: var(--shadow-card);
+  padding: var(--space-6) var(--space-5) var(--space-7);
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .pp-main {
+    padding: var(--space-6) var(--space-5) var(--space-7);
+  }
+  .pp-card {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border);
+    padding: var(--space-7) 48px 48px;
+  }
+}
+
+.pp-card h1 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.pp-date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+}
+.pp-card h2 {
+  margin: var(--space-7) 0 var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+  font-size: 1.25rem;
+  font-weight: 700;
+  scroll-margin-top: var(--space-5);
+}
+.pp-card h3 {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.pp-n {
+  color: var(--color-accent);
+}
+.pp-card p {
+  margin: 0 0 var(--space-5);
+  max-width: 68ch;
+}
+.pp-card ul {
+  margin: 0 0 var(--space-5);
+  padding-left: 1.25rem;
+  max-width: 68ch;
+}
+.pp-card li {
+  margin: 0 0 var(--space-3);
+}
+.pp-card li::marker {
+  color: var(--color-text-muted);
+}
+
+/* "Summary" (owner 26-11-2026): the five-line summary at the top, a soft amber box. */
+.pp-short {
+  background: var(--color-note-bg);
+  border: 1px solid var(--color-note-edge);
+  border-left: 4px solid var(--color-tab-active);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  margin: 0 0 var(--space-6);
+}
+.pp-card .pp-short h2 {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  font-size: var(--text-lg);
+}
+.pp-card .pp-short ul {
+  margin: 0;
+}
+
+.pp-toc {
+  background: var(--color-surface-2);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  margin: var(--space-6) 0 0;
+}
+.pp-toc h2 {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  font-size: var(--text-lg);
+}
+.pp-toc ol {
+  margin: 0;
+  padding-left: 1.5rem;
+  columns: 1;
+}
+@media (min-width: 768px) {
+  .pp-toc ol {
+    columns: 2;
+    column-gap: var(--space-7);
+  }
+}
+.pp-toc li {
+  margin: 0 0 var(--space-3);
+  break-inside: avoid;
+}
+.pp-toc a {
+  /* inline, so a long title wraps under itself and keeps its number on the first line */
+  padding: 2px 0;
+}
+
+.pp-table {
+  margin: 0 0 var(--space-5);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.pp-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.pp-table caption {
+  text-align: left;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  font-weight: 600;
+}
+.pp-table th,
+.pp-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+.pp-table thead th {
+  background: var(--color-surface-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+.pp-table tbody th {
+  font-weight: 600;
+  min-width: 9rem;
+}
+/* On a phone, each row of a table becomes a small stacked block (no sideways scrolling). */
+@media (max-width: 599px) {
+  .pp-table {
+    overflow: visible;
+  }
+  .pp-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .pp-table tr,
+  .pp-table th,
+  .pp-table td {
+    display: block;
+  }
+  .pp-table tbody tr {
+    border-top: 1px solid var(--color-border);
+    padding: var(--space-3) 0;
+  }
+  .pp-table tbody th,
+  .pp-table tbody td {
+    border: 0;
+    padding: var(--space-2) var(--space-4);
+  }
+  .pp-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+}
+
+.pp-fill {
+  background: var(--color-note-bg);
+  outline: 1px dashed var(--color-tint-edge);
+  color: var(--color-text);
+  padding: 0 0.2em;
+  border-radius: var(--radius-sm);
+}
+
+.pp-foot {
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-7);
+  color: var(--color-text-muted);
+  font-size: var(--text-base);
+  text-align: center;
+}
+.pp-foot p {
+  margin: 0 0 var(--space-3);
+}
+
+@media print {
+  .pp,
+  .pp-card {
+    background: #fff;
+  }
+  .pp-top {
+    border: 0;
+  }
+  .pp-print,
+  .pp-toc,
+  .pp-foot p:last-child {
+    display: none;
+  }
+  .pp-main {
+    max-width: none;
+    padding: 0;
+  }
+  .pp-card {
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    font-size: 11pt;
+  }
+  .pp-card h2 {
+    break-after: avoid;
+  }
+  .pp-card a {
+    color: inherit;
+  }
+  .pp-table {
+    overflow: visible;
+  }
+  .pp-table tr {
+    break-inside: avoid;
+  }
+}

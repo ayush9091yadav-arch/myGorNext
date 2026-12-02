@@ -1,18 +1,23 @@
 # syntax=docker/dockerfile:1
+# Base images are pinned by digest (Ruling 162); bump tag and digest together.
 # Build context is the repo root:  docker build -f apps/api/Dockerfile -t mygronext-api .
-FROM node:22-alpine AS build
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 RUN corepack enable
 WORKDIR /repo
 COPY . .
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=pnpm-meta,target=/root/.cache/pnpm \
     pnpm install --frozen-lockfile --filter "@mygronext/api..."
 RUN pnpm --filter "@mygronext/api..." run build
-# Self-contained production tree: only this workspace's prod dependencies.
-RUN pnpm --filter "@mygronext/api" deploy --prod --legacy /out
+# Self-contained production tree: only this workspace's prod dependencies, from the store the
+# install step filled (prefer-offline: the registry only for what the cache lacks).
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=pnpm-meta,target=/root/.cache/pnpm \
+    pnpm --filter "@mygronext/api" deploy --prod --legacy --prefer-offline /out
 
-FROM node:22-alpine
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 ENV NODE_ENV=production
+ARG MYGRONEXT_TAG=dev
+LABEL org.opencontainers.image.title="mygronext-api" org.opencontainers.image.version="$MYGRONEXT_TAG"
 WORKDIR /app
 COPY --from=build --chown=root:root /out/ ./
 USER node

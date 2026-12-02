@@ -1,3 +1,36 @@
 export { bootstrap } from './bootstrap.js';
-export { migrate } from './migrate.js';
-export { person, firm, membership, creditSnapshot, auditEvent } from './schema.js';
+export { migrate, migrationStatus } from './migrate.js';
+export {
+  person,
+  firm,
+  membership,
+  creditSnapshot,
+  account,
+  ledgerLine,
+  openItem,
+  document,
+  documentPdf,
+  auditEvent,
+  trustedDevice,
+  loginControl,
+  messageOutbox,
+  provisioningEvent,
+  heldChange,
+  quarantine,
+  catalogueBrand,
+  catalogueItemGroup,
+  catalogueItem,
+  cataloguePhoto,
+  catalogueSyncState,
+  catalogueSearchMiss,
+  catalogueOffer,
+  catalogueOfferLine,
+  catalogueOfferLineItem,
+  catalogueBundle,
+  catalogueBundleAddOn,
+  catalogueOfferSyncState,
+  priceView,
+  boughtItem,
+  teamContact,
+  partnerIssue,
+} from './schema.js';

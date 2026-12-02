@@ -16,5 +16,9 @@ export default defineConfig({
   test: {
     name: 'api',
     include: ['test/**/*.test.ts'],
+    // Ruling 172: at most 4 test files at once. Each file starts the app with its own two
+    // database pools, and the gate runs this suite beside the db and sync-worker suites on one
+    // Postgres (100 connections). A fixed number, so a many-core PC behaves like the CI runner.
+    maxWorkers: 4,
   },
 });

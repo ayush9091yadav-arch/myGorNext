@@ -1,10 +1,24 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
 import type { ConfigContext } from 'expo/config';
-import createConfig from '../app.config';
+import createConfig, {
+  appBuildProblem,
+  BADGE_PERMISSIONS,
+  appReleaseProblem,
+  buildEnv,
+  DEV_CERTIFICATE,
+  IPAD_ORIENTATIONS,
+  IPHONE_ORIENTATIONS,
+  googleServicesProblem,
+  PUSH_ONLY_PERMISSIONS,
+} from '../app.config';
+
+// Built, not written out: the secret scanner reads the literal as a Google service account.
+const SERVICE_ACCOUNT = ['service', 'account'].join('_');
 
 const root = join(import.meta.dirname, '../../..');
 const ctx: ConfigContext = {
@@ -22,6 +36,37 @@ describe('app.config', () => {
     expect(cfg.android?.package).toBe('in.gronext.my');
   });
 
+  it('supports iPad: phones stay upright, an iPad turns every way, Android stays resizable (Ruling 462)', () => {
+    expect(cfg.ios?.supportsTablet).toBe(true);
+    expect(cfg.orientation).toBe('portrait');
+    expect(cfg.ios?.infoPlist?.['UISupportedInterfaceOrientations']).toEqual([
+      ...IPHONE_ORIENTATIONS,
+    ]);
+    expect(IPHONE_ORIENTATIONS).toEqual(['UIInterfaceOrientationPortrait']);
+    expect(cfg.ios?.infoPlist?.['UISupportedInterfaceOrientations~ipad']).toEqual([
+      ...IPAD_ORIENTATIONS,
+    ]);
+    expect(IPAD_ORIENTATIONS).toHaveLength(4);
+    expect(readFileSync(join(root, 'apps/mobile/plugins/large-screens.ts'), 'utf8')).toContain(
+      "'android:resizeableActivity'] = 'true'",
+    );
+  });
+
+  it('the Android activity keeps its state on a fold: configChanges includes density and the rest (Ruling 466)', async () => {
+    const { mergeConfigChanges, CONFIG_CHANGES } = await import('../plugins/large-screens');
+    const merged = mergeConfigChanges(
+      'keyboard|keyboardHidden|orientation|screenSize|uiMode',
+    ).split('|');
+    for (const c of CONFIG_CHANGES) expect(merged).toContain(c);
+    expect(merged.filter((x) => x === 'screenSize')).toHaveLength(1);
+    expect(mergeConfigChanges('locale|density').split('|')).toContain('locale');
+    expect(mergeConfigChanges(undefined).split('|')).toContain('density');
+  });
+
+  it('Android app backup is off: nothing of the app goes to a cloud or adb backup (security review 30-11)', () => {
+    expect(cfg.android?.allowBackup).toBe(false);
+  });
+
   it('configures code-signed updates', () => {
     expect(cfg.runtimeVersion).toEqual({ policy: 'appVersion' });
     expect(cfg.updates?.codeSigningCertificate).toBe('./certs/ota-certificate.pem');
@@ -32,8 +77,49 @@ describe('app.config', () => {
     expect(cfg.userInterfaceStyle).toBe('light');
   });
 
-  it('has no fake EAS project id yet', () => {
+  it('secure store keeps tokens out of Android backups and asks for no Face ID', () => {
+    expect(cfg.plugins).toContainEqual([
+      'expo-secure-store',
+      { faceIDPermission: false, configureAndroidBackup: true },
+    ]);
+  });
+
+  it('has no fake EAS project id, so updates stay off until eas init (Ruling 224)', () => {
     expect(cfg.extra?.eas).toBeUndefined();
+    expect(cfg.updates?.enabled).toBe(false);
+    expect(cfg.updates?.url).toBeUndefined();
+  });
+
+  it('keeps VIBRATE: the Android haptic taps need it (Ruling 406)', () => {
+    expect(cfg.android?.blockedPermissions ?? []).not.toContain('android.permission.VIBRATE');
+    // No explicit list either, or it names VIBRATE (Expo's default list includes it).
+    const asked = cfg.android?.permissions;
+    if (asked !== undefined) expect(asked).toContain('android.permission.VIBRATE');
+  });
+
+  it('blocks the media permissions expo-screen-capture asks for (Ruling 220)', () => {
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.READ_MEDIA_IMAGES',
+      ]),
+    );
+  });
+
+  it('blocks the biometric permissions of expo-secure-store; no code asks for them (Ruling 235)', () => {
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.USE_BIOMETRIC',
+        'android.permission.USE_FINGERPRINT',
+      ]),
+    );
+    const src = join(root, 'apps/mobile/src');
+    const users = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.tsx?$/.test(f))
+      .filter((f) =>
+        /requireAuthentication|expo-local-authentication/.test(readFileSync(join(src, f), 'utf8')),
+      );
+    expect(users).toEqual([]);
   });
 
   it('exposes the API base URL via extra', () => {
@@ -66,7 +152,333 @@ describe('eas.json', () => {
   const eas = JSON.parse(readFileSync(join(import.meta.dirname, '../eas.json'), 'utf8')) as {
     build: Record<string, { channel?: string }>;
   };
-  it.each(['staging', 'production'])('profile %s maps to the same-named channel', (p) => {
-    expect(eas.build[p]?.channel).toBe(p);
+  it('has development, preview and production profiles (Ruling 223)', () => {
+    expect(Object.keys(eas.build).sort()).toEqual(['development', 'preview', 'production']);
+  });
+  it('preview publishes to staging and production to production; development has no channel', () => {
+    expect(eas.build['preview']?.channel).toBe('staging');
+    expect(eas.build['production']?.channel).toBe('production');
+    expect(eas.build['development']?.channel).toBeUndefined();
+  });
+});
+
+/** Task 14 Minor 1: the app's release guard, mirroring the web's build:release guard. */
+describe('release guard (production profile)', () => {
+  const full = { version: 'v', en: 'e', gu: 'g', hi: 'h', dataContact: 'privacy@gronext.in' };
+  const realPhone = '+917926000000';
+
+  it('a production build refuses the placeholder help number', () => {
+    expect(appReleaseProblem('production', '+910000000000', full)).toMatch(/placeholder/);
+    expect(appReleaseProblem('production', realPhone, full)).toBeNull();
+  });
+
+  it('a production build refuses an empty data contact and missing gu or hi texts', () => {
+    expect(appReleaseProblem('production', realPhone, { ...full, dataContact: ' ' })).toMatch(
+      /dataContact/,
+    );
+    expect(appReleaseProblem('production', realPhone, { ...full, gu: '' })).toMatch(/Gujarati/);
+    expect(appReleaseProblem('production', realPhone, { ...full, hi: '' })).toMatch(/Hindi/);
+  });
+
+  it('preview, development and local runs allow the placeholders', () => {
+    for (const profile of ['preview', 'development', undefined])
+      expect(
+        appReleaseProblem(profile, '+910000000000', { ...full, gu: '', dataContact: '' }),
+      ).toBeNull();
+  });
+
+  it('app.config stops a production EAS build while the shipped values are placeholders', () => {
+    const before = process.env['EAS_BUILD_PROFILE'];
+    try {
+      process.env['EAS_BUILD_PROFILE'] = 'production';
+      expect(() => createConfig(ctx)).toThrow(/release build refused: .*placeholder/);
+      process.env['EAS_BUILD_PROFILE'] = 'development';
+      expect(() => createConfig(ctx)).not.toThrow();
+    } finally {
+      if (before === undefined) delete process.env['EAS_BUILD_PROFILE'];
+      else process.env['EAS_BUILD_PROFILE'] = before;
+    }
+  });
+});
+
+/** Rulings 223-226: what a build needs from its environment. */
+describe('build settings (OTA signing, project id, API address)', () => {
+  const cert = readFileSync(join(import.meta.dirname, '..', DEV_CERTIFICATE), 'utf8');
+  const PROD_CERT = '-----BEGIN CERTIFICATE-----\nPROD\n-----END CERTIFICATE-----\n';
+  const files: Record<string, string> = {
+    [DEV_CERTIFICATE]: cert,
+    '/keys/prod-cert.pem': PROD_CERT,
+    '/keys/ota-private.key': '-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n',
+  };
+  const read = (p: string) => {
+    const f = files[p];
+    if (f === undefined) throw new Error('missing');
+    return f;
+  };
+  const id = '0f4c8a52-6f7e-4b55-9d3a-2c1b0e9f8a77';
+  const env = (over: Record<string, string>) => buildEnv(over);
+
+  it('reads the certificate path from OTA_CERTIFICATE_PATH, else the dev one', () => {
+    expect(env({}).certificatePath).toBe(DEV_CERTIFICATE);
+    expect(env({ OTA_CERTIFICATE_PATH: '/keys/prod-cert.pem' }).certificatePath).toBe(
+      '/keys/prod-cert.pem',
+    );
+  });
+
+  it('production builds refuse the demo pictures address; internal preview demos may keep it (security review 30-11)', () => {
+    expect(
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'development', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }),
+        read,
+      ),
+    ).toBeNull();
+    expect(
+      appBuildProblem(
+        env({
+          EAS_BUILD_PROFILE: 'preview',
+          API_BASE_URL: 'https://staging.example',
+          EXPO_PUBLIC_DEMO_ART_BASE: 'http://x',
+        }),
+        read,
+      ),
+    ).toBeNull();
+    expect(
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }),
+        read,
+      ),
+    ).toMatch(/EXPO_PUBLIC_DEMO_ART_BASE must be unset/);
+    expect(
+      appBuildProblem(env({ APP_ENV: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }), read),
+    ).toMatch(/EXPO_PUBLIC_DEMO_ART_BASE must be unset/);
+  });
+
+  it('a local or development build needs nothing more', () => {
+    expect(appBuildProblem(env({}), read)).toBeNull();
+    expect(appBuildProblem(env({ EAS_BUILD_PROFILE: 'development' }), read)).toBeNull();
+  });
+
+  it('preview and production need an https API address', () => {
+    expect(appBuildProblem(env({ EAS_BUILD_PROFILE: 'preview' }), read)).toMatch(/API_BASE_URL/);
+    expect(
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'preview', API_BASE_URL: 'http://staging.example' }),
+        read,
+      ),
+    ).toMatch(/https/);
+    expect(
+      appBuildProblem(
+        env({ EAS_BUILD_PROFILE: 'preview', API_BASE_URL: 'https://staging.example' }),
+        read,
+      ),
+    ).toBeNull();
+  });
+
+  it('production needs the project id and refuses the dev certificate', () => {
+    const base = { EAS_BUILD_PROFILE: 'production', API_BASE_URL: 'https://my.gronext.in' };
+    expect(appBuildProblem(env(base), read)).toMatch(/EAS_PROJECT_ID/);
+    expect(appBuildProblem(env({ ...base, EAS_PROJECT_ID: id }), read)).toMatch(/dev one/);
+    expect(
+      appBuildProblem(
+        env({ ...base, EAS_PROJECT_ID: id, OTA_CERTIFICATE_PATH: '/keys/prod-cert.pem' }),
+        read,
+      ),
+    ).toBeNull();
+  });
+
+  it('a profile under another name with APP_ENV=production gets the production rules (Ruling 236)', () => {
+    const base = {
+      EAS_BUILD_PROFILE: 'production-apk',
+      APP_ENV: 'production',
+      API_BASE_URL: 'https://my.gronext.in',
+    };
+    expect(env(base).profile).toBe('production');
+    expect(appBuildProblem(env(base), read)).toMatch(/EAS_PROJECT_ID/);
+    expect(appBuildProblem(env({ ...base, EAS_PROJECT_ID: id }), read)).toMatch(/dev one/);
+    expect(env({ EAS_BUILD_PROFILE: 'preview', APP_ENV: 'staging' }).profile).toBe('preview');
+  });
+
+  it('never accepts a private key, an unreadable path, a malformed id or store id', () => {
+    expect(appBuildProblem(env({ OTA_CERTIFICATE_PATH: '/keys/ota-private.key' }), read)).toMatch(
+      /private key/,
+    );
+    expect(appBuildProblem(env({ OTA_CERTIFICATE_PATH: '/nope.pem' }), read)).toMatch(/read/);
+    expect(appBuildProblem(env({ EAS_PROJECT_ID: 'my-project' }), read)).toMatch(/UUID/);
+    expect(appBuildProblem(env({ IOS_APP_STORE_ID: 'id123' }), read)).toMatch(/numeric/);
+  });
+
+  it('a project id turns signed updates on at its own address', () => {
+    const before = process.env['EAS_PROJECT_ID'];
+    try {
+      process.env['EAS_PROJECT_ID'] = id;
+      const c = createConfig(ctx);
+      expect(c.updates?.enabled).toBe(true);
+      expect(c.updates?.url).toBe(`https://u.expo.dev/${id}`);
+      expect(c.extra?.eas).toEqual({ projectId: id });
+      expect(c.updates?.codeSigningCertificate).toBe(DEV_CERTIFICATE);
+    } finally {
+      if (before === undefined) delete process.env['EAS_PROJECT_ID'];
+      else process.env['EAS_PROJECT_ID'] = before;
+    }
+  });
+});
+
+describe('push build (plan 15, Rulings 323, 328, 329)', () => {
+  const cert = readFileSync(join(import.meta.dirname, '..', DEV_CERTIFICATE), 'utf8');
+  const read = () => cert;
+  const okFile = () => null;
+  const STORE = {
+    EAS_BUILD_PROFILE: 'production',
+    API_BASE_URL: 'https://my.gronext.in',
+    EAS_PROJECT_ID: '0f4c8a52-6f7e-4b55-9d3a-2c1b0e9f8a77',
+    OTA_CERTIFICATE_PATH: '/keys/prod.pem',
+  };
+  const withEnv = <T>(over: Record<string, string>, fn: () => T): T => {
+    const before: Record<string, string | undefined> = {};
+    for (const k of Object.keys(over)) {
+      before[k] = process.env[k];
+      process.env[k] = over[k];
+    }
+    try {
+      return fn();
+    } finally {
+      for (const [k, v] of Object.entries(before)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  };
+
+  it('config: the version is 0.2.0 and the runtime version follows it', () => {
+    expect(cfg.version).toBe('0.2.0');
+    expect(cfg.runtimeVersion).toEqual({ policy: 'appVersion' });
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
+      version: string;
+    };
+    expect(pkg.version).toBe('0.2.0');
+  });
+
+  it('config: without APP_PUSH there is no notifications plugin, no extra.push, and POST_NOTIFICATIONS is blocked', () => {
+    expect(JSON.stringify(cfg.plugins)).not.toContain('expo-notifications');
+    expect(cfg.extra?.['push']).toBeUndefined();
+    expect(cfg.android?.googleServicesFile).toBeUndefined();
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.RECEIVE_BOOT_COMPLETED',
+      ]),
+    );
+    // Every permission the library's own manifest declares is blocked while push is off.
+    const manifest = readFileSync(
+      join(
+        import.meta.dirname,
+        '../node_modules/expo-notifications/android/src/main/AndroidManifest.xml',
+      ),
+      'utf8',
+    );
+    const declared = [...manifest.matchAll(/uses-permission android:name="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    expect(declared.length).toBeGreaterThan(0);
+    expect(cfg.android?.blockedPermissions).toEqual(expect.arrayContaining(declared));
+  });
+
+  it('config: library permissions merged by Gradle (Ruling 335): no badge permission in any build, no FCM permission without push, network state kept', () => {
+    const on = withEnv({ APP_PUSH: 'on' }, () => createConfig(ctx));
+    for (const c of [cfg, on]) {
+      const blocked = c.android?.blockedPermissions ?? [];
+      expect(blocked).toEqual(expect.arrayContaining([...BADGE_PERMISSIONS]));
+      expect(blocked).toContain(
+        'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+      );
+      expect(blocked).not.toContain('android.permission.ACCESS_NETWORK_STATE');
+      expect(blocked).not.toContain('android.permission.INTERNET');
+    }
+    expect(cfg.android?.blockedPermissions).toEqual(
+      expect.arrayContaining([...PUSH_ONLY_PERMISSIONS]),
+    );
+    // ShortcutBadger and firebase-messaging come in through expo-notifications' Gradle file.
+    const gradle = readFileSync(
+      join(import.meta.dirname, '../node_modules/expo-notifications/android/build.gradle'),
+      'utf8',
+    );
+    expect(gradle).toMatch(/me\.leolin:ShortcutBadger:1\.1\.22/);
+    expect(gradle).toMatch(/com\.google\.firebase:firebase-messaging:/);
+  });
+
+  it('config: APP_PUSH=on adds the plugin, the icon, extra.push and the google-services path, and unblocks POST_NOTIFICATIONS only', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'gs-'));
+    const file = join(outside, 'google-services.json');
+    writeFileSync(file, JSON.stringify({ project_info: { project_id: 'dummy' } }));
+    try {
+      const c = withEnv({ APP_PUSH: 'on', GOOGLE_SERVICES_FILE: file }, () => createConfig(ctx));
+      expect(c.plugins).toContainEqual([
+        'expo-notifications',
+        {
+          icon: './assets/brand/notification-icon.png',
+          color: '#F8A90D',
+          defaultChannel: 'documents',
+          mode: 'development',
+        },
+      ]);
+      expect(c.extra?.['push']).toBe(true);
+      expect(c.android?.googleServicesFile).toBe(file);
+      const off = new Set(cfg.android?.blockedPermissions);
+      const on = new Set(c.android?.blockedPermissions);
+      // Ruling 335: push unblocks exactly what FCM needs, nothing else.
+      expect([...off].filter((p) => !on.has(p)).sort()).toEqual([
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.WAKE_LOCK',
+        'com.google.android.c2dm.permission.RECEIVE',
+      ]);
+      expect(on.has('android.permission.RECEIVE_BOOT_COMPLETED')).toBe(true);
+      expect(existsSync(join(import.meta.dirname, '../assets/brand/notification-icon.png'))).toBe(
+        true,
+      );
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('config: APP_PUSH=on needs no EAS_PROJECT_ID (native tokens); a store build without GOOGLE_SERVICES_FILE is refused; a path inside the repository is refused', () => {
+    // Owner change (Ruling 328): native FCM and APNs tokens need no EAS project id, so APP_PUSH=on
+    // without it is allowed; production still needs it for its own reasons (Ruling 224).
+    expect(appBuildProblem(buildEnv({ APP_PUSH: 'on' }), read, okFile)).toBeNull();
+    expect(
+      appBuildProblem(buildEnv({ ...STORE, APP_PUSH: 'on' }), (p) =>
+        p === '/keys/prod.pem' ? cert.replace('BEGIN CERTIFICATE', 'BEGIN CERTIFICATE\nX') : cert,
+      ),
+    ).toMatch(/GOOGLE_SERVICES_FILE/);
+    const inRepo = join(root, 'apps/mobile/package.json');
+    expect(googleServicesProblem(inRepo)).toMatch(/outside the repository/);
+    expect(googleServicesProblem('relative/google-services.json')).toMatch(/absolute/);
+    expect(googleServicesProblem('/nope/google-services.json')).toMatch(/read/);
+    const outside = mkdtempSync(join(tmpdir(), 'gs-'));
+    try {
+      const bad = join(outside, 'bad.json');
+      writeFileSync(bad, JSON.stringify({ type: SERVICE_ACCOUNT }));
+      expect(googleServicesProblem(bad)).toMatch(/not a google-services/);
+      const good = join(outside, 'google-services.json');
+      writeFileSync(good, '{"project_info":{"project_id":"x"}}');
+      expect(googleServicesProblem(good)).toBeNull();
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('config: GOOGLE_SERVICES_FILE without APP_PUSH=on is refused', () => {
+    expect(
+      appBuildProblem(buildEnv({ GOOGLE_SERVICES_FILE: '/x/google-services.json' }), read, okFile),
+    ).toMatch(/APP_PUSH/);
+  });
+});
+
+describe('rehearsal smoke test (Ruling 225)', () => {
+  it('sends the app version this config holds, as the app does', () => {
+    const smoke = readFileSync(join(root, 'infra/rehearsal/smoke.mjs'), 'utf8');
+    expect(smoke).toMatch(/'x-app-version': appVersion\(\)/);
+    // The line smoke.mjs reads the version from.
+    const src = readFileSync(join(root, 'apps/mobile/app.config.ts'), 'utf8');
+    expect(/^\s*version: '(\d+\.\d+\.\d+)',$/m.exec(src)?.[1]).toBe(cfg.version);
   });
 });

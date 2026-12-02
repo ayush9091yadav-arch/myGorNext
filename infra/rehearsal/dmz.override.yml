@@ -1,0 +1,14 @@
+# Local rehearsal only (Ruling 167): the CA from REHEARSAL_DIR, and the API on the rehearsal "LAN"
+# network (its address is in DMZ_CIDR, as the DMZ VM's is in production).
+services:
+  api:
+    volumes:
+      - ${REHEARSAL_DIR:?}/tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+    networks:
+      default: {}
+      lan: {}
+
+networks:
+  lan:
+    name: mygronext-rehearsal-lan
+    external: true

@@ -6,7 +6,7 @@ import type { SessionData } from '../src/auth/session.store.js';
 import { Infra } from '../src/infra.js';
 import { makeApp } from './helpers.js';
 import { ProbeModule } from './helpers/probe.js';
-import { loginAs, Seeder } from './helpers/session.js';
+import { CHROME_UA, loginAs, Seeder } from './helpers/session.js';
 
 /** Only these keys may reach a partner: never a credit limit or available credit. */
 const CREDIT_KEYS = ['outstanding', 'overdue'];
@@ -20,13 +20,15 @@ describe('GET /v1/home/credit', () => {
   let firmB: string;
   const asOfA = '2026-11-18T06:30:00.000Z';
   const asOfB = '2026-11-17T22:15:45.000Z';
+  // Fixed clock: both snapshots are under 24 hours old.
+  const NOW = Date.parse('2026-11-18T12:00:00.000Z');
 
   const get = (cookie: string, url = '/v1/home/credit') =>
-    app.inject({ method: 'GET', url, headers: { cookie } });
+    app.inject({ method: 'GET', url, headers: { cookie, 'user-agent': CHROME_UA } });
 
   beforeAll(async () => {
     seed = await Seeder.open();
-    app = await makeApp({}, undefined, { imports: [ProbeModule] });
+    app = await makeApp({}, undefined, { imports: [ProbeModule], clock: { now: () => NOW } });
     firmA = await seed.firm();
     firmB = await seed.firm();
     await seed.snapshot(firmA, {
@@ -94,7 +96,7 @@ describe('GET /v1/home/credit', () => {
     });
   });
 
-  it('viewer can read credit, purchaser cannot read a ledger.view-only probe route', async () => {
+  it('viewer can read credit, purchaser cannot read a receipts.view-only probe route', async () => {
     const p = await seed.person();
     await seed.membership(p, firmA, 'viewer');
     const viewer = await loginAs(app, { personId: p, firmId: firmA, role: 'viewer', kind: 'pc' });
@@ -109,7 +111,7 @@ describe('GET /v1/home/credit', () => {
       kind: 'pc',
     });
     expect((await get(purchaser)).statusCode).toBe(200);
-    const denied = await get(purchaser, '/v1/test-probe/ledger');
+    const denied = await get(purchaser, '/v1/test-probe/receipts');
     expect(denied.statusCode).toBe(403);
     expect(ApiErrorBody.parse(denied.json()).error.code).toBe('forbidden');
     expect(denied.headers['cache-control']).toBe('no-store');
@@ -122,7 +124,7 @@ describe('GET /v1/home/credit', () => {
       role: 'accounts',
       kind: 'pc',
     });
-    expect((await get(accounts, '/v1/test-probe/ledger')).statusCode).toBe(200);
+    expect((await get(accounts, '/v1/test-probe/receipts')).statusCode).toBe(200);
   });
 
   it('404 not_synced when the firm has no snapshot', async () => {
@@ -135,11 +137,37 @@ describe('GET /v1/home/credit', () => {
     expect(ApiErrorBody.parse(res.json()).error.code).toBe('not_synced');
   });
 
+  it('503 data_stale when the snapshot is more than 24 hours old (same rule as the account routes)', async () => {
+    const firmS = await seed.firm();
+    const stale = new Date(NOW - 24 * 3_600_000 - 1000).toISOString();
+    await seed.snapshot(firmS, { outstanding: '10.00', overdue: '0.00', syncedAt: stale });
+    const p = await seed.person();
+    await seed.membership(p, firmS, 'owner');
+    const c = await loginAs(app, { personId: p, firmId: firmS, role: 'owner', kind: 'pc' });
+    const res = await get(c);
+    expect(res.statusCode).toBe(503);
+    const err = ApiErrorBody.parse(res.json()).error;
+    expect(err.code).toBe('data_stale');
+    expect(err.details?.asOf).toBe(stale);
+    // no figure anywhere in the data fields (the body also carries a random requestId)
+    expect(res.json()).not.toHaveProperty('data');
+    expect(err.details).toEqual({ asOf: stale });
+    expect(err.message).not.toContain('10');
+    // exactly 24 hours old is still served
+    const firmT = await seed.firm();
+    const edge = new Date(NOW - 24 * 3_600_000).toISOString();
+    await seed.snapshot(firmT, { outstanding: '10.00', overdue: '0.00', syncedAt: edge });
+    const q = await seed.person();
+    await seed.membership(q, firmT, 'owner');
+    const t = await loginAs(app, { personId: q, firmId: firmT, role: 'owner', kind: 'pc' });
+    expect(rawBody(await get(t))).toEqual({ data: { outstanding: 10, overdue: 0 }, asOf: edge });
+  });
+
   it('responses carry no-store and never Set-Cookie', async () => {
     const p = await seed.person();
     await seed.membership(p, firmA, 'viewer');
     const s = await loginAs(app, { personId: p, firmId: firmA, role: 'viewer', kind: 'pc' });
-    for (const url of ['/v1/home/credit', '/v1/test-probe/ledger', '/v1/health']) {
+    for (const url of ['/v1/home/credit', '/v1/test-probe/receipts', '/v1/health']) {
       const res = await get(s, url);
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.headers['set-cookie']).toBeUndefined();
@@ -154,6 +182,10 @@ describe('GET /v1/home/credit', () => {
       role: 'viewer',
       personVersion: 1,
       kind: 'pc',
+      deviceId: '00000000-0000-4000-8000-000000000001',
+      uaFamily: 'chrome',
+      country: 'IN',
+      transport: 'cookie',
       createdAt: 0,
       lastSeenAt: 0,
     };
@@ -188,6 +220,10 @@ describe('GET /v1/home/credit', () => {
       role: 'viewer',
       personVersion: 1,
       kind: 'pc',
+      deviceId: '00000000-0000-4000-8000-000000000001',
+      uaFamily: 'chrome',
+      country: 'IN',
+      transport: 'cookie',
       createdAt: 0,
       lastSeenAt: 0,
     };

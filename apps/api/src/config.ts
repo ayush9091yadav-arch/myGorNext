@@ -1,4 +1,18 @@
+import {
+  DEV_DESK_LINES,
+  type DeskLines,
+  E164,
+  type OrderLimits,
+  parseAppVersion,
+} from '@mygronext/shared';
 import { z } from 'zod';
+import {
+  databaseUrlProblem,
+  type FileReadable,
+  fileReadable,
+  isProduction,
+  redisUrlProblem,
+} from './prod-checks.js';
 
 const origins = z
   .string()
@@ -10,6 +24,12 @@ const origins = z
       .filter(Boolean),
   )
   .refine((a) => a.length > 0, 'at least one origin');
+
+/** An optional text key: empty or blank (as `.env.example` ships owner TODOs) counts as unset. */
+const optionalText = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.string().min(1).optional(),
+);
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -27,6 +47,13 @@ function originProblem(o: string, devOrTest: boolean): string | null {
   return `must use https: ${o}`;
 }
 
+/** A whole number of rupees, 1 to 10 crore; empty = the default. */
+const rupees = (def: number) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(100_000_000).default(def),
+  );
+
 const Env = z.object({
   NODE_ENV: z.string().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -34,9 +61,115 @@ const Env = z.object({
   DATABASE_URL_API: z.string().min(1),
   DATABASE_URL_AUTH: z.string().min(1),
   REDIS_URL: z.string().min(1),
-  /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Used by later tasks. */
-  TRUST_PROXY_HEADER: z.string().min(1).optional(),
+  /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Required in production. */
+  TRUST_PROXY_HEADER: optionalText,
+  /** Edge header with the client's ISO country (e.g. cf-ipcountry). Required in production. */
+  COUNTRY_HEADER: optionalText,
+  /** Edge header with the client's city, for the device list (e.g. cf-ipcity). */
+  CITY_HEADER: optionalText,
+  TURNSTILE_MODE: z.enum(['cloudflare', 'fake']).default('cloudflare'),
+  TURNSTILE_SECRET: optionalText,
+  /** Task 12c: the only origin login-slide pictures may come from (unset: no server slides). */
+  SLIDES_CDN_ORIGIN: optionalText,
+  /** Ruling 58: while true, slide alt text may not promise ordering, carts, tracking or payment. */
+  PILOT_READ_ONLY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('true'),
+  ),
+  /**
+   * Ruling 92: the Deliveries page and `GET /v1/deliveries` (past facts only); Ruling 345: each
+   * invoice in `GET /v1/documents` carries its dispatch details and delivery state. Off by
+   * default. Allowed while PILOT_READ_ONLY is true (the owner's change of 23-11-2026, Ruling 345,
+   * as for ordering on 22-11): still past facts only, never an expected date.
+   */
+  DELIVERIES_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /**
+   * The team card's desk lines (ruling 139), E.164: the IT line and the CE & SDA line. Never a
+   * personal mobile. Required (and not synthetic) in production; unset elsewhere: the synthetic
+   * DEV_DESK_LINES.
+   */
+  TEAM_DESK_IT_PHONE: optionalText,
+  TEAM_DESK_CE_SDA_PHONE: optionalText,
+  /**
+   * Ruling 190: the message alert settings (`/v1/notifications/prefs`, `features.messages`). Off
+   * by default; refused while PILOT_READ_ONLY is true (the pilot sends no message alerts).
+   */
+  NOTIFY_MESSAGES_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /**
+   * Ruling 193: the Meta webhook for STOP and START (`/v1/public/whatsapp`). All three or none;
+   * refused while PILOT_READ_ONLY is true. The phone number id is the NOTIFICATION number's.
+   */
+  WA_WEBHOOK_APP_SECRET: optionalText,
+  WA_WEBHOOK_VERIFY_TOKEN: optionalText,
+  NOTIFY_WA_PHONE_NUMBER_ID: optionalText,
+  /**
+   * Ruling 225: the oldest app build the API still serves (plain x.y.z). An older
+   * `X-App-Version`, or a bearer without the header, gets 426 app_upgrade_required. `0.0.0`
+   * switches the check off (the ruling's undo).
+   */
+  MIN_APP_VERSION: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z
+      .string()
+      .default('0.1.0')
+      .refine((v) => parseAppVersion(v) !== null, 'MIN_APP_VERSION must be a plain x.y.z version'),
+  ),
+  /**
+   * Plan 13 (Ruling 260): the cart and order requests (`/v1/cart*`, `/v1/orders*`,
+   * `features.ordering`). Off by default; every ordering route answers 404 while off. Allowed
+   * while PILOT_READ_ONLY is true (the owner's change of 22-11-2026): the pilot still sends no
+   * message alerts and takes no payment (deliveries: Ruling 345).
+   */
+  ORDERING_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /**
+   * Ruling 445 (owner 26-11-2026, "no need to show bundle in app / web for prod"): bundles on
+   * partner surfaces. Off by default: no bundle field, rail, filter, badge or banner leaves the
+   * API, and a cart line goes as its plain item. The sync keeps storing bundles, so switching
+   * it on later needs no backfill.
+   */
+  BUNDLES_ENABLED: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /**
+   * Plan 15 (Ruling 314): push on the app (bearer sessions) and on the web (cookie sessions). Off
+   * by default; on only together with the worker's sender (the worker's heartbeat decides too).
+   * No PILOT_READ_ONLY rule: push may be on in the pilot (Ruling 305).
+   */
+  PUSH_APP: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['off', 'on']).default('off')),
+  PUSH_WEB: z.preprocess((v) => (v === '' ? undefined : v), z.enum(['off', 'on']).default('off')),
+  /** Ruling 252: one order may be worth at most this many rupees. */
+  ORDER_MAX_VALUE_INR: rupees(1_000_000),
+  /** Ruling 252: a firm's orders of one IST day may be worth at most this together. */
+  ORDER_DAY_MAX_VALUE_INR: rupees(2_000_000),
+  TURNSTILE_HOSTNAMES: z
+    .string()
+    .optional()
+    .transform((v) =>
+      (v ?? '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    ),
 });
+
+/** Cloudflare's documented Turnstile test secrets (always pass, always fail, spent): never live. */
+const TURNSTILE_TEST_SECRET = /^[0-9]x0+AA$/;
+
+/** Every setting this service reads (the compose drift test checks them against the compose file). */
+export const ENV_KEYS: readonly string[] = Object.keys(Env.shape);
+
+/** An env key that looks like a login back door; its mere presence refuses start-up. */
+const BYPASS_KEY = /BYPASS|FIXED_OTP|TEST_OTP|OTP_OVERRIDE/i;
 
 export interface AppConfig {
   port: number;
@@ -45,15 +178,166 @@ export interface AppConfig {
   databaseUrlAuth: string;
   redisUrl: string;
   trustProxyHeader: string | undefined;
+  countryHeader?: string;
+  cityHeader?: string;
+  turnstile: { mode: 'cloudflare' | 'fake'; secret?: string; hostnames: string[] };
+  slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
+  /** The team card's desk lines (ruling 139). */
+  team: { desks: DeskLines };
+  /**
+   * Ruling 92: deliveries are shown only when true (allowed in the read-only pilot since Ruling
+   * 345). Ruling 190: the message alert settings likewise (still refused in the pilot).
+   */
+  features: { deliveries: boolean; messages: boolean; ordering: boolean; bundles: boolean };
+  /** Plan 13: the order value limits and the confirmation threshold (Rulings 250, 252). */
+  orders: OrderLimits;
+  /**
+   * Plan 15 (Ruling 314): the push settings; `allowFake` (development and test) lets a fake
+   * heartbeat count as on.
+   */
+  push: { app: boolean; web: boolean; allowFake: boolean };
+  /** Ruling 225: the oldest app version served; '0.0.0' = no check. */
+  minAppVersion: string;
+  /** Ruling 193: the Meta webhook; absent = the route answers 404. */
+  whatsappWebhook?: { appSecret: string; verifyToken: string; phoneNumberId: string };
 }
 
-export function loadConfig(env: Record<string, string | undefined>): AppConfig {
+const WEBHOOK_KEYS = [
+  'WA_WEBHOOK_APP_SECRET',
+  'WA_WEBHOOK_VERIFY_TOKEN',
+  'NOTIFY_WA_PHONE_NUMBER_ID',
+] as const;
+
+export function loadConfig(
+  env: Record<string, string | undefined>,
+  readable: FileReadable = fileReadable,
+): AppConfig {
+  const bypass = Object.keys(env).filter((k) => BYPASS_KEY.test(k));
+  if (bypass.length > 0)
+    throw new Error(`refusing to start: bypass-looking env key(s) present: ${bypass.join(', ')}`);
   const e = Env.superRefine((v, ctx) => {
-    const devOrTest = v.NODE_ENV === 'development' || v.NODE_ENV === 'test';
+    const devOrTest = !isProduction(v.NODE_ENV);
+    const prod = !devOrTest;
     for (const o of v.PORTAL_ORIGINS) {
       const problem = originProblem(o, devOrTest);
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['PORTAL_ORIGINS'], message: problem });
+    }
+    if (v.SLIDES_CDN_ORIGIN !== undefined) {
+      // Pictures load in partners' browsers: https only, even in development.
+      const problem = originProblem(v.SLIDES_CDN_ORIGIN, false);
+      if (problem !== null)
+        ctx.addIssue({ code: 'custom', path: ['SLIDES_CDN_ORIGIN'], message: problem });
+    }
+    if (v.ORDER_MAX_VALUE_INR > v.ORDER_DAY_MAX_VALUE_INR)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ORDER_MAX_VALUE_INR'],
+        message: 'ORDER_MAX_VALUE_INR may not be above ORDER_DAY_MAX_VALUE_INR',
+      });
+    if (v.NOTIFY_MESSAGES_ENABLED === 'true' && v.PILOT_READ_ONLY === 'true')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['NOTIFY_MESSAGES_ENABLED'],
+        message: 'NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true',
+      });
+    const hooks = WEBHOOK_KEYS.filter((k) => v[k] !== undefined);
+    if (hooks.length > 0) {
+      if (v.PILOT_READ_ONLY === 'true')
+        ctx.addIssue({
+          code: 'custom',
+          path: [hooks[0] ?? 'WA_WEBHOOK_APP_SECRET'],
+          message: 'the WhatsApp webhook is refused while PILOT_READ_ONLY is true',
+        });
+      for (const k of WEBHOOK_KEYS)
+        if (v[k] === undefined)
+          ctx.addIssue({
+            code: 'custom',
+            path: [k],
+            message: `${k} is required when the WhatsApp webhook is set`,
+          });
+      for (const k of ['WA_WEBHOOK_APP_SECRET', 'WA_WEBHOOK_VERIFY_TOKEN'] as const) {
+        const value = v[k];
+        if (value !== undefined && (value.length < 16 || /^(dev|test|change)/i.test(value)))
+          ctx.addIssue({
+            code: 'custom',
+            path: [k],
+            message: `${k} must be at least 16 characters and not a placeholder`,
+          });
+      }
+      if (
+        v.NOTIFY_WA_PHONE_NUMBER_ID !== undefined &&
+        !/^\d{5,20}$/.test(v.NOTIFY_WA_PHONE_NUMBER_ID)
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['NOTIFY_WA_PHONE_NUMBER_ID'],
+          message: 'NOTIFY_WA_PHONE_NUMBER_ID must be the digits of a phone number id',
+        });
+    }
+    if (v.TURNSTILE_MODE === 'fake' && !devOrTest)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TURNSTILE_MODE'],
+        message: 'the fake Turnstile verifier is allowed only in development or test',
+      });
+    if (prod) {
+      // Ruling 153: TLS with the private CA, the right role on each pool, no shipped passwords.
+      for (const [key, url, role] of [
+        ['DATABASE_URL_API', v.DATABASE_URL_API, 'portal_api'],
+        ['DATABASE_URL_AUTH', v.DATABASE_URL_AUTH, 'portal_auth'],
+      ] as const) {
+        const problem = databaseUrlProblem(key, url, role, readable);
+        if (problem !== null) ctx.addIssue({ code: 'custom', path: [key], message: problem });
+      }
+      const redis = redisUrlProblem('REDIS_URL', v.REDIS_URL);
+      if (redis !== null) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: redis });
+      if (v.TURNSTILE_SECRET !== undefined && TURNSTILE_TEST_SECRET.test(v.TURNSTILE_SECRET))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TURNSTILE_SECRET'],
+          message: "TURNSTILE_SECRET is one of Cloudflare's test secrets",
+        });
+      const required = [
+        ['TRUST_PROXY_HEADER', v.TRUST_PROXY_HEADER],
+        ['COUNTRY_HEADER', v.COUNTRY_HEADER],
+      ] as const;
+      for (const [key, value] of required)
+        if (value === undefined)
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required in production`,
+          });
+    }
+    // The Cloudflare verifier cannot work without these, in any environment: fail at start-up.
+    for (const key of ['TEAM_DESK_IT_PHONE', 'TEAM_DESK_CE_SDA_PHONE'] as const) {
+      const phone = v[key];
+      if (phone === undefined) {
+        if (prod)
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required in production`,
+          });
+      } else if (!E164.test(phone))
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} must be E.164 (+91...)` });
+      else if (prod && phone.startsWith('+9100'))
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} is a synthetic number` });
+    }
+    if (v.TURNSTILE_MODE === 'cloudflare') {
+      if (v.TURNSTILE_SECRET === undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TURNSTILE_SECRET'],
+          message: 'TURNSTILE_SECRET is required when TURNSTILE_MODE is cloudflare',
+        });
+      if (v.TURNSTILE_HOSTNAMES.length === 0)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TURNSTILE_HOSTNAMES'],
+          message: 'TURNSTILE_HOSTNAMES is required when TURNSTILE_MODE is cloudflare',
+        });
     }
   }).parse(env);
   return {
@@ -63,5 +347,65 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     databaseUrlAuth: e.DATABASE_URL_AUTH,
     redisUrl: e.REDIS_URL,
     trustProxyHeader: e.TRUST_PROXY_HEADER?.toLowerCase(),
+    ...(e.COUNTRY_HEADER !== undefined && { countryHeader: e.COUNTRY_HEADER.toLowerCase() }),
+    ...(e.CITY_HEADER !== undefined && { cityHeader: e.CITY_HEADER.toLowerCase() }),
+    turnstile: {
+      mode: e.TURNSTILE_MODE,
+      secret: e.TURNSTILE_SECRET,
+      hostnames: e.TURNSTILE_HOSTNAMES,
+    },
+    slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
+    features: {
+      deliveries: e.DELIVERIES_ENABLED === 'true',
+      messages: e.NOTIFY_MESSAGES_ENABLED === 'true',
+      ordering: e.ORDERING_ENABLED === 'true',
+      bundles: e.BUNDLES_ENABLED === 'true',
+    },
+    push: {
+      app: e.PUSH_APP === 'on',
+      web: e.PUSH_WEB === 'on',
+      allowFake: !isProduction(e.NODE_ENV),
+    },
+    orders: {
+      maxOrderInr: e.ORDER_MAX_VALUE_INR,
+      maxDayInr: e.ORDER_DAY_MAX_VALUE_INR,
+    },
+    minAppVersion: e.MIN_APP_VERSION,
+    ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&
+      e.WA_WEBHOOK_VERIFY_TOKEN !== undefined &&
+      e.NOTIFY_WA_PHONE_NUMBER_ID !== undefined && {
+        whatsappWebhook: {
+          appSecret: e.WA_WEBHOOK_APP_SECRET,
+          verifyToken: e.WA_WEBHOOK_VERIFY_TOKEN,
+          phoneNumberId: e.NOTIFY_WA_PHONE_NUMBER_ID,
+        },
+      }),
+    team: {
+      desks: {
+        it: e.TEAM_DESK_IT_PHONE ?? DEV_DESK_LINES.it,
+        ce_sda: e.TEAM_DESK_CE_SDA_PHONE ?? DEV_DESK_LINES.ce_sda,
+      },
+    },
   };
+}
+
+/**
+ * Plan 5a: the problems loadConfig would refuse to start with, one line per problem as
+ * `KEY: message`, never a value (`node dist/check-config.js`, the go-live checklist). Empty: fine.
+ */
+export function configProblems(
+  env: Record<string, string | undefined>,
+  readable: FileReadable = fileReadable,
+): string[] {
+  try {
+    loadConfig(env, readable);
+    return [];
+  } catch (err) {
+    if (err instanceof z.ZodError)
+      return err.issues.map((i) => {
+        const key = i.path.join('.') || '(env)';
+        return i.message.startsWith(key) ? i.message : `${key}: ${i.message}`;
+      });
+    return [err instanceof Error ? err.message : 'invalid configuration'];
+  }
 }

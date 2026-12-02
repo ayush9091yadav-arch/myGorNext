@@ -24,6 +24,7 @@
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "0.35.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -33,6 +34,7 @@
     "@swc/core": "^1.16.22",
     "@types/pg": "^8.11.0",
     "@vitest/eslint-plugin": "^1.6.28",
+    "pdfjs-dist": "6.5.438",
     "typescript": "5.9.3",
     "unplugin-swc": "^2.0.0"
   }

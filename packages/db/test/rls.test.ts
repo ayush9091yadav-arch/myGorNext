@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
-import { bootstrap } from '../src/bootstrap.js';
 import { migrate } from '../src/migrate.js';
+import { bootstrapLocked, ROLE_DRIFT_LOCK } from '../src/testing.js';
+import { waitUntil } from './helpers/db.js';
 
 function loadDevEnv(): Record<string, string> {
   const dir = new URL('../../../infra/dev/', import.meta.url);
@@ -51,9 +52,13 @@ async function asApi<T extends pg.QueryResultRow>(
 }
 
 beforeAll(async () => {
-  await bootstrap(env['DATABASE_URL_ADMIN'] ?? '');
+  // Like every suite on the dev database: hold ROLE_DRIFT_LOCK shared until afterAll (admin
+  // ends) and bootstrap under the shared test locks (@mygronext/db/testing).
+  await admin.connect();
+  await admin.query('SELECT pg_advisory_lock_shared(hashtext($1))', [ROLE_DRIFT_LOCK]);
+  await bootstrapLocked(admin, env['DATABASE_URL_ADMIN'] ?? '');
   await migrate(env['DATABASE_URL_OWNER'] ?? '');
-  await Promise.all([admin, sync, api, auth, owner].map((c) => c.connect()));
+  await Promise.all([sync, api, auth, owner].map((c) => c.connect()));
   await sync.query(
     `INSERT INTO core.firm (id, card_code, name, group_key, active) VALUES
        ($1, 'TST-A-' || $3::text, 'Test Firm A', 'g-a', true), ($2, 'TST-B-' || $3::text, 'Test Firm B', 'g-b', true)`,
@@ -234,6 +239,119 @@ describe('dealer catalog guard', () => {
   });
 });
 
+// Security review 30-11: outside schema dealer, every table portal_api can touch that carries a
+// firm_id (or has RLS at all) is either RLS enabled + forced with a firm scope, or on this list
+// with the exact policies it must keep. A new such table fails here until it is decided.
+describe('non-dealer firm tables guard', () => {
+  /** policy name:cmd:roles(sorted):USING:WITH CHECK, whitespace and casts squeezed out. */
+  const ALLOWED: Record<string, { why: string; policies: string[]; api: string[] }> = {
+    'analytics.event': {
+      // The API writes events of many firms in one batched INSERT on its own pool, with no
+      // app.dealer_id; firm_id comes from the server session only and portal_api cannot read
+      // a row back (no SELECT grant, no SELECT policy). A firm-scoped WITH CHECK would need
+      // one transaction per firm, so the row check stays open (043).
+      why: 'insert-only usage events',
+      policies: ['api_insert:a:portal_api:-:true', "owner_trending:r:portal_owner:kind='search':-"],
+      api: ['INSERT'],
+    },
+    'audit.event': {
+      why: 'insert-only audit trail; portal_api cannot read, change or delete it',
+      policies: [],
+      api: ['INSERT'],
+    },
+    'catalogue.announcement': {
+      why: 'shared rows; per-firm audience through dealer.announcement_firm',
+      policies: [
+        "announcement_audience:*:public:nullifcurrent_setting'app.dealer_id',true,''isnotnullandaudience_allorexistsselect1fromdealer.announcement_firmfwheref.announcement_id=announcement.idandf.firm_id=nullifcurrent_setting'app.dealer_id',true,''::uuid:-",
+      ],
+      api: ['SELECT'],
+    },
+    'catalogue.letter': {
+      why: 'shared rows; per-firm audience through dealer.letter_firm',
+      policies: [
+        "letter_audience:*:public:nullifcurrent_setting'app.dealer_id',true,''isnotnullandaudience_allorexistsselect1fromdealer.letter_firmfwheref.letter_id=letter.idandf.firm_id=nullifcurrent_setting'app.dealer_id',true,''::uuid:-",
+      ],
+      api: ['SELECT'],
+    },
+    'catalogue.letter_file': {
+      why: 'a file is visible exactly when its letter is (letter_audience)',
+      policies: [
+        'letter_audience:*:public:existsselect1fromcatalogue.letterlwherel.id=letter_file.letter_id:-',
+      ],
+      api: ['SELECT'],
+    },
+  };
+  const squeeze = (e: string | null) =>
+    e === null
+      ? '-'
+      : e
+          .replace(/[\s()]/g, '')
+          .replace(/::text/g, '')
+          .toLowerCase();
+
+  async function tables() {
+    return (
+      await admin.query<{
+        t: string;
+        firm: boolean;
+        rls: boolean;
+        forced: boolean;
+        api: string[];
+      }>(
+        `SELECT n.nspname || '.' || c.relname AS t, c.relrowsecurity AS rls,
+                c.relforcerowsecurity AS forced,
+                EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid
+                          AND a.attname = 'firm_id' AND NOT a.attisdropped) AS firm,
+                ARRAY(SELECT p FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) p
+                       WHERE has_table_privilege('portal_api', c.oid, p)
+                          OR (p <> 'DELETE' AND has_any_column_privilege('portal_api', c.oid, p)))
+                  AS api
+           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname NOT IN ('dealer', 'pg_catalog', 'information_schema', 'pg_toast')
+            AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`,
+      )
+    ).rows.filter((r) => r.api.length > 0);
+  }
+
+  it('every such table with a firm_id has RLS enabled + forced, or is on the allow-list', async () => {
+    const bad = (await tables())
+      .filter((r) => r.firm && !(r.rls && r.forced) && !(r.t in ALLOWED))
+      .map((r) => r.t);
+    expect(bad).toEqual([]);
+  });
+
+  it('every such table with RLS or a firm_id is on the allow-list with its exact policies', async () => {
+    const rows = (await tables()).filter((r) => r.firm || r.rls);
+    expect(rows.map((r) => r.t).sort()).toEqual(Object.keys(ALLOWED).sort());
+    for (const r of rows) {
+      const want = ALLOWED[r.t];
+      expect(r.api.sort(), r.t).toEqual([...(want?.api ?? [])].sort());
+      const pol = await admin.query<{
+        polname: string;
+        cmd: string;
+        roles: string;
+        qual: string | null;
+        chk: string | null;
+      }>(
+        `SELECT p.polname, p.polcmd::text AS cmd,
+                coalesce((SELECT string_agg(rolname, ',' ORDER BY rolname) FROM pg_roles
+                           WHERE oid = ANY (p.polroles)), 'public') AS roles,
+                pg_get_expr(p.polqual, p.polrelid) AS qual,
+                pg_get_expr(p.polwithcheck, p.polrelid) AS chk
+           FROM pg_policy p WHERE p.polrelid = $1::regclass ORDER BY p.polname`,
+        [r.t],
+      );
+      expect(
+        pol.rows.map(
+          (p) => `${p.polname}:${p.cmd}:${p.roles}:${squeeze(p.qual)}:${squeeze(p.chk)}`,
+        ),
+        r.t,
+      ).toEqual(want?.policies ?? []);
+      if (pol.rows.length > 0) expect(r.rls && r.forced, r.t).toBe(true);
+    }
+  });
+});
+
 describe('grants', () => {
   it('api cannot read auth or core, or update audit', async () => {
     await expect(api.query('select * from auth.person')).rejects.toThrow(/permission denied/);
@@ -272,7 +390,7 @@ describe('grants', () => {
   });
 
   it('api cannot create objects in public or any app schema', async () => {
-    for (const s of ['public', 'auth', 'core', 'dealer', 'audit']) {
+    for (const s of ['public', 'auth', 'core', 'dealer', 'audit', 'catalogue']) {
       await expect(api.query(`CREATE TABLE ${s}.t_probe (i int)`)).rejects.toThrow(
         /permission denied/,
       );
@@ -317,28 +435,76 @@ describe('grants', () => {
     await expect(auth.query('DELETE FROM auth.membership')).rejects.toThrow(/permission denied/);
   });
 
-  it('sync has only SELECT/INSERT/UPDATE/DELETE (no TRUNCATE) on core, dealer, auth tables', async () => {
+  it('sync has only SELECT/INSERT/UPDATE/DELETE (no TRUNCATE) on core, dealer, auth, catalogue tables', async () => {
     const r = await admin.query<{ t: string; priv: string; ok: boolean }>(
       `SELECT c.oid::regclass::text AS t, p AS priv, has_table_privilege('portal_sync', c.oid, p) AS ok
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace,
               unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) p
-        WHERE n.nspname IN ('core','dealer','auth') AND c.relkind = 'r'`,
+        WHERE n.nspname IN ('core','dealer','auth','catalogue') AND c.relkind = 'r'`,
     );
     expect(r.rows.length).toBeGreaterThan(0);
+    // Login tables from migration 002 that sync only reads and marks; 006 lets it add outbox
+    // rows (provisioning notices), never delete them (see login-schema.test.ts).
+    const readMark: Record<string, string[]> = {
+      'auth.login_control': ['SELECT', 'UPDATE'],
+      'auth.message_outbox': ['SELECT', 'INSERT', 'UPDATE'],
+      // 019: the API writes price views; the sync only prunes them (31-day retention).
+      'dealer.price_view': ['SELECT', 'DELETE'],
+      // 023: the API writes reports; the sync updates status and push columns only (column
+      // grant, so UPDATE is not a table privilege) and prunes.
+      'dealer.partner_issue': ['SELECT', 'DELETE'],
+      // 025: the sync writes notices and marks the fan-out (column grant); read marks and
+      // settings are the API's, the sync only prunes them. STOP is written by a function only.
+      'dealer.notification': ['SELECT', 'INSERT', 'DELETE'],
+      'dealer.notification_read': ['SELECT', 'DELETE'],
+      'dealer.notify_pref': ['SELECT', 'DELETE'],
+      'core.wa_stop': ['SELECT'],
+      // 026: the time of the last keyword per number, the function's own.
+      'core.wa_keyword_seen': [],
+      // 028 (plan 13): the cart is the API's (the sync only purges it); orders and requests are
+      // the API's inserts, the sync updates states and push columns only (column grants) and
+      // prunes; events and invoices are the sync's.
+      'dealer.cart': ['SELECT', 'DELETE'],
+      'dealer.cart_line': ['SELECT', 'DELETE'],
+      // 044 (Ruling 400): the Wish List and Saved for later are the API's, as the cart.
+      'dealer.wish_item': ['SELECT', 'DELETE'],
+      'dealer.saved_line': ['SELECT', 'DELETE'],
+      // 045 (Ruling 401): read marks are the API's; the sync only purges them.
+      'dealer.letter_read': ['SELECT', 'DELETE'],
+      // 052 (Ruling 411): the × is the API's; the sync only purges it.
+      'dealer.announcement_dismissal': ['SELECT', 'DELETE'],
+      // 055 (Ruling 406): recent views and search history are the API's, as the cart.
+      'dealer.recent_view': ['SELECT', 'DELETE'],
+      'dealer.search_history': ['SELECT', 'DELETE'],
+      'dealer.order_request': ['SELECT', 'DELETE'],
+      'dealer.order_line': ['SELECT', 'DELETE'],
+      'dealer.order_change': ['SELECT', 'DELETE'],
+      'dealer.order_event': ['SELECT', 'INSERT', 'DELETE'],
+      'dealer.order_invoice': ['SELECT', 'INSERT', 'DELETE'],
+      // 060 (Ruling 405): issues and photos are the API's inserts (the sync updates status and
+      // push columns only, deletes photos once acknowledged, and prunes); replies are the sync's.
+      'dealer.order_issue': ['SELECT', 'DELETE'],
+      'dealer.order_issue_photo': ['SELECT', 'DELETE'],
+      'dealer.order_issue_reply': ['SELECT', 'INSERT', 'DELETE'],
+      // 065 (plan 15, Ruling 311): the API writes push subscriptions; the sync reads them to
+      // send and deletes dead or idle ones. The heartbeat is the sync's own (Ruling 314).
+      'auth.push_subscription': ['SELECT', 'DELETE'],
+      'core.push_channel': ['SELECT', 'INSERT', 'UPDATE'],
+    };
     for (const row of r.rows) {
-      const want = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(row.priv);
+      const want = (readMark[row.t] ?? ['SELECT', 'INSERT', 'UPDATE', 'DELETE']).includes(row.priv);
       expect(row.ok, `${row.t} ${row.priv}`).toBe(want);
     }
   });
 
-  it('sync has no audit access', async () => {
+  it('sync cannot read audit.event', async () => {
     await expect(sync.query('select * from audit.event')).rejects.toThrow(/permission denied/);
   });
 
   it('PUBLIC has no schema usage on app schemas, no CREATE on public, no function execute', async () => {
     const r = await admin.query<{ s: string; usage: boolean }>(
       `SELECT s, has_schema_privilege('public', s, 'USAGE') AS usage
-         FROM unnest(ARRAY['auth','core','dealer','audit']) s`,
+         FROM unnest(ARRAY['auth','core','dealer','audit','catalogue']) s`,
     );
     for (const row of r.rows) expect(row.usage, row.s).toBe(false);
     const c = await admin.query<{ ok: boolean }>(
@@ -348,8 +514,14 @@ describe('grants', () => {
     const f = await admin.query<{ n: string }>(
       `SELECT count(*) AS n
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname IN ('auth','core','dealer','audit','public')
-          AND has_function_privilege('public', p.oid, 'EXECUTE')`,
+        WHERE n.nspname IN ('auth','core','dealer','audit','public','catalogue')
+          AND has_function_privilege('public', p.oid, 'EXECUTE')
+          -- pg_trgm (019) is owned by the bootstrap superuser and keeps its PUBLIC execute;
+          -- it lives in catalogue, which PUBLIC cannot use (checked above).
+          AND NOT (n.nspname = 'catalogue' AND EXISTS (
+                SELECT 1 FROM pg_depend d JOIN pg_extension e ON e.oid = d.refobjid
+                 WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid
+                   AND d.deptype = 'e' AND e.extname = 'pg_trgm'))`,
     );
     expect(f.rows[0]?.n).toBe('0');
   });
@@ -367,7 +539,12 @@ describe('grants', () => {
 
 describe('person_changed notification', () => {
   /** Notifications for this file's persons only: other test packages write auth.* concurrently. */
-  async function listen(fn: () => Promise<void>, ids: string[] = [personId]): Promise<string[]> {
+  /** Waits for `expected` notifications (5 s deadline), then 50 ms more to catch any extra. */
+  async function listen(
+    fn: () => Promise<void>,
+    ids: string[] = [personId],
+    expected = 1,
+  ): Promise<string[]> {
     const l = mk('DATABASE_URL_AUTH');
     await l.connect();
     const got: string[] = [];
@@ -377,7 +554,8 @@ describe('person_changed notification', () => {
     await l.query('LISTEN person_changed');
     try {
       await fn();
-      await new Promise((r) => setTimeout(r, 300));
+      await waitUntil(() => got.length >= expected);
+      await new Promise((r) => setTimeout(r, 50));
     } finally {
       await l.end();
     }
@@ -385,11 +563,22 @@ describe('person_changed notification', () => {
   }
 
   it('person update notifies with the person id', async () => {
-    const got = await listen(async () => {
-      await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
-      await sync.query(`UPDATE auth.person SET status = 'blocked' WHERE id = $1`, [personId]);
-      await sync.query(`UPDATE auth.person SET status = 'active' WHERE id = $1`, [personId]);
-    });
+    const got = await listen(
+      async () => {
+        await sync.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [personId]);
+        // A status change must also raise version (person_guard, migration 002).
+        await sync.query(
+          `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
+          [personId],
+        );
+        await sync.query(
+          `UPDATE auth.person SET status = 'active', version = version + 1 WHERE id = $1`,
+          [personId],
+        );
+      },
+      [personId],
+      3,
+    );
     expect(got).toEqual([personId, personId, personId]);
   });
 
@@ -436,14 +625,57 @@ describe('person_changed notification', () => {
       [personId, firmA],
     );
     try {
-      const got = await listen(async () => {
-        await sync.query('UPDATE auth.membership SET person_id = $1 WHERE person_id = $2', [
-          other,
-          personId,
-        ]);
-      }, [other, personId]);
+      const got = await listen(
+        async () => {
+          await sync.query('UPDATE auth.membership SET person_id = $1 WHERE person_id = $2', [
+            other,
+            personId,
+          ]);
+        },
+        [other, personId],
+        2,
+      );
       expect([...got].sort()).toEqual([other, personId].sort());
     } finally {
+      await sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [
+        [other, personId],
+      ]);
+      await sync.query('DELETE FROM auth.person WHERE id = $1', [other]);
+    }
+  });
+
+  // Security review 30-11: a firm switched off reaches its members' sessions at once.
+  it('firm active change notifies every member; other firm columns do not', async () => {
+    const other = randomUUID();
+    await sync.query(
+      `INSERT INTO auth.person (id, mobile, display_name, status) VALUES ($1, $2, 'T2', 'active')`,
+      [other, mobile(7)],
+    );
+    await sync.query(
+      `INSERT INTO auth.membership (person_id, firm_id, role, status)
+       VALUES ($1, $3, 'viewer', 'active'), ($2, $3, 'owner', 'blocked')`,
+      [personId, other, firmB],
+    );
+    try {
+      const quiet = await listen(
+        async () => {
+          await sync.query(`UPDATE core.firm SET name = name WHERE id = $1`, [firmB]);
+          await sync.query(`UPDATE core.firm SET active = true WHERE id = $1`, [firmB]);
+        },
+        [personId, other],
+        0,
+      );
+      expect(quiet).toEqual([]);
+      const got = await listen(
+        async () => {
+          await sync.query(`UPDATE core.firm SET active = false WHERE id = $1`, [firmB]);
+        },
+        [personId, other],
+        2,
+      );
+      expect([...got].sort()).toEqual([other, personId].sort());
+    } finally {
+      await sync.query(`UPDATE core.firm SET active = true WHERE id = $1`, [firmB]);
       await sync.query('DELETE FROM auth.membership WHERE person_id = ANY($1)', [
         [other, personId],
       ]);

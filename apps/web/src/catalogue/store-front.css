@@ -1,0 +1,1288 @@
+/* Amazon-v2 (owner 27-11): the brand store as amazon.in/stores/HP and the Amazon app's store
+   (owner photos 5-7). The same parts on a phone and a computer, laid out for each:
+   - "Welcome to <Brand>": a white header, the mark in a circle, two slanted bars in the brand's
+     colour at the right edge;
+   - the store bar: white, the tabs in ink, the picked one underlined in the brand's colour;
+   - the big picture with "See products";
+   - range banners: picture, a block in the range's colour with its name huge in black and a black
+     "Shop Now", then its products as rows (photo at the right). On a computer the banner and its
+     rows sit side by side. */
+
+/* ---------- welcome ---------- */
+.sf-welcome {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  margin: 0 calc(-1 * var(--gut));
+  padding: 10px var(--gut);
+  overflow: hidden;
+  border-bottom: 3px solid var(--line-200);
+  background: var(--card-bg);
+}
+.sf-mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--card-bg);
+  box-shadow: 0 0 0 1px var(--line-200);
+}
+.sf-mark .blogo {
+  width: 50px;
+  height: 50px;
+}
+.sf-mark .bs-mark {
+  transform: scale(0.55);
+}
+.sf-mark .bs-mark-l {
+  display: none;
+}
+.sf-title {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  margin-right: 64px;
+  color: #0f1111;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 32px;
+  letter-spacing: -0.02em;
+}
+.sf-slash {
+  position: absolute;
+  top: 0;
+  right: -22px;
+  bottom: 0;
+  width: 110px;
+}
+.sf-slash i {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  width: 44px;
+  background: var(--bs-band);
+  transform: skewX(-16deg);
+}
+.sf-slash i:first-child {
+  right: 46px;
+  height: 70%;
+  bottom: auto;
+}
+.sf-slash i:last-child {
+  right: 0;
+  top: 28%;
+}
+
+/* ---------- the store bar: white, as Amazon's ---------- */
+.page.bs .bs-bar {
+  border-top: 0;
+  border-bottom: 1px solid var(--line-200);
+  background: var(--card-bg);
+  box-shadow: 0 2px 4px rgba(15, 17, 17, 0.06);
+}
+.page.bs .bs-tab,
+.page.bs .bs-search-open,
+.page.bs .bs-tabs-more {
+  color: #0f1111;
+}
+.page.bs .bs-tab {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.page.bs .bs-tab:hover {
+  color: #0f1111;
+  opacity: 1;
+  text-decoration: underline;
+}
+.page.bs .bs-tab[aria-selected='true'] {
+  color: var(--az-teal, #007185);
+  font-weight: 700;
+}
+.page.bs .bs-tab[aria-selected='true']::after {
+  background: var(--az-teal, #007185);
+}
+.page.bs .bs-tab:focus-visible,
+.page.bs .bs-search-open:focus-visible {
+  outline-color: #0f1111;
+}
+.page.bs .bs-tabs-more {
+  background: linear-gradient(to right, transparent, var(--card-bg) 40%);
+}
+.sf-note {
+  padding: 8px var(--gut);
+}
+
+/* ---------- the big picture ---------- */
+.sf-hero {
+  position: relative;
+  margin: 0 calc(-1 * var(--gut));
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--bs-soft, #f7f7f7);
+  padding: 0;
+}
+.sf-hero.has-art {
+  aspect-ratio: 16 / 10;
+  max-height: 560px;
+  background: #0f1111;
+}
+.sf-hero-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sf-hero-img.at-right {
+  object-position: 70% 50%;
+}
+.sf-hero-img.at-left {
+  object-position: 30% 50%;
+}
+.sf-hero.is-shelf {
+  padding: 28px 16px 64px;
+}
+.sf-hero-shots {
+  height: 200px;
+}
+.sf-hero-line {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f1111;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sf-hero-line.on-right {
+  left: auto;
+  right: 16px;
+}
+.sf-see {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  height: 40px;
+  padding: 0 20px;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: rgba(15, 17, 17, 0.78);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+}
+.sf-see:hover {
+  background: #0f1111;
+}
+.sf-see:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* the product rails in the store: Amazon's tiles on light grey photo boxes */
+.page.bs .bs-rail {
+  background: var(--card-bg);
+}
+.page.bs .bs-rail .pc .ph-box,
+.page.bs .bs-all .pc .ph-box {
+  background: #f7f7f7;
+}
+
+/* ---------- range banners ---------- */
+.sf-ranges {
+  display: grid;
+  gap: 12px;
+}
+.sf-range {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--card-bg);
+}
+.sf-banner {
+  display: grid;
+  color: #0f1111;
+  text-decoration: none;
+}
+.sf-banner-pic {
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--rc) 12%, #fff);
+}
+.sf-banner-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sf-banner:hover .sf-banner-pic img {
+  transform: scale(1.02);
+}
+.sf-banner-shots {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 24px 16px 12px;
+}
+.sf-banner-shots .ph-box {
+  flex: 1 1 0;
+  max-width: 46%;
+  height: 100%;
+  background: transparent;
+}
+.sf-banner-word {
+  display: block;
+  padding: 10px 18px 6px;
+  background: color-mix(in srgb, var(--rc) 62%, #fff);
+}
+.sf-banner-name {
+  display: block;
+  font-size: 42px;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  overflow-wrap: break-word;
+}
+.sf-banner-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 18px 14px;
+  background: color-mix(in srgb, var(--rc) 48%, #fff);
+}
+.sf-range.is-dark .sf-banner-word {
+  background: var(--rc);
+  color: #fff;
+}
+.sf-range.is-dark .sf-banner-foot {
+  background: color-mix(in srgb, var(--rc) 85%, #fff);
+  color: #fff;
+}
+.sf-banner-line {
+  font-size: 16px;
+  line-height: 21px;
+}
+.sf-banner-go {
+  flex: none;
+  padding: 8px 16px;
+  background: #0f1111;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sf-range.is-dark .sf-banner-go {
+  background: #fff;
+  color: #0f1111;
+}
+.sf-banner:hover .sf-banner-go {
+  text-decoration: underline;
+}
+.sf-banner:focus-visible {
+  outline: 3px solid #0f1111;
+  outline-offset: -3px;
+}
+
+/* rows: name, specs, price at the left; the photo at the right (owner photos 6, 7) */
+.sf-rows {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 0;
+  background: var(--card-bg);
+}
+.sf-row a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px;
+  background: #fafafa;
+  color: #0f1111;
+  text-decoration: none;
+}
+.sf-row a:hover .sf-row-name {
+  color: var(--az-teal-hover, #c7511f);
+}
+.sf-row-text {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.sf-row-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 23px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sf-row-spec {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #333;
+  font-size: 15px;
+  line-height: 20px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.sf-row-price .pf {
+  font-size: 26px;
+  font-weight: 500;
+}
+.sf-row-gst {
+  margin-left: 6px;
+  color: #565959;
+  font-size: 12px;
+}
+.sf-row .ph-box.sf-row-ph {
+  aspect-ratio: 1;
+  width: 100%;
+  background: transparent;
+}
+
+/* ---------- a computer ---------- */
+@media (min-width: 768px) {
+  .sf-welcome {
+    min-height: 200px;
+    margin: -16px calc(-1 * var(--gut)) 0;
+    padding: 20px 40px;
+    gap: 0;
+  }
+  .sf-mark {
+    width: 132px;
+    height: 132px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .sf-mark .blogo {
+    width: 128px;
+    height: 128px;
+  }
+  .sf-title {
+    flex: 1;
+    margin: 0 240px 0 24px;
+    font-size: 64px;
+    line-height: 72px;
+    text-align: center;
+  }
+  .sf-slash {
+    right: -40px;
+    width: 260px;
+  }
+  .sf-slash i {
+    width: 110px;
+  }
+  .sf-slash i:first-child {
+    right: 120px;
+  }
+  .page.bs .bs-bar {
+    margin: 0 calc(-1 * var(--gut));
+    padding-left: var(--gut);
+    padding-right: var(--gut);
+  }
+  .sf-hero {
+    margin: 0;
+  }
+  .sf-hero.has-art {
+    aspect-ratio: auto;
+    height: 520px;
+    max-height: none;
+  }
+  .sf-hero.is-shelf {
+    padding: 36px 40px 80px;
+  }
+  .sf-hero-shots {
+    height: 300px;
+  }
+  .sf-hero-line {
+    top: 24px;
+    left: 32px;
+    font-size: 15px;
+  }
+  .sf-hero-line.on-right {
+    right: 32px;
+  }
+  .sf-see {
+    bottom: 28px;
+    left: 32px;
+    height: 44px;
+    padding: 0 26px;
+    font-size: 17px;
+  }
+  .sf-ranges {
+    gap: 20px;
+  }
+  /* banner at the left half, its rows at the right half, as amazon.in/stores/HP */
+  .sf-range {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    background: transparent;
+  }
+  .sf-range.no-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sf-range:nth-child(even) .sf-banner {
+    order: 2;
+  }
+  .sf-banner {
+    grid-template-rows: 1fr auto auto;
+  }
+  .sf-banner-pic {
+    aspect-ratio: auto;
+    min-height: 300px;
+  }
+  .sf-range.no-rows .sf-banner-pic {
+    min-height: 360px;
+  }
+  .sf-banner-name {
+    font-size: 72px;
+  }
+  .sf-rows {
+    align-content: stretch;
+    gap: 12px;
+    padding: 0 0 0 12px;
+    background: transparent;
+  }
+  .sf-range:nth-child(even) .sf-rows {
+    padding: 0 12px 0 0;
+  }
+  .sf-row a {
+    height: 100%;
+    padding: 20px 24px;
+    background: var(--card-bg);
+  }
+  .sf-row-name {
+    font-size: 20px;
+    line-height: 26px;
+  }
+}
+
+/* the picture fills its box whatever the older hero rules say */
+.page.bs .sf-hero {
+  display: block;
+  grid-template-columns: none;
+}
+.sf-banner-shots .ph-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sf-banner-shots .ph-box:nth-child(3) {
+  display: none;
+}
+
+/* the store bar's ☰ (a phone) and share */
+.sf-menu {
+  position: relative;
+  flex: none;
+}
+.sf-menu-btn,
+.sf-share-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #0f1111;
+}
+.sf-menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  min-width: 220px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: 0 6px 20px rgba(15, 17, 17, 0.16);
+}
+.sf-menu-list button {
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: #0f1111;
+  font-size: 15px;
+  text-align: left;
+}
+.sf-menu-list button:hover {
+  background: #f7f7f7;
+}
+.sf-share {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.sf-share-said {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  white-space: nowrap;
+  color: #067d62;
+  font-size: 12px;
+}
+@media (min-width: 768px) {
+  .sf-menu {
+    display: none;
+  }
+}
+
+/* =============================================================================================
+   v3 (owner 27-11, "brand page can you make like amazon????"): closer to amazon.in/stores/HP.
+   ============================================================================================= */
+
+/* ---------- the bar: the brand's mark and name at the left, drop-downs (a computer) ---------- */
+.sf-barbrand {
+  display: none;
+}
+.sf-tab-caret {
+  display: none;
+}
+.sf-drop {
+  display: none;
+}
+@media (min-width: 768px) {
+  .page.bs .bs-bar {
+    position: sticky;
+    height: 64px;
+  }
+  .sf-barbrand {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    margin-right: 18px;
+    padding: 0 14px 0 0;
+    border: 0;
+    border-right: 1px solid var(--line-200);
+    background: none;
+    color: #0f1111;
+    cursor: pointer;
+  }
+  .sf-barbrand-mark {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    border-radius: 50%;
+  }
+  .sf-barbrand-mark .bs-mark {
+    transform: scale(0.42);
+  }
+  .sf-barbrand-mark .bs-mark-l {
+    display: none;
+  }
+  .sf-barbrand-name {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .page.bs .bs-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 63px;
+    font-size: 13px;
+  }
+  .sf-tab-caret {
+    display: inline-block;
+    transform: rotate(90deg);
+    opacity: 0.7;
+  }
+  .sf-drop {
+    position: absolute;
+    top: 100%;
+    z-index: 40;
+    display: block;
+    min-width: 240px;
+    margin: 0;
+    padding: 8px 0;
+    list-style: none;
+    border: 1px solid var(--line-200);
+    border-top: 3px solid var(--bs-band, #0f1111);
+    background: var(--card-bg);
+    box-shadow: 0 8px 24px rgba(15, 17, 17, 0.18);
+  }
+  .sf-drop a {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 18px;
+    color: #0f1111;
+    font-size: 14px;
+    text-decoration: none;
+  }
+  .sf-drop li:first-child a {
+    font-weight: 700;
+  }
+  .sf-drop a:hover,
+  .sf-drop a:focus-visible {
+    background: #f7f7f7;
+    color: #c7511f;
+    text-decoration: underline;
+  }
+  .sf-drop-n {
+    color: #565959;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- the hero's big words (Amazon's "Collaborate without limits") ---------- */
+.sf-hero picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sf-hero-words {
+  position: absolute;
+  right: 16px;
+  bottom: 64px;
+  left: 16px;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  margin: 0;
+  color: #fff;
+  text-align: right;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.sf-hero-head {
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.sf-hero-sub {
+  font-size: 14px;
+  font-weight: 500;
+}
+.sf-hero-words.on-shelf {
+  top: 16px;
+  bottom: auto;
+  justify-items: start;
+  color: #0f1111;
+  text-align: left;
+  text-shadow: none;
+}
+.sf-hero.has-art::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.38));
+  pointer-events: none;
+}
+.sf-hero .sf-see {
+  z-index: 1;
+}
+.sf-hero .sf-hero-words {
+  z-index: 1;
+}
+@media (min-width: 768px) {
+  .sf-hero-words {
+    right: 40px;
+    bottom: 32px;
+    left: 260px;
+  }
+  .sf-hero-head {
+    font-size: 76px;
+  }
+  .sf-hero-sub {
+    font-size: 18px;
+  }
+  .sf-hero-words.on-shelf {
+    top: 28px;
+    left: 40px;
+  }
+  .sf-hero-words.on-shelf .sf-hero-head {
+    font-size: 44px;
+  }
+}
+
+/* ---------- Shop by category: Amazon's tiles (brand small, name large, hairline, picture) ---------- */
+.sf-cat-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-cat-tiles button {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--bs-soft, #eef3ff);
+  color: #0f1111;
+  text-align: left;
+  cursor: pointer;
+}
+.sf-cat-tiles .is-alt button {
+  background: var(--bs-soft2, var(--bs-soft, #eef3ff));
+}
+.sf-cat-text {
+  display: grid;
+  gap: 2px;
+  margin: 0 12px;
+  padding: 10px 0 8px;
+  border-bottom: 1px solid rgba(15, 17, 17, 0.35);
+}
+.sf-cat-brand {
+  font-size: 12px;
+}
+.sf-cat-name {
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sf-cat-pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  padding: 10px 12px;
+}
+.sf-cat-pic.has-art {
+  padding: 8px 0 0;
+}
+.sf-cat-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sf-cat-pic .ph-box {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+.sf-cat-pic .ph-box img {
+  object-fit: contain;
+}
+.sf-cat-pic .at-left {
+  object-position: 25% 50%;
+}
+.sf-cat-pic .at-right {
+  object-position: 75% 50%;
+}
+.sf-cat-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  font-size: 13px;
+}
+.sf-cat-go {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+}
+.sf-cat-tiles button:hover .sf-cat-go {
+  text-decoration: underline;
+}
+.sf-cat-tiles button:hover .sf-cat-pic img {
+  transform: scale(1.03);
+}
+.sf-cat-tiles button:focus-visible {
+  outline: 3px solid #0f1111;
+  outline-offset: -3px;
+}
+@media (min-width: 768px) {
+  .sf-cat-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .sf-cat-tiles.n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sf-cat-tiles.n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sf-cat-tiles.n-2 .sf-cat-pic,
+  .sf-cat-tiles.n-3 .sf-cat-pic {
+    aspect-ratio: 16 / 9;
+  }
+  .sf-cat-name {
+    font-size: 30px;
+  }
+  .sf-cat-text {
+    margin: 0 16px;
+    padding: 14px 0 10px;
+  }
+}
+
+/* ---------- the picture mosaic ---------- */
+.sf-mosaic {
+  display: grid;
+  gap: 12px;
+}
+.sf-feature {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--card-bg);
+  color: #0f1111;
+  text-decoration: none;
+}
+.sf-feature-text {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 10px;
+  order: 2;
+  padding: 18px 18px 20px;
+}
+.sf-feature-head {
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.sf-feature-sub {
+  color: #333;
+  font-size: 16px;
+  line-height: 22px;
+}
+.sf-feature-go,
+.sf-mtile-go {
+  padding: 8px 16px;
+  background: #0f1111;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sf-feature:hover .sf-feature-go,
+.sf-mtile:hover .sf-mtile-go {
+  text-decoration: underline;
+}
+.sf-feature-pic {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+.sf-feature-pic picture,
+.sf-mtile picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sf-feature-pic img,
+.sf-mtile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sf-feature-slash,
+.sf-banner-slash {
+  position: absolute;
+  top: -12px;
+  left: -26px;
+  width: 52px;
+  height: 46%;
+  background: var(--bs-band, #0f1111);
+  transform: skewX(-16deg);
+  pointer-events: none;
+}
+.sf-feature:focus-visible,
+.sf-mtile:focus-visible {
+  outline: 3px solid #0f1111;
+  outline-offset: -3px;
+}
+.sf-mosaic-grid {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sf-mtile {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #232f3e;
+  color: #fff;
+  text-decoration: none;
+}
+.sf-mtile::after {
+  content: '';
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.55));
+}
+.sf-mtile-words {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+}
+.sf-mtile-head {
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.sf-mtile-sub {
+  font-size: 14px;
+}
+.sf-mtile-go {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  background: #fff;
+  color: #0f1111;
+}
+@media (min-width: 768px) {
+  .sf-mosaic {
+    gap: 20px;
+  }
+  .sf-feature {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    min-height: 420px;
+  }
+  .sf-feature-text {
+    order: 0;
+    padding: 40px;
+  }
+  .sf-feature-head {
+    font-size: 60px;
+  }
+  .sf-feature-sub {
+    font-size: 19px;
+    line-height: 26px;
+  }
+  .sf-feature-pic {
+    aspect-ratio: auto;
+  }
+  .sf-feature-slash {
+    top: auto;
+    bottom: -12px;
+    left: -30px;
+    width: 90px;
+    height: 34%;
+  }
+  .sf-mosaic-grid.n-2 {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .sf-mosaic-grid.n-3 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .sf-mosaic-grid.n-1 .sf-mtile {
+    aspect-ratio: 32 / 9;
+  }
+  .sf-mosaic-grid:not(.n-1) .sf-mtile {
+    aspect-ratio: auto;
+    height: 380px;
+  }
+  .sf-mtile-words {
+    right: 32px;
+    bottom: 28px;
+    left: 32px;
+  }
+  .sf-mtile-head {
+    font-size: 48px;
+  }
+  .sf-mtile-sub {
+    font-size: 17px;
+  }
+}
+
+/* ---------- range banners on a computer: amazon.in/stores/HP's sections ---------- */
+.sf-banner-pic {
+  position: relative;
+}
+@media (min-width: 768px) {
+  /* every section the same way: the picture and its words at the left, two products at the right */
+  .sf-range:nth-child(even) .sf-banner {
+    order: 0;
+  }
+  .sf-range:nth-child(even) .sf-rows {
+    padding: 0 0 0 12px;
+  }
+  .sf-range .sf-banner {
+    background: var(--card-bg);
+  }
+  .sf-range .sf-banner-pic {
+    min-height: 340px;
+  }
+  .sf-range .sf-banner-word,
+  .sf-range.is-dark .sf-banner-word {
+    padding: 18px 28px 0;
+    background: var(--card-bg);
+    color: #0f1111;
+  }
+  .sf-range .sf-banner-name {
+    font-size: 64px;
+    font-weight: 400;
+    letter-spacing: -0.03em;
+  }
+  .sf-range .sf-banner-foot,
+  .sf-range.is-dark .sf-banner-foot {
+    padding: 8px 28px 24px;
+    background: var(--card-bg);
+    color: #0f1111;
+  }
+  .sf-range .sf-banner-line {
+    font-size: 19px;
+    line-height: 25px;
+  }
+  .sf-range .sf-banner-go,
+  .sf-range.is-dark .sf-banner-go {
+    background: #0f1111;
+    color: #fff;
+  }
+  .sf-range .sf-row:nth-child(n + 3) {
+    display: none;
+  }
+  .sf-range .sf-rows {
+    grid-template-rows: 1fr 1fr;
+  }
+  .sf-range .sf-row a {
+    background: #f7f8f8;
+  }
+  .sf-range .sf-row-name {
+    font-size: 26px;
+    font-weight: 400;
+    line-height: 32px;
+  }
+  .sf-range .sf-row-spec {
+    color: #565959;
+  }
+}
+.sf-banner-slash {
+  top: -12px;
+  left: -26px;
+}
+@media (max-width: 767px) {
+  .sf-banner-slash {
+    width: 34px;
+    left: -18px;
+    height: 38%;
+  }
+  .sf-feature-slash {
+    width: 34px;
+    left: -18px;
+  }
+}
+
+.page.bs .sf-feature,
+.page.bs .sf-hero {
+  padding: 0;
+  border-radius: 0;
+}
+@media (min-width: 768px) {
+  /* a range with no product rows (Gaming): a wide picture with its words at the right */
+  .page.bs .sf-range.no-rows .sf-banner {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-rows: 1fr auto;
+  }
+  .page.bs .sf-range.no-rows .sf-banner-pic {
+    grid-row: 1 / span 2;
+    min-height: 0;
+    height: 420px;
+  }
+  .page.bs .sf-range.no-rows .sf-banner-word {
+    align-self: end;
+  }
+}
+
+@media (max-width: 767px) {
+  .page.bs .sf-hero-words {
+    bottom: 66px;
+    left: 30%;
+  }
+  .page.bs .sf-hero-sub {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
+/* a phone: two product rows under each section's picture, as the Amazon app */
+.sf-range .sf-row:nth-child(n + 3) {
+  display: none;
+}
+/* a phone: a long group name ("Air conditioners") wraps to two lines, never cut */
+@media (max-width: 767px) {
+  .sf-cat-name {
+    display: -webkit-box;
+    font-size: 18px;
+    line-height: 22px;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .sf-cat-foot {
+    padding: 8px 10px 10px;
+    font-size: 12px;
+  }
+  .sf-cat-go {
+    white-space: nowrap;
+  }
+}
+/* the mosaic's words: white over a dark fade (the app's link colour must not reach them) */
+.page.bs .sf-mtile,
+.page.bs .sf-mtile .sf-mtile-words,
+.page.bs .sf-mtile .sf-mtile-head,
+.page.bs .sf-mtile .sf-mtile-sub {
+  color: #fff;
+}
+.page.bs .sf-mtile::after {
+  z-index: 1;
+  inset: 35% 0 0;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.68));
+}
+.page.bs .sf-mtile .sf-mtile-words,
+.page.bs .sf-mtile .sf-mtile-go {
+  z-index: 2;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+.page.bs .sf-mtile .sf-mtile-go {
+  color: #0f1111;
+  text-shadow: none;
+}
+
+/* ---------- the GroNext scheme card (owner 27-11: a calm Amazon promo card, not a band) ---------- */
+.page.bs .sf-scheme {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  color: #0f1111;
+  text-decoration: none;
+}
+.sf-scheme-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  background: #f0f2f2;
+  color: #0f1111;
+}
+.sf-scheme-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.page.bs .sf-scheme-label,
+.page.bs .sf-scheme-valid {
+  color: #565959;
+  font-size: 13px;
+  line-height: 18px;
+}
+.page.bs .sf-scheme-title {
+  color: #0f1111;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 21px;
+}
+.page.bs .sf-scheme-go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: #007185;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.page.bs .sf-scheme:hover .sf-scheme-go {
+  color: #c7511f;
+  text-decoration: underline;
+}
+.page.bs .sf-scheme:focus-visible {
+  outline: 2px solid #007185;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .page.bs .sf-scheme {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+  }
+  .sf-scheme-ic {
+    width: 48px;
+    height: 48px;
+  }
+  .sf-scheme-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .page.bs .sf-scheme-go {
+    margin-left: 60px;
+  }
+}
+@media (min-width: 768px) {
+  .page.bs .sf-scheme {
+    padding: 16px 24px;
+  }
+  .page.bs .sf-scheme-title {
+    font-size: 18px;
+    line-height: 24px;
+  }
+}
+
+/* owner 27-11 ("alignment!!"): one content edge for every block of the store, as Amazon's:
+   the welcome panel, the bar (on the page with a thin rule, not a floating card), the hero, the
+   scheme card, the rails and tiles all share the page's gutter */
+.page.bs > .sf-welcome,
+.page.bs > .sf-hero {
+  margin-left: 0;
+  margin-right: 0;
+}
+@media (min-width: 768px) {
+  .page.bs > .sf-welcome {
+    margin-top: 0;
+  }
+  .page.bs > .bs-bar {
+    /* joined to the welcome panel, as Amazon's (the page's gap is 16px here) */
+    margin-top: -16px;
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 16px;
+    padding-right: 8px;
+    border-radius: 0;
+    box-shadow: none;
+    border-bottom: 1px solid var(--line-200);
+  }
+}

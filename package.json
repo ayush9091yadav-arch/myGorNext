@@ -30,6 +30,9 @@
       "ignoreGhsas": [
         "GHSA-fc5q-39xc-vjpf"
       ]
+    },
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
     }
   }
 }

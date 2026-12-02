@@ -9,24 +9,34 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "start": "node dist/main.js",
+    "admin": "node dist/cli/admin.js",
+    "dev:seed": "node --env-file=.env scripts/dev-seed.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1163.0",
     "@mygronext/db": "workspace:*",
     "@mygronext/shared": "workspace:*",
     "bullmq": "^5.0.0",
     "fastify": "^5.12.8",
     "ioredis": "^5.11.1",
     "mssql": "^11.0.0",
+    "nodemailer": "10.3.1",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "sharp": "0.35.5",
+    "web-push": "3.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@mygronext/config": "workspace:*",
     "@types/mssql": "^9.1.0",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.11.0",
+    "@types/web-push": "3.6.4",
     "@vitest/eslint-plugin": "^1.6.28",
+    "pdfkit": "0.21.0",
     "typescript": "5.9.3"
   }
 }

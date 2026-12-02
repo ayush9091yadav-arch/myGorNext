@@ -106,8 +106,7 @@ export class SapReader {
       for (const [name, value] of Object.entries(params)) bind(request, name, value);
       const result = await request.query(text);
       const tc = (await conn.request().query('SELECT @@TRANCOUNT AS tc')).recordset[0] as
-        | { tc?: number }
-        | undefined;
+        { tc?: number } | undefined;
       if (tc?.tc !== 0) throw new Error('SAP connection left an open transaction; discarded');
       healthy = true;
       return result.recordset as T[];

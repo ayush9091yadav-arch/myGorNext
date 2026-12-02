@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly myGroNext restore drill (Sunday 06:00 IST)
+
+[Timer]
+OnCalendar=Sun *-*-* 06:00:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

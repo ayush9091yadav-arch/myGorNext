@@ -1,0 +1,809 @@
+/* Brand offers and bundles (plan 7, decisions 120-124; study 1.10, 2.6). Decision 90's tokens
+   only. An offer is brand material shown as data: a white card with the brand name in small
+   caps, the headline figure in ink, the title, two quiet chips and the end date. The "deal"
+   colour is amber-800 ink on the band, never red, never a countdown. */
+
+/* product card marks: Badges.tsx and badges.css (Ruling 408) */
+.pc-with {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ink-700);
+}
+
+/* ---------------- offer card ---------------- */
+.oc a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 14px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink-900);
+  transition: box-shadow 0.15s;
+}
+.oc a:hover {
+  box-shadow: var(--e2);
+}
+.oc a:hover .oc-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.oc-brand {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.oc-head {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.oc-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 38px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--ink-700);
+}
+.oc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.oc-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--tile-50);
+  color: var(--ink-700);
+  font-size: 12px;
+  font-weight: 600;
+}
+.oc-aud-p {
+  background: var(--band);
+  color: var(--amber-800);
+}
+.oc-date {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}
+
+/* the Home rail: 1.3 cards on a phone (the next one peeks), a row on a computer */
+.orail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--gut));
+  padding: 0 var(--gut) 4px;
+  scroll-padding: 0 var(--gut);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.orail::-webkit-scrollbar {
+  display: none;
+}
+.orail .oc {
+  flex: none;
+  width: calc((100% - 2 * var(--gut) - 10px) / 1.3);
+  scroll-snap-align: start;
+}
+
+/* the Offers page */
+.ogrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.offers-brand .sec-title {
+  margin-bottom: 10px;
+}
+/* the brand is the section heading: not repeated on each card */
+.offers-brand .oc-brand {
+  display: none;
+}
+.offers-brand .oc-title {
+  min-height: 0;
+}
+
+/* ---------------- offer page ---------------- */
+.op-head {
+  display: grid;
+  gap: 6px;
+}
+.op-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.op-headline {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: var(--amber-800);
+}
+.op-dates {
+  font-size: 14px;
+  color: var(--ink-600);
+}
+.op-gives .sec-title {
+  margin-bottom: 10px;
+}
+.op-lines,
+.op-line ul,
+.orows,
+.pp-bundle-list,
+.ogrid {
+  margin-block: 0;
+  padding-inline-start: 0;
+}
+.op-lines {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+.op-line {
+  padding: 12px 14px;
+  border-radius: var(--r-tile);
+  background: var(--tile-50);
+}
+.op-line ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+}
+.op-line li {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-700);
+}
+.op-line li:first-child {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.op-line li:last-child:not(:first-child) {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.op-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--amber-500);
+  border-radius: var(--r-badge);
+  background: var(--band);
+  font-size: 14px;
+  line-height: 20px;
+}
+.op-note-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.op-terms {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-600);
+}
+.op-products .sec-head {
+  margin-bottom: 10px;
+}
+
+/* ---------------- product page blocks ---------------- */
+.pp-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.pp-bundle,
+.pp-offers {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-200);
+}
+.pp-bundle-title {
+  margin-bottom: 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.pp-bundle-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+.pp-bundle-list li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-pill);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pp-bundle-list li + li::before {
+  content: '+';
+  margin-right: 6px;
+  color: var(--ink-600);
+}
+.orows {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+.orow a {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  color: var(--ink-900);
+}
+.orow a:hover .orow-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.orow-head b {
+  font-size: 15px;
+  color: var(--amber-800);
+}
+.orow-brand {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-600);
+}
+.orow-title {
+  font-size: 14px;
+  line-height: 19px;
+}
+.orow-date {
+  font-size: 12px;
+  color: var(--ink-600);
+}
+
+/* ---------------- Shop: the two link tiles ---------------- */
+.shop-links {
+  display: grid;
+  gap: 8px;
+  padding: 0 var(--gut);
+  margin-bottom: 12px;
+  list-style: none;
+}
+.shop-links a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title ic'
+    'sub ic';
+  align-items: center;
+  column-gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-300);
+  border-left: 4px solid var(--amber-500);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink-900);
+}
+.shop-links svg {
+  grid-area: ic;
+  color: var(--ink-600);
+}
+.shop-link-title {
+  grid-area: title;
+  font-size: 16px;
+  font-weight: 700;
+}
+.shop-link-sub {
+  grid-area: sub;
+  font-size: 13px;
+  color: var(--ink-600);
+}
+
+@media (min-width: 768px) {
+  .orail {
+    gap: 16px;
+    margin: 0;
+    padding: 0 0 4px;
+    scroll-padding: 0;
+  }
+  .orail .oc {
+    width: 264px;
+  }
+  .ogrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .shop-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+  }
+  .op-title {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .op-head,
+  .op-gives,
+  .offers-brand {
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+  .offers-brand {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+@media (min-width: 1024px) {
+  .ogrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Ruling 344: the product page's Offers row (the marketplace pattern, GroNext's palette). */
+.pp-offers-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+}
+/* Owner 27-11 ("the light yellow again looks like AI"): Amazon's "Offers" row. Small white cards
+   with a thin grey edge: the kind in bold, two lines of the benefit, the banks in grey, and a teal
+   "See offer". No tint, no coloured mark; the row scrolls sideways when it is longer. */
+.bcards {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  list-style: none;
+  scroll-snap-type: x proximity;
+}
+.bcard {
+  flex: 0 0 220px;
+  scroll-snap-align: start;
+}
+.bcard a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--color-text);
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(15, 17, 17, 0.08);
+}
+.bcard a:hover {
+  border-color: var(--color-input-edge);
+}
+.bcard a:hover .bcard-more {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.bcard a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.bcard-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.bcard-text,
+.bcard-bank {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+}
+.bcard-text {
+  -webkit-line-clamp: 2;
+  color: var(--color-text);
+}
+.bcard-bank {
+  -webkit-line-clamp: 1;
+  color: var(--color-text-muted);
+}
+.bcard-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 2px;
+  color: var(--link);
+  font-size: 13px;
+  line-height: 18px;
+}
+.bcards-plain {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+.bcards-plain a {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.bcards-plain a:hover {
+  border-color: var(--color-input-edge);
+  text-decoration: none;
+}
+.app a.pp-offers-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  margin-top: 8px;
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 400;
+}
+.app a.pp-offers-all:hover {
+  color: var(--link-hover);
+}
+
+/* Ruling 418: the offer page's brand opens the brand's store */
+a.op-store {
+  display: inline-block;
+  text-decoration: none;
+}
+a.op-store:hover {
+  text-decoration: underline;
+}
+
+/* review P0 point 37: the product's customer offers, one closed row under the specifications
+   ("Offers for your customer (n)"); opening it shows the brand's cards and "Explain to customer". */
+.mod.pp-cust {
+  order: 5;
+  padding: 0;
+}
+.pp-cust-sum {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 var(--gut);
+  cursor: pointer;
+  list-style: none;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.pp-cust-sum::-webkit-details-marker {
+  display: none;
+}
+.pp-cust-title {
+  flex: 1;
+  min-width: 0;
+}
+.pp-cust-chev {
+  transform: rotate(90deg);
+  color: var(--ink-600);
+}
+.pp-cust[open] .pp-cust-chev {
+  transform: rotate(-90deg);
+}
+.pp-cust-sum:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.pp-cust > .pp-offers {
+  margin: 0 var(--gut);
+  padding: 12px 0 16px;
+}
+@media (min-width: 768px) {
+  .mod.pp-cust {
+    padding: 0;
+  }
+  .pp-cust-sum {
+    padding: 0 16px;
+  }
+  .pp-cust > .pp-offers {
+    margin: 0 16px;
+  }
+}
+
+/* review P1 point 43: an offer card's headline in up to three lines and its title in two, each
+   cut only at a word (WordClamp; never "accidental d…"); the CSS clamp is the fallback */
+.oc:not(.oc-store) .oc-head {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.oc:not(.oc-store) .oc-title {
+  min-height: 0;
+}
+/* review P1 point 42: the offer's title with Share beside it */
+.op-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* review P1 point 42: a bank group's bill slabs as a table */
+.op-slabs {
+  overflow-x: auto;
+  margin: 0 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-tile, 8px);
+  background: var(--surface);
+}
+.op-slabs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+.op-slabs caption {
+  padding: 10px 12px 6px;
+  text-align: left;
+}
+.op-slabs-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.op-slabs-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--color-text-2);
+}
+.op-slabs th,
+.op-slabs td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-200, #ebebeb);
+  text-align: left;
+  vertical-align: top;
+}
+.op-slabs thead th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-2);
+  background: var(--band, #f5f5f5);
+}
+.op-slabs tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.op-slabs td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* owner 28-11 ("looks like AI slop"): amazon.in's product top. Left: title, the store link
+   under it, the brand's headline, the chips. Right (laptop): a box like the buy box with the
+   dates and the one yellow action. The benefits are a details table, as "Product information". */
+.op-top {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 900px) {
+  .op-top {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: start;
+  }
+}
+.op-head .op-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+.op-head a.op-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  color: var(--link);
+  font-size: 14px;
+}
+.op-head a.op-store:hover {
+  color: var(--link-hover);
+}
+.op-head .op-headline {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-200);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.op-box {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.op-ends {
+  font-size: 15px;
+  font-weight: 700;
+  color: #cc0c39;
+}
+.op-when {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.op-when div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.op-when dt {
+  color: var(--ink-600);
+}
+.op-when dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.op-box .op-dates {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.app .op-box .btn.act.xp-open {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-weight: 500;
+}
+.app .op-box .btn.act.xp-open:hover {
+  background: var(--btn-primary-pressed);
+}
+.op-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--line-200);
+}
+.op-table th,
+.op-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line-200);
+  vertical-align: top;
+  text-align: left;
+}
+.op-table th {
+  width: 220px;
+  background: #f3f3f3;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.op-lead {
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-900);
+}
+.op-sub {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--ink-600);
+}
+@media (max-width: 599px) {
+  .op-table th,
+  .op-table td {
+    display: block;
+    width: auto;
+    border-bottom: 0;
+  }
+  .op-table th {
+    padding: 10px 0 2px;
+    background: none;
+    font-size: 13px;
+    color: var(--ink-600);
+  }
+  .op-table td {
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--line-200);
+  }
+}
+
+/* owner 28-11: the Offers page as one grid of deal cards (amazon.in "Today's Deals"): the
+   brand's logo, the headline figure, the title, and the end date (red within a week) */
+.ogrid.oall {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+.oall .oc a {
+  gap: 6px;
+  padding: 16px;
+  border-radius: 8px;
+}
+.oall .oc-logo {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-bottom: 6px;
+}
+.oall .oc-head {
+  font-size: 19px;
+  line-height: 25px;
+}
+.oall .oc-title {
+  color: var(--ink-600);
+}
+.oall .oc-date {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-200);
+  font-size: 13px;
+  color: var(--ink-700);
+}
+.oc-ends {
+  color: #cc0c39;
+  font-weight: 700;
+}
+
+/* the explainer's benefit rows on the offer page: two across on a laptop */
+.op-gives .xp-list.op-xp {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 4px;
+}
+@media (min-width: 900px) {
+  .op-gives .xp-list.op-xp {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+.op-partner {
+  margin: 20px 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+}

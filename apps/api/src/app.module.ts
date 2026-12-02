@@ -1,14 +1,39 @@
 import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
+import { AccountModule } from './account/account.module.js';
+import { AnnouncementsController } from './announcements/announcements.controller.js';
+import { CatalogueModule } from './catalogue/catalogue.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { OrdersModule } from './orders/orders.module.js';
+import { TeamModule } from './team/team.module.js';
+import { IdentityRepo } from './auth/identity.repo.js';
+import { LoginTicketStore } from './auth/login-ticket.store.js';
+import { LoginController } from './auth/login.controller.js';
+import { LoginService } from './auth/login.service.js';
 import { PersonVersionCache } from './auth/person-version.cache.js';
+import { SessionRate } from './auth/session-rate.js';
 import { SessionGuard } from './auth/session.guard.js';
 import { SessionStore } from './auth/session.store.js';
+import { TrustedDeviceRepo } from './auth/trusted-device.repo.js';
+import {
+  CloudflareTurnstileVerifier,
+  FakeTurnstileVerifier,
+  TURNSTILE,
+  type TurnstileVerifier,
+} from './auth/turnstile.js';
 import type { AppConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { HomeController } from './home/home.controller.js';
+import { MeController } from './me/me.controller.js';
+import { SlidesController } from './public/slides.controller.js';
 import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from './infra.js';
 import { DealerDb } from './scope/dealer-db.service.js';
+import { EventsController } from './usage/events.controller.js';
+import { UsageEvents } from './usage/usage-events.service.js';
+import { PushOfferService } from './push/push-offer.service.js';
+import { PushModule } from './push/push.module.js';
+import { PushRepo } from './push/push.repo.js';
 
 @Module({})
 export class AppModule {
@@ -21,19 +46,63 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports,
-      controllers: [HealthController, HomeController],
+      imports: [
+        AccountModule,
+        CatalogueModule,
+        NotificationsModule,
+        OrdersModule,
+        PushModule,
+        TeamModule,
+        ...(imports ?? []),
+      ],
+      controllers: [
+        AnnouncementsController,
+        EventsController,
+        HealthController,
+        HomeController,
+        LoginController,
+        MeController,
+        SlidesController,
+      ],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: LOGGER, useValue: log },
         { provide: CLOCK, useValue: clock },
         Infra,
         SessionStore,
+        SessionRate,
         PersonVersionCache,
         DealerDb,
+        IdentityRepo,
+        LoginTicketStore,
+        TrustedDeviceRepo,
+        LoginService,
+        UsageEvents,
+        PushOfferService,
+        PushRepo,
+        { provide: TURNSTILE, useValue: turnstileFor(cfg, log) },
         { provide: APP_GUARD, useClass: SessionGuard },
       ],
-      exports: [CONFIG, LOGGER, CLOCK, Infra, SessionStore, PersonVersionCache, DealerDb],
+      exports: [
+        CONFIG,
+        LOGGER,
+        CLOCK,
+        Infra,
+        SessionStore,
+        PersonVersionCache,
+        DealerDb,
+        TURNSTILE,
+        UsageEvents,
+        PushOfferService,
+        PushRepo,
+      ],
     };
   }
+}
+
+/** loadConfig already refuses `fake` outside development/test and cloudflare without a secret. */
+function turnstileFor(cfg: AppConfig, log: Logger): TurnstileVerifier {
+  const t = cfg.turnstile;
+  if (t.mode === 'fake') return new FakeTurnstileVerifier();
+  return new CloudflareTurnstileVerifier({ secret: t.secret ?? '', hostnames: t.hostnames, log });
 }

@@ -2,57 +2,123 @@ import { useFonts } from 'expo-font';
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BRAND } from '@mygronext/shared';
-import { fontFamily, fontSize, light as colors, space } from './theme';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Linking, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { setOnNetwork, setOnUpgradeRequired } from './api/client';
+import { Home } from './Home';
+import { LoginScreen } from './login/LoginScreen';
+import { Button } from './login/ui';
+import { UpgradeScreen } from './security/UpgradeScreen';
+import { BusyScreen } from './security/BusyScreen';
+import { queryCache } from './offline/cache';
+import { diskVault } from './offline/disk';
+import { SessionProvider, useSession } from './session';
+import { shortcutInbox } from './shortcuts';
+import { setPendingNotice } from './push/pending';
 
-function Home() {
-  const insets = useSafeAreaInsets();
+import { appPush, pushCapable } from './push/push';
+import { fontFamily, ink } from './theme';
+import { WideFrame } from './ui/WideFrame';
+
+// Ruling 396: the saved copies live in one encrypted file (attached before the session reads it).
+queryCache.setStorage(diskVault);
+// Any answer from the server means online; a call that could not reach it means offline.
+setOnNetwork((reached) => queryCache.setOffline(!reached));
+
+function Root() {
+  const { state, epoch, reload } = useSession();
+  // Plan 15 (Ruling 326): a tapped push (now, or the one that started the app) waits in memory
+  // until a signed-in screen opens it. Only in a build that can do push.
+  useEffect(() => {
+    if (!pushCapable()) return;
+    void appPush.initialTap().then(
+      (d) => d !== null && setPendingNotice(d),
+      () => undefined,
+    );
+    return appPush.onTap(setPendingNotice);
+  }, []);
   const [fontsLoaded] = useFonts({
     [fontFamily.regular]: Inter_400Regular,
     [fontFamily.medium]: Inter_500Medium,
     [fontFamily.semibold]: Inter_600SemiBold,
+    [fontFamily.bold]: Inter_700Bold,
   });
-  return (
-    <View
-      style={[
-        styles.screen,
-        {
-          backgroundColor: colors.bg,
-          paddingTop: insets.top + space[6],
-          paddingBottom: insets.bottom + space[6],
-          paddingLeft: insets.left + space[5],
-          paddingRight: insets.right + space[5],
-        },
-      ]}
-    >
-      <Text
-        accessibilityRole="header"
-        style={[
-          styles.title,
-          { color: colors.text },
-          fontsLoaded ? { fontFamily: fontFamily.semibold } : styles.titleFallback,
-        ]}
-      >
-        {BRAND.name}
-      </Text>
-    </View>
-  );
+  if (!fontsLoaded || state.status === 'loading')
+    return (
+      <View style={s.boot}>
+        <ActivityIndicator color={ink.ink} />
+      </View>
+    );
+  if (state.status === 'busy')
+    return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
+  if (state.status === 'unreachable')
+    return (
+      <View style={s.boot}>
+        <Text style={s.bootText}>myGroNext could not be reached. Check your connection.</Text>
+        <Button label="Try again" onPress={() => void reload()} />
+      </View>
+    );
+  // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
+  if (state.status === 'signed_out')
+    return <LoginScreen key={epoch} onSignedIn={() => void reload()} />;
+  return <Home key={`${epoch}-${state.me.firm.id}`} me={state.me} />;
 }
 
-export default function App() {
+/**
+ * `shortcutUrl`: the deep link of an iOS quick action that cold-started the app (SceneDelegate,
+ * plugins/app-shortcuts.ts); absent otherwise.
+ */
+export default function App({ shortcutUrl }: { shortcutUrl?: string }) {
+  // App shortcuts (owner 23-11-2026): every way a quick action arrives goes into the inbox; the
+  // signed-in Home opens it, so one that came while signed out opens after sign-in.
+  useEffect(() => {
+    shortcutInbox.put(shortcutUrl);
+    Linking.getInitialURL()
+      .then((u) => shortcutInbox.put(u))
+      .catch(() => undefined);
+    const link = Linking.addEventListener('url', (e) => shortcutInbox.put(e.url));
+    return () => link.remove();
+    // The launch prop is read once, at start.
+  }, []);
+  // Ruling 226: once the API says this app is too old, nothing else is shown until it is updated.
+  const [upgrade, setUpgrade] = useState(false);
+  useEffect(() => {
+    setOnUpgradeRequired(() => setUpgrade(true));
+    // Ruling 396: going to the background writes the saved copies now (not after the delay).
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') void queryCache.flush();
+    });
+    return () => {
+      setOnUpgradeRequired(null);
+      sub.remove();
+    };
+  }, []);
   return (
     <SafeAreaProvider>
-      <Home />
+      <WideFrame>
+        {upgrade ? (
+          <UpgradeScreen />
+        ) : (
+          <SessionProvider>
+            <Root />
+          </SessionProvider>
+        )}
+      </WideFrame>
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'flex-start' },
-  titleFallback: { fontWeight: '600' },
-  title: { fontSize: fontSize['2xl'], lineHeight: fontSize['2xl'] * 1.2 },
+const s = StyleSheet.create({
+  boot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: ink.white,
+  },
+  bootText: { fontFamily: fontFamily.regular, fontSize: 15, color: ink.ink2, textAlign: 'center' },
 });

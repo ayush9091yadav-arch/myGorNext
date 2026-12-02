@@ -7,15 +7,28 @@ const json = (status: number, body: unknown) =>
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
+const secure = new Map<string, string>();
+
 async function load(apiBaseUrl: unknown) {
   vi.resetModules();
   vi.doMock('expo-constants', () => ({
-    default: { expoConfig: { extra: { apiBaseUrl } } },
+    default: { expoConfig: { version: '0.3.1', extra: { apiBaseUrl } } },
+  }));
+  vi.doMock('expo-secure-store', () => ({
+    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WUTDO',
+    setItemAsync: async (k: string, v: string) => void secure.set(k, v),
+    getItemAsync: async (k: string) => secure.get(k) ?? null,
+    deleteItemAsync: async (k: string) => void secure.delete(k),
   }));
   return import('../src/api/client');
 }
 
+const headersOf = (n: number): Headers =>
+  new Headers((fetchMock.mock.calls[n]?.[1] as RequestInit).headers);
+const initOf = (n: number): RequestInit => fetchMock.mock.calls[n]?.[1] as RequestInit;
+
 beforeEach(() => {
+  secure.clear();
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -91,5 +104,273 @@ describe('apiGet', () => {
     await expect(apiGet('/x', Schema)).rejects.toMatchObject({ code: 'bad_response' });
     fetchMock.mockResolvedValueOnce(json(500, 'x'));
     await expect(apiGet('/x', Schema)).rejects.toMatchObject({ code: 'http_500' });
+  });
+});
+
+describe('bearer transport', () => {
+  it('bearer header sent and no cookie credentials', async () => {
+    const { apiGet } = await load('https://my.gronext.in');
+    secure.set('sid', 'sid-1');
+    fetchMock.mockResolvedValue(json(200, { ok: true }));
+    await apiGet('/me', Schema);
+    expect(headersOf(0).get('authorization')).toBe('Bearer sid-1');
+    expect(initOf(0).credentials).toBe('omit');
+    expect(headersOf(0).has('cookie')).toBe(false);
+  });
+
+  it('sends no Authorization header when signed out', async () => {
+    const { apiGet } = await load('https://my.gronext.in');
+    fetchMock.mockResolvedValue(json(200, { ok: true }));
+    await apiGet('/public/login-slides', Schema);
+    expect(headersOf(0).has('authorization')).toBe(false);
+  });
+
+  it('non-GET carries X-Portal-CSRF', async () => {
+    const { apiGet, apiPost, apiDelete } = await load('https://my.gronext.in');
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await apiGet('/x', Schema);
+    await apiPost('/x', { a: 1 }, Schema);
+    await apiDelete('/x/1');
+    expect(headersOf(0).has('x-portal-csrf')).toBe(false);
+    expect(headersOf(1).get('x-portal-csrf')).toBe('1');
+    expect(headersOf(1).get('content-type')).toBe('application/json');
+    expect(initOf(1).body).toBe('{"a":1}');
+    expect(headersOf(2).get('x-portal-csrf')).toBe('1');
+    expect(initOf(2).method).toBe('DELETE');
+  });
+
+  it('401 clears the session token but keeps the device token', async () => {
+    const { apiGet, setOnUnauthenticated } = await load('https://my.gronext.in');
+    secure.set('sid', 'sid-1');
+    secure.set('tdid', 'dev-1');
+    const hook = vi.fn();
+    setOnUnauthenticated(hook);
+    fetchMock.mockResolvedValue(
+      json(401, { error: { code: 'unauthenticated', message: 'm', requestId: 'r' } }),
+    );
+    await expect(apiGet('/me', Schema)).rejects.toMatchObject({ status: 401 });
+    expect(secure.has('sid')).toBe(false);
+    expect(secure.get('tdid')).toBe('dev-1');
+    expect(hook).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('login flow', () => {
+  const step = (b: unknown) => json(200, b);
+  const FIRM = { id: '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', name: 'Shree Traders' };
+
+  async function loadLogin() {
+    await load('https://my.gronext.in');
+    return import('../src/auth/login-api');
+  }
+
+  it('login flow passes flowToken as X-Login-Flow', async () => {
+    const login = await loadLogin();
+    secure.set('tdid', 'dev-1');
+    fetchMock.mockResolvedValueOnce(
+      json(202, { resendAfterSeconds: 60, codeLength: 8, flowToken: 'flow-1' }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      step({
+        next: 'pick_firm',
+        firms: [FIRM, { ...FIRM, id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c' }],
+      }),
+    );
+    fetchMock.mockResolvedValueOnce(
+      step({ next: 'done', firm: FIRM, token: 'sid-9', deviceToken: 'dev-2' }),
+    );
+    await login.requestOtp('9825000000', 'tok');
+    expect(JSON.parse(String(initOf(0).body))).toEqual({
+      mobile: '9825000000',
+      turnstileToken: 'tok',
+      client: 'app',
+    });
+    expect(headersOf(0).get('x-device-token')).toBe('dev-1');
+    expect(headersOf(0).has('x-login-flow')).toBe(false);
+
+    const next = await login.verifyOtp('9825000000', '12345678');
+    expect(next.next).toBe('pick_firm');
+    expect(headersOf(1).get('x-login-flow')).toBe('flow-1');
+    expect(headersOf(1).get('x-device-token')).toBe('dev-1');
+    expect(JSON.parse(String(initOf(1).body))).toEqual({
+      mobile: '9825000000',
+      code: '12345678',
+      client: 'app',
+    });
+
+    const done = await login.complete({ firmId: FIRM.id });
+    expect(done).toEqual({ next: 'done', firm: FIRM });
+    expect(headersOf(2).get('x-login-flow')).toBe('flow-1');
+    // The tokens go to the secure store, never back to the screens.
+    expect(secure.get('sid')).toBe('sid-9');
+    expect(secure.get('tdid')).toBe('dev-2');
+  });
+
+  it('a done step without a device token keeps the old one; the flow token is dropped', async () => {
+    const login = await loadLogin();
+    secure.set('tdid', 'dev-1');
+    fetchMock.mockResolvedValueOnce(
+      json(202, { resendAfterSeconds: 60, codeLength: 8, flowToken: 'flow-1' }),
+    );
+    fetchMock.mockResolvedValueOnce(step({ next: 'done', firm: FIRM, token: 'sid-9' }));
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    await login.requestOtp('9825000000', 'tok');
+    await login.verifyOtp('9825000000', '12345678');
+    expect(secure.get('tdid')).toBe('dev-1');
+    expect(secure.get('sid')).toBe('sid-9');
+    const { apiGet } = await import('../src/api/client');
+    await apiGet('/x', Schema);
+    expect(headersOf(2).has('x-login-flow')).toBe(false);
+  });
+
+  it('logout clears the session on success or 401, and keeps it on any other failure', async () => {
+    const login = await loadLogin();
+    secure.set('sid', 'sid-1');
+    fetchMock.mockResolvedValueOnce(
+      json(503, { error: { code: 'x', message: 'm', requestId: 'r' } }),
+    );
+    expect(await login.logout()).toBe(false);
+    expect(secure.get('sid')).toBe('sid-1');
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    expect(await login.logout()).toBe(false);
+    expect(secure.get('sid')).toBe('sid-1');
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await login.logout()).toBe(true);
+    expect(secure.has('sid')).toBe(false);
+    secure.set('sid', 'sid-2');
+    fetchMock.mockResolvedValueOnce(
+      json(401, { error: { code: 'unauthenticated', message: 'm', requestId: 'r' } }),
+    );
+    expect(await login.logout()).toBe(true);
+    expect(secure.has('sid')).toBe(false);
+  });
+  it('a late 401 for a bearer replaced by a firm switch does not end the new session', async () => {
+    const client = await load('https://my.gronext.in');
+    const hook = vi.fn();
+    client.setOnUnauthenticated(hook);
+    secure.set('sid', 'sid-1');
+    fetchMock.mockImplementationOnce(async () => {
+      secure.set('sid', 'sid-2'); // the switch rotated the bearer while this call was out
+      return json(401, { error: { code: 'unauthenticated', message: 'm', requestId: 'r' } });
+    });
+    await expect(client.apiGet('/me', z.unknown())).rejects.toMatchObject({ status: 401 });
+    expect(secure.get('sid')).toBe('sid-2');
+    expect(hook).not.toHaveBeenCalled();
+    fetchMock.mockImplementationOnce(async () => {
+      secure.set('sid', 'sid-3');
+      return new Response('{}', { status: 401 });
+    });
+    expect(
+      await client.requestBytes(
+        '/documents/3a0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f/pdf',
+        'application/pdf',
+      ),
+    ).toEqual({
+      ok: false,
+      status: 401,
+    });
+    expect(secure.get('sid')).toBe('sid-3');
+    expect(hook).not.toHaveBeenCalled();
+    client.setOnUnauthenticated(null);
+  });
+  it('switching firm stores the rotated bearer; a refusal keeps the old one (Ruling 136)', async () => {
+    const login = await loadLogin();
+    secure.set('sid', 'sid-1');
+    const OTHER = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree Traders II' };
+    fetchMock.mockResolvedValueOnce(json(200, { firm: OTHER, role: 'viewer', token: 'sid-2' }));
+    expect(await login.switchFirm(OTHER.id)).toBe(true);
+    expect(initOf(0).method).toBe('POST');
+    expect(JSON.parse(String(initOf(0).body))).toEqual({ firmId: OTHER.id });
+    expect(headersOf(0).get('authorization')).toBe('Bearer sid-1');
+    expect(headersOf(0).get('x-portal-csrf')).toBe('1');
+    expect(secure.get('sid')).toBe('sid-2');
+    fetchMock.mockResolvedValueOnce(
+      json(403, { error: { code: 'forbidden', message: 'm', requestId: 'r' } }),
+    );
+    expect(await login.switchFirm(FIRM.id)).toBe(false);
+    expect(secure.get('sid')).toBe('sid-2');
+  });
+});
+
+describe('app version and the upgrade answer (Rulings 225, 226)', () => {
+  it('every request carries X-App-Version, JSON and bytes alike', async () => {
+    const { apiGet, requestBytes } = await load('https://my.gronext.in');
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
+    await apiGet('/me', Schema);
+    expect(headersOf(0).get('x-app-version')).toBe('0.3.1');
+    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 }));
+    await requestBytes('/documents/3a0e8f0a-0f4b-4a54-9d0f-1a2b3c4d5e6f/pdf', 'application/pdf');
+    expect(headersOf(1).get('x-app-version')).toBe('0.3.1');
+  });
+
+  it('a 426 app_upgrade_required calls the upgrade hook; another 426 code does not', async () => {
+    const { apiGet, setOnUpgradeRequired } = await load('https://my.gronext.in');
+    const hook = vi.fn();
+    setOnUpgradeRequired(hook);
+    fetchMock.mockResolvedValueOnce(
+      json(426, {
+        error: { code: 'app_upgrade_required', message: 'Update the app', requestId: 'r1' },
+      }),
+    );
+    await expect(apiGet('/me', Schema)).rejects.toMatchObject({
+      status: 426,
+      code: 'app_upgrade_required',
+    });
+    expect(hook).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(
+      json(426, { error: { code: 'other', message: 'x', requestId: 'r2' } }),
+    );
+    await expect(apiGet('/me', Schema)).rejects.toMatchObject({ status: 426 });
+    expect(hook).toHaveBeenCalledTimes(1);
+    setOnUpgradeRequired(null);
+  });
+});
+
+describe('conditional GET and the connection (Ruling 396)', () => {
+  it('sends If-None-Match, answers notModified on 304, returns the ETag, reports the network', async () => {
+    const { apiGetConditional, apiGet, setOnNetwork, ApiError } =
+      await load('https://my.gronext.in');
+    const seen: boolean[] = [];
+    setOnNetwork((reached) => seen.push(reached));
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json', etag: 'W/"t1"' },
+      }),
+    );
+    expect(await apiGetConditional('/home/credit', Schema)).toEqual({
+      value: { ok: true },
+      etag: 'W/"t1"',
+    });
+    expect(headersOf(0).get('if-none-match')).toBeNull();
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }));
+    expect(await apiGetConditional('/home/credit', Schema, 'W/"t1"')).toEqual({
+      notModified: true,
+    });
+    expect(headersOf(1).get('if-none-match')).toBe('W/"t1"');
+    // A plain GET never asks conditionally; a 304 it did not ask for is an error.
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }));
+    await expect(apiGet('/home/credit', Schema)).rejects.toBeInstanceOf(ApiError);
+    fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(apiGetConditional('/home/credit', Schema)).rejects.toMatchObject({
+      code: 'network',
+    });
+    expect(seen).toEqual([true, true, true, false]);
+    setOnNetwork(null);
+  });
+});
+
+describe('review P0 62: look-ahead reads are marked', () => {
+  it('apiGetConditional sends x-prefetch only when asked, with the ETag kept', async () => {
+    const { apiGetConditional } = await load('https://my.gronext.in');
+    fetchMock.mockImplementation(async () => json(200, { ok: true }));
+    await apiGetConditional('/catalogue/products/x', Schema, 'W/"1"', { prefetch: true });
+    expect(headersOf(0).get('x-prefetch')).toBe('1');
+    expect(headersOf(0).get('if-none-match')).toBe('W/"1"');
+    await apiGetConditional('/catalogue/products/x', Schema);
+    expect(headersOf(1).get('x-prefetch')).toBeNull();
+    expect(headersOf(1).get('if-none-match')).toBeNull();
   });
 });

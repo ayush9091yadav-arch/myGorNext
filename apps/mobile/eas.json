@@ -1,7 +1,25 @@
 {
   "cli": { "version": ">= 16.0.0", "appVersionSource": "local" },
   "build": {
-    "staging": { "channel": "staging", "distribution": "internal" },
-    "production": { "channel": "production", "autoIncrement": false }
-  }
+    "development": {
+      "distribution": "internal",
+      "env": { "APP_ENV": "development" },
+      "android": { "buildType": "apk", "gradleCommand": ":app:assembleDebug" },
+      "ios": { "simulator": true, "buildConfiguration": "Debug" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "channel": "staging",
+      "env": { "APP_ENV": "staging" },
+      "android": { "buildType": "apk" }
+    },
+    "production": {
+      "distribution": "store",
+      "channel": "production",
+      "autoIncrement": false,
+      "env": { "APP_ENV": "production" },
+      "android": { "buildType": "app-bundle" }
+    }
+  },
+  "submit": { "production": {} }
 }

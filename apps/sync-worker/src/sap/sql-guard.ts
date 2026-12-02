@@ -17,22 +17,105 @@ export class ReadOnlyViolation extends Error {
 
 /** Keywords refused anywhere in the statement (word boundary, case-insensitive). */
 const FORBIDDEN_WORDS = new Set([
-  'INSERT', 'UPDATE', 'DELETE', 'MERGE', 'EXEC', 'EXECUTE', 'DROP', 'ALTER', 'CREATE',
-  'TRUNCATE', 'GRANT', 'REVOKE', 'INTO', 'DENY', 'BACKUP', 'RESTORE', 'OPENROWSET', 'OPENQUERY',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'MERGE',
+  'EXEC',
+  'EXECUTE',
+  'DROP',
+  'ALTER',
+  'CREATE',
+  'TRUNCATE',
+  'GRANT',
+  'REVOKE',
+  'INTO',
+  'DENY',
+  'BACKUP',
+  'RESTORE',
+  'OPENROWSET',
+  'OPENQUERY',
   // additions beyond the brief
-  'WAITFOR', 'SHUTDOWN', 'DBCC', 'KILL', 'BULK', 'RECONFIGURE', 'USE', 'DECLARE',
-  'OPENDATASOURCE', 'OPENXML',
+  'WAITFOR',
+  'SHUTDOWN',
+  'DBCC',
+  'KILL',
+  'BULK',
+  'RECONFIGURE',
+  'USE',
+  'DECLARE',
+  'OPENDATASOURCE',
+  'OPENXML',
   // T-SQL needs no `;` between statements, so anything that can start or steer another
   // statement is refused: transactions, session SET, flow control, queues, text writes,
   // triggers, cursors, impersonation.
-  'BEGIN', 'COMMIT', 'ROLLBACK', 'SAVE', 'TRAN', 'TRANSACTION', 'SET', 'IF', 'WHILE', 'GOTO',
-  'RETURN', 'BREAK', 'CONTINUE', 'THROW', 'RAISERROR', 'PRINT', 'CHECKPOINT', 'RECEIVE', 'SEND',
-  'CONVERSATION', 'WRITETEXT', 'UPDATETEXT', 'READTEXT', 'ENABLE', 'DISABLE', 'TRIGGER', 'OPEN',
-  'CLOSE', 'DEALLOCATE', 'REVERT', 'SETUSER', 'DUMP', 'LOAD', 'CURSOR', 'SIGNATURE',
-  'ADD', 'RENAME', 'CLASSIFICATION', 'SENSITIVITY',
+  'BEGIN',
+  'COMMIT',
+  'ROLLBACK',
+  'SAVE',
+  'TRAN',
+  'TRANSACTION',
+  'SET',
+  'IF',
+  'WHILE',
+  'GOTO',
+  'RETURN',
+  'BREAK',
+  'CONTINUE',
+  'THROW',
+  'RAISERROR',
+  'PRINT',
+  'CHECKPOINT',
+  'RECEIVE',
+  'SEND',
+  'CONVERSATION',
+  'WRITETEXT',
+  'UPDATETEXT',
+  'READTEXT',
+  'ENABLE',
+  'DISABLE',
+  'TRIGGER',
+  'OPEN',
+  'CLOSE',
+  'DEALLOCATE',
+  'REVERT',
+  'SETUSER',
+  'DUMP',
+  'LOAD',
+  'CURSOR',
+  'SIGNATURE',
+  'ADD',
+  'RENAME',
+  'CLASSIFICATION',
+  'SENSITIVITY',
   // lock hints that can hold locks (NOLOCK / READUNCOMMITTED stay allowed)
-  'TABLOCK', 'TABLOCKX', 'XLOCK', 'UPDLOCK', 'HOLDLOCK', 'SERIALIZABLE', 'REPEATABLEREAD',
-  'PAGLOCK', 'ROWLOCK',
+  'TABLOCK',
+  'TABLOCKX',
+  'XLOCK',
+  'UPDLOCK',
+  'HOLDLOCK',
+  'SERIALIZABLE',
+  'REPEATABLEREAD',
+  'PAGLOCK',
+  'ROWLOCK',
+]);
+
+/**
+ * Partner data minimisation: the partner portal never reads a partner's credit limit or any
+ * stock figure, so these SAP column and table names are refused outright, as plain words or
+ * as delimited identifiers ([CreditLine]).
+ */
+const MINIMISATION_WORDS = new Set([
+  // columns: credit limit, warehouse quantities
+  'CREDITLINE',
+  'ONHAND',
+  'ISCOMMITED',
+  'ONORDER',
+  // tables: item-warehouse stock, batch/serial stock
+  'OITW',
+  'OIBT',
+  'OSRN',
+  'OBTN',
 ]);
 
 const FORBIDDEN_PREFIXES = ['XP_', 'SP_'];
@@ -70,7 +153,8 @@ function tokenize(sql: string): Token[] {
     let i = at + 1;
     while (i < sql.length) {
       if (sql[i] === close) {
-        if (sql[i + 1] === close) i += 2; // '' , "" and ]] are escapes
+        if (sql[i + 1] === close)
+          i += 2; // '' , "" and ]] are escapes
         else return i;
       } else i++;
     }
@@ -139,15 +223,38 @@ function tokenize(sql: string): Token[] {
   return out;
 }
 
-const upper = (tok: Token | undefined): string =>
-  tok?.t === 'word' ? tok.v.toUpperCase() : '';
+const upper = (tok: Token | undefined): string => (tok?.t === 'word' ? tok.v.toUpperCase() : '');
 const isOp = (tok: Token | undefined, v: string): boolean => tok?.t === 'op' && tok.v === v;
 
 /** Words after which a parenthesised subquery `(SELECT ...)` is legitimate at the top level. */
 const SUBQUERY_LEAD = new Set([
-  'IN', 'EXISTS', 'ANY', 'ALL', 'SOME', 'AS', 'UNION', 'EXCEPT', 'INTERSECT', 'FROM', 'JOIN',
-  'APPLY', 'ON', 'WHERE', 'AND', 'OR', 'NOT', 'WHEN', 'THEN', 'ELSE', 'BETWEEN', 'HAVING', 'BY',
-  'SELECT', 'DISTINCT', 'CASE', 'LIKE',
+  'IN',
+  'EXISTS',
+  'ANY',
+  'ALL',
+  'SOME',
+  'AS',
+  'UNION',
+  'EXCEPT',
+  'INTERSECT',
+  'FROM',
+  'JOIN',
+  'APPLY',
+  'ON',
+  'WHERE',
+  'AND',
+  'OR',
+  'NOT',
+  'WHEN',
+  'THEN',
+  'ELSE',
+  'BETWEEN',
+  'HAVING',
+  'BY',
+  'SELECT',
+  'DISTINCT',
+  'CASE',
+  'LIKE',
 ]);
 
 export function assertReadOnlySql(sql: string): void {
@@ -180,16 +287,15 @@ export function assertReadOnlySql(sql: string): void {
       if (tok.v === '(') {
         // `SELECT 1 (SELECT 2)` / `SELECT 1 x (SELECT 2)` would run as a second statement.
         if (depth === 0 && i > 0) {
-          const complete =
-            prev?.t === 'number' || prev?.t === 'string' || isOp(prev, ')');
-          const aliasLike = prev?.t === 'ident' || (prev?.t === 'word' && !SUBQUERY_LEAD.has(upper(prev)));
+          const complete = prev?.t === 'number' || prev?.t === 'string' || isOp(prev, ')');
+          const aliasLike =
+            prev?.t === 'ident' || (prev?.t === 'word' && !SUBQUERY_LEAD.has(upper(prev)));
           if (complete || (aliasLike && upper(toks[i + 1]) === 'SELECT')) {
             v('parenthesis after a complete expression');
           }
         }
         depth++;
-      }
-      else if (tok.v === ')' && --depth < 0) v('unbalanced parentheses');
+      } else if (tok.v === ')' && --depth < 0) v('unbalanced parentheses');
       else if (tok.v === ':') v('label');
     }
 
@@ -205,6 +311,7 @@ export function assertReadOnlySql(sql: string): void {
     if (tok.t === 'word' || tok.t === 'ident') {
       const u = tok.v.trim().toUpperCase();
       if (FORBIDDEN_PREFIXES.some((p) => u.startsWith(p))) v(`forbidden procedure prefix in ${u}`);
+      if (MINIMISATION_WORDS.has(u)) v(`partner data minimisation: ${u}`);
     }
     if (tok.t !== 'word') continue;
 

@@ -1,0 +1,93 @@
+{
+  "data": {
+    "overdue": "4132.85",
+    "payTo": null,
+    "dueIn7": "0.00",
+    "dueLater": "0.00",
+    "chequesInHand": "3400.00",
+    "total": "7532.85",
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "kind": "document",
+        "code": null,
+        "number": "Opening balance (before 1-Apr-2026)",
+        "postedOn": "2026-04-01",
+        "dueOn": null,
+        "overdueDays": null,
+        "amount": "750.00",
+        "open": "750.00",
+        "cheque": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "kind": "cheque",
+        "code": null,
+        "number": "Cheques in hand (before 1-Apr-2026)",
+        "postedOn": "2026-04-01",
+        "dueOn": null,
+        "overdueDays": null,
+        "amount": "400.00",
+        "open": "400.00",
+        "cheque": {
+          "number": "Cheques in hand (before 1-Apr-2026)",
+          "bank": null,
+          "date": null
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "kind": "cheque",
+        "code": null,
+        "number": "223344",
+        "postedOn": "2026-04-05",
+        "dueOn": null,
+        "overdueDays": null,
+        "amount": "3000.00",
+        "open": "3000.00",
+        "cheque": {
+          "number": "223344",
+          "bank": "SBI",
+          "date": "2026-07-01"
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "kind": "document",
+        "code": "IN",
+        "number": "5002",
+        "postedOn": "2026-04-10",
+        "dueOn": "2026-05-10",
+        "overdueDays": 194,
+        "amount": "5900.50",
+        "open": "3870.50",
+        "cheque": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "kind": "document",
+        "code": "CN",
+        "number": "6002",
+        "postedOn": "2026-04-22",
+        "dueOn": "2026-04-22",
+        "overdueDays": 212,
+        "amount": "-500.00",
+        "open": "-500.00",
+        "cheque": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "kind": "document",
+        "code": null,
+        "number": "24",
+        "postedOn": "2026-06-15",
+        "dueOn": null,
+        "overdueDays": null,
+        "amount": "12.35",
+        "open": "12.35",
+        "cheque": null
+      }
+    ]
+  },
+  "asOf": "2026-11-20T05:45:00.000Z"
+}

@@ -1,0 +1,319 @@
+import {
+  can,
+  DEVICE_COOKIE,
+  type DeviceList,
+  Me,
+  SCREEN_CAPTURE_HOURLY_CAP,
+  ScreenCaptureBody,
+  SESSION_COOKIE,
+  SwitchFirmBody,
+  SwitchFirmResponse,
+} from '@mygronext/shared';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Logger } from 'pino';
+import { z } from 'zod';
+import { IdentityRepo } from '../auth/identity.repo.js';
+import { CLEAR_SESSION_COOKIE, CurrentSession, requestSid } from '../auth/session.guard.js';
+import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from '../auth/session.store.js';
+import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
+import type { AppConfig } from '../config.js';
+import { CONFIG, Infra, LOGGER } from '../infra.js';
+import { PushOfferService } from '../push/push-offer.service.js';
+import { PushRepo } from '../push/push.repo.js';
+import { RequirePermission } from '../scope/permission.decorator.js';
+
+const DeviceId = z.uuid();
+const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
+const forbidden = () => new ForbiddenException({ code: 'forbidden', message: 'Forbidden' });
+const unauthenticated = () =>
+  new UnauthorizedException({ code: 'unauthenticated', message: 'Authentication required' });
+const CLEARED = { ...SESSION_COOKIE_OPTIONS, maxAge: 0 } as const;
+/** Ruling 221: the screenshot counter's window, one hour from the session's first report. */
+const CAPTURE_WINDOW_SECONDS = 3600;
+/** Ruling 455: how long a session's seen clear-cache value is kept, and how long the value is cached. */
+const CACHE_SEEN_SECONDS = 40 * 24 * 3600;
+const CACHE_EPOCH_MS = 30_000;
+
+/** The signed-in partner's own account: profile, devices, firm switch, log out everywhere. */
+@Controller('me')
+export class MeController {
+  constructor(
+    @Inject(IdentityRepo) private readonly identity: IdentityRepo,
+    @Inject(TrustedDeviceRepo) private readonly devices: TrustedDeviceRepo,
+    @Inject(SessionStore) private readonly sessions: SessionStore,
+    @Inject(Infra) private readonly infra: Infra,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(PushOfferService) private readonly push: PushOfferService,
+    @Inject(PushRepo) private readonly pushRepo: PushRepo,
+    @Inject(LOGGER) private readonly log: Logger,
+  ) {}
+
+  @Get()
+  @RequirePermission('self.manage')
+  async me(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Me> {
+    const fresh = await this.identity.loadFresh(s.personId);
+    const firm = fresh?.firms.find((f) => f.id === s.firmId);
+    if (fresh === null || firm === undefined) {
+      // The guard's cache can lag by up to 15 s (a firm deactivation does not notify it):
+      // end this session now, like any guard 401.
+      const cred = requestSid(req);
+      if (cred !== null) await this.sessions.destroy(cred.sid);
+      void reply.header('set-cookie', CLEAR_SESSION_COOKIE);
+      throw unauthenticated();
+    }
+    const banner = await this.devices.newestUnacknowledged(s.personId, s.deviceId);
+    // Ruling 314: the push switch only where the caller's own channel is offered.
+    const push = (await this.push.for(this.push.channelOf(s))).offered;
+    // Ruling 455: the admin's "clear everyone's cache", once for this session.
+    const clearCache = await this.cacheClearDue(req);
+    if (clearCache) void reply.header('clear-site-data', '"cache"');
+    return Me.parse({
+      displayName: fresh.person.displayName,
+      mobileLast4: fresh.person.mobile.slice(-4),
+      mobile: fresh.person.mobile,
+      firm: { id: firm.id, name: firm.name, code: firm.code },
+      role: firm.role,
+      // Ruling 433 (Switch firm): the card code for the "Choose firm" rows (no city: no source)
+      firms: fresh.firms.map(({ id, name, role, code }) => ({ id, name, role, code })),
+      newDevice:
+        banner === null
+          ? null
+          : { id: banner.id, label: banner.label, at: banner.createdAt.toISOString() },
+      // Ruling 92: DELIVERIES_ENABLED; Ruling 190: NOTIFY_MESSAGES_ENABLED (both refused while
+      // PILOT_READ_ONLY is true).
+      features: {
+        deliveries: this.cfg.features.deliveries,
+        messages: this.cfg.features.messages,
+        // Plan 13 (Ruling 260): ORDERING_ENABLED, shown only to the roles that may order.
+        ordering: this.cfg.features.ordering && can(s.role, 'orders.place'),
+        // Ruling 445: BUNDLES_ENABLED; sent only when on (off: no bundle word in any answer).
+        ...(this.cfg.features.bundles ? { bundles: true } : {}),
+        push,
+      },
+      ...(clearCache ? { clearCache: true } : {}),
+    });
+  }
+
+  private epoch: { at: number; value: number } | null = null;
+
+  /**
+   * Ruling 455: true when the admin raised `auth.login_control.cache_epoch` (`admin
+   * cache:clear-everyone`) past what this session has seen; the session is then marked as having
+   * seen it (Redis, keyed by sha256(sid), never the raw sid), so it is answered once. The value is
+   * read through the auth pool and cached 30 s. Any failure answers false (nothing is cleared).
+   */
+  private async cacheClearDue(req: FastifyRequest): Promise<boolean> {
+    try {
+      const now = Date.now();
+      if (this.epoch === null || now - this.epoch.at >= CACHE_EPOCH_MS) {
+        const r = await this.infra.authPool.query<{ e: number }>(
+          'SELECT cache_epoch AS e FROM auth.login_control WHERE id = 1',
+        );
+        this.epoch = { at: now, value: r.rows[0]?.e ?? 0 };
+      }
+      const e = this.epoch.value;
+      if (e === 0) return false;
+      const cred = requestSid(req);
+      if (cred === null) return false;
+      const key = `cache:seen:${SessionStore.hashOf(cred.sid)}`;
+      const res = await this.infra.redis
+        .multi()
+        .getset(key, String(e))
+        .expire(key, CACHE_SEEN_SECONDS)
+        .exec();
+      if (res === null) return false;
+      const [err, prev] = res[0] ?? [];
+      if (err) return false;
+      return prev !== String(e);
+    } catch (err) {
+      this.log.warn(
+        { reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'cache epoch not read',
+      );
+      return false;
+    }
+  }
+
+  /** Forget the cached epoch (tests). */
+  forgetCacheEpoch(): void {
+    this.epoch = null;
+  }
+
+  /** Rotates the sid: the old one stops working in the same step. */
+  @Post('firm')
+  @RequirePermission('self.manage')
+  @HttpCode(200)
+  async switchFirm(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Body() raw: unknown,
+  ): Promise<SwitchFirmResponse> {
+    const body = SwitchFirmBody.safeParse(raw);
+    if (!body.success)
+      throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
+    const fresh = await this.identity.loadFresh(s.personId);
+    const firm = fresh?.firms.find((f) => f.id === body.data.firmId);
+    if (firm === undefined) throw forbidden();
+    const cred = requestSid(req);
+    if (cred === null) throw unauthenticated();
+    // Audit first: if the insert fails, the old sid still works and nothing was rotated.
+    await this.audit(s, 'firm.switch', { fromFirmId: s.firmId, toFirmId: firm.id }, req);
+    const sid = await this.sessions.rotate(cred.sid, { firmId: firm.id, role: firm.role });
+    const out = SwitchFirmResponse.parse({
+      firm: { id: firm.id, name: firm.name },
+      role: firm.role,
+    });
+    if (cred.transport === 'bearer') return { ...out, token: sid };
+    void reply.setCookie(SESSION_COOKIE, sid, SESSION_COOKIE_OPTIONS);
+    return out;
+  }
+
+  @Get('devices')
+  @RequirePermission('self.manage')
+  async list(@CurrentSession() s: SessionData): Promise<DeviceList> {
+    const rows = await this.devices.list(s.personId);
+    return {
+      devices: rows.map((d) => ({
+        id: d.id,
+        label: d.label,
+        city: d.city,
+        createdAt: d.createdAt.toISOString(),
+        lastUsedAt: d.lastUsedAt.toISOString(),
+        current: d.id === s.deviceId,
+        // Ruling 433 (review point 61): how it signed in, for a device the label cannot name
+        kind: d.app ? ('app' as const) : ('browser' as const),
+      })),
+    };
+  }
+
+  /** "Log out this device": forgets it and ends its sessions; its live codes are voided (004). */
+  @Delete('devices/:id')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async remove(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    if (!DeviceId.safeParse(id).success) throw notFound();
+    if (!(await this.devices.remove(s.personId, id))) throw notFound();
+    await this.sessions.destroyAllForDevice(id);
+    await this.audit(s, 'device.removed', { deviceId: id }, req);
+    if (id === s.deviceId && s.transport === 'cookie') {
+      void reply.setCookie(SESSION_COOKIE, '', CLEARED);
+      void reply.setCookie(DEVICE_COOKIE, '', CLEARED);
+    }
+  }
+
+  @Post('devices/:id/ack')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async acknowledge(@CurrentSession() s: SessionData, @Param('id') id: string): Promise<void> {
+    if (!DeviceId.safeParse(id).success) throw notFound();
+    if (!(await this.devices.acknowledge(s.personId, id, s.deviceId))) throw notFound();
+  }
+
+  /** Ends every session of the person; trusted devices stay. */
+  @Post('logout-all')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async logoutAll(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<void> {
+    await this.sessions.destroyAllForPerson(s.personId);
+    await this.audit(s, 'sessions.logout_all', {}, req);
+    // Ruling 312: log out everywhere switches push off on every device of the person.
+    await this.pushRepo
+      .removePerson(s.personId)
+      .catch((err: unknown) =>
+        this.log.warn(
+          { reason: err instanceof Error ? err.constructor.name : 'unknown' },
+          'push rows not removed at log out everywhere',
+        ),
+      );
+    if (s.transport === 'cookie') void reply.setCookie(SESSION_COOKIE, '', CLEARED);
+  }
+
+  /**
+   * Ruling 221: the app saw a screenshot on a protected screen. Writes `app.screenshot` (person,
+   * firm, screen, platform, session device; nothing else), at most SCREEN_CAPTURE_HOURLY_CAP a
+   * session per hour; above that it answers 204 and writes nothing. The partner is never told:
+   * the watermark is the control. The body is never logged.
+   */
+  @Post('screen-capture')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async screenCapture(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+    @Body() raw: unknown,
+  ): Promise<void> {
+    const body = ScreenCaptureBody.safeParse(raw);
+    if (!body.success)
+      throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
+    const cred = requestSid(req);
+    if (cred === null) throw unauthenticated();
+    if (!(await this.takeCapture(SessionStore.hashOf(cred.sid)))) return;
+    await this.audit(
+      s,
+      'app.screenshot',
+      { screen: body.data.screen, platform: body.data.platform },
+      req,
+    );
+  }
+
+  /**
+   * One screenshot report from the session's hourly budget, as SessionRate counts: a Redis
+   * counter keyed by sha256(sid) (never the raw sid) that starts a one-hour expiry on the first
+   * report. True while under the cap.
+   */
+  private async takeCapture(sidHash: string): Promise<boolean> {
+    const key = `rate:shot:${sidHash}`;
+    const res = await this.infra.redis
+      .multi()
+      .set(key, '0', 'EX', CAPTURE_WINDOW_SECONDS, 'NX')
+      .incr(key)
+      .exec();
+    if (res === null) throw new Error('redis transaction aborted');
+    for (const [err] of res) if (err) throw err;
+    return Number(res[1]?.[1]) <= SCREEN_CAPTURE_HOURLY_CAP;
+  }
+
+  /** audit.event with ids only. */
+  private async audit(
+    s: SessionData,
+    action: string,
+    detail: Record<string, string>,
+    req: FastifyRequest,
+  ): Promise<void> {
+    await this.infra.authPool.query(
+      `INSERT INTO audit.event (actor_person_id, firm_id, action, detail, request_id)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [s.personId, s.firmId, action, { ...detail, sessionDeviceId: s.deviceId }, String(req.id)],
+    );
+  }
+}

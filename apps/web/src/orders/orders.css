@@ -1,0 +1,2125 @@
+/* Plan 13 ordering (Rulings 260-264): add to cart, the cart, review and send, the code, the sent
+   page and the orders. Decision 90's tokens only (brand black, amber buttons with black text,
+   gold for the badge, warm greys); flat sections on a phone, bordered cards on a computer.
+   Nothing here styles stock, availability or a payment control. */
+
+/* ---------------- the band's cart (only for a role that may order) ---------------- */
+.band-in.has-cart {
+  grid-template-columns: auto 1fr auto auto auto auto;
+  grid-template-areas:
+    'logo . bell cart call out'
+    'search search search search search search';
+}
+.band-cart {
+  grid-area: cart;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--r-pill);
+  color: var(--ink-900);
+}
+.band-cart:hover {
+  background: rgba(23, 23, 23, 0.06);
+}
+.band-cart[aria-current='page'] .fl {
+  fill: currentColor;
+}
+
+/* ---------------- units stepper ---------------- */
+.units {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-btn);
+}
+.units-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--ink-900);
+}
+.units-btn:not(:disabled):hover {
+  background: var(--tile-50);
+}
+.units-btn:disabled {
+  color: var(--ink-500);
+}
+.units-in {
+  width: 36px;
+  height: 38px;
+  border: 0;
+  background: none;
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.units-in:focus-visible,
+.units-btn:focus-visible {
+  outline: 2px solid var(--amber-500);
+  outline-offset: 1px;
+}
+
+/* ---------------- add to cart ---------------- */
+.atc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.app .atc-btn {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 24px;
+  border-radius: var(--r-pill);
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-size: 15px;
+  box-shadow: var(--shadow-btn);
+}
+.app .atc-btn:not(:disabled):hover,
+.app .atc-btn:not(:disabled):active {
+  background: var(--btn-primary-pressed);
+}
+.atc-msg {
+  flex-basis: 100%;
+}
+.atc-msg:empty {
+  display: none;
+}
+.atc-done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green-700);
+  font-size: 14px;
+  font-weight: 500;
+}
+.atc-done a {
+  color: var(--amber-800);
+  text-decoration: underline;
+}
+.atc-compact {
+  margin-top: 6px;
+}
+.app .atc-compact .atc-btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+/* a 44px touch area around the 36px pill (no change to the look) */
+.app .atc-compact .atc-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.atc-compact .atc-done {
+  font-size: 12px;
+}
+/* review P1 point 9: a card's line in the cart: the stepper fills the button's place */
+.atc-in .units {
+  width: 100%;
+  height: 36px;
+  justify-content: space-between;
+  border-color: var(--line-300);
+}
+.atc-in .units-btn {
+  height: 34px;
+}
+.atc-in .units-in {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
+.pc:has(.atc) {
+  display: flex;
+  flex-direction: column;
+}
+.pc:has(.atc) > a {
+  flex: 1;
+  height: auto;
+}
+
+/* ---------------- cart ---------------- */
+.cart-cols {
+  display: grid;
+  gap: 8px;
+}
+.cart-lines,
+.cart-sum,
+.co-form,
+.co-review,
+.co-send,
+.or-list,
+.cart-empty,
+.done-card {
+  background: var(--surface);
+}
+.cl-list {
+  display: grid;
+}
+.cl {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-200);
+}
+.cl:last-child {
+  border-bottom: 0;
+}
+.cl-art {
+  grid-row: span 2;
+}
+.cl-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.cl-name {
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.cl-name:hover {
+  text-decoration: underline;
+}
+.cl-sub,
+.cl-unit,
+.cl-gst {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.cl-unit {
+  color: var(--ink-700);
+}
+.cl-with {
+  color: var(--amber-800);
+  font-size: 13px;
+  font-weight: 500;
+}
+.cl-was,
+.cl-prob {
+  padding: 6px 10px;
+  border-radius: var(--r-tile);
+  background: var(--color-note-bg);
+  color: var(--ink-700);
+  font-size: 13px;
+}
+.cl-prob {
+  background: var(--red-50);
+  color: var(--red-700);
+}
+.cl-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 6px;
+}
+.cl-remove {
+  font-size: 14px;
+}
+.cl-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.cl-total {
+  grid-column: 2;
+  font-size: 17px;
+  font-weight: 700;
+}
+.cl-problem .cl-total {
+  color: var(--ink-600);
+}
+.sum-line {
+  font-size: 17px;
+}
+.sum-fig {
+  font-size: 20px;
+  font-weight: 700;
+}
+.sum-note,
+.co-hint,
+.co-text {
+  color: var(--ink-600);
+  font-size: 13px;
+  line-height: 18px;
+}
+.co-text {
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.sum-warn {
+  margin-top: 8px;
+  color: var(--red-700);
+  font-size: 14px;
+}
+.cart-sum {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.app .sum-go,
+.app .co-act,
+.app .cart-go {
+  margin-top: 8px;
+}
+.app .cart-go {
+  width: auto;
+  padding: 0 24px;
+  justify-self: start;
+}
+.cart-empty {
+  display: grid;
+  gap: 8px;
+}
+.cart-empty .empty-big {
+  padding: 8px 0;
+}
+
+/* ---------------- review and send ---------------- */
+.co-cols,
+.co-side {
+  display: grid;
+  gap: 8px;
+}
+.co-form {
+  display: grid;
+  gap: 6px;
+}
+.co-review .co-send {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.co-ship {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+}
+/* Ruling 402, owner 27-11 ("looks like AI, especially the colours and the selection"): Amazon
+   checkout's radio rows. "How do you want it?" and the addresses are plain rows, one under the
+   other: a real radio, the words in ink, no icon. The chosen row alone gets the light tint and a
+   thin peach edge (the same for every option: colour only says "chosen"); the others have no box
+   at all, just a light grey on hover. The day chips are the one strip that scrolls. */
+.co-how {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.co-how > .sec-head {
+  margin-bottom: 0;
+}
+.how-pick,
+.ship-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.how,
+.ship {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  cursor: pointer;
+}
+.how:hover,
+.ship:hover {
+  background: var(--btn-secondary-pressed);
+}
+.how-on,
+.ship-on,
+.how-on:hover,
+.ship-on:hover {
+  border-color: var(--color-select-chip-edge);
+  background: var(--color-select-bg);
+}
+/* the one chosen address: a card with Change on its right (not a radio) */
+.ship-one {
+  cursor: default;
+}
+.ship-one .ship-body {
+  flex: 1;
+}
+.ship-one .co-change {
+  flex: none;
+  align-self: flex-start;
+  margin: -11px -9px -11px 0;
+}
+.how:has(:focus-visible),
+.ship:has(:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.co-how:disabled .how,
+.co-how:disabled .ship {
+  cursor: default;
+}
+/* The radio itself: an 18px grey ring; chosen, a dark ring and a dark dot (the one sign). */
+.app .how-radio {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  border: 1px solid var(--color-input-edge);
+  border-radius: 50%;
+  background: var(--surface);
+  cursor: inherit;
+}
+.app .how-radio::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: scale(0);
+  background: var(--color-text);
+}
+.app .how-radio:checked {
+  border: 1.5px solid var(--color-text);
+}
+.app .how-radio:checked::before {
+  transform: scale(1);
+}
+.app .how-radio:focus-visible {
+  outline: none;
+}
+.how-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.how-title {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text);
+}
+.how-sub {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-2);
+}
+/* What the choice needs, under the cards: a hairline, then the addresses or the booking. */
+.how-more {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+.pk-label {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.pk-days {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: none;
+}
+.pk-days::-webkit-scrollbar {
+  display: none;
+}
+.pk-day,
+.pk-slot {
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  color: var(--ink-900);
+  font: inherit;
+  cursor: pointer;
+}
+.pk-day {
+  flex: 0 0 auto;
+  display: grid;
+  justify-items: center;
+  min-width: 74px;
+  padding: 8px 10px;
+}
+.pk-day-top {
+  font-size: 13px;
+  color: var(--ink-700);
+}
+.pk-day-bottom {
+  font-size: 15px;
+  font-weight: 700;
+}
+.pk-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 8px;
+}
+.pk-slot {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* a chosen day or time: the same tint and edge as a chosen row, the edge a step darker so a
+   lone chip still reads as chosen, and bold words */
+.pk-on {
+  border-color: var(--color-select-chip-edge);
+  background: var(--color-select-bg);
+  font-weight: 700;
+}
+.pk-day:focus-visible,
+.pk-slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pk-who {
+  margin-top: 6px;
+  border-top: 1px solid var(--line-200);
+  padding-top: 10px;
+}
+.pk-who summary {
+  cursor: pointer;
+  color: var(--color-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pk-who-fields {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  max-width: 420px;
+}
+.od-how {
+  font-size: 14px;
+  color: var(--ink-700);
+}
+.od-how-ready {
+  padding: 8px 12px;
+  border-radius: var(--r-tile);
+  background: var(--color-note-bg);
+  border: 1px solid var(--color-note-edge);
+  color: var(--ink-900);
+  font-weight: 600;
+}
+.ship-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.ship-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--color-text);
+}
+/* "Default": quiet grey words, as Amazon's "Default address" (never a coloured badge) */
+.ship-name .tag {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.ship-line {
+  color: var(--color-text-2);
+  overflow-wrap: anywhere;
+}
+.co-lines {
+  display: grid;
+}
+.co-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-200);
+  font-size: 14px;
+}
+.co-line-name {
+  display: grid;
+  gap: 2px;
+  font-weight: 500;
+}
+.co-line-units {
+  grid-column: 1;
+  color: var(--ink-600);
+}
+.co-line-total {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 15px;
+}
+.co-total {
+  margin-top: 10px;
+}
+/* The review's total: the words left, the figure right (as each line's total above it), and the
+   note under it in the quiet grey of the other hints. */
+.checkout .co-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-weight: 700;
+}
+.checkout .co-review .sum-note {
+  margin-top: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+.co-facts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 6px;
+  font-size: 14px;
+}
+.co-facts dt {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.co-facts dd {
+  margin: 0;
+}
+
+/* ---------------- orders ----------------
+   Ruling 452 (owner 26-11, "looks like AI slop"; amends Ruling 430's card per order with a
+   coloured edge): Amazon's "Your Orders": one white list parted by hairlines. A row: the first
+   product's photo when there is one, the reference with the total right-aligned in tabular
+   figures, the state as a dot and words with the day sent, then products, units and who. */
+.or-list {
+  display: grid;
+}
+.or + .or {
+  border-top: 1px solid var(--line-200);
+}
+.or-link {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  color: var(--ink-900);
+}
+.or.no-photo .or-link {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (hover: hover) {
+  .or-link:hover .or-ref {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+/* Ruling 406: Buy again under the row's text, beside (not inside) its link */
+.or-again {
+  margin: -6px 0 0;
+  padding: 0 0 14px 76px;
+}
+.or.no-photo .or-again {
+  padding-left: 0;
+}
+.or-photos .ph-box {
+  width: 64px;
+  border-radius: 6px;
+}
+.or-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.or-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.or-ref {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.or-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+.or-meta,
+.od-meta {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.or-total {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.or-go {
+  color: var(--ink-500);
+}
+.od-state {
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+}
+.od-state-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.od-note {
+  font-size: 15px;
+  line-height: 21px;
+}
+/* the state: a small dot (or the billed ✓) and words in the tone's colour; no filled chip */
+.or-chip[data-tone] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.or-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-500);
+}
+.or-chip[data-tone='grey'] {
+  color: var(--ink-700);
+}
+.or-chip[data-tone='amber'] {
+  color: var(--amber-800);
+}
+.or-chip[data-tone='amber'] .or-dot {
+  background: var(--status-soon);
+}
+.or-chip[data-tone='green'],
+.or-chip[data-tone='billed'] {
+  color: var(--green-700);
+}
+.or-chip[data-tone='green'] .or-dot {
+  background: var(--status-ok);
+}
+.or-chip[data-tone='red'] {
+  color: var(--red-700);
+}
+.or-chip[data-tone='red'] .or-dot {
+  background: var(--status-bad);
+}
+.or-chip-ic {
+  stroke-width: 2.5;
+}
+.badge-declined {
+  background: var(--red-50);
+  color: var(--red-700);
+}
+/* the order page: section titles a step down, links in the link colour, the total as a row */
+.page.od .sec-title,
+.page.done .sec-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.page.od .page-title,
+.page.orders .page-title {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+}
+.page.od .crumb,
+.page.od .od-ins .link {
+  color: var(--link);
+}
+.page.od .crumb:hover,
+.page.od .od-ins .link:hover,
+.page.od .co-line-name > a:hover {
+  color: var(--link-hover);
+}
+/* a product's name stays ink (a list of teal names shouts); it underlines under the pointer */
+.page.od .co-line-name > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.page.od .od-ins .link {
+  font-weight: 500;
+}
+.page.od .cl-with {
+  color: var(--ink-700);
+  font-weight: 400;
+}
+.page.od .co-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.page.od .sum-fig {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.page.od .sum-note {
+  color: var(--color-text-muted);
+}
+.page.od .co-line-total {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The order tracker (Ruling 397): vertical on a phone, across from 768px. Done: green node with
+   a check; the step it is on: amber ring; to come: hollow grey; declined: red with a cross. */
+.ot {
+  --node: 24px;
+  display: grid;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ot-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--node) minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding-bottom: 18px;
+}
+.ot-step:last-child {
+  padding-bottom: 0;
+}
+.ot-node {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--node);
+  height: var(--node);
+  border: 2px solid var(--line-300);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--color-brand-white);
+}
+.ot-node .ic {
+  stroke-width: 3;
+}
+.ot-bar {
+  position: absolute;
+  top: var(--node);
+  bottom: 0;
+  left: calc(var(--node) / 2 - 1px);
+  width: 2px;
+  background: var(--line-300);
+}
+.ot-text {
+  display: grid;
+  gap: 2px;
+  min-height: var(--node);
+  align-content: start;
+  padding-top: 2px;
+}
+.ot-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+.ot-at {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.ot-done .ot-node {
+  border-color: var(--green-700);
+  background: var(--green-700);
+}
+.ot-done .ot-bar {
+  background: var(--green-700);
+}
+.ot-part .ot-node {
+  border: 7px solid var(--amber-500);
+  background: var(--surface);
+}
+.ot-part .ot-label {
+  color: var(--amber-800);
+}
+.ot-todo .ot-label {
+  font-weight: 500;
+  color: var(--ink-600);
+}
+.ot-stop .ot-node {
+  border-color: var(--ink-600);
+  background: var(--ink-600);
+}
+.ot-stop.ot-red .ot-node {
+  border-color: var(--red-700);
+  background: var(--red-700);
+}
+.ot-stop.ot-red .ot-label {
+  color: var(--red-700);
+}
+@media (min-width: 768px) {
+  .ot {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    margin-top: 12px;
+  }
+  .ot-step {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 10px;
+    padding: 0 6px;
+    text-align: center;
+  }
+  .ot-bar {
+    top: calc(var(--node) / 2 - 1px);
+    bottom: auto;
+    left: calc(50% + var(--node) / 2);
+    width: calc(100% - var(--node));
+    height: 2px;
+  }
+  .ot-text {
+    justify-items: center;
+    padding-top: 0;
+  }
+}
+
+/* Ruling 452: what came of a line, as words (no grey pill) */
+.od-outcome {
+  justify-self: start;
+  color: var(--ink-700);
+  font-size: 13px;
+  font-weight: 600;
+}
+.od-approved {
+  color: var(--ink-700);
+  font-size: 13px;
+}
+.od-off .co-line-name > a,
+.od-off .co-line-total {
+  color: var(--ink-600);
+  text-decoration: line-through;
+}
+.od-ins,
+.od-reqs {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.od-req {
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+}
+.od-req-acts,
+.done-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.app .od-req-acts .btn,
+.app .done-acts .btn {
+  width: auto;
+  margin: 0;
+  padding: 0 20px;
+}
+.od-again {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.app .od-again .btn {
+  width: auto;
+  justify-self: start;
+  margin: 0;
+  padding: 0 20px;
+}
+
+/* ---------------- sent ---------------- */
+.done-card {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.done-ic {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--green-50);
+  color: var(--green-700);
+}
+.done-ref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+.done-next {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 14px;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  .band-in.has-cart {
+    display: flex;
+  }
+  .cart-cols {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+    gap: 16px;
+  }
+  .cart-sum {
+    position: sticky;
+    top: 166px;
+  }
+  .cart-lines,
+  .cart-sum,
+  .co-form,
+  .co-review,
+  .co-send,
+  .or-list,
+  .cart-empty,
+  .done-card,
+  .od-state,
+  .od-req {
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+  .cl {
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+  }
+  .cl-art {
+    grid-row: auto;
+  }
+  .cl-total {
+    grid-column: 3;
+    align-self: start;
+  }
+  .co-cols,
+  .co-side {
+    gap: 16px;
+  }
+  .co-review .co-send {
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* Review on a wide screen (Ruling 276): the form on the left, the order summary and the send
+   button in a column beside it that stays in view. */
+@media (min-width: 1024px) {
+  .page-head.co-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .co-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+    align-items: start;
+  }
+  .co-form {
+    grid-column: 1;
+  }
+  /* Under the sticky band and firm strip; a long order scrolls inside the column. */
+  .co-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 166px;
+    max-height: calc(100vh - 182px);
+    overflow-y: auto;
+  }
+}
+
+/* Ruling 405: help with an order. White, quiet; the chosen type outlined like a selected option. */
+.oh-form {
+  display: grid;
+  gap: 10px;
+}
+.oh-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.oh-types legend {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.oh-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+.oh-type input {
+  accent-color: var(--ink-900, #0f1111);
+  margin: 0;
+}
+.oh-type.on {
+  border-color: #e77600;
+  box-shadow: 0 0 0 2px rgba(228, 121, 17, 0.25);
+  background: #fffaf2;
+}
+.oh-photos {
+  display: grid;
+  gap: 8px;
+}
+.oh-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.oh-thumb {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  font-size: 13px;
+}
+.oh-thumb img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--line-300);
+  border-radius: 6px;
+  background: #fff;
+}
+.app .oh-add {
+  width: auto;
+  justify-self: start;
+  margin: 0;
+  padding: 0 20px;
+  cursor: pointer;
+}
+.oh-replies {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  list-style: none;
+  border-left: 3px solid #e77600;
+  background: #f7f8f8;
+  border-radius: 0 6px 6px 0;
+}
+.oh-reply {
+  display: grid;
+  gap: 2px;
+}
+.report-reply.bad {
+  color: var(--bad-700, #b12704);
+}
+
+/* ---------------- Wish List and Saved for later (Ruling 400) ---------------- */
+/* The product page: a quiet white pill under Add to cart; the heart fills red when on the list. */
+.wish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+}
+.app .wish-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: var(--shadow-btn);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 500;
+}
+.app .wish-btn:hover {
+  background: var(--color-surface-2);
+}
+.wish-btn.on .ic,
+.wish-heart.on .ic {
+  color: var(--red-700);
+}
+.wish-btn.on .fl,
+.wish-heart.on .fl {
+  fill: currentColor;
+}
+.wish-go {
+  color: var(--color-accent);
+  font-size: 14px;
+  text-decoration: underline;
+}
+/* A card: a small round heart on the photo's top-right corner, outside the card's link. */
+.pc {
+  position: relative;
+}
+.wish-heart {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-300);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink-700);
+  cursor: pointer;
+}
+/* a 44px touch area around the 32px heart (no change to the look) */
+.wish-heart::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.wish-heart-inline {
+  /* owner 28-11 ("product not opening"): relative, not static: the heart's larger tap area
+     (::before, inset -6px) is placed against it; static let it cover the whole result row and
+     swallow every click on the name, the photo and View details */
+  position: relative;
+  justify-self: start;
+}
+.wish-heart:hover {
+  color: var(--ink-900);
+}
+.wish-heart:focus-visible,
+.wish-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* The Wish List rows reuse the cart's; a product no longer in the Shop is greyed. */
+.wl .pc-price,
+.wl .pc-ask,
+.wl .pc-held {
+  font-size: 15px;
+}
+.app .wl-add {
+  min-height: 36px;
+  padding: 0 18px;
+}
+.wl-gone .cl-art {
+  opacity: 0.55;
+}
+.wl-gone-note {
+  color: var(--red-700);
+  font-size: 14px;
+  font-weight: 600;
+}
+.cart-saved {
+  margin-top: 12px;
+}
+.cart-saved .sec-title {
+  margin-bottom: 4px;
+}
+.app .sv-move {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+}
+.app .sv-move:not(:disabled):hover {
+  background: var(--color-surface-2);
+}
+@media (min-width: 768px) {
+  .cart-saved {
+    border: 1px solid var(--line-300);
+  }
+}
+
+/* ---------------- Buy again (Rulings 258, 406) ---------------- */
+.again {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.again-dd {
+  justify-items: stretch;
+}
+.again-msg-wrap:empty {
+  display: none;
+}
+.again-msg {
+  font-size: 13px;
+  color: var(--green-700);
+}
+.again-msg.bad {
+  color: var(--red-700);
+}
+.again-msg a {
+  color: var(--amber-800);
+  font-weight: 600;
+}
+.again-dd .again-msg {
+  display: block;
+  text-align: center;
+}
+.again-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--btn-primary);
+  border-radius: var(--r-pill);
+  background: var(--btn-primary); /* the button rule (Ruling 432): a main action is yellow */
+  color: var(--btn-text);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-btn);
+}
+.again-pill:not(:disabled):hover,
+.again-pill:not(:disabled):active {
+  border-color: var(--btn-primary-pressed);
+  background: var(--btn-primary-pressed);
+}
+.again-pill:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.co-line-again {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+
+/* ---------------- Ruling 424: the cart, Amazon style ---------------- */
+.cl-name {
+  font-weight: 400;
+}
+.cl-name .pc-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.cl-total .pf,
+.cl-total-in .pf {
+  font-size: 18px;
+  line-height: 24px;
+}
+.sum-fig.pf {
+  font-size: 20px;
+}
+/* review P1 point 45: the total card is the cart's only one (no phone-only copy to hide) */
+@media (max-width: 767px) {
+  .cart-top {
+    display: grid;
+    gap: 10px;
+    background: var(--surface);
+  }
+  .cart-top .sum-line {
+    margin: 0;
+    font-size: 16px;
+  }
+  .app .cart-top .sum-go {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 0;
+  }
+  /* the total under the name; the right-hand column is a computer's */
+  .cl > .cl-total {
+    display: none;
+  }
+  .cl-total-in {
+    margin: 2px 0;
+  }
+  /* Remove and Save for later as small pills (bigger targets than links) */
+  .cl-links {
+    gap: 8px;
+  }
+  .app .cl-links .cl-remove {
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid #d5d9d9;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink-900);
+    font-size: 13px;
+    text-decoration: none;
+  }
+}
+@media (min-width: 768px) {
+  .cl-total-in {
+    display: none;
+  }
+}
+
+/* Ruling 424 (Fable's review): an empty Wish List or cart reads as one centred block, the hint
+   in Amazon's neutral grey */
+.cart-empty {
+  justify-items: center;
+  text-align: center;
+}
+.app .cart-empty .cart-go {
+  justify-self: center;
+}
+.cart-empty .sum-note {
+  font-size: 14px;
+  line-height: 20px;
+  color: #565959;
+}
+
+/* Ruling 429 (Showroom Phase 3): the subtotal as a floating white card (sticky under the band on
+   a phone, beside the lines on a computer), 64 px photo plates, quieter Remove and Save links */
+.cart .cart-top,
+.cart .cart-sum {
+  border: 0;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-float);
+}
+@media (max-width: 767px) {
+  .cart .cart-top {
+    position: sticky;
+    top: var(--cart-top, 0px);
+    z-index: 5;
+    /* full width on a phone: a bar with a shadow (Fable's review) */
+    border-radius: 0;
+  }
+  .app .cart .cl-links .cl-remove {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 4px;
+  }
+  .cart .cl-links {
+    gap: 0 20px;
+  }
+}
+.cart .cl {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.cart .cl-art {
+  width: 64px;
+}
+.cart .cl-art .ph-box {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: var(--photo-bg);
+}
+.app .cart .cl-links .cl-remove {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: none;
+}
+.app .cart .cl-links .cl-remove:not(:disabled):hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+.cart .cl-links {
+  gap: 4px 16px;
+}
+@media (min-width: 768px) {
+  .cart .cl {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .cart .cart-sum {
+    border: 0;
+  }
+}
+
+/* review P0 point 46: "1 Delivery  2 Review and send" under the checkout's heading */
+.co-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-600);
+}
+.co-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.co-steps li.on {
+  color: var(--ink-900);
+  font-weight: 700;
+}
+.co-step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--line-300);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+.co-steps li.on .co-step-n {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: #fff;
+}
+
+/* review P0 point 10: on a phone every control the review measured is at least 44 px tall: Add
+   to cart on a card, PDF, the filter and sort chips, Switch firm; the Wish List heart keeps its
+   32 px circle inside a 44 px hit area; Remove and Save for later are 44 px with 24 px between.
+   (`html` lifts these over the screens' own rules, whatever order the sheets load in.) */
+@media (max-width: 767px) {
+  html .app .atc-compact .atc-btn,
+  html .app .atc-btn,
+  html .app .pdf-btn,
+  html .firm-toggle,
+  html .app .chip,
+  html .app .fbar-open,
+  html .fbar-chip,
+  html .app .plist-ctl .chip,
+  html .plist-ctl .fbar-chip,
+  html .sort-pill select,
+  html .atc-in .units {
+    min-height: 44px;
+  }
+  html .atc-in .units-btn,
+  html .atc-in .units-in {
+    height: 42px;
+  }
+  html .app .cl-links .cl-remove {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  html .app .cl-links {
+    gap: 4px 24px;
+  }
+  html .wish-heart {
+    width: 32px;
+    height: 32px;
+  }
+  html .wish-heart::after {
+    inset: -6px;
+  }
+}
+
+/* review P1 point 45: the cart's one total card, first in the page: pinned under the band on a
+   phone (.cart .cart-top above), in the right-hand column on a computer */
+@media (min-width: 768px) {
+  .cart-cols > .cart-top.cart-sum {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .cart-cols > .cart-lines {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+/* review P1 point 39: the taxable value and GST under a total, exact to the paisa */
+.sum-gst {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  color: var(--ink-700);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sum-gst > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sum-gst dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* review P1 point 47: a remarks box's hint is only its count, on the right */
+.report-hint.report-hint-count {
+  justify-content: flex-end;
+}
+/* review P1 point 48: what happens after "Send order request" */
+.co-next {
+  margin: 0 0 8px;
+  color: var(--ink-700);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Owner 25-11: a cart or saved line's photo and name open the product page (Amazon). Each is a
+   44 px target; the focus ring is the global one (base.css). The stepper, Remove, Save for later,
+   Move to cart, Delete and the price are outside these links. */
+.cl-name {
+  display: block;
+  min-height: 44px;
+  border-radius: 4px;
+}
+.cl-art {
+  display: block;
+  min-height: 44px;
+}
+
+/* ---------------- Ruling 446: the checkout, redesigned (Amazon's checkout, Baymard's review) ----
+   Step 1 is white cards on the grey page (how it comes, then the note); step 2 replaces them with
+   the review: Delivery, Items (photos) and Your note, each with its own Change. The step's one
+   button sits with the total: under the summary on a computer, in a bar pinned above the tab bar
+   on a phone (the page leaves room for it). */
+.checkout .co-form,
+.co-main,
+.co-main-cards {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  background: none;
+}
+.checkout .co-head {
+  /* clear of the sticky band and the firm strip when a step change brings it into view */
+  scroll-margin-top: 160px;
+}
+.co-card {
+  background: var(--card-bg);
+}
+.co-card-head {
+  margin-bottom: 6px;
+}
+.co-card-head .sec-title {
+  font-size: 18px;
+  line-height: 24px;
+}
+.app .co-change {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+.app .co-change:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.co-card .co-facts {
+  margin: 0;
+}
+.co-card .co-facts dd {
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.co-addr {
+  display: grid;
+  gap: 2px;
+}
+.co-addr b {
+  color: var(--ink-900);
+}
+.co-addr span {
+  color: var(--ink-700);
+}
+.co-note .sec-head {
+  margin-bottom: 4px;
+}
+
+/* the review's items: a 64 px photo plate, the name in two lines, brand · model, units × price;
+   the line total on the right (under the name on a phone) */
+.co-items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.co-item {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 2px 14px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-200);
+}
+.co-item:first-child {
+  padding-top: 2px;
+  border-top: 0;
+}
+.co-item-art {
+  grid-row: span 2;
+}
+.co-item-art .ph-box,
+.co-line-art .ph-box {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: var(--photo-bg);
+}
+.co-item-art .ph-glyph,
+.co-line-art .ph-glyph {
+  width: 28px;
+  height: 28px;
+}
+.co-item-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.co-item-name {
+  color: var(--ink-900);
+  font-size: 15px;
+  line-height: 20px;
+}
+.co-item-name .pc-words,
+.co-line-name .pc-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.co-item-sub {
+  color: var(--ink-600);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.co-item-units {
+  color: var(--ink-700);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.co-item .cl-was {
+  justify-self: start;
+}
+.co-item-total.pf {
+  grid-column: 2;
+  font-size: 18px;
+  line-height: 24px;
+}
+@media (min-width: 768px) {
+  .co-item {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .co-item-art {
+    grid-row: auto;
+  }
+  .co-item-total.pf {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+/* step 1's summary lines: a 40 px photo beside each */
+.co-line {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+}
+.co-line-art {
+  grid-row: 1 / span 2;
+}
+.co-line-art .ph-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+}
+.co-line-art .ph-glyph {
+  width: 20px;
+  height: 20px;
+}
+.co-line-name {
+  font-weight: 400;
+  line-height: 20px;
+}
+.co-line-units {
+  grid-column: 2;
+}
+.co-line-total {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the step marker: step 1 reads as done once on step 2 */
+.co-steps li.done {
+  color: var(--ink-700);
+}
+.co-steps li.done .co-step-n {
+  border-color: var(--ink-500);
+}
+
+/* the bar: the total and the step's button */
+.co-bar-msg:empty {
+  display: none;
+}
+.co-bar-msg .msg {
+  margin: 0;
+}
+.co-bar-fig {
+  display: grid;
+  margin: 0;
+  min-width: 0;
+}
+.co-bar-k,
+.co-bar-sub {
+  color: var(--ink-600);
+  font-size: 12px;
+  line-height: 16px;
+}
+.co-bar-fig .pf {
+  font-size: 20px;
+  line-height: 24px;
+}
+.co-next {
+  margin-top: 10px;
+}
+@media (max-width: 1023px) {
+  .checkout {
+    padding-bottom: calc(var(--co-bar-h, 88px) + 8px);
+  }
+  .co-bar {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--tabbar) + var(--sa-bot));
+    left: 0;
+    z-index: 24;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 8px calc(var(--gut) + var(--sa-r)) 8px calc(var(--gut) + var(--sa-l));
+    border-top: 1px solid var(--line-300);
+    background: var(--card-bg);
+    box-shadow: 0 -2px 8px rgba(15, 17, 17, 0.08);
+  }
+  .co-bar-msg {
+    grid-column: 1 / -1;
+  }
+  .app .co-bar .co-act {
+    width: auto;
+    min-width: 168px;
+    min-height: 48px;
+    margin: 0;
+    padding: 0 20px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .co-bar {
+    bottom: 0;
+    padding-bottom: calc(8px + var(--sa-bot));
+  }
+}
+@media (min-width: 1024px) {
+  /* one white column: the summary, then its button (the bar's own total is the summary's) */
+  .co-side {
+    gap: 0;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--card-bg);
+  }
+  .co-side > .co-review {
+    padding-bottom: 8px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .co-bar {
+    display: grid;
+    gap: 8px;
+    padding: 0 18px 18px;
+  }
+  .co-bar-fig {
+    display: none;
+  }
+  .app .co-bar .co-act {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+  }
+}
+
+/* ---------------- orders, owner 27-11 ("looks empty"; Amazon's "Your Orders") ----------------
+   One markup per order, two layouts from the same atoms (state chip, photo box, buttons):
+   phone: a simple row that opens the order (photo, state and day, the first product's name and
+   "+N more", the reference and total, a chevron) with Buy again under it;
+   768 and up: Amazon's order card: a grey header strip, the named lines with their photos, and
+   the actions in a column on the right. */
+.or-count {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.or-first {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 19px;
+}
+.or-more {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.or-phone .or-photos .ph-box {
+  width: 72px;
+}
+.or-phone {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+.or.no-photo .or-phone {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.or-phone .or-top {
+  margin-top: 2px;
+}
+.or-phone .or-ref {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.or-again {
+  padding-left: 84px;
+}
+.ocard {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .or-phone,
+  .or-again {
+    display: none;
+  }
+  .orders .or-list {
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .orders .or + .or {
+    border-top: 0;
+  }
+  .ocard {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  .ocard-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px 32px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line-300);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .ocard-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 40px;
+    margin: 0;
+  }
+  .ocard-facts dt {
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .ocard-facts dd {
+    margin: 2px 0 0;
+    color: var(--color-text-2);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .ocard-total {
+    font-variant-numeric: tabular-nums;
+  }
+  .ocard-ref {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+  }
+  .ocard-ref-no {
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+  .ocard-ref-link,
+  .ocard-rest {
+    color: var(--link);
+    font-size: 14px;
+  }
+  .ocard-ref-link:hover,
+  .ocard-rest:hover {
+    color: var(--link-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .ocard-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 24px;
+    padding: 16px 20px 20px;
+  }
+  .ocard-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin: 0 0 12px;
+  }
+  .ocard-state .or-chip[data-tone] {
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 700;
+  }
+  .ocard-note {
+    color: var(--color-text-muted);
+    font-size: 14px;
+  }
+  .ocard-items {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ocard-item {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+  .ocard-art .ph-box {
+    width: 96px;
+    border-radius: 6px;
+  }
+  .ocard-what {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .ocard-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--link);
+    font-size: 15px;
+    line-height: 20px;
+  }
+  a.ocard-name:hover {
+    color: var(--link-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  span.ocard-name {
+    color: var(--color-text);
+  }
+  .ocard-sub {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+  .ocard-rest {
+    display: inline-block;
+    margin-top: 12px;
+  }
+  .ocard-shots {
+    display: flex;
+    gap: 12px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+  .ocard-shots .ph-box {
+    width: 96px;
+    border-radius: 6px;
+  }
+  .ocard-acts {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+  }
+  .ocard-acts .btn,
+  .ocard-acts .again,
+  .ocard-acts .again .btn {
+    width: 100%;
+  }
+  .ocard-acts .btn {
+    justify-content: center;
+  }
+}

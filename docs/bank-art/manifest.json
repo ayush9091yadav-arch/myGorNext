@@ -1,0 +1,164 @@
+{
+  "logos": [
+    {
+      "key": "axis",
+      "name": "Axis Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Axis_Bank_logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Axis%20Bank%20logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "hdfc",
+      "name": "HDFC Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:HDFC_Bank_Logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/HDFC%20Bank%20Logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "sbicard",
+      "name": "SBI Card",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:SBI_Card_logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/SBI%20Card%20logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "kotak",
+      "name": "Kotak Mahindra Bank",
+      "source": "official",
+      "pageUrl": "https://www.kotak.com/",
+      "imageUrl": "https://www.kotak.com/content/dam/Kotak/svg-icons/kotak-header-logo.svg",
+      "license": "Owner's trademark; shown only to identify the bank",
+      "date": "2026-11-27",
+      "note": "Site header logo."
+    },
+    {
+      "key": "bobcard",
+      "name": "BOBCARD",
+      "source": "official",
+      "pageUrl": "https://www.bobcard.co.in/",
+      "imageUrl": "https://media.bobcard.co.in/media/4p3ik2ko/bobcard-horizontal-logo-png.png",
+      "license": "Owner's trademark; shown only to identify the bank",
+      "date": "2026-11-27",
+      "note": "Site header logo (PNG); also used for 'BOB' and 'Bank of Baroda' cards."
+    },
+    {
+      "key": "indusind",
+      "name": "IndusInd Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:IndusInd_Bank_SVG_Logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/IndusInd%20Bank%20SVG%20Logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "yes",
+      "name": "YES Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Yes_Bank_SVG_Logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Yes%20Bank%20SVG%20Logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "idfc",
+      "name": "IDFC FIRST Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Logo_of_IDFC_First_Bank.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Logo%20of%20IDFC%20First%20Bank.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "onecard",
+      "name": "OneCard",
+      "source": "official",
+      "pageUrl": "https://www.getonecard.app/",
+      "imageUrl": "https://www.getonecard.app/images/OneCard_Logo_OneCard_Logo_1.png",
+      "license": "Owner's trademark; shown only to identify the bank",
+      "date": "2026-11-27",
+      "note": "Site logo (PNG)."
+    },
+    {
+      "key": "rbl",
+      "name": "RBL Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:RBL_Bank_SVG_Logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/RBL%20Bank%20SVG%20Logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "dbs",
+      "name": "DBS Bank",
+      "source": "official",
+      "pageUrl": "https://www.dbs.com/in/index",
+      "imageUrl": "https://www.dbs.com/in/iwov-resources/flp/splitter/images/dbs_logo.svg",
+      "license": "Owner's trademark; shown only to identify the bank",
+      "date": "2026-11-27",
+      "note": "Site logo."
+    },
+    {
+      "key": "icici",
+      "name": "ICICI Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:ICICI_Bank_Logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/ICICI%20Bank%20Logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "au",
+      "name": "AU Small Finance Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Aubank.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Aubank.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "federal",
+      "name": "Federal Bank",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Federal-Bank-Logo_SVG.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Federal-Bank-Logo%20SVG.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "hsbc",
+      "name": "HSBC",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:HSBC_logo_(2018).svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/HSBC%20logo%20%282018%29.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": ""
+    },
+    {
+      "key": "upi",
+      "name": "UPI",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:UPI-Logo-vector.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/UPI-Logo-vector.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-11-27",
+      "note": "NPCI's UPI mark."
+    }
+  ]
+}

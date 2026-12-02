@@ -31,6 +31,45 @@ services:
       timeout: 3s
       retries: 30
 
+  # Ruling 292: a MinIO stand-in for Inkwell's S3 bucket, development only (profile pdf-store):
+  #   docker compose -f infra/dev/compose.yml --env-file infra/dev/.env --profile pdf-store up -d
+  # MinIO's own images left Docker Hub; this is Chainguard's build, pinned by digest.
+  minio:
+    profiles: [pdf-store]
+    image: cgr.dev/chainguard/minio@sha256:e9cf6b99c226e9539ed0f14b6f00e37b07da153c7ba1f4f8709c807574b471ec
+    restart: unless-stopped
+    command: ['server', '/data', '--address', ':9000', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-dev_minio_root}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-dev_minio_root_pw}
+    ports:
+      - '127.0.0.1:${MINIO_PORT:-9000}:9000'
+      - '127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - mygronext_miniodata:/data
+
+  # The bucket, a put-only writer (Inkwell's role) and a get+list reader (the portal's).
+  minio-init:
+    profiles: [pdf-store]
+    image: cgr.dev/chainguard/minio-client@sha256:242581d345b69d17d2c43eed9b2eef0fe0a281489c13d7733281616bcb6cc192
+    restart: 'no'
+    entrypoint: ['/bin/sh', '/init/minio-init.sh']
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      PDF_STORE_URL: http://minio:9000
+      PDF_STORE_ROOT_USER: ${MINIO_ROOT_USER:-dev_minio_root}
+      PDF_STORE_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-dev_minio_root_pw}
+      PDF_STORE_BUCKET: ${PDF_STORE_BUCKET:-mygronext-dev-documents}
+      PDF_STORE_WRITER_KEY: ${PDF_STORE_WRITER_KEY:-dev_pdf_writer}
+      PDF_STORE_WRITER_SECRET: ${PDF_STORE_WRITER_SECRET:-dev_pdf_writer_secret}
+      PDF_STORE_READER_KEY: ${PDF_STORE_READER_KEY:-dev_pdf_reader}
+      PDF_STORE_READER_SECRET: ${PDF_STORE_READER_SECRET:-dev_pdf_reader_secret}
+    volumes:
+      - ../pdf-store/minio-init.sh:/init/minio-init.sh:ro
+    depends_on: [minio]
+
 volumes:
   mygronext_pgdata:
   mygronext_redisdata:
+  mygronext_miniodata:

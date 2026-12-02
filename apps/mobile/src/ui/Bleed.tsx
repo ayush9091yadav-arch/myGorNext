@@ -1,0 +1,105 @@
+import type { Ref } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+  type ScrollViewProps,
+  type StyleProp,
+  type ViewProps,
+  type ViewStyle,
+} from 'react-native';
+import { bleedRight, scrollPadRight } from './layout';
+import { setPageScrolled, useBottomInset, useRightInset, useStatusCorner } from './useLayout';
+
+/**
+ * Ruling 478: backgrounds run to the screen edge under the right safe area (the open Duo's status
+ * column) while content stays inside it. Screens sit in a layer padded by the inset (StackView);
+ * a white band uses `Band` (or `useBleed`) to reach the edge again, and a scroller uses
+ * `EdgeScroll`. With no inset (a phone) every one of these is its plain View / ScrollView.
+ */
+export function useBleed(): (style?: StyleProp<ViewStyle>) => StyleProp<ViewStyle> {
+  const inset = useRightInset();
+  return (style) => {
+    const b = bleedRight(inset, StyleSheet.flatten(style) ?? undefined);
+    return b ? [style, b] : style;
+  };
+}
+
+/**
+ * For a bar placed absolutely at the foot of a screen (left 0, right 0): its right edge goes out
+ * `inset` to the screen edge and its right padding grows by the same, so its content stays put.
+ */
+export function useEdgePad(): (base: StyleProp<ViewStyle>) => StyleProp<ViewStyle> {
+  const inset = useRightInset();
+  const bottom = useBottomInset();
+  return (base) => {
+    const flat = StyleSheet.flatten(base) ?? undefined;
+    const pad = scrollPadRight(inset, flat);
+    const side = pad === null ? null : { right: -inset, paddingRight: pad };
+    if (bottom <= 0) return side ?? undefined;
+    // Ruling 490: the bar reaches the window's foot; its content stays above the home indicator
+    const own = Number(flat?.paddingBottom ?? flat?.paddingVertical ?? flat?.padding ?? 0);
+    return { ...(side ?? {}), paddingBottom: own + bottom };
+  };
+}
+
+/** A View whose background reaches the screen edge (its content stays where it was). */
+export function Band({ style, ...rest }: ViewProps) {
+  const bleed = useBleed();
+  return <View {...rest} style={bleed(style)} />;
+}
+
+/**
+ * A ScrollView whose frame reaches the screen edge: the page background and a rail's cards run
+ * under the safe area, and its content is padded so nothing rests there at rest.
+ */
+export function EdgeScroll({
+  style,
+  contentContainerStyle,
+  onScroll,
+  scrollEventThrottle,
+  ...rest
+}: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
+  // Ruling 496: on the folded Duo a page scroller reports whether it is scrolled (the shell then
+  // caps the strip beside the status column, and clears the flag when the page changes)
+  const column = useStatusCorner();
+  const vertical = rest.horizontal !== true;
+  const watch = column > 0 && vertical;
+  const inset = useRightInset();
+  const bottom = useBottomInset();
+  const flat = StyleSheet.flatten(contentContainerStyle) ?? undefined;
+  const pad = scrollPadRight(inset, flat);
+  // Ruling 490: on the rail the scroller reaches the window's foot; its end stays above the
+  // home indicator
+  const foot =
+    bottom > 0
+      ? {
+          paddingBottom:
+            Number(flat?.paddingBottom ?? flat?.paddingVertical ?? flat?.padding ?? 0) + bottom,
+        }
+      : null;
+  return (
+    <ScrollView
+      {...rest}
+      onScroll={
+        watch
+          ? (e) => {
+              setPageScrolled(
+                e.nativeEvent.contentOffset.y > 4,
+                (e.nativeEvent as { target?: unknown }).target ?? e.currentTarget,
+              );
+              onScroll?.(e);
+            }
+          : onScroll
+      }
+      scrollEventThrottle={watch ? (scrollEventThrottle ?? 32) : scrollEventThrottle}
+      style={inset > 0 ? [style, { marginRight: -inset }] : style}
+      contentContainerStyle={
+        pad === null && foot === null
+          ? contentContainerStyle
+          : [contentContainerStyle, pad === null ? null : { paddingRight: pad }, foot]
+      }
+    />
+  );
+}

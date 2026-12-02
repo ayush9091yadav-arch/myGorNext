@@ -1,0 +1,246 @@
+/* Owner 27-11 ("looks empty"; Amazon's "Your Account" and the app's "You"). The shortcut words
+   stay the row on a phone; on a computer each cell is a tile with a line saying what is behind
+   it, three across. Under the page: Your orders as photo tiles, Buy again and the recent rows. */
+.you-tile-sub {
+  display: none;
+}
+.you-or-rail {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.you-or-rail > li {
+  flex: none;
+  width: 132px;
+}
+.you-or-rail a {
+  display: grid;
+  gap: 4px;
+  color: var(--color-text);
+}
+.you-or-rail .ph-box {
+  width: 100%;
+  border-radius: 8px;
+}
+.you-or-state {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.you-or-day {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.page.you .rail-mod {
+  margin-top: 12px;
+}
+@media (min-width: 1024px) {
+  .you-links > li,
+  .you-links > li:nth-child(n) {
+    flex-basis: 33.333%;
+  }
+  .you-link {
+    align-items: flex-start;
+    min-height: 88px;
+    padding: 18px 16px 18px 20px;
+  }
+  .you-label {
+    display: grid;
+    gap: 4px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .you-tile-sub {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+  .you-or-rail > li {
+    width: 160px;
+  }
+}
+/* the modules beside the devices list: one stacked column on the left (no gap under a short
+   module) */
+.you-col {
+  display: contents;
+}
+@media (min-width: 1024px) {
+  .you-grid.you-grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .you-grid-2 > .you-col {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  }
+  .page.you .you-grid.you-grid-2 > *,
+  .you-grid.you-grid-2 > .you-col > * {
+    grid-column: auto;
+    margin: 0;
+  }
+  .page.you .you-col .rail-mod {
+    margin-top: 0;
+  }
+}
+
+/* owner 28-11 ("this is not looking good"): amazon.in "Your Account": separate boxes with a
+   hairline edge and an icon on the left, three across on a computer */
+.app .you-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.app .you-links > li,
+.app .you-links > li:nth-child(n) {
+  border: 0;
+}
+.app .you-links > li + li::before {
+  display: none;
+}
+.app .you-links .you-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  min-height: 96px;
+  padding: 16px 18px;
+  border: 1px solid var(--line-300);
+  border-radius: 10px;
+  background: var(--card-bg);
+}
+.app .you-links .you-link:hover {
+  background: #f7fafa;
+}
+.you-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--ink-700);
+}
+.app .you-links .you-label {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+}
+.app .you-links .you-go {
+  display: none;
+}
+
+/* owner 28-11 ("ours is very bland"): Amazon's Your Account icons are drawn in colour; each
+   shortcut's icon in its own colour, larger, on a light tint of it */
+.you-ic {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+/* owner 28-11 ("the colors are not good"): one calm look for every shortcut, the top bar's
+   navy on a light grey tile */
+.you-ic {
+  color: #232f3e;
+  background: #f0f2f2;
+}
+@media (min-width: 1000px) {
+  .app .you-links {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  /* phone width: two across, icon over the name, the line under it hidden */
+  .app .you-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .app .you-links .you-link {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 0;
+    padding: 14px;
+  }
+  .you-ic {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .app .you-links .you-label {
+    font-size: 15px;
+  }
+}
+/* owner 28-11 ("look at Amazon"): amazon.in Your Account boxes: a hairline #d5d9d9 edge, 8 px
+   corners, a large icon with no tile behind it, the name in a regular weight */
+.you-ic {
+  width: 52px;
+  height: 52px;
+  border-radius: 0;
+  background: none;
+  color: #232f3e;
+}
+.app .you-links .you-link {
+  border-color: #d5d9d9;
+  border-radius: 8px;
+}
+.app .you-links .you-label {
+  font-size: 17px;
+  font-weight: 400;
+  color: #0f1111;
+}
+.app .you-links .you-tile-sub {
+  color: #565959;
+}
+
+/* owner 28-11 ("this is looking out of place"): no floating card for the Business Partner; one
+   header row like Amazon's "Your Account": hello on the left, the partner and Switch on the
+   right, plain on the page */
+.you-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+.you-top .you-head {
+  margin: 0;
+}
+.app .you-top .you-partner {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #d5d9d9;
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: none;
+}
+.app .you-top .you-partner .yp-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.app .you-top .you-partner .yp-label {
+  font-size: 13px;
+}
+.app .you-top .you-partner .yp-go {
+  margin-left: 16px;
+}
+@media (max-width: 599px) {
+  .app .you-top .you-partner {
+    width: 100%;
+  }
+}

@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+# Web image (Ruling 161): nginx with the built apps/web baked in. Build context is the repo root.
+# Release (the default) needs the real Turnstile site key and the owner's texts:
+#   docker build -f apps/web/Dockerfile --build-arg VITE_TURNSTILE_SITE_KEY=<site key> \
+#     --build-arg MYGRONEXT_TAG=<tag> -t mygronext-web:<tag> .
+# WEB_BUILD=check builds with Cloudflare's test key (local rehearsal only; never deploy it).
+# Base images are pinned by digest (Ruling 162); bump tag and digest together.
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS build
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=pnpm-meta,target=/root/.cache/pnpm \
+    pnpm install --frozen-lockfile --filter "@mygronext/web..."
+ARG WEB_BUILD=release
+ARG VITE_TURNSTILE_SITE_KEY=
+RUN pnpm --filter "@mygronext/shared" run build && \
+    case "$WEB_BUILD" in \
+      release) VITE_TURNSTILE_SITE_KEY="$VITE_TURNSTILE_SITE_KEY" pnpm --filter "@mygronext/web" run build:release ;; \
+      check) unset VITE_TURNSTILE_SITE_KEY; pnpm --filter "@mygronext/web" run build ;; \
+      *) echo "WEB_BUILD must be release or check" >&2; exit 1 ;; \
+    esac
+
+FROM nginxinc/nginx-unprivileged:1.28-alpine@sha256:7377697a821c131a924a7105fafbe7414db4e9fcc77a6f08f776f33f141ec3f8
+ARG WEB_BUILD=release
+ARG MYGRONEXT_TAG=dev
+LABEL org.opencontainers.image.title="mygronext-web" org.opencontainers.image.version="$MYGRONEXT_TAG" \
+      in.gronext.web-build="$WEB_BUILD"
+COPY --from=build --chown=root:root /repo/apps/web/dist /usr/share/nginx/html
+COPY --chown=root:root infra/nginx/portal.conf.template /etc/nginx/templates/default.conf.template
+COPY --chown=root:root --chmod=0755 infra/nginx/15-check-slides-origin.sh /docker-entrypoint.d/15-check-slides-origin.sh
+USER 101
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1

@@ -1,0 +1,1846 @@
+/* Catalogue screens (plan 6, decisions 106-111; study 1.3, 1.6, 1.7, 1.18, 1.20). Decision 90's
+   tokens only: photos sit on light grey `--photo-bg` boxes (Ruling 407), cards are flat on a phone and bordered 12px
+   cards on a computer, gold marks "New", amber-800 is the link colour. No cart, stock or scheme
+   styling exists here on purpose; plan 7's offer and bundle styles are in offers.css. */
+
+/* ---------------- photo box: fixed square, no layout shift ---------------- */
+.ph-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--r-tile);
+  background: var(--photo-bg); /* Ruling 407: Amazon-style light grey photo box */
+  color: var(--ink-500);
+}
+/* Ruling 422: the photo fills the box whatever its shape (a phone card's box is 5:4), so a tall
+   photo is shown whole, never cut at the bottom. Ruling 433 (point 78): the thumbnail is trimmed to
+   the product, so the product's longer side fills 86% of the box, centred */
+.ph-box img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+  object-fit: contain;
+  /* product shots on white melt into the grey box, like a cut-out */
+  mix-blend-mode: multiply;
+}
+
+/* a brand without a photo: its name in the square (never a logo; Ruling 394) */
+.ph-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 700;
+  color: var(--ink-900);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- product card (study 1.7) ---------------- */
+.pc a {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  height: 100%;
+  border-radius: var(--r-tile);
+}
+.pc-art {
+  position: relative;
+  display: block;
+  margin-bottom: 6px;
+}
+.pc-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  /* Ruling 422: always two lines tall, so the rows under it line up across a rail or grid */
+  min-height: calc(2 * 19px);
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--ink-900);
+}
+/* Ruling 422 (b): one box a word, so a line never breaks inside a word ("15-FD1652TU") and the
+   clamp ends at a word; a word wider than the card still wraps inside its box */
+.pc-w {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.pc a:hover .pc-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pc-sub {
+  overflow: hidden;
+  /* Ruling 422: the model line is always there (empty without a model) */
+  min-height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pc-price,
+.pc-ask,
+.pc-held {
+  margin-top: 4px;
+}
+.pc-price b {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+}
+.pc-gst {
+  /* "incl. GST" wraps as one piece, never "incl." on one line and "GST" on the next */
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-600);
+}
+/* Ruling 422 (c): on a card "incl. GST" always has its own line under the figure, so a long
+   price ("₹1,04,330") and a short one ("₹9,999") take the same height and the add-on line and
+   Add to cart stay level across a rail or a grid */
+.pc .pc-gst {
+  display: block;
+  line-height: 16px;
+}
+.pc-ask {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-700);
+}
+.pc-held {
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--ink-600);
+}
+
+/* the list grid: 2 columns on a phone */
+.pgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 10px;
+}
+
+/* Ruling 394: on a phone the product cards are compact (a shorter photo, tighter lines), so two
+   a row do not look big */
+@media (max-width: 767px) {
+  .pc-art .ph-box {
+    aspect-ratio: 5 / 4;
+  }
+  .pc a {
+    gap: 2px;
+  }
+  .pc-art {
+    margin-bottom: 4px;
+  }
+  .pc-name {
+    min-height: calc(2 * 18px);
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .pc-price b {
+    font-size: 16px;
+    line-height: 21px;
+  }
+}
+
+/* a Home rail: 2-up cards with the next one peeking (study 1.3: the cut-off says it scrolls) */
+.prail {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--gut));
+  padding: 0 var(--gut) 4px;
+  scroll-padding: 0 var(--gut);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.prail::-webkit-scrollbar {
+  display: none;
+}
+.prail .pc {
+  flex: none;
+  /* about 2.5 cards show, so the cut-off says it scrolls (Ruling 394) */
+  width: calc((100% - var(--gut) - 20px) / 2.5);
+  scroll-snap-align: start;
+}
+
+/* ---------------- group tiles: Home 3×3 (study 1.6) and the Shop icon grid (1.18) ---------------- */
+.cg a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cg-tile {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 10px;
+}
+/* Ruling 394: Amazon's lighter tile, the photo in a light square and a centred 2-line label */
+.cg-tile a {
+  align-items: center;
+  text-align: center;
+}
+.cg-tile .ph-box {
+  width: min(100%, 84px);
+  margin-bottom: 6px;
+}
+.cg-tile .cg-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 13px;
+  line-height: 17px;
+  white-space: normal;
+}
+.cg-tile a:hover .ph-box {
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
+}
+.cg-name {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cg-count {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}
+.cg-icon {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 6px;
+}
+.cg-icon a {
+  align-items: center;
+  padding: 2px 0;
+  text-align: center;
+}
+.cg-icon .ph-box {
+  width: 64px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+}
+.cg-icon .ph-box img {
+  padding: 12%;
+}
+.cg-icon a:hover .ph-box {
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
+}
+.cg-icon .cg-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 13px;
+  line-height: 17px;
+  white-space: normal;
+}
+
+/* ---------------- Shop: left rail + icon grid (study 1.18) ---------------- */
+.shop-menu {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  background: var(--surface);
+}
+.shop-side,
+.shop-rail {
+  background: var(--tile-50);
+}
+/* Ruling 300: the open category's brands (a computer only) and its newest products */
+.shop-brands {
+  display: none;
+}
+.shop-newest {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+.shop-newest .cat-note {
+  margin: 0;
+}
+/* two rows whatever the column count: 4 on a phone (2 columns) */
+.shop-newest .pgrid > li:nth-child(n + 5) {
+  display: none;
+}
+.shop-rail a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 88px;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line-200);
+  color: var(--ink-700);
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+}
+.shop-rail-ic {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-700);
+}
+.shop-rail a[aria-current='true'] {
+  background: var(--surface);
+  color: var(--ink-900);
+  font-weight: 700;
+}
+.shop-rail a[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background: var(--amber-500);
+}
+.shop-rail a[aria-current='true'] .shop-rail-ic {
+  background: var(--amber-100);
+  color: var(--ink-900);
+}
+.shop-rail a .fl {
+  fill: none;
+}
+.shop-rail a[aria-current='true'] .fl {
+  fill: var(--amber-100);
+}
+.shop-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 12px 20px;
+}
+.shop-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+}
+.shop-head::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--line-300);
+}
+.shop-all {
+  align-self: flex-start;
+}
+
+/* ---------------- product list ---------------- */
+.plist-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.plist-title .page-title {
+  overflow-wrap: anywhere;
+}
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 2px;
+  min-height: 32px;
+  color: var(--amber-800);
+  font-size: 14px;
+  font-weight: 600;
+}
+.crumb-ic {
+  transform: rotate(180deg);
+}
+.crumb:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sort {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-700);
+}
+.sort select {
+  min-height: 36px;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--ink-500);
+  border-radius: var(--r-pill);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='%23171717' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6.5 9.5 5.5 5.5 5.5-5.5'/%3E%3C/svg%3E")
+      no-repeat right 10px center,
+    var(--surface);
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  appearance: none;
+}
+.doc-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px var(--gut);
+  border-left: 4px solid var(--amber-500);
+  background: var(--surface);
+  color: var(--ink-700);
+}
+.app .doc-offer .btn.act {
+  padding: 0 16px;
+}
+.cat-note {
+  margin-bottom: 14px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-600);
+}
+.plist-body > .empty {
+  padding: 8px 0;
+}
+.plist-foot {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+.plist-count {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.app .btn.more {
+  min-height: 44px;
+  padding: 0 32px;
+  border: 1px solid var(--ink-500);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 600;
+}
+.app .btn.more:not(:disabled):hover {
+  background: var(--tile-50);
+}
+.cat-asof {
+  padding: 4px var(--gut);
+  font-size: 12px;
+  color: var(--ink-600);
+}
+
+/* ---------------- product page ---------------- */
+.pp-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pp > .crumb {
+  padding: 6px var(--gut) 0;
+}
+.pp-media {
+  background: var(--surface);
+}
+.gal {
+  display: grid;
+}
+.gal-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.gal-track::-webkit-scrollbar {
+  display: none;
+}
+.gal-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+}
+.gal .ph-box {
+  border-radius: 0;
+}
+.gal-one {
+  max-width: 420px;
+  width: 100%;
+  margin: 0 auto;
+}
+.gal-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+.gal-dots button {
+  display: grid;
+  place-items: center;
+  /* a 44 px tap target around the 8 px dot */
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+}
+.gal-dots button::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-300);
+}
+.gal-dots button[aria-current='true']::before {
+  background: var(--ink-900);
+}
+.gal-thumbs {
+  display: none;
+}
+.pp-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px calc(var(--gut) + var(--sa-r)) 18px calc(var(--gut) + var(--sa-l));
+  background: var(--surface);
+}
+.pp-brand {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--amber-800);
+}
+.pp-name {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.pp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.pp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-badge);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pp-chip span {
+  font-weight: 400;
+  color: var(--ink-600);
+}
+.pp-price {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-200);
+}
+.pp-price .cat-note {
+  margin: 0;
+}
+.pp-fig b {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.pp-gst {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-700);
+}
+.pp-note {
+  font-size: 13px;
+  color: var(--ink-700);
+}
+.pp-from {
+  font-size: 12px;
+  color: var(--ink-600);
+}
+.pp-ask {
+  font-size: 18px;
+  font-weight: 600;
+}
+.pp-held {
+  padding: 10px 12px;
+  border: 1px solid var(--line-300);
+  border-left: 4px solid var(--amber-500);
+  border-radius: var(--r-tile);
+  font-weight: 600;
+  color: var(--ink-700);
+}
+/* a phone stacks the two columns' sections in reading order: photos, buy box, About, specs */
+.pp-col {
+  display: contents;
+}
+.pp-media {
+  order: 1;
+}
+.pp-info {
+  order: 2;
+}
+.pp-about {
+  order: 3;
+}
+.pp-specs {
+  order: 4;
+}
+.pp-specs .sec-title,
+.pp-about .sec-title {
+  margin-bottom: 8px;
+}
+/* Ruling 387: "About this item", the name's own list, one short point per line */
+.pp-points {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pp-points li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.pp-points li::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--amber-500);
+}
+.pp-rails {
+  padding: 8px var(--gut) 0;
+}
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.spec-table tr {
+  border-bottom: 1px solid var(--line-200);
+}
+.spec-table tr:last-child {
+  border-bottom: 0;
+}
+.spec-table th,
+.spec-table td {
+  padding: 11px 0;
+  vertical-align: top;
+  text-align: left;
+}
+.spec-table th {
+  width: 38%;
+  padding-right: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+.spec-table td {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- the band's "Find document" offer ---------------- */
+.search-offer {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  padding: 4px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-search);
+  background: var(--surface);
+  box-shadow: var(--e-pop);
+}
+.search-offer button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+.search-offer button:hover {
+  background: var(--tile-50);
+}
+
+/* ---------------- computer ---------------- */
+@media (min-width: 768px) {
+  .pgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  /* Ruling 422: the border goes round the whole card, Add to cart included */
+  .pgrid .pc,
+  .prail .pc {
+    padding: 12px;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    transition: box-shadow 0.15s;
+  }
+  .pgrid .pc:hover,
+  .prail .pc:hover {
+    box-shadow: var(--e1);
+  }
+  /* the heart stays on the photo's corner inside the card's 12px padding */
+  .pgrid .pc > .wish-heart,
+  .prail .pc > .wish-heart {
+    top: 18px;
+    right: 18px;
+  }
+  .prail {
+    gap: 16px;
+    margin: 0;
+    padding: 0 0 4px;
+    scroll-padding: 0;
+  }
+  .prail .pc {
+    width: 208px;
+  }
+  .plist-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  /* on a computer the cards sit on the floor: no card around the cards or the chips */
+  .plist .plist-body,
+  .plist .chips {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .plist .plist-body > .empty {
+    padding: 18px;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  .doc-offer,
+  .shop-menu {
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+  .doc-offer {
+    border-left-width: 4px;
+  }
+  .shop-menu {
+    grid-template-columns: 220px minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .shop-rail a {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 64px;
+    padding: 10px 16px;
+    font-size: 14px;
+    text-align: left;
+  }
+  .shop-panel {
+    padding: 20px 24px 24px;
+  }
+  .shop-brands {
+    display: block;
+    padding: 16px 16px 20px;
+  }
+  .shop-brands-head {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    color: var(--ink-900);
+  }
+  .shop-brands a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 32px;
+    padding: 6px 0;
+    color: var(--ink-700);
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .shop-brands a:hover {
+    color: var(--amber-800);
+    text-decoration: underline;
+  }
+  /* 3 columns: two rows of 3 */
+  .shop-newest .pgrid > li:nth-child(n + 5) {
+    display: revert;
+  }
+  .shop-newest .pgrid > li:nth-child(n + 7) {
+    display: none;
+  }
+  .shop-head {
+    font-size: 16px;
+  }
+  .cg-icon {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 24px 12px;
+  }
+  .cg-icon .ph-box {
+    width: 88px;
+  }
+  .cat-asof {
+    padding: 0 2px;
+  }
+  .pp > .crumb {
+    padding: 0;
+  }
+  /* Ruling 387: two balanced columns. Left: the photos and "About this item"; right: name,
+     price, cart, offers and the specifications (left when there is no "About this item"). */
+  .pp-top {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .pp-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+  .pp-rails {
+    padding: 8px 0 0;
+  }
+  .pp-media,
+  .pp-info {
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+  .pp-media {
+    padding: 16px;
+  }
+  .pp-info {
+    padding: 20px;
+  }
+  .pp-name {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .gal-many {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+  }
+  .gal .ph-box {
+    border-radius: var(--r-tile);
+  }
+  .gal-thumbs {
+    display: grid;
+    gap: 8px;
+  }
+  .gal-thumbs button {
+    display: block;
+    width: 72px;
+    padding: 0;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-tile);
+    background: none;
+  }
+  .gal-thumbs button[aria-current='true'] {
+    border-color: var(--ink-900);
+    box-shadow: 0 0 0 1px var(--ink-900);
+  }
+  .gal-dots {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .pgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shop-newest .pgrid > li:nth-child(n + 7) {
+    display: revert;
+  }
+  .shop-newest .pgrid > li:nth-child(n + 9) {
+    display: none;
+  }
+  .cg-tile {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+@media (min-width: 1280px) {
+  .pgrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .shop-newest .pgrid > li:nth-child(n + 9) {
+    display: revert;
+  }
+}
+
+/* "Frequently bought together" (owner 23-11-2026): Amazon's block, on white. */
+.fbt {
+  margin-top: 16px;
+  padding: 16px;
+  border: var(--line);
+  border-radius: var(--r-card);
+  background: var(--color-surface);
+}
+.fbt-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  align-items: flex-start;
+}
+.fbt-pics {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fbt-pic {
+  display: flex;
+  align-items: center;
+}
+.fbt-pic .ph-box {
+  width: 112px;
+  height: 112px;
+}
+.fbt-pic.fbt-off .ph-box {
+  opacity: 0.35;
+}
+.fbt-plus {
+  display: inline-flex;
+  margin: 0 6px;
+  color: var(--color-text-muted);
+}
+.fbt-side {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.fbt-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fbt-row + .fbt-row {
+  margin-top: 8px;
+}
+.fbt-tick {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.fbt-tick input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--color-accent);
+}
+.fbt-text {
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+.fbt-text .pc-price,
+.fbt-text .pc-ask {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+.fbt-name {
+  overflow-wrap: anywhere;
+}
+a.fbt-name {
+  color: var(--color-accent);
+}
+.fbt-buy {
+  margin-top: 14px;
+}
+.fbt-total {
+  margin: 0 0 8px;
+  font-size: var(--text-lg);
+}
+.fbt-btn:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .fbt-pic .ph-box {
+    width: 76px;
+    height: 76px;
+  }
+  .fbt-plus {
+    margin: 0 2px;
+  }
+}
+
+/* Ruling 415: a "Similar products" card's key specs, under its name. */
+.pc-why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  /* Ruling 422: every card of a Similar rail keeps the two-line slot */
+  min-height: calc(2 * 16px);
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ink-700);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  /* a computer's card is wide enough for the specs on one line: one line, on every card */
+  .pc-why {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    min-height: 16px;
+  }
+}
+
+/* Ruling 415: key specs read from the item name, as chips under the title. */
+.pp-specchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.pp-specchip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--r-badge);
+  background: var(--tile-50);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+.pp-specchip span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-600);
+}
+
+/* Ruling 418: "Visit the HP store" (Amazon's link under the title's brand) */
+.pp .pp-store {
+  display: inline-block;
+  justify-self: start;
+  text-decoration: none;
+}
+.pp .pp-store:hover {
+  text-decoration: underline;
+}
+.plist .plist-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--amber-800);
+}
+
+/* ---------------- Ruling 424: Amazon parity for every product card ---------------- */
+/* The rupee figure: "₹" small and raised, whole rupees bold. The size comes from where it sits. */
+.pf {
+  display: inline-block;
+  font-weight: 700;
+  color: var(--ink-900);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.pf::first-letter {
+  margin-right: 1px;
+  font-size: 0.6em;
+  font-weight: 500;
+  vertical-align: 0.42em;
+}
+/* the card's figure; "incl. GST" follows on the same line and wraps whole */
+.pc-price .pf {
+  font-size: 20px;
+  line-height: 26px;
+}
+.pc .pc-gst {
+  display: inline;
+  line-height: 16px;
+}
+/* model: dark and firm, the way a dealer names the product */
+.pc-sub {
+  font-size: 13px;
+  line-height: 18px;
+  min-height: 18px;
+  font-weight: 600;
+  color: var(--ink-900);
+}
+/* key specs from the item name: whole specs only, at most two lines (SpecLine) */
+.pc-spec {
+  display: block;
+  overflow: hidden;
+  max-height: calc(2 * 18px);
+  font-size: 13px;
+  line-height: 18px;
+  /* review P1 point 11: Amazon's darker grey, readable in sunlight */
+  color: var(--color-text-2);
+}
+/* the add-on and the price sit at the foot of the card, above Add to cart, so a row is level
+   whatever the title and the specs take */
+.pc-foot {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.pc-foot .pc-price,
+.pc-foot .pc-ask,
+.pc-foot .pc-held {
+  margin-top: 0;
+}
+.app .atc-compact .atc-btn {
+  min-height: 36px;
+  border-radius: 18px;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .pc-price .pf {
+    font-size: 20px;
+  }
+  /* a list row: photo left, the words right (Amazon's phone results) */
+  .pgrid-rows {
+    display: block;
+    margin: 0 calc(-1 * var(--gut));
+    background: var(--surface);
+  }
+  .pc-row {
+    min-height: 164px;
+    padding: 12px 12px 12px 164px;
+    border-bottom: 1px solid #ebebeb;
+  }
+  .pc-row:last-child {
+    border-bottom: 0;
+  }
+  .pc-row .pc-art {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    width: 140px;
+    margin: 0;
+  }
+  .pc-row .pc-art .ph-box {
+    aspect-ratio: 1;
+  }
+  .pc-row > .wish-heart {
+    top: 18px;
+    right: auto;
+    left: 114px;
+  }
+  .pc-row .pc-name {
+    min-height: 0;
+    font-size: 15px;
+    line-height: 20px;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .pc-row .pc-foot {
+    margin-top: 6px;
+  }
+  .pc-row .pc-price .pf {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .pc-row .pc-with {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+@media (min-width: 768px) {
+  .pc-price .pf {
+    font-size: 21px;
+    line-height: 26px;
+  }
+  /* review P1 point 11: the spec line stays 13 px on a computer too */
+  .pc-spec {
+    font-size: 13px;
+    line-height: 18px;
+    max-height: calc(2 * 18px);
+  }
+  .app .atc-compact .atc-btn {
+    min-height: 32px;
+    border-radius: 16px;
+  }
+}
+.pc-spec .pc-w:not(:last-child)::after {
+  content: '\00a0·';
+}
+.pc-spec .pc-w[data-end]::after {
+  visibility: hidden;
+}
+
+/* ---------------- Ruling 424: the product page ---------------- */
+.pp-fig .pf {
+  font-size: 28px;
+  line-height: 34px;
+}
+.pp-gst {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+/* a phone reads: photos, buy box, Specifications, then "About this item" */
+.pp-specs {
+  order: 3;
+}
+.pp-about {
+  order: 4;
+}
+.spec-table th,
+.spec-table td {
+  padding: 10px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.spec-table th {
+  width: 40%;
+  font-weight: 600;
+  color: var(--ink-600);
+}
+.spec-table td {
+  color: var(--ink-900);
+}
+/* the buy box: price, units and Add to cart, the Wish List */
+.pp-buy {
+  display: grid;
+  gap: 10px;
+}
+.pp-buy .atc {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  margin-top: 4px;
+}
+.pp-buy .units {
+  justify-content: space-between;
+  height: 48px;
+}
+.pp-buy .units-btn {
+  height: 46px;
+}
+.app .pp-buy .atc-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pp-buy .atc-msg {
+  grid-column: 1 / -1;
+}
+.app .pp-buy .wish-btn {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+/* the slim bar that keeps Add to cart in reach once the buy box has scrolled away (phone) */
+.pp-sticky {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--tabbar) + var(--sa-bot));
+  left: 0;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px calc(var(--gut) + var(--sa-r)) 6px calc(var(--gut) + var(--sa-l));
+  border-top: 1px solid var(--line-300);
+  background: var(--surface);
+  box-shadow: 0 -2px 8px rgba(15, 17, 17, 0.08);
+  transform: translateY(110%);
+  visibility: hidden;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.2s;
+}
+.pp-sticky.on {
+  transform: none;
+  visibility: visible;
+}
+.pp-sticky-fig {
+  margin: 0;
+  min-width: 0;
+}
+.pp-sticky-fig .pf {
+  font-size: 18px;
+  line-height: 22px;
+}
+.pp-sticky-fig .pp-gst {
+  font-size: 12px; /* review P1 point 11 */
+}
+.pp-sticky .atc {
+  flex: none;
+  width: 168px;
+  margin: 0;
+}
+.app .pp-sticky .atc-btn {
+  min-height: 44px;
+  border-radius: 22px;
+  font-size: 15px;
+}
+.pp-sticky .atc-msg {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pp-sticky {
+    transition: none;
+  }
+}
+@media (max-width: 767px) {
+  /* room under the last section for the bar */
+  .app .page.pp {
+    padding-bottom: 64px;
+  }
+}
+@media (min-width: 768px) {
+  .pp-sticky {
+    display: none;
+  }
+  .pp-fig .pf {
+    font-size: 32px;
+    line-height: 38px;
+  }
+  .pp-buy {
+    padding: 16px;
+    border: 1px solid #d5d9d9;
+    border-radius: 8px;
+  }
+  .pp-buy .units,
+  .app .pp-buy .atc-btn {
+    height: 40px;
+    min-height: 40px;
+  }
+  .pp-buy .units-btn {
+    height: 38px;
+  }
+}
+.pp-buy .pp-price {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Ruling 424: "Visit the HP Store" over a brand search's results */
+.store-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 8px;
+  padding: 12px var(--gut);
+  background: var(--surface);
+  color: var(--ink-900);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-200);
+}
+.store-card-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 88px;
+  height: 48px;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.store-card-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.store-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.store-card:hover .store-card-title {
+  text-decoration: underline;
+}
+.store-card-sub {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.store-card-go {
+  flex: none;
+  color: var(--ink-600);
+}
+@media (min-width: 768px) {
+  .store-card {
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+}
+.store-card-name {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* Ruling 424: a brand tile's logo sits centred in its tile, clear of the edges (the photo rule
+   above places a photo absolutely at the box's corner; a logo keeps its own size) */
+.ph-box.cg-logo {
+  overflow: hidden;
+}
+.ph-box.cg-logo > img.blogo {
+  position: static;
+  inset: auto;
+  mix-blend-mode: normal;
+}
+
+/* Ruling 424 (Fable's review): no reserved lines. The foot (price, add-on, Add to cart) is
+   pinned with margin-top: auto, so a one-line title or a card without a model leaves no hole.
+   The model keeps one size (13px semibold) and wraps, up to two lines, instead of shrinking. */
+.pc-name,
+.pc-row .pc-name {
+  min-height: 0;
+}
+.pc-sub {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 0;
+  max-height: calc(2 * 18px);
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.pc-sub:empty {
+  display: none;
+}
+
+/* Ruling 424 (Fable's review): a Frequently bought together line's price is text-sized and stays
+   on the line after the name ("This item: … ₹54,990"); the total is the one bigger figure */
+.fbt-text .pc-price,
+.fbt-text .pc-ask {
+  display: inline;
+  margin-top: 0;
+}
+.fbt-text .pc-price .pf {
+  font-size: 14px;
+  line-height: 20px;
+}
+.fbt-text .pc-gst {
+  display: inline;
+  margin-left: 4px;
+}
+.fbt-total b {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Ruling 426: Share (the offer page keeps it beside its title; Ruling 450 moved the product's) */
+.pp-brandrow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pp-brandrow > .pp-brand {
+  min-width: 0;
+}
+.pp-share {
+  position: relative;
+  flex: none;
+  margin: -10px -10px 0 0;
+}
+.pp-share-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-900);
+  cursor: pointer;
+}
+.pp-share-btn:hover {
+  background: #f0f2f2;
+}
+/* Ruling 450: on the product page Share sits on the photo's top-right corner (Amazon's app and
+   Flipkart's): a white 44 px disc with a soft shadow, clear of the gallery's dots and thumbnails */
+.pp-media {
+  position: relative;
+}
+.pp-share.pp-share-photo {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  margin: 0;
+}
+.pp-share-photo .pp-share-btn {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(15 17 17 / 0.08),
+    0 1px 4px rgb(15 17 17 / 0.16);
+}
+.pp-share-photo .pp-share-btn:hover {
+  background: #f7f8f8;
+}
+.pp-share-btn[aria-busy='true'] {
+  cursor: progress;
+}
+.pp-share-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pp-share-said:empty {
+  display: none;
+}
+.pp-share-said {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  z-index: 5;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #0f1111;
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Ruling 429 (Showroom Phase 3): "Visit the HP Store" with the brand's 4 px colour block and its
+   logo on a white chip; the price box a floating white card (the offers: offers.css) */
+.pp .pp-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.pp .pp-store.has-rule {
+  padding-left: 10px;
+  border-left: 4px solid var(--pp-rule);
+}
+.pp .pp-store .blogo {
+  box-sizing: content-box;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--card-bg);
+}
+.pp .pp-store:hover {
+  text-decoration: none;
+}
+.pp .pp-store:hover .pp-store-label {
+  text-decoration: underline;
+}
+.pp .pp-buy {
+  margin-top: 8px;
+  padding: 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-float);
+}
+@media (min-width: 768px) {
+  .pp .pp-buy {
+    padding: 20px;
+    border: 1px solid var(--color-border-strong);
+  }
+}
+/* review P1 point 39: "₹54,237.29 + 18% GST" under the product's price */
+.pp-taxable {
+  margin: 2px 0 0;
+  color: var(--color-text-2, #3d4141);
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+/* review P1 point 25: Bought before's "Last bought 12-11-2026 · 5 units" under the model */
+.pc-last {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-2, #3d4141);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Ruling 433 (review point 30): "Ask the price" under "Price on request", a white secondary button */
+.ask-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: var(--r-pill);
+  background: var(--btn-secondary);
+  color: var(--btn-text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-btn);
+}
+.ask-price:hover,
+.ask-price:active {
+  background: var(--btn-secondary-pressed);
+}
+/* the card makes room for the button where Add to cart sits on a priced card (as .pc:has(.atc)) */
+.pc:has(> .ask-price) {
+  display: flex;
+  flex-direction: column;
+}
+.pc:has(> .ask-price) > a:not(.ask-price) {
+  flex: 1;
+  height: auto;
+}
+/* (.pc a is the card's column link; the button keeps its own row of icon and words) */
+.pc > a.ask-price {
+  flex: none;
+  flex-direction: row;
+  gap: 6px;
+  height: auto;
+  border-radius: var(--r-pill);
+  width: 100%;
+  margin-top: 6px;
+  position: relative;
+}
+/* a 44px touch area around the 36px pill on a phone (as Add to cart) */
+.pc > .ask-price::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+@media (max-width: 767px) {
+  .ask-price {
+    min-height: 44px;
+  }
+}
+.pp-ask-btn {
+  margin-top: 8px;
+}
+
+/* ---------------- Ruling 433 (review point 23): Grid | List on a computer ---------------- */
+.view-toggle {
+  display: inline-flex;
+  align-self: end;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: var(--r-pill);
+  background: var(--btn-secondary);
+  overflow: hidden;
+}
+.view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--btn-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-toggle button + button {
+  border-left: 1px solid var(--btn-secondary-edge);
+}
+.view-toggle button[aria-pressed='false'] {
+  color: var(--ink-600);
+  font-weight: 500;
+}
+/* the side in use: dark words, bold, on a tinted fill */
+.view-toggle button[aria-pressed='true'] {
+  background: var(--amber-100);
+  color: var(--ink-900);
+  font-weight: 700;
+}
+@media (min-width: 1024px) {
+  .plist-head:has(> .view-toggle) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 12px;
+  }
+}
+.page-head:not(.plist-head):has(> .view-toggle) {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* the List view: one row per product (40 px photo, model and name, specs, price, units and Add) */
+.dense {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line-200);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+}
+.dense-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 150px 210px;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line-200);
+}
+.dense-row:last-child {
+  border-bottom: 0;
+}
+.dense-art {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+.dense-art .ph-box,
+.dense-art img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+.dense-what {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.dense-name {
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.dense-name:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+.dense-sub,
+.dense-spec {
+  overflow: hidden;
+  color: var(--ink-700);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dense-spec {
+  color: #3d4141;
+}
+.dense-price {
+  text-align: right;
+}
+.dense-price .pc-price .pf {
+  font-size: 18px;
+  line-height: 22px;
+}
+.dense-buy {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.dense-buy .atc-in {
+  width: 150px;
+  margin: 0;
+}
+.atc-dense {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.atc-dense .atc-units {
+  width: 48px;
+  height: 36px;
+  border: 1px solid var(--btn-secondary-edge);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 15px;
+  text-align: center;
+}
+.app .atc-dense .atc-btn {
+  min-height: 36px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.atc-dense .msg {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+}
+
+/* owner 28-11: a similar product's photo stands in for a missing one, always labelled */
+.ph-box.ph-similar {
+  position: relative;
+}
+.ph-similar-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  z-index: 1;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgb(15 17 17 / 0.72);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}

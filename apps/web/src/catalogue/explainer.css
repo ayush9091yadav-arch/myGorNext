@@ -1,0 +1,383 @@
+/* Ruling 416: "Explain to customer". The sheet is filters.css's (.fsheet); a centred panel on wide windows. */
+.app .btn.act.xp-open {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 0 16px;
+}
+/* Its own backdrop: filters.css hides .fsheet-back on wide windows (no filter sheet there). */
+.xp-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(23 23 23 / 0.45);
+}
+.xp {
+  max-width: 640px;
+  margin: 0 auto;
+}
+@media (min-width: 900px) {
+  .xp-back {
+    align-items: center;
+  }
+  .xp {
+    border-radius: var(--r-sheet);
+    max-height: 88vh;
+  }
+}
+.xp-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  background: var(--page-bg);
+}
+.xp-dealer {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--color-input-edge);
+  border-radius: var(--r-tile);
+  background: var(--card-bg);
+}
+.xp-only {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.xp-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.xp-price input {
+  flex: 1;
+  min-width: 0;
+  max-width: 220px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-input-edge);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 16px;
+}
+.xp-hint {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.xp-note {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-note-bg);
+  font-size: 14px;
+  font-weight: 600;
+  list-style: none;
+}
+.xp-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14px;
+}
+.xp-tick input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-accent);
+}
+.xp-cv {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* the customer card: white, yellow band, the brand's logo, rows with bank logo chips */
+.xp-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px 16px 16px;
+  border-top: 6px solid var(--btn-primary);
+  border-radius: var(--r-card);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-card);
+}
+.xp-brandrow {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.xp-logo {
+  display: block;
+  object-fit: contain;
+}
+.xp-brand {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.xp-top {
+  display: grid;
+  gap: 8px;
+}
+.xp-photo {
+  width: 100%;
+  height: 220px;
+  object-fit: contain;
+  background: var(--card-bg);
+}
+.xp-name {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.xp-heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.xp-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+.xp-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-200);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+.xp-row-plain {
+  grid-template-columns: 22px 1fr;
+  align-items: start;
+  font-size: 15px;
+  line-height: 22px;
+}
+.xp-lead {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.xp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+}
+.xp-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: #fff;
+}
+.xp-chip img {
+  display: block;
+  height: 24px;
+  width: auto;
+  max-width: 120px;
+  object-fit: contain;
+}
+.xp-chip-t {
+  font-size: 13px;
+  font-weight: 600;
+}
+.xp-amount {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 800;
+}
+.xp-amount span {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.xp-one {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.xp-sub {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+.xp-till {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+.xp-slabs {
+  width: 100%;
+  border-collapse: collapse;
+}
+.xp-slabs th {
+  padding: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--color-text-muted);
+}
+.xp-slabs th:last-child,
+.xp-slabs td:last-child {
+  text-align: right;
+}
+.xp-slabs td {
+  padding: 9px 0;
+  border-top: 1px solid var(--line-200);
+  font-size: 15px;
+  font-weight: 600;
+}
+.xp-slabs td:last-child {
+  font-size: 20px;
+  font-weight: 800;
+}
+.xp-slabs tr.on td {
+  border-top-color: transparent;
+  background: var(--color-note-bg);
+}
+.xp-slabs tr.on td:first-child {
+  padding-left: 8px;
+  border-radius: 8px 0 0 8px;
+}
+.xp-slabs tr.on td:last-child {
+  padding-right: 8px;
+  border-radius: 0 8px 8px 0;
+}
+.xp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.xp-row-emi {
+  grid-template-columns: 40px 1fr;
+  align-items: start;
+  gap: 12px;
+}
+.xp-emi-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-size: 12px;
+  font-weight: 800;
+}
+.xp-row-emi > div {
+  display: grid;
+  gap: 6px;
+}
+.xp-emi-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+.xp-emi-months {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.xp-tickmark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--btn-buy);
+  color: var(--btn-text);
+}
+.xp-ourprice {
+  display: grid;
+  gap: 2px;
+  /* owner 28-11 ("the color???"): the price as amazon.in shows it, on white with a hairline
+     above, no tinted box */
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line-200);
+}
+.xp-ourprice p {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-600);
+}
+.xp-ourprice strong {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 800;
+}
+.xp-valid {
+  font-size: 15px;
+  font-weight: 700;
+}
+.xp-terms {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.xp-shop {
+  padding-top: 10px;
+  border-top: 1px solid var(--line-200);
+  font-size: 16px;
+  font-weight: 700;
+}
+.xp-foot {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.xp-msg {
+  flex: 1 1 100%;
+  font-size: 13px;
+  color: var(--color-text-2);
+}
+.xp-msg:empty {
+  display: none;
+}
+.app .xp-foot .btn.act {
+  width: auto;
+  padding: 0 16px;
+}
+.app .xp-foot .btn.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.app .xp-foot .btn.act.xp-img {
+  border-color: var(--btn-primary);
+  background: var(--btn-primary);
+}
+.app .xp-foot .btn.act.xp-img:not(:disabled):hover {
+  border-color: var(--btn-primary-pressed);
+  background: var(--btn-primary-pressed);
+}
+@media (max-width: 599px) {
+  .app .xp-foot .btn.act {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .app .xp-foot .btn.act.xp-img {
+    flex-basis: 100%;
+  }
+}

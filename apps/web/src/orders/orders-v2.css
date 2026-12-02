@@ -1,0 +1,167 @@
+/* Amazon-v2 (owner 27-11): the order detail as Amazon's "Order Details". Under the title, one
+   line (sent on, by, order #); a summary card in three columns on a computer (where it goes,
+   where it stands, what it comes to), stacked on a phone; then the shipment card: the tracker,
+   and each product with its photo, the name in link teal, units at the price, the line total. */
+.od-sub {
+  margin: -4px 0 0;
+  padding: 0 var(--gut);
+  color: #565959;
+  font-size: 14px;
+  line-height: 20px;
+}
+.od-sep {
+  display: inline-block;
+  width: 1px;
+  height: 14px;
+  margin: 0 8px;
+  vertical-align: -2px;
+  background: #bbbfbf;
+}
+.od-sum {
+  display: grid;
+  gap: 16px;
+}
+.od-sum-h {
+  margin: 0 0 6px;
+  color: #0f1111;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.od-sum-text {
+  display: grid;
+  margin: 0;
+  color: #0f1111;
+  font-size: 14px;
+  line-height: 20px;
+}
+.od-sum .od-state-top {
+  margin: 0 0 4px;
+}
+.od-sum .od-note {
+  margin: 0;
+  font-size: 14px;
+}
+.od-sum-dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 14px;
+}
+.od-sum-dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.od-sum-dl dt {
+  color: #565959;
+}
+.od-sum-dl dd {
+  margin: 0;
+  color: #0f1111;
+}
+.od-sum-total {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-200);
+}
+.od-sum-total dt,
+.od-sum-total dd {
+  color: #0f1111;
+  font-weight: 700;
+}
+.od-ship-head {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-200);
+}
+.od-ship-head .od-how {
+  margin: 0;
+  font-size: 14px;
+}
+.od-lines .od-line {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+}
+.od-line-art .ph-box {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  background: #f7f7f7;
+}
+.od-line .co-line-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.od-line .co-line-name > * {
+  display: block;
+}
+.od-line .co-line-name a {
+  color: var(--az-teal, #007185);
+  font-weight: 500;
+}
+.od-line .co-line-name a:hover {
+  color: #c7511f;
+  text-decoration: underline;
+}
+.od-line .co-line-units {
+  color: #565959;
+  font-size: 13px;
+}
+.od-line .co-line-total {
+  font-size: 15px;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .od-sub {
+    padding: 0;
+  }
+  .od-sum {
+    grid-template-columns: 1fr 1fr minmax(260px, 0.8fr);
+    gap: 32px;
+  }
+  .od-ship-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .od-lines .od-line {
+    grid-template-columns: 100px minmax(0, 1fr) 160px;
+    gap: 20px;
+    padding: 16px 0;
+  }
+  .od-line-art .ph-box {
+    width: 100px;
+    height: 100px;
+  }
+  .od-line .co-line-name {
+    font-size: 15px;
+  }
+  .od-line .co-line-total {
+    text-align: right;
+  }
+  /* the page's other cards (invoices, details, requests, help) two by two */
+  .app .page.od {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .app .page.od > * {
+    width: auto;
+    max-width: none;
+    margin: 0;
+  }
+  .page.od > .page-head,
+  .page.od > .od-sub,
+  .page.od > .od-sum,
+  .page.od > .od-ship {
+    grid-column: 1 / -1;
+  }
+}

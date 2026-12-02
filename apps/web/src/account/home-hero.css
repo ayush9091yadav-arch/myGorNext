@@ -1,0 +1,757 @@
+/* The rich Home (Ruling 419): round shortcuts, the slider and the cards over its foot. Colours
+   are tokens only (docs/design-tokens.md); a slide's stage colours come from @mygronext/shared
+   HERO_STAGES as --st-from / --st-to / --st-eyebrow. Ruling 433 (review points 69 to 75,
+   option A): no dark stage on Home; a light colour stage edge to edge, products standing on it,
+   its foot fading into --page-bg under the cards. */
+
+.hh {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- shortcuts (a card-coloured band, full width) ---- */
+.hh-shortcuts {
+  background: var(--card-bg);
+}
+.hh-shortcuts ul {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 8px 10px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.hh-shortcuts ul::-webkit-scrollbar {
+  display: none;
+}
+.hh-shortcuts li {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+.hh-shortcuts a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 80px;
+  min-height: 44px;
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--r-tile);
+}
+.hh-shortcuts a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* Ruling 424: one neutral circle for every shortcut; Ruling 433 (point 80): icons only */
+.hh-circle {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--photo-bg);
+  color: var(--color-text);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hh-shortcuts a:hover .hh-circle {
+  transform: translateY(-2px);
+}
+.hh-shortcuts a:active .hh-circle {
+  background: var(--line-200);
+}
+.hh-circle .ph-box.hh-circle-ph {
+  width: 52px;
+  height: 52px;
+  background: transparent;
+  padding: 0;
+}
+.hh-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* ---- the slider ---- */
+.hh-stage {
+  position: relative;
+}
+.hh-carousel {
+  position: relative;
+  /* its own stacking context: the cards (z-index 1) sit over everything in it */
+  z-index: 0;
+}
+.hh-track {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.hh-track::-webkit-scrollbar {
+  display: none;
+}
+.hh-slide {
+  position: relative;
+  flex: 0 0 100%;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  /* one wide soft light highlight behind the products, over a top-left to bottom-right stage */
+  background:
+    radial-gradient(
+      ellipse 46% 62% at 74% 46%,
+      var(--hero-highlight),
+      var(--hero-highlight-clear) 70%
+    ),
+    linear-gradient(135deg, var(--st-from), var(--st-to));
+}
+.hh-slide a {
+  position: relative;
+  display: block;
+  height: var(--hero-h-phone);
+  color: var(--hero-ink);
+  text-decoration: none;
+}
+.hh-slide a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+}
+.hh-col {
+  position: absolute;
+  inset: 0;
+}
+.hh-bleed,
+.hh-bleed img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* the words: 16 px from the left, 28 px from the top, 190 px wide (the headline 176) */
+.hh-words {
+  position: absolute;
+  z-index: 10;
+  left: 16px;
+  top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 190px;
+}
+.hh-eyebrow {
+  color: var(--st-eyebrow);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* the GroNext scheme's own stage (slot 1 only): amber on black */
+.st-scheme .hh-eyebrow {
+  padding: 0 6px;
+  border-radius: var(--r-badge);
+  background: var(--ink-900);
+  color: var(--amber-500);
+}
+.hh-head {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  max-width: 176px;
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+.hh-head.is-long {
+  font-size: 20px;
+  line-height: 24px;
+}
+.hh-fact {
+  max-width: 100%;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hh-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--btn-primary-edge);
+  border-radius: 999px;
+  background: var(--btn-primary);
+  color: var(--btn-text);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hh-slide a:hover .hh-cta {
+  background: var(--btn-primary-pressed);
+}
+.hh-cta.is-quiet,
+.hh-slide a:hover .hh-cta.is-quiet {
+  border-color: var(--btn-secondary-edge);
+  background: var(--btn-secondary);
+}
+
+/* the products: laid out by heroLayout on a 390 x 320 stage, the group 8 px from the right */
+.hh-products {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  width: 390px;
+  height: 320px;
+  pointer-events: none;
+}
+.hh-prod {
+  position: absolute;
+  display: block;
+}
+.hh-floor {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: var(--hero-floor);
+  filter: blur(8px);
+}
+.hh-cut {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: var(--hero-cut-shadow);
+}
+/* an older answer (no products): its one photo on a plate */
+.hh-plate {
+  position: absolute;
+  z-index: 5;
+  top: 40px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--card-bg);
+}
+.hh-plate .ph-box,
+.hh-plate img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  padding: 0;
+}
+/* the foot fades into the page, under the cards: no line, no hard edge */
+.hh-fade {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 96px;
+  background: linear-gradient(to bottom, var(--hero-fade-from), var(--page-bg));
+  pointer-events: none;
+}
+
+/* dots: centred, 10 px above the cards; on a phone they only show the place */
+.hh-dots {
+  position: absolute;
+  z-index: 11;
+  left: 0;
+  right: 0;
+  bottom: calc(84px + 10px);
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.hh-dot {
+  display: grid;
+  place-items: center;
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.hh-dot::before {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hero-dot-off);
+  transition:
+    width 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 240ms;
+}
+.hh-dot.is-on {
+  width: 18px;
+}
+.hh-dot.is-on::before {
+  width: 18px;
+  background: var(--hero-ink);
+}
+.hh-dot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  border-radius: 4px;
+}
+.hh-step {
+  display: none;
+}
+
+/* ---- the cards over the slider's foot ---- */
+/* Fable check 2: while loading, four grey cards the size of the real ones */
+.hh-card-skel {
+  display: block;
+  width: 100%;
+  height: 232px;
+  border-radius: var(--r-card);
+}
+.hh-cards {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 10px;
+  margin: -84px 0 0;
+  padding: 0 12px 4px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.hh-cards::-webkit-scrollbar {
+  display: none;
+}
+.hh-card {
+  /* review P0 point 6: two and a half cards at 390 px */
+  flex: 0 0 140px;
+  /* a long product name never widens the card (min-content) */
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.hh-card a {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  min-height: 188px;
+  padding: 12px;
+  border-radius: var(--r-card);
+  /* Ruling 428: a 3 px band by what the card is, and it floats (no border) */
+  border-top: 3px solid var(--band, transparent);
+  background: var(--card-bg);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-900);
+  text-decoration: none;
+}
+.hh-card a:hover .hh-name {
+  text-decoration: underline;
+}
+.hh-card a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.hh-title {
+  margin-bottom: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 19px;
+}
+.hh-card .ph-box.hh-card-ph {
+  width: 100%;
+  height: 84px;
+  border-radius: var(--r-tile);
+  overflow: hidden;
+  aspect-ratio: auto;
+  /* a block, not the square's grid: a grid row would size to the 400 px photo */
+  display: block;
+}
+/* the whole product shows, never cropped */
+.hh-card .ph-box.hh-card-ph img {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* Ruling 433 (point 76): Buy again as a 2 x 2 grid of the last four billed models */
+.hh-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.hh-grid-cell {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.hh-card .ph-box.hh-grid-ph {
+  display: block;
+  width: 100%;
+  height: 52px;
+  aspect-ratio: auto;
+  border-radius: var(--r-badge);
+  overflow: hidden;
+}
+.hh-card .ph-box.hh-grid-ph img,
+.hh-card .ph-box.hh-row-ph img {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hh-grid-name {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Your orders: the newest waiting order's items in a row */
+.hh-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.hh-card .ph-box.hh-row-ph {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 48px;
+  aspect-ratio: auto;
+  border-radius: var(--r-badge);
+  overflow: hidden;
+}
+/* Ruling 422 (b): one line that ends at a word ("Laptop Asus FA506NCG-HN442W…"), never mid-word */
+.hh-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--amber-800);
+}
+.hh-card .pc-price {
+  font-size: 14px;
+}
+.hh-figs {
+  display: flex;
+  flex-direction: column;
+}
+.hh-big {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.hh-big2 {
+  margin-top: 6px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.hh-money {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+  /* a figure is never cut: it breaks rather than leave the card */
+  overflow-wrap: anywhere;
+}
+/* review P0 point 6: the 140 px card holds a full rupee figure in lakhs ("₹24,45,242.00") */
+@media (max-width: 767px) {
+  .hh-money {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  /* Ruling 424 (Fable's review): both scrollers start on the 16px page gutter */
+  .hh-shortcuts ul,
+  .hh-cards {
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+  }
+}
+.hh-note {
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--amber-800);
+}
+.hh-note.is-bad {
+  color: var(--red-700);
+}
+
+/* No slide: the cards sit under the shortcuts with no overlap */
+.hh-stage.is-flat .hh-cards {
+  margin-top: 12px;
+}
+
+/* Ruling 433 (review point 13): while the slides load, a grey box the slider's own size */
+.hh-skel {
+  display: block;
+  width: 100%;
+  height: var(--hero-h-phone);
+  border-radius: 0;
+}
+
+/* ---- 768 to 1199: the phone layout scaled by 1.25, 340 high, words 26 px ---- */
+@media (min-width: 768px) {
+  /* point 69: the shortcut band and the slider run the window's full width, out of the page
+     column (the app root clips any overflow), so the slider starts flush under the band */
+  .hh-shortcuts,
+  .hh-carousel,
+  .hh-skel {
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+  }
+  .hh-shortcuts ul {
+    /* centred, but never cut at the start when the row is wider than the window */
+    justify-content: safe center;
+    padding: 16px 16px 12px;
+    gap: 12px;
+  }
+  .hh-shortcuts a {
+    width: 96px;
+  }
+  .hh-circle {
+    width: 76px;
+    height: 76px;
+  }
+  .hh-circle .ph-box.hh-circle-ph {
+    width: 62px;
+    height: 62px;
+  }
+  .hh-label {
+    font-size: 13px;
+  }
+  .hh-slide a {
+    height: var(--hero-h-tablet);
+  }
+  .hh-words {
+    left: 24px;
+    top: 32px;
+    width: 300px;
+  }
+  .hh-eyebrow {
+    font-size: 12px;
+  }
+  .hh-head,
+  .hh-head.is-long {
+    max-width: 300px;
+    font-size: 26px;
+    line-height: 30px;
+  }
+  .hh-fact {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  /* Fable check 2: the group is raised so its floor (230) clears the dots' line (240) */
+  .hh-products {
+    top: -40px;
+    /* Fable check 2: 8 px clear of the window's edge */
+    right: 8px;
+    transform: scale(1.25);
+    transform-origin: right top;
+  }
+  .hh-fade {
+    height: 110px;
+  }
+  /* the dots' line (centre 240) under the products' floor (230), the 32 px arrows either side
+     clear of the cards (256) */
+  .hh-dots {
+    bottom: 88px;
+    align-items: center;
+    gap: 0;
+    pointer-events: auto;
+  }
+  /* each dot is a 24 px button on a computer */
+  .hh-dot,
+  .hh-dot.is-on {
+    width: 24px;
+    height: 24px;
+  }
+  .hh-step {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin: 0 10px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--card-bg);
+    box-shadow: var(--hero-step-shadow);
+    color: var(--color-text);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 160ms;
+  }
+  .hh-step.prev .ic {
+    transform: rotate(180deg);
+  }
+  .hh-carousel:hover .hh-step,
+  .hh-carousel:focus-within .hh-step {
+    opacity: 1;
+  }
+  .hh-step:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .hh-cards {
+    margin-top: -84px;
+    padding: 0 16px 4px;
+    gap: 16px;
+  }
+  /* every card fits the row on a computer (no card cut at the edge) */
+  .hh-card {
+    flex: 1 1 0;
+    min-width: 168px;
+    max-width: 280px;
+  }
+  .hh-card a {
+    min-height: 232px;
+    padding: 16px;
+  }
+  .hh-card .ph-box.hh-card-ph {
+    height: 120px;
+  }
+  .hh-card .ph-box.hh-grid-ph {
+    height: 72px;
+  }
+  .hh-card .ph-box.hh-row-ph {
+    height: 64px;
+  }
+  .hh-title {
+    font-size: 17px;
+    line-height: 22px;
+  }
+  .hh-skel {
+    height: var(--hero-h-tablet);
+  }
+}
+
+/* ---- 1200 and over: the window's width up to 1500 (centred), 420 high, the 1240 column ---- */
+@media (min-width: 1200px) {
+  /* the full window width up to 1500, centred beyond */
+  .hh-carousel,
+  .hh-skel {
+    width: min(100vw, 1500px);
+    margin-inline: calc(50% - min(50vw, 750px));
+  }
+  .hh-slide {
+    background:
+      radial-gradient(
+        ellipse 46% 62% at 72% 46%,
+        var(--hero-highlight),
+        var(--hero-highlight-clear) 70%
+      ),
+      linear-gradient(135deg, var(--st-from), var(--st-to));
+  }
+  .hh-slide a {
+    height: var(--hero-h-wide);
+  }
+  .hh-col {
+    left: 50%;
+    right: auto;
+    width: min(1240px, calc(100% - 48px));
+    transform: translateX(-50%);
+  }
+  .hh-words {
+    left: 0;
+    top: 64px;
+    width: 480px;
+  }
+  .hh-eyebrow {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .hh-head,
+  .hh-head.is-long {
+    max-width: 480px;
+    margin-top: 8px;
+    font-size: 44px;
+    line-height: 50px;
+  }
+  .hh-fact {
+    margin-top: 10px;
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .hh-cta {
+    height: 44px;
+    margin-top: 18px;
+    padding: 0 22px;
+    font-size: 16px;
+  }
+  .hh-products {
+    top: 0;
+    right: 0;
+    width: 1240px;
+    height: 420px;
+    transform: none;
+  }
+  .hh-plate {
+    top: 60px;
+    right: 0;
+    width: 260px;
+    height: 220px;
+  }
+  .hh-fade {
+    height: 140px;
+  }
+  /* Fable check 2: the dots' bar (centre 314) under the lowest floor line (304), the arrows
+     (298 to 330) clear of the cards (330) */
+  .hh-dots {
+    bottom: 94px;
+  }
+  .hh-cards {
+    margin-top: -90px;
+  }
+  .hh-skel {
+    height: var(--hero-h-wide);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hh-circle,
+  .hh-dot::before,
+  .hh-step {
+    transition: none;
+  }
+}
+
+/* Owner 27-11 ("looks empty"; Amazon's desktop quad cards span the page): on a computer the
+   cards share the whole row, no empty band to their right; a fifth or sixth card still fits. */
+@media (min-width: 1024px) {
+  .hh-card {
+    max-width: none;
+  }
+}

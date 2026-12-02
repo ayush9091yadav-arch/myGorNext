@@ -1,0 +1,916 @@
+/* Ruling 373: a Shop category as a landing page (amends 300). Decision 90's tokens only. The one
+   bold element is the band: the category's name on a light gold wash with real product photos
+   of its biggest groups. Everything under it is quiet white modules on the floor. Real data
+   only: no banner art, no stock, no MRP or discount marks. */
+
+.lp {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------------- the band ---------------- */
+.lp-band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: linear-gradient(105deg, #fff8e1 0%, #ffefc2 55%, #ffe08a 100%);
+}
+.lp-band-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.lp-band-title {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink-900);
+}
+.lp-band-counts {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-700);
+}
+.lp-band-note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}
+.lp .lp-band-all {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 2px;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 0 14px 0 16px;
+  border-radius: var(--r-pill);
+  background: var(--ink-900);
+  color: var(--color-brand-white);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp .lp-band-all:hover {
+  background: #000;
+}
+/* Ruling 403: the category's bundles beside "See all" (a product count, never a price) */
+.lp-band-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.lp .lp-band-links .lp-band-all {
+  margin-top: 0;
+}
+.lp .lp-band-bundle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--ink-900);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp .lp-band-bundle:hover {
+  background: #fff8e1;
+}
+.lp-band-bundle-n {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--ink-700);
+}
+.lp .lp-band-bundle,
+.lp-band-bundle-n {
+  white-space: nowrap;
+}
+/* a phone: the chip keeps its name on one line; the count is left to the list it opens */
+@media (max-width: 640px) {
+  .lp-band-bundle-n {
+    display: none;
+  }
+}
+.lp-band-art {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------------- modules ---------------- */
+.lp-mod {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.lp-mod-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 32px;
+}
+.lp-mod-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink-900);
+}
+.lp-mod-n {
+  font-size: 13px;
+  color: var(--ink-600);
+}
+.lp-mod-head .see-all {
+  margin-left: auto;
+}
+
+/* Shop by type, Shop by brand, Popular types (Ruling 394): Amazon's menu tiles, three to a row
+   on a phone; a real product photo in a light square (no card, border or shadow) and a centred
+   2-line label under it */
+.cg-shop {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cg-shop a {
+  align-items: center;
+  text-align: center;
+}
+.cg-shop .ph-box {
+  width: min(100%, 84px);
+  margin-bottom: 6px;
+}
+.cg-shop a:hover .ph-box {
+  background: #ebebeb; /* hover on a grey tile: neutral (Ruling 387) */
+}
+.cg-shop .cg-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 400;
+  white-space: normal;
+}
+.cg-shop a:hover .cg-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Shop by brand and Shop by price side by side on a computer */
+.lp-pair {
+  display: grid;
+  gap: 16px;
+}
+
+/* Shop by price (price roles): ready-made ranges that hold a product */
+.lp-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-bands a {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lp-bands a:hover {
+  border-color: var(--ink-900);
+}
+
+/* product rails: on the narrow Shop panel the cards scroll inside it */
+.lp-rails {
+  display: grid;
+  gap: 20px;
+}
+.lp .prail {
+  margin: 0;
+  padding: 0 0 4px;
+  scroll-padding: 0;
+}
+.lp .prail .pc {
+  width: 44%;
+}
+.lp-more {
+  margin-top: 20px;
+}
+.lp-more .prail .pc {
+  width: calc((100% - 20px) / 2.3);
+}
+
+/* ---------------- computer ---------------- */
+@media (min-width: 768px) {
+  /* the category rail is its own card that stays in view; the modules sit on the floor */
+  .shop .shop-menu {
+    align-items: start;
+    gap: 20px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .shop .shop-side {
+    position: sticky;
+    top: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+  }
+  .shop .shop-panel {
+    padding: 0;
+  }
+  .lp {
+    gap: 20px;
+  }
+  .lp-mod {
+    padding: 18px 20px 20px;
+    border: 1px solid var(--line-300);
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+  .lp-band {
+    min-height: 200px;
+    padding: 28px 32px;
+  }
+  .lp-band-title {
+    font-size: 40px;
+    line-height: 44px;
+  }
+  .lp-band-counts {
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .lp-band-note {
+    font-size: 13px;
+  }
+  .lp-band-art {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    margin-left: auto;
+  }
+  .lp-band-art li {
+    width: 136px;
+  }
+  .lp-band-art .ph-box {
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.7);
+  }
+  .lp-band-art li:nth-child(n + 3) {
+    display: none;
+  }
+  .lp-mod-title {
+    font-size: 20px;
+    line-height: 26px;
+  }
+  /* Ruling 394: denser, about 7 to 8 a row beside the rail at 1500 px */
+  .cg-shop {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 20px 12px;
+  }
+  .cg-shop .ph-box {
+    width: min(100%, 100px);
+  }
+  .lp .prail .pc,
+  .lp-more .prail .pc {
+    width: 208px;
+  }
+  .lp-rails {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+  }
+  /* a rail of 4 or more takes the width; two short ones share a row */
+  .lp-rail {
+    grid-column: 1 / -1;
+  }
+  .lp-rail-short {
+    grid-column: auto;
+  }
+  .lp-rail-short .prail .pc {
+    width: calc((100% - 32px) / 3);
+    min-width: 150px;
+  }
+}
+@media (min-width: 1024px) {
+  .lp-band-art li:nth-child(n + 3) {
+    display: block;
+  }
+  .lp-pair {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+  .lp-pair.lp-solo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1280px) {
+  .lp-band-art li {
+    width: 168px;
+  }
+}
+/* on a phone the rail's count would wrap under its title: the title and See all are enough */
+@media (max-width: 767px) {
+  .lp-rail .lp-mod-n {
+    display: none;
+  }
+}
+
+/* Ruling 415: a lower-confidence "Similar products" row says how it was matched. */
+.lp-mod-note {
+  margin: -4px 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-600);
+}
+
+/* Ruling 429 (Showroom Phase 3): the category's band in its look, 96 px on a phone and 140 px on
+   a computer: IT and TV a dark stage with one static glow on the right behind the photos on white
+   plates, the rest the family's tint with a white highlight. The title, the real counts, a yellow
+   "See all" (no yellow fill on the band itself). */
+.lp .lp-band {
+  min-height: 96px;
+  padding: 14px 16px;
+}
+.lp .lp-band.is-light {
+  background:
+    radial-gradient(circle at 85% 40%, var(--stage-ink) 0, transparent 60%), var(--lp-tint);
+}
+.lp .lp-band.is-dark {
+  background:
+    radial-gradient(
+      circle at 82% 50%,
+      color-mix(in srgb, var(--lp-glow) 55%, transparent) 0,
+      transparent 60%
+    ),
+    var(--lp-base);
+  color: var(--stage-ink);
+}
+.lp-band.is-dark .lp-band-title,
+.lp-band.is-dark .lp-band-counts,
+.lp-band.is-dark .lp-band-note {
+  color: var(--stage-ink);
+}
+.lp-band.is-dark .lp-band-counts,
+.lp-band.is-dark .lp-band-note {
+  opacity: 0.86;
+}
+.lp .lp-band .lp-band-all {
+  border: 1px solid var(--color-cta);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.lp .lp-band .lp-band-all:hover {
+  background: var(--color-primary-hover);
+}
+.lp .lp-band.is-dark .lp-band-bundle {
+  border-color: var(--stage-pill-line);
+  background: transparent;
+  color: var(--stage-ink);
+}
+.lp .lp-band.is-dark .lp-band-bundle:hover {
+  background: var(--stage-pill-bg);
+}
+.lp-band.is-dark .lp-band-bundle-n {
+  color: var(--stage-ink);
+  opacity: 0.86;
+}
+.lp-band .lp-band-art .ph-box {
+  border: 1px solid var(--color-border-strong);
+  background: var(--card-bg);
+}
+.lp-band .lp-band-art .ph-box img {
+  object-fit: contain;
+  padding: 10px;
+}
+.lp-band.is-dark .lp-band-art .ph-box {
+  box-shadow: var(--stage-plate-shadow);
+}
+@media (min-width: 768px) {
+  .lp .lp-band {
+    min-height: 140px;
+    padding: 20px 28px;
+  }
+  .lp-band .lp-band-title {
+    font-size: 36px;
+    line-height: 40px;
+  }
+  .lp-band .lp-band-art li {
+    width: 108px;
+    min-width: 0;
+  }
+}
+
+/* Review P1 point 28 (Ruling 432): one light band for every category, replacing Ruling 429's dark
+   and tinted looks: a white card with a hairline, the title at 22 px, the real counts and the
+   yellow "See all N products". No photos in the band ("Shop by type" right under it has them). */
+.lp .lp-band.is-plain {
+  min-height: 0;
+  padding: 16px;
+  border: 1px solid var(--line-300);
+  background: var(--card-bg);
+  color: var(--ink-900);
+}
+.lp .lp-band.is-plain .lp-band-title {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--ink-900);
+}
+.lp .lp-band.is-plain .lp-band-counts {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-700);
+}
+.lp .lp-band.is-plain .lp-band-all {
+  min-height: 44px;
+  border: 1px solid var(--btn-primary-pressed);
+  background: var(--btn-primary);
+  color: var(--btn-text);
+}
+.lp .lp-band.is-plain .lp-band-all:hover {
+  background: var(--btn-primary-pressed);
+}
+@media (min-width: 768px) {
+  .lp .lp-band.is-plain {
+    min-height: 0;
+    padding: 20px 24px;
+  }
+}
+
+/* ---------------- owner 27-11 ("looks empty") ----------------
+   The band carries "Shop by type": the title, counts and See all, then the type tiles (beside
+   the title on a computer), so the header is never a big empty card. The left column under the
+   categories lists the category's types, brands and price ranges with their counts. */
+.lp-hero {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+.lp-hero .lp-types {
+  min-width: 0;
+}
+.lp-types-title {
+  margin: 0 0 10px;
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 700;
+}
+.shop-brands ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shop-brands-n {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.shop-filters {
+  display: none;
+}
+@media (min-width: 768px) {
+  .shop-filters {
+    display: block;
+    border-top: 1px solid var(--line-300);
+    background: var(--surface);
+  }
+  .shop-filters .shop-brands + .shop-brands {
+    border-top: 1px solid var(--line-200);
+  }
+}
+@media (min-width: 1024px) {
+  .lp-hero {
+    display: grid;
+    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+    align-items: start;
+    gap: 28px;
+    padding: 20px 24px;
+  }
+  .lp-hero .cg-shop {
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+    gap: 16px 12px;
+  }
+  .lp-hero .cg-shop .ph-box {
+    width: min(100%, 120px);
+  }
+}
+
+/* ---------------- owner 27-11 ("looks empty"), second pass ----------------
+   Amazon's department page at every catalogue size: a banner strip (the demo's brand pictures
+   by type; none in a real build), type tiles of a fixed size (never three stretched across the
+   band), "Top brands" and "Shop by price" in one compact card, a row of 2 x 2 cards from real
+   reads, then the rails (a short rail with no partner takes the row). */
+
+/* the banner strip: one picture per type, its name on a white tag */
+.lp-banner {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-banner.n-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lp-banner li:nth-child(n + 3) {
+  display: none;
+}
+.lp-banner a {
+  position: relative;
+  display: block;
+  height: 120px;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--photo-bg);
+  color: var(--ink-900);
+}
+.lp-banner img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+.lp-banner a:hover img {
+  transform: scale(1.03);
+}
+.lp-banner-label {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 20px);
+  padding: 5px 8px 5px 12px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+/* a type tile with only the demo's lifestyle picture: the picture fills the square */
+.ph-box.cg-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  padding: 0;
+  mix-blend-mode: normal;
+}
+
+/* a brand without a logo file: its name as a clean wordmark on white (never a photo) */
+.ph-box.cg-wordmark {
+  padding: 0 6px;
+}
+.ph-box.cg-wordmark span {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 18px;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Top brands + Shop by price: one card; on a phone one under the other */
+.lp-bp {
+  gap: 14px;
+}
+.lp-bp-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.lp-bp-part + .lp-bp-part {
+  padding-top: 12px;
+  border-top: 1px solid var(--line-200);
+}
+.cg-shop.cg-brands {
+  grid-template-columns: repeat(auto-fill, 84px);
+  gap: 12px 10px;
+}
+.cg-brands .ph-box {
+  width: 84px;
+}
+
+/* the 2 x 2 cards */
+.lq-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lq-row.n-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lq {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+.lq-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 40px;
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.lq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lq-grid.n-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lq-grid a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-900);
+}
+.lq-grid a:hover .lq-name {
+  text-decoration: underline;
+}
+.lq-name {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lp .lq-more {
+  margin-top: auto;
+  padding-top: 2px;
+  color: var(--color-link, #007185);
+  font-size: 13px;
+  font-weight: 600;
+}
+.lp .lq-more:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 768px) {
+  .lp-banner,
+  .lp-banner.n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lp-banner.n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lp-banner.n-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp-banner li:nth-child(n + 3) {
+    display: block;
+  }
+  .lp-banner a {
+    height: 190px;
+  }
+  .lp-banner-label {
+    left: 14px;
+    bottom: 14px;
+    font-size: 15px;
+  }
+  /* type tiles keep their size: a few sit together, never stretched across the band */
+  .lp-hero .cg-shop,
+  .cg-shop.cg-brands {
+    grid-template-columns: repeat(auto-fill, 112px);
+    justify-content: start;
+    gap: 16px 14px;
+  }
+  .lp-hero .cg-shop .ph-box {
+    width: 112px;
+  }
+  .lp-hero-few .cg-shop {
+    grid-template-columns: repeat(auto-fill, 150px);
+    gap: 16px 20px;
+  }
+  .lp-hero-few .cg-shop .ph-box {
+    width: 150px;
+  }
+  .lp-hero-few .cg-shop .cg-name {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .cg-shop.cg-brands {
+    grid-template-columns: repeat(auto-fill, 100px);
+    gap: 14px 12px;
+  }
+  .cg-brands .ph-box {
+    width: 100px;
+    height: 72px;
+    aspect-ratio: auto;
+  }
+  .lp-bp {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px 28px;
+    padding-top: 14px;
+    padding-bottom: 16px;
+  }
+  .lp-bp-brands {
+    flex: 1 1 340px;
+  }
+  .lp-bp-price {
+    flex: 0 1 360px;
+  }
+  .lp-bp-part + .lp-bp-part {
+    align-self: stretch;
+    padding: 0 0 0 28px;
+    border-top: 0;
+    border-left: 1px solid var(--line-200);
+  }
+  .lq-row,
+  .lq-row.n-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .lq-row.n-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .lq-row.n-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lq-row.n-1 {
+    grid-template-columns: minmax(0, 320px);
+  }
+  .lq {
+    padding: 16px 16px 14px;
+  }
+  .lq-title {
+    font-size: 17px;
+    line-height: 22px;
+    min-height: 44px;
+  }
+  .lq-grid {
+    gap: 12px 10px;
+  }
+}
+/* a type tile with the demo's product cut-out: shown whole on white, like a catalogue photo */
+.ph-box.cg-cutout img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 7%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+/* the banner strip never runs past the page's content */
+.lp-banner,
+.lp-banner li {
+  min-width: 0;
+  max-width: 100%;
+}
+.lp-banner a {
+  aspect-ratio: auto !important;
+}
+.lp-banner img {
+  max-width: 100%;
+}
+/* two photos in a 2 x 2 card: one above the other, as tall as four */
+.lq-grid.n-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lq-grid.n-2 .ph-box {
+  aspect-ratio: 2 / 1;
+}
+@media (min-width: 768px) {
+  .lp-hero-few .cg-shop {
+    justify-content: center;
+  }
+}
+/* few brands: the price ranges sit right after them, not across an empty gap */
+@media (min-width: 768px) {
+  .lp-bp-brands {
+    flex: 0 1 auto;
+  }
+  .lp-bp-price {
+    flex: 1 1 280px;
+  }
+}
+/* brand tiles wrap as a row of fixed tiles (the part is only as wide as its tiles) */
+.cg-shop.cg-brands {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cg-shop.cg-brands > li {
+  flex: none;
+  width: 84px;
+}
+@media (min-width: 768px) {
+  .cg-shop.cg-brands > li {
+    width: 100px;
+  }
+}
+/* a phone's narrow panel: three brand tiles to a row */
+@media (max-width: 767px) {
+  .cg-shop.cg-brands {
+    gap: 12px 8px;
+  }
+  .cg-shop.cg-brands > li,
+  .cg-brands .ph-box {
+    width: 72px;
+  }
+  .cg-brands .ph-box.cg-wordmark span {
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+}
+/* a phone's narrow banner tile: the type's name may take two short lines, never cut */
+@media (max-width: 767px) {
+  .lp-banner-label {
+    left: 6px;
+    bottom: 6px;
+    max-width: calc(100% - 12px);
+    padding: 4px 6px 4px 8px;
+    font-size: 12px;
+    line-height: 15px;
+    white-space: normal;
+  }
+}
+
+/* owner 28-11: the banner shows the whole picture over a blurred copy (no cropped products) */
+.lp-banner a {
+  isolation: isolate;
+}
+.lp-banner img.lp-banner-fill {
+  position: absolute;
+  inset: -20px;
+  z-index: -1;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+  object-fit: cover;
+  filter: blur(24px) brightness(0.9);
+}
+.lp-banner img.lp-banner-art {
+  object-fit: cover;
+}
+.lp-banner a:hover img.lp-banner-fill {
+  transform: none;
+}
+/* no hard seam where the picture meets its blurred fill */
+.lp-banner img.lp-banner-art {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+}
+.lp-banner img.lp-banner-fill {
+  filter: blur(40px) brightness(0.7) saturate(1.1);
+}

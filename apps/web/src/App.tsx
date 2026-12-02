@@ -1,9 +1,37 @@
-import { BRAND } from '@mygronext/shared';
+import { PrivacyPolicyPage, isPrivacyPath } from './privacy/PrivacyPolicyPage';
+import { LoginPage } from './login/LoginPage';
+import { Shell } from './account/Shell';
+import { BusyScreen } from './account/BusyScreen';
+import { SessionProvider, useSession } from './session';
+
+function Root() {
+  const { state, epoch, reload } = useSession();
+  if (state.status === 'loading') return <div className="boot" aria-busy="true" />;
+  if (state.status === 'busy')
+    return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
+  if (state.status === 'unreachable')
+    return (
+      <div className="app busy-page">
+        <main className="boot busy-main">
+          <p>myGroNext could not be reached. Check your connection.</p>
+          <button type="button" className="btn primary" onClick={() => void reload()}>
+            <span className="btn-label">Try again</span>
+          </button>
+        </main>
+      </div>
+    );
+  // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
+  if (state.status === 'signed_out') return <LoginPage key={epoch} onDone={() => void reload()} />;
+  return <Shell key={`${epoch}-${state.me.firm.id}`} />;
+}
 
 export function App() {
+  // The public privacy policy needs no session: nginx serves privacy.html at /privacy; any other
+  // way the portal's index.html is reached on that path ("/privacy/") shows the same page.
+  if (isPrivacyPath(window.location.pathname)) return <PrivacyPolicyPage />;
   return (
-    <main className="shell">
-      <h1 className="shell__title">{BRAND.name}</h1>
-    </main>
+    <SessionProvider>
+      <Root />
+    </SessionProvider>
   );
 }

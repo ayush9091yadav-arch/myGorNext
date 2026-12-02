@@ -1,0 +1,111 @@
+# Ruling 455: how long a browser keeps the web's own files. Vite names every built file under
+# /assets/ by its content hash, so a new release has new names: a year, never asked again.
+# Icons and the manifest keep their names: a day. Everything else the web serves (index.html, the
+# app's routes, sw.js, privacy.html) is asked again every time, so a release shows at once. API
+# replies (/v1/) get no header from here: the API sets its own (an empty value adds nothing).
+map $uri $portal_cache {
+    ~^/v1/                                              "";
+    ~^/assets/                                          "public, max-age=31536000, immutable";
+    ~^/(favicon[^/]*|icon-[0-9]+\.png|apple-touch-icon\.png|manifest\.webmanifest)$  "public, max-age=86400";
+    default                                             "no-cache";
+}
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    client_max_body_size 1m;
+
+    # Ruling 455: the web's own text files go compressed (about 70 % smaller). JSON is not in the
+    # list, so API replies are never compressed here (BREACH: a reply that mixes a secret with what
+    # the caller typed); Cloudflare compresses at its edge.
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_comp_level 6;
+    gzip_types text/css application/javascript image/svg+xml application/manifest+json text/plain;
+    # Not `always`: an error reply (a 404 for an old file name) is never kept.
+    add_header Cache-Control $portal_cache;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    # img-src: the portal, and the login-slide CDN (SLIDES_CDN_ORIGIN, Task 12c), filled in at
+    # start by the image's envsubst step (compose NGINX_ENVSUBST_FILTER passes only that one).
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' ${SLIDES_CDN_ORIGIN}; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location = /nginx-health {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # Readiness is for the in-VM healthcheck only; never answer it to the internet.
+    location = /v1/ready {
+        return 404;
+    }
+
+    # Ruling 401: a letter file or a document PDF, which the web's file viewer shows ON the page.
+    # Its own header set (add_header here replaces the server's), so the portal CSP with
+    # frame-ancestors 'none' is not added; the API's answer carries frame-ancestors 'self' for
+    # `as=view` only, and helmet's 'none' / DENY for everything else.
+    location ~ ^/v1/(letters/[0-9a-f-]+/files/[0-9a-f-]+|documents/[0-9a-f-]+/pdf)$ {
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        resolver 127.0.0.11 valid=10s;
+        set $api http://api:3000;
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header cf-connecting-ip $http_cf_connecting_ip;
+        proxy_read_timeout 15s;
+    }
+
+    # Security review 30-11: a request for help on an order carries up to 4 photos in base64
+    # (ORDER_ISSUE_BODY_LIMIT, about 5.4 MB; the API holds the route to that). The rest stays 1m.
+    # Proxied exactly as /v1/ below and no add_header here, so the server's headers apply.
+    location ~ ^/v1/orders/[0-9a-f-]+/issues$ {
+        client_max_body_size 6m;
+        resolver 127.0.0.11 valid=10s;
+        set $api http://api:3000;
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header cf-connecting-ip $http_cf_connecting_ip;
+        proxy_read_timeout 15s;
+    }
+
+    location /v1/ {
+        # Docker DNS resolves "api" to all replicas.
+        resolver 127.0.0.11 valid=10s;
+        set $api http://api:3000;
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-Id $request_id;
+        # Trusted only because nginx listens on 127.0.0.1 and is reachable solely through the
+        # Cloudflare tunnel, which sets cf-connecting-ip itself. Never expose port 80 directly.
+        # No X-Forwarded-Proto: the API sets the session cookie Secure unconditionally.
+        proxy_set_header cf-connecting-ip $http_cf_connecting_ip;
+        proxy_read_timeout 15s;
+    }
+
+    # The public privacy policy (owner 26-11-2026): its own static page, no sign-in, linked from the
+    # sign-in footer and the store listings as https://my.gronext.in/privacy. "/privacy/" falls to
+    # index.html, whose App shows the same page.
+    location = /privacy {
+        try_files /privacy.html =404;
+    }
+
+    # Ruling 455: a missing built file is a 404, never index.html (which would then be kept a year
+    # under that name).
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

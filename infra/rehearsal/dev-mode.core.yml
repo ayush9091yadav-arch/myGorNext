@@ -1,0 +1,19 @@
+# Phase B of the rehearsal ONLY (Ruling 167): the same images, database and network, with the
+# worker in development mode so a login can use the fake WhatsApp sender (/dev/inbox), the fake
+# mailer, the fake issue receiver (/dev/issues) and the fake order intake (/dev/orders), and the shipped dev provisioning key for
+# dev-seed. Never used on a VM: production refuses every one of these settings.
+services:
+  sync-worker:
+    environment:
+      NODE_ENV: development
+      OTP_SENDER: fake
+      MAILER: fake
+      ISSUE_PUSH: fake
+      ORDER_PUSH: fake
+      # The fake takes no URL or key (the config refuses them unless ORDER_PUSH is http).
+      ORDER_PUSH_URL: ''
+      ORDER_STATUS_URL: ''
+      ORDER_KEYS: ''
+      ORDER_ISSUE_PUSH_URL: ''
+      ORDER_ISSUE_STATUS_URL: ''
+      PROVISIONING_KEYS: dev:bXlncm9uZXh0LWRldi1wcm92aXNpb25pbmcta2V5ISE=

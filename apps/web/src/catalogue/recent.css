@@ -1,0 +1,423 @@
+/* Ruling 406: Home's "Keep shopping for" cards and the band search's history panel. Decision
+   90's tokens only: photos on warm tile-50 squares, hairline cards, amber-800 links. */
+
+/* ---------------- Keep shopping for: group cards with a 2 x 2 photo grid ---------------- */
+/* Keep shopping for (owner 24-11: compact and balanced with 1, 2 or many groups). One card per
+   group, equal widths; the whole card opens the group; the viewed products in one row (phone:
+   a 2 x 2 when two cards share the row). 1 group spans the width, 2 share it, 3+ scroll. */
+.ks-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 10px) / 2.25);
+  gap: 10px;
+  overflow-x: auto;
+  margin: 0 calc(-1 * var(--gut));
+  padding: 0 var(--gut) 4px;
+  scroll-padding: 0 var(--gut);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.ks-list::-webkit-scrollbar {
+  display: none;
+}
+.ks-list.n-1 {
+  grid-auto-columns: 100%;
+}
+.ks-list.n-2 {
+  grid-auto-columns: calc((100% - 10px) / 2);
+}
+.ks-list.n-1,
+.ks-list.n-2 {
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+.ks-card {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.ks-link {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--line-200);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink-900);
+  text-decoration: none;
+}
+.ks-link:hover {
+  box-shadow: 0 4px 12px rgb(15 17 17 / 12%);
+}
+.ks-link:hover .ks-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ks-link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.ks-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.ks-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ks-head .ic {
+  flex: none;
+  color: var(--ink-700);
+}
+/* the thumbnails, a mosaic that always fills its square: 1 photo fills it, 2 side by side,
+   3 = one tall + two, 4 = a 2 x 2 (owner 24-11: never a blank tile, never a hole) */
+.ks-thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  aspect-ratio: 1 / 1;
+  max-height: 140px;
+}
+.ks-thumbs .ph-box {
+  height: 100%;
+  border-radius: var(--r-tile);
+}
+.ks-thumbs.n-1 > * {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.ks-thumbs.n-2 > * {
+  grid-row: 1 / -1;
+}
+.ks-thumbs.n-3 > :first-child {
+  grid-row: 1 / -1;
+}
+/* one group: a wide card, the photos in one row beside the name */
+.ks-list.n-1 .ks-link {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.ks-list.n-1 .ks-head {
+  order: 2;
+}
+.ks-list.n-1 .ks-more {
+  display: block;
+}
+.ks-list.n-1 .ks-thumbs {
+  order: 1;
+  aspect-ratio: auto;
+  max-height: none;
+  grid-template-rows: none;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 72px;
+  height: 72px;
+}
+.ks-list.n-1 .ks-thumbs > * {
+  grid-column: auto;
+  grid-row: auto;
+}
+.ks-more {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+  color: var(--amber-800);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+@media (min-width: 768px) {
+  .ks-list,
+  .ks-list.n-1,
+  .ks-list.n-2 {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(var(--ks-cols, 4), minmax(0, 1fr));
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .ks-list.n-1 {
+    --ks-cols: 1;
+  }
+  .ks-list.n-2 {
+    --ks-cols: 2;
+  }
+  .ks-list.n-3 {
+    --ks-cols: 3;
+  }
+  /* 3+ groups: a centred square of photos under the name */
+  .ks-thumbs {
+    width: min(100%, 200px);
+    max-height: none;
+    justify-self: center;
+  }
+  .ks-list.n-1 .ks-thumbs,
+  .ks-list.n-2 .ks-thumbs {
+    width: auto;
+    justify-self: start;
+    grid-auto-columns: 96px;
+    height: 96px;
+  }
+  /* 2 groups on a wide screen: each a row like the single card */
+  .ks-list.n-2 .ks-link {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+  .ks-list.n-2 .ks-head {
+    order: 2;
+  }
+  .ks-list.n-2 .ks-more {
+    display: block;
+  }
+  .ks-list.n-2 .ks-thumbs {
+    order: 1;
+    aspect-ratio: auto;
+    grid-template-rows: none;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+  }
+  .ks-list.n-2 .ks-thumbs > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  /* one group on a wide screen: a compact card, not a stretched bar */
+  .ks-list.n-1 {
+    grid-template-columns: minmax(0, 620px);
+  }
+}
+
+/* ---------------- the band search's history (as the Find document offer) ---------------- */
+.search-hist {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 4px;
+  max-height: min(80vh, 720px);
+  overflow-y: auto;
+  padding: 6px 4px;
+  border: 1px solid var(--line-300);
+  border-radius: var(--r-search);
+  background: var(--surface);
+  box-shadow: var(--e-pop);
+}
+.sh-sec + .sh-sec {
+  padding-top: 4px;
+  border-top: 1px solid var(--line-200);
+}
+.sh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 2px;
+}
+.sh-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-600);
+}
+.sh-clear {
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--amber-800);
+  font-size: 13px;
+  font-weight: 500;
+}
+.sh-clear:hover {
+  text-decoration: underline;
+}
+.sh-row {
+  display: flex;
+  align-items: center;
+}
+.sh-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-900);
+  font-size: 15px;
+  text-align: left;
+}
+.sh-ic {
+  color: var(--ink-500);
+}
+.sh-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink-600);
+}
+.sh-pick:hover,
+.sh-x:hover {
+  background: var(--tile-50);
+}
+.sh-pick:focus-visible,
+.sh-x:focus-visible,
+.sh-clear:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* Ruling 424: "HP Store" with the brand's logo while typing a brand */
+.sh-store .sh-text {
+  font-weight: 600;
+}
+.sh-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 28px;
+  border: 1px solid var(--line-200);
+  border-radius: 6px;
+  background: var(--surface);
+}
+/* Ruling 435: a completion: the typed part plain, the rest bold (as Amazon) */
+.sh-done {
+  font-weight: 400;
+}
+.sh-done b {
+  font-weight: 700;
+}
+/* "in Laptop" under the first completion, its text under the words above */
+.sh-scoped {
+  min-height: 36px;
+  padding-left: 38px;
+  color: var(--ink-600);
+  font-size: 14px;
+}
+.sh-scoped b {
+  color: var(--ink-900);
+  font-weight: 600;
+}
+/* Popular stores: logo tiles, A to Z */
+.sh-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  padding: 4px 10px 8px;
+}
+.sh-tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 48px;
+  padding: 0 8px;
+  border: 1px solid var(--line-200);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-900);
+}
+.sh-tile-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-tile:hover {
+  border-color: var(--line-300);
+  background: var(--tile-50);
+}
+/* Shop by category: chips */
+.sh-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 10px 8px;
+}
+.sh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+}
+.sh-chip:hover {
+  background: var(--tile-50);
+}
+.sh-tile:focus-visible,
+.sh-chip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* the panel is a grid; its sections must not grow past it, so long words end in "…" */
+.search-hist > .sh-sec {
+  min-width: 0;
+}
+
+/* Fable check 2: on a computer, three or more groups: the 2 x 2 fills the card's width */
+@media (min-width: 1024px) {
+  .ks-thumbs {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* owner 27-11-2026 "is the design correct????": every photo fills its tile (no grey gap at the
+   right of each cell), and on a computer 3+ groups sit in ONE row of up to four equal cards (more
+   scroll sideways), never a second row with holes */
+.ks-thumbs .ph-box {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+@media (min-width: 768px) {
+  .ks-list.n-3,
+  .ks-list.n-4 {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: calc((100% - 30px) / 4);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .ks-list.n-3 {
+    grid-auto-columns: calc((100% - 20px) / 3);
+  }
+  .ks-list.n-3 .ks-thumbs,
+  .ks-list.n-4 .ks-thumbs {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+  }
+}

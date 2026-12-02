@@ -6,6 +6,14 @@ import { Infra } from '../infra.js';
 /** What a scoped callback may do: run queries inside the firm-scoped transaction. */
 export type DealerTx = Pick<pg.PoolClient, 'query'>;
 
+export interface DealerRunOptions {
+  /**
+   * One consistent snapshot for every query of the callback (REPEATABLE READ READ ONLY), so a
+   * sync committing mid-request cannot mix two runs' rows in one response. Default: READ COMMITTED.
+   */
+  snapshot?: boolean;
+}
+
 /**
  * Every dealer-data read goes through here: one portal_api transaction with the RLS key
  * app.dealer_id set transaction-locally from the session (never from the request).
@@ -14,11 +22,17 @@ export type DealerTx = Pick<pg.PoolClient, 'query'>;
 export class DealerDb {
   constructor(@Inject(Infra) private readonly infra: Infra) {}
 
-  async run<T>(s: SessionData, fn: (tx: DealerTx) => Promise<T>): Promise<T> {
+  async run<T>(
+    s: SessionData,
+    fn: (tx: DealerTx) => Promise<T>,
+    opts: DealerRunOptions = {},
+  ): Promise<T> {
     const client = await this.infra.apiPool.connect();
     let out: T;
     try {
-      await client.query('BEGIN');
+      await client.query(
+        opts.snapshot === true ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN',
+      );
       await client.query(`SELECT set_config('app.dealer_id', $1, true)`, [s.firmId]);
       out = await fn(client);
       await client.query('COMMIT');

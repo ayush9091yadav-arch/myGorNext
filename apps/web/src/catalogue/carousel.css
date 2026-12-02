@@ -1,0 +1,143 @@
+/* Full-width product carousels (owner 27-11-2026, Your orders; Amazon's "Buy it again" band):
+   a white band, the title and its link on the left, "Page 1 of 6" on the right, ‹ › at the
+   band's sides on a computer. Phone: a swipe row, about 2.5 cards in view. */
+.crs {
+  min-width: 0;
+  padding: 14px 0 12px calc(var(--gut) + var(--sa-l));
+  background: var(--surface);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+.crs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding-right: calc(var(--gut) + var(--sa-r));
+  margin-bottom: 10px;
+}
+.crs-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 19px;
+  line-height: 25px;
+  font-weight: 700;
+}
+.crs-link {
+  color: var(--link);
+  font-size: 14px;
+}
+.crs-link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crs-page {
+  display: none;
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.crs-body {
+  position: relative;
+  min-width: 0;
+}
+.crs-track {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 calc(var(--gut) + var(--sa-r)) 4px 0;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.crs-track::-webkit-scrollbar {
+  display: none;
+}
+.crs-track .pc {
+  flex: none;
+  width: calc((100% - var(--gut) - 24px) / 2.5);
+  scroll-snap-align: start;
+}
+/* Amazon's carousel names are link-teal */
+.crs-track .pc-name {
+  color: var(--link);
+}
+.crs-arrow {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .crs {
+    padding: 20px 24px 18px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--r-card);
+  }
+  .crs-head {
+    padding-right: 0;
+    margin-bottom: 14px;
+  }
+  .crs-title {
+    font-size: 21px;
+    line-height: 28px;
+  }
+  .crs-page {
+    display: inline;
+  }
+  .crs-track {
+    gap: 16px;
+    padding: 0 0 4px;
+    scroll-behavior: smooth;
+  }
+  /* four cards across a tablet, more on a wide screen; the arrows page by the band's width */
+  .crs-track .pc {
+    width: calc((100% - 3 * 16px) / 4);
+  }
+  .crs-track .pc:hover .pc-name {
+    color: var(--link-hover);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .crs-arrow {
+    position: absolute;
+    top: 30%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 88px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.96);
+    color: var(--color-text);
+    box-shadow: var(--shadow-pop);
+    cursor: pointer;
+  }
+  .crs-arrow:disabled {
+    display: none;
+  }
+  .crs-arrow:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .crs-prev {
+    left: -12px;
+  }
+  .crs-prev svg {
+    transform: scaleX(-1);
+  }
+  .crs-next {
+    right: -12px;
+  }
+}
+@media (min-width: 1024px) {
+  .crs-track .pc {
+    width: calc((100% - 5 * 16px) / 6);
+  }
+}
+@media (min-width: 1400px) {
+  .crs-track .pc {
+    width: calc((100% - 6 * 16px) / 7);
+  }
+}

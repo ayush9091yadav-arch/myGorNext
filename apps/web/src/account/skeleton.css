@@ -1,0 +1,172 @@
+/* Ruling 406: skeleton placeholders. One flat grey (--skel-fill) that pulses gently (opacity
+   down to .55 over --skel-pulse); still when the person asks for reduced motion. Each shape is
+   laid out like what replaces it, so nothing jumps when the answer comes. */
+.sk {
+  display: block;
+  height: 14px;
+  border-radius: var(--r-badge);
+  background: var(--skel-fill);
+  animation: sk-pulse var(--skel-pulse) ease-in-out infinite;
+}
+@keyframes sk-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.sk-photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--r-tile);
+}
+.sk-gap {
+  margin-top: 6px;
+}
+.sk-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.sk-card .sk-photo {
+  margin-bottom: 2px;
+}
+
+/* a Home rail: title, then about 2.5 cards (as .prail) */
+.sk-rail .sk-title {
+  margin: 2px 0 14px;
+}
+.sk-rail-row {
+  display: flex;
+  gap: 10px;
+  overflow: hidden;
+}
+.sk-rail-row .sk-card {
+  flex: none;
+  width: calc((100% - 20px) / 2.5);
+}
+
+/* a product grid (as .pgrid) */
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 10px;
+}
+
+/* a product page: the photo, then the name, price, button and lines */
+.sk-page {
+  display: grid;
+  gap: 16px;
+}
+.sk-page-photo {
+  max-width: 420px;
+}
+.sk-page-side {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+/* the orders list rows (as .or-link) */
+.sk-order {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-200);
+}
+.sk-order:last-child {
+  border-bottom: 0;
+}
+.sk-order-body {
+  display: grid;
+  gap: 6px;
+}
+
+/* Outstanding: the money band, the chips, the open-item rows */
+.sk-outstanding {
+  display: grid;
+  gap: 12px;
+}
+.sk-money {
+  display: grid;
+  gap: 10px;
+  padding: 18px var(--gut);
+  background: var(--band);
+}
+.sk-money .sk {
+  background: var(--skel-fill);
+}
+.sk-chips {
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+  padding: 0 var(--gut);
+}
+.sk-chips .sk {
+  flex: none;
+}
+.sk-trow {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-200);
+}
+.sk-trow:last-child {
+  border-bottom: 0;
+}
+
+@media (min-width: 768px) {
+  .sk-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .sk-rail-row .sk-card {
+    width: calc((100% - 30px) / 4);
+  }
+  .sk-page {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .sk-money {
+    border-radius: var(--r-card);
+  }
+  .sk-chips {
+    padding: 0;
+  }
+}
+@media (min-width: 1024px) {
+  .sk-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
+}
+
+/* Ruling 433 (review point 13): Home's account card while it loads (as .acct-sum, the bills, the link) */
+.acct-sk-lines {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+.acct-sk-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.acct-sk-bills {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.acct-sk-link {
+  margin-top: 14px;
+}

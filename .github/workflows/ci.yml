@@ -97,11 +97,17 @@ jobs:
             done
           } > infra/dev/.env
 
+      # Ruling 153: without NODE_ENV the runner applies the production checks and refuses the CI
+      # passwords and the plain connection; this database is a throwaway test one.
       - name: Bootstrap roles and run migrations
-        run: pnpm --filter @mygronext/db migrate
+        run: NODE_ENV=test pnpm --filter @mygronext/db migrate
 
       - name: Lint, typecheck, test, build
-        run: pnpm exec turbo run lint typecheck test build
+        # Tests one package at a time: all suites at once on the 4-core runner pushed tests past
+        # their time limits (each suite already runs its files in parallel).
+        run: |
+          pnpm exec turbo run lint typecheck build
+          pnpm exec turbo run test --concurrency=1
 
       - name: Code scan (semgrep)
         run: |
@@ -113,3 +119,57 @@ jobs:
       # GHSA-fc5q-39xc-vjpf is ignored in root package.json (pnpm.auditConfig.ignoreGhsas); see README.
       - name: Dependency audit (production, high and above)
         run: pnpm audit --prod --audit-level=high
+
+  # Plan 5a (plan 5 item I8): the three images, the compose checks and the backup round trip.
+  infra:
+    name: infra
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+        env:
+          POSTGRES_USER: ${{ env.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+        ports:
+          - 5432:5432
+        options: >-
+          --name mygronext-ci-postgres
+          --health-cmd "pg_isready -U postgres -d mygronext"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      MYGRONEXT_TAG: ci-${{ github.sha }}
+      DEV_PG_CONTAINER: mygronext-ci-postgres
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install, write the dev env file, migrate
+        run: |
+          pnpm install --frozen-lockfile
+          for v in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB PORTAL_OWNER_PASSWORD PORTAL_API_PASSWORD \
+            PORTAL_AUTH_PASSWORD PORTAL_SYNC_PASSWORD DATABASE_URL_ADMIN DATABASE_URL_OWNER DATABASE_URL_API \
+            DATABASE_URL_AUTH DATABASE_URL_SYNC REDIS_URL; do printf '%s=%s\n' "$v" "${!v}"; done > infra/dev/.env
+          NODE_ENV=test pnpm --filter @mygronext/db migrate
+      - name: Install age
+        run: sudo apt-get update -q && sudo apt-get install -y -q age
+      - name: Build the three images
+        run: |
+          docker build -f apps/api/Dockerfile --build-arg MYGRONEXT_TAG="$MYGRONEXT_TAG" -t "mygronext-api:$MYGRONEXT_TAG" .
+          docker build -f apps/sync-worker/Dockerfile --build-arg MYGRONEXT_TAG="$MYGRONEXT_TAG" -t "mygronext-sync-worker:$MYGRONEXT_TAG" .
+          docker build -f apps/web/Dockerfile --build-arg WEB_BUILD=check --build-arg MYGRONEXT_TAG="$MYGRONEXT_TAG" -t "mygronext-web:$MYGRONEXT_TAG" .
+      - name: Compose checks
+        run: infra/test/compose.test.sh
+      - name: Backup and restore round trip
+        run: infra/test/backup-roundtrip.sh

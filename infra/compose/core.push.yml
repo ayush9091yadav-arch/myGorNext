@@ -1,0 +1,10 @@
+# Plan 15 (Ruling 329): the push key files for NOTIFY_PUSH=direct, added only when push is on:
+#   docker compose -f infra/compose/core.yml -f infra/compose/core.push.yml --env-file <core.env> up -d
+# PUSH_KEYS_DIR is a directory on the core VM outside the repository, holding
+# fcm-service-account.json and apns-key.p8 (owned by the worker's uid, mode 0600). In core.env:
+#   FCM_SERVICE_ACCOUNT_FILE=/run/secrets/push/fcm-service-account.json
+#   APNS_KEY_FILE=/run/secrets/push/apns-key.p8
+services:
+  sync-worker:
+    volumes:
+      - ${PUSH_KEYS_DIR:?set PUSH_KEYS_DIR}:/run/secrets/push:ro

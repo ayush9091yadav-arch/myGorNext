@@ -1,0 +1,411 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { EdgeScroll } from '../ui/Bleed';
+import {
+  AccountSummaryResponse,
+  OutstandingResponse,
+  can,
+  dueBadge,
+  formatDmy,
+  formatDrCr,
+  formatInr,
+  openItemOpens,
+  openSplit,
+  owedItems,
+  toPaise,
+  type DocumentRow,
+  type Me,
+  type OpenItem,
+} from '@mygronext/shared';
+import { CatalogueBrands, CatalogueRails } from '../shop/HomeRails';
+import { RecentRows } from '../shop/RecentRows';
+import type { ShopRoute } from '../shop/model';
+import { HomeHero } from '../home/HomeHero';
+import { cardGap, fontFamily, home, lift, r, t } from '../theme';
+import { StackView } from '../nav/StackView';
+import { SkeletonAccountCard } from '../ui/Skeleton';
+import { DocumentDetailScreen } from './DocumentDetail';
+import { GroNextSlides } from './GroNextSlides';
+import { Icon } from './icons';
+import { lookUpDocument } from './lookUpDocument';
+import { accountLines, type Dest } from './model';
+import { useAccountQuery } from './useAccountQuery';
+import { TeamSheet } from './Team';
+import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
+
+/** Review P1 point 7: the account card lists the oldest open bills, this many. */
+export const HOME_BILLS = 3;
+import { LettersStrip } from './LettersScreen';
+
+/**
+ * C9: an open document still owed, with its due badge. The line under the amount reads as the
+ * web's (Ruling 215): "due <date>" (or "before <date>"), then " · still open of ₹x" when part
+ * paid: one shape for every row (review P1, Fable 24-11).
+ */
+export function DueCard({
+  item,
+  today,
+  onPress,
+  onOpen,
+  busy,
+  note,
+}: {
+  item: OpenItem;
+  today: string;
+  onPress: () => void;
+  /** Ruling 385: an IN / CN / GR bill, for a role with the detail, opens its document. */
+  onOpen?: () => void;
+  busy?: boolean;
+  /** The small line when the document is not in myGroNext. */
+  note?: string;
+}) {
+  const part = item.amount !== item.open && toPaise(item.amount) > toPaise(item.open);
+  const badge = dueBadge(item.dueOn, today);
+  const edge = badge.tone === 'overdue' ? home.bad : badge.tone === 'soon' ? home.soon : t.line300;
+  return (
+    <Pressable
+      accessibilityRole={onOpen ? 'button' : 'link'}
+      accessibilityLabel={onOpen ? `Open ${item.code ?? ''} ${item.number}` : undefined}
+      accessibilityState={onOpen ? { busy: !!busy } : undefined}
+      disabled={busy}
+      onPress={onOpen ?? onPress}
+      style={[h.due, { borderLeftColor: edge }]}
+    >
+      {/* Fable 24-11: one compact row: the number and the amount, then the date and its badge */}
+      <View style={h.dueRow}>
+        <View style={h.dueDoc}>
+          <TypeChip code={item.code} />
+          <Text style={h.dueNo} numberOfLines={1}>
+            {item.number}
+          </Text>
+          {onOpen && <Icon name="chevron" size={14} color={t.ink500} />}
+        </View>
+        <Text style={h.dueAmt}>{formatInr(item.open)}</Text>
+      </View>
+      <View style={h.dueRow}>
+        {/* review P1 (Fable 24-11): one shape for every row, the date always */}
+        <Text style={[h.sub, h.dueSub]}>
+          {item.dueOn ? `due ${formatDmy(item.dueOn)}` : `before ${formatDmy(item.postedOn)}`}
+          {part && (
+            <>
+              {' · still open of '}
+              <Text style={h.subBold}>{formatInr(item.amount)}</Text>
+            </>
+          )}
+        </Text>
+        <StatusBadge badge={badge} soft />
+      </View>
+      {busy && <Text style={h.sub}>Opening…</Text>}
+      {note !== undefined && (
+        <Text style={h.sub} accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * Home, shop first (Rulings 127, 137; review P1 points 7, 8, 15): the hero, then Buy again, Shop
+ * by category, Bundles, New launches (each only when it has something), Keep shopping for,
+ * Recently viewed, Shop by brand, then the account card (total outstanding Dr/Cr, overdue in red
+ * when any, credits to adjust: Ruling 431(k)'s split, no new arithmetic; the three oldest open
+ * bills; "View outstanding"), the GroNext team, and "From GroNext" (the portal's slides, only
+ * when it has some; Ruling 215). No documents modules (Documents is a tab). Ruling 399: no ledger.
+ * The money band with the ageing bar and the number cards is on Outstanding. No stock, no
+ * ordering, no "Pay now".
+ */
+export function HomeScreen({
+  me,
+  today,
+  go,
+  shop,
+  report,
+  orders,
+  letter,
+}: {
+  /** Ruling 401: open one letter (the New letters strip); absent for a role without Letters. */
+  letter?: (id: string) => void;
+  me: Me;
+  today: string;
+  go: (t: Dest) => void;
+  /** Open Report a problem (under the Account tab). */
+  report: () => void;
+  /** Open a Shop screen (it switches to the Shop tab); absent for roles without the catalogue. */
+  shop?: (r: ShopRoute) => void;
+  /** Open Your Orders; absent for a person who may not see orders (Ruling 350 summary card). */
+  orders?: () => void;
+}) {
+  const q = useAccountQuery('/account/summary', AccountSummaryResponse);
+  const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
+  const sum = q.state === 'ok' ? q.data : undefined;
+  const o = qo.state === 'ok' ? qo.data : undefined;
+  const split = o ? openSplit(o.items, today) : null;
+  const owed = o ? owedItems(o.items) : [];
+  // Ruling 385: an open bill opens its document, as an Outstanding row does.
+  const mayDetail = can(me.role, 'documents.pdf');
+  const [doc, setDoc] = useState<DocumentRow | null>(null);
+  const [finding, setFinding] = useState<string | null>(null);
+  const [note, setNote] = useState<{ at: string; text: string } | null>(null);
+  const openItem = async (i: OpenItem) => {
+    if (finding !== null) return;
+    setNote(null);
+    setFinding(i.id);
+    const r = await lookUpDocument(i);
+    setFinding(null);
+    if ('doc' in r) setDoc(r.doc);
+    else setNote({ at: i.id, text: r.note });
+  };
+
+  return (
+    <StackView
+      onBack={() => setDoc(null)}
+      layers={[
+        // Kept mounted under the document, so Back returns to the same scroll position.
+        {
+          key: 'list',
+          node: (
+            <View style={h.fill}>
+              <EdgeScroll
+                style={h.scroll}
+                contentContainerStyle={h.body}
+                keyboardShouldPersistTaps="handled"
+              >
+                {/* Ruling 419: shortcuts, the banner carousel and the cards over its foot (they
+                    replace Ruling 350's summary cards), then the rails. */}
+                <HomeHero
+                  me={me}
+                  today={today}
+                  go={go}
+                  shop={shop}
+                  orders={orders}
+                  letter={letter}
+                />
+                {shop && <CatalogueRails open={shop} />}
+                {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}
+                {shop && <RecentRows open={shop} />}
+                {/* Review P1 point 7: Shop by brand after the recent rows */}
+                {shop && <CatalogueBrands open={shop} />}
+                <LettersStrip
+                  may={letter !== undefined}
+                  onAll={() => go('letters')}
+                  onOpen={(id) => letter?.(id)}
+                />
+                {/* review P1 point 64: a failed read keeps the account card's box */}
+                {q.state === 'error' || q.state === 'not_found' ? (
+                  <Sheet label="Your account">
+                    <SectionHeader accent title="Your account" />
+                    <Notice q={q} />
+                  </Sheet>
+                ) : q.state === 'loading' ? (
+                  // Ruling 433 (review point 13): the card's skeleton, not a loading line
+                  <Sheet label="Your account">
+                    <SectionHeader accent title="Your account" />
+                    <SkeletonAccountCard />
+                  </Sheet>
+                ) : (
+                  <Notice q={q} />
+                )}
+                {(q.state === 'ok' || q.state === 'loading') && (
+                  <>
+                    {sum && (
+                      <Sheet label="Your account">
+                        <SectionHeader accent title="Your account" />
+                        <View
+                          style={[
+                            h.acctEdge,
+                            {
+                              borderLeftColor: accountLines(sum, split).some((l) => l.bad)
+                                ? home.bad
+                                : home.ok,
+                            },
+                          ]}
+                        >
+                          {accountLines(sum, split).map((l) => (
+                            <View key={l.key} style={[h.acctLine, l.total && h.acctFirst]}>
+                              <Text style={[h.acctLabel, l.bad && h.red]}>
+                                {l.label}
+                                {l.total && <Text style={h.figSub}> (incl. cheques in hand)</Text>}
+                              </Text>
+                              <Text style={[h.acctFig, l.total && h.acctBig, l.bad && h.red]}>
+                                {l.credit
+                                  ? `−${formatInr(l.money)}`
+                                  : l.total
+                                    ? formatDrCr(l.money)
+                                    : formatInr(l.money)}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                        <Text style={h.sub}>Amounts include GST</Text>
+                        {/* Review P1 point 7: the oldest open bills (was its own "Open bills") */}
+                        <View style={h.bills} accessibilityLabel="Oldest open bills">
+                          <Text style={h.billsTitle} accessibilityRole="header">
+                            Oldest open bills
+                          </Text>
+                          {o && owed.length === 0 && (
+                            <Text style={h.empty}>Nothing outstanding</Text>
+                          )}
+                          {o &&
+                            owed
+                              .slice(0, HOME_BILLS)
+                              .map((i) => (
+                                <DueCard
+                                  key={i.id}
+                                  item={i}
+                                  today={today}
+                                  onPress={() => go('outstanding')}
+                                  onOpen={
+                                    openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined
+                                  }
+                                  busy={finding === i.id}
+                                  note={note?.at === i.id ? note.text : undefined}
+                                />
+                              ))}
+                        </View>
+                        {/* one link to Outstanding (Fable 24-11) */}
+                        <Pressable
+                          accessibilityRole="link"
+                          onPress={() => go('outstanding')}
+                          style={h.count}
+                        >
+                          <Text style={h.countText}>
+                            {owed.length > HOME_BILLS
+                              ? `Show all ${owed.length} open items`
+                              : 'View outstanding'}
+                          </Text>
+                        </Pressable>
+                      </Sheet>
+                    )}
+                  </>
+                )}
+                {/* Always shown, also when the account figures cannot be (never an empty Home). */}
+                <TeamSheet onReport={report} />
+                <GroNextSlides />
+                {q.asOf && <AsOf asOf={q.asOf} />}
+              </EdgeScroll>
+            </View>
+          ),
+        },
+        ...(doc
+          ? [
+              {
+                key: `doc-${doc.id}`,
+                node: (
+                  <DocumentDetailScreen
+                    row={doc}
+                    today={today}
+                    mayPdf={mayDetail}
+                    onBack={() => setDoc(null)}
+                    backLabel="Home"
+                    openProduct={shop ? (id) => shop({ name: 'product', id }) : undefined}
+                    role={me.role}
+                    firmName={me.firm.name}
+                    openOutstanding={() => go('outstanding')}
+                  />
+                ),
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+
+export const h = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: t.floor },
+  body: { gap: cardGap, paddingBottom: 16 },
+  moneyLabel: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  figSub: { fontSize: 13, color: t.ink600 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  subBold: { fontFamily: fontFamily.bold, color: t.ink900 },
+  rail: { gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  card: {
+    width: 136,
+    minHeight: 124,
+    padding: 12,
+    gap: 4,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
+    ...lift,
+  },
+  cardTitle: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
+  cardValue: {
+    marginTop: 'auto',
+    fontFamily: fontFamily.semibold,
+    fontSize: 20,
+    color: t.ink900,
+  },
+  cardNote: { fontFamily: fontFamily.regular, fontSize: 12, color: t.link },
+  red: { color: t.red700 },
+  acctLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginBottom: 6,
+  },
+  acctLabel: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  acctFig: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
+  acctEdge: { gap: 6, paddingLeft: 12, borderLeftWidth: 4, marginBottom: 6 },
+  acctFirst: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
+  acctBig: { fontSize: 30, lineHeight: 36 },
+  empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
+  dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  bills: {
+    gap: 8,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
+  },
+  billsTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  fill: { flex: 1 },
+  hidden: { display: 'none' },
+  due: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    gap: 2,
+    borderRadius: r.tile,
+    // Ruling 428: a white card with a 4 px status edge
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
+  },
+  dueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  dueSub: { flexShrink: 1 },
+  dueDoc: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
+  dueAmt: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
+  count: { minHeight: 44, justifyContent: 'center', marginTop: 4 },
+  countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: { width: '31.5%', gap: 2 },
+  tileArt: {
+    aspectRatio: 1,
+    marginBottom: 6,
+    borderRadius: r.tile,
+    backgroundColor: t.tile,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileChip: { position: 'absolute', top: 8, left: 8 },
+  tileLabel: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink900 },
+  act: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 56,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line200,
+  },
+  actChip: { width: 40 },
+  actMain: { flex: 1 },
+  actText: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink900 },
+  void: { color: t.ink600, textDecorationLine: 'line-through' },
+  actAmt: { alignItems: 'flex-end' },
+  actGap: { gap: 4 },
+  actFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+});

@@ -29,6 +29,8 @@ ALTER ROLE portal_api  SET statement_timeout = '5s';
 -- A stuck transaction must not hold an api connection (and its RLS key) open.
 ALTER ROLE portal_api  SET idle_in_transaction_session_timeout = '10s';
 ALTER ROLE portal_auth SET statement_timeout = '5s';
+-- Security review 30-11: the same for portal_auth (sessions, codes, devices).
+ALTER ROLE portal_auth SET idle_in_transaction_session_timeout = '10s';
 
 -- Database privileges: nobody gets CONNECT/TEMP through PUBLIC.
 -- TEMP only for portal_owner and portal_sync, never for api/auth.

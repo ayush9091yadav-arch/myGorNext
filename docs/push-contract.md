@@ -1,0 +1,254 @@
+# Push contract (plan 15)
+
+Rulings 304-331 and 457-459 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
+web (browser Web Push) are built and **off**. While off, nothing about push is shown on any
+screen: no switch, no hint, no service worker, no permission prompt.
+
+Push is a third channel (`push`) of the notification outbox (`core.notify_message`, plan 10): the
+same notices, the same role map, the same groups, quiet hours, 24-hour expiry, retries and alerts
+as the WhatsApp message and the e-mail copy (`docs/notifications-contract.md`).
+
+## 1. What pushes
+
+Every notice kind of the in-app list pushes, by the person's groups (`dealer.notify_pref`, one set
+per person per firm, shared by every alert channel; Ruling 316).
+
+| Group (label)                    | Kinds                       | Default               |
+| -------------------------------- | --------------------------- | --------------------- |
+| Invoices and credit notes        | `invoice`, `credit_note`    | on                    |
+| Payments received                | `receipt`                   | on                    |
+| Deliveries (while deliveries on) | `dispatched`, `delivered`   | on                    |
+| Brand offers                     | `offer`                     | off; at most 2 a week |
+| New launches                     | `launch`                    | off; at most 2 a week |
+| Order updates (push only)        | `order` (while ordering on) | on                    |
+
+- Order updates push only: there is no WhatsApp template and no e-mail copy for an order notice
+  (Ruling 259, amended by 316). The group is listed only while push is offered.
+- Quiet hours (default 21:00-09:00 IST) hold a push until they end. A push not sent within 24 hours
+  of its notice is dropped. Per person at most 20 pushes in 24 hours; the rest stay in the in-app
+  list.
+
+Who may get what (Ruling 317, `NOTIFICATION_PERMISSION`), checked at fan-out and again at send:
+
+| Role      | Documents | Payments | Offers | Launches | Deliveries | Orders |
+| --------- | --------- | -------- | ------ | -------- | ---------- | ------ |
+| Owner     | yes       | yes      | yes    | yes      | yes        | yes    |
+| Purchaser | yes       | no       | yes    | yes      | yes        | yes    |
+| Accounts  | yes       | yes      | yes    | yes      | yes        | no     |
+| Viewer    | yes       | no       | yes    | yes      | yes        | no     |
+
+Every role may switch push on for its own device (`notifications.view`).
+
+## 2. Words
+
+`pushText` in `@mygronext/shared` (Ruling 318). System values only: a document or order
+reference, a date, a brand. Never a price, an outstanding or ledger figure, stock, a firm name, a
+person's name, a serial or a link. Never an offer's title or an item's name. The one exception is
+the amount of an invoice, a credit note, a goods return or a receipt (Ruling 457, below); it is
+never in a WhatsApp message or an e-mail copy.
+
+| Kind          | Title                                                 | Body                                    |
+| ------------- | ----------------------------------------------------- | --------------------------------------- |
+| `invoice`     | Invoice IN 12345 raised                               | Dated 20-11-2026. See it in Documents.  |
+| `credit_note` | Credit note CN 1 issued / Goods return GR 1 recorded  | Dated 20-11-2026. See it in Documents.  |
+| `receipt`     | Payment received: RCT 456                             | Dated 20-11-2026. It is in your ledger. |
+| `dispatched`  | Invoice IN 9 dispatched                               | Dispatched on 20-11-2026.               |
+| `delivered`   | Invoice IN 9 delivered                                | Delivered on 20-11-2026.                |
+| `offer`       | New brand offer from HP                               | Valid to 30-11-2026                     |
+| `launch`      | New launch from Lenovo                                | Open myGroNext to see it.               |
+| `order`       | Order MG-1A2B3C4D approved (and the other six states) | the in-app body of that state           |
+
+**Amounts (Ruling 457, amends 318 for push only).** An `invoice`, `credit_note` (CN and GR) or
+`receipt` push carries the amount first only when both hold: the person's setting "Show amounts in
+notifications" is on (`dealer.notify_pref.push_amounts`, default off, migration 067) and the role
+may see that figure (`documents.pdf` for the three document kinds, `credit.view` for a receipt;
+`canSeePushAmount`). The worker reads it at send time: `dealer.document.total` of the notice's
+document in the same firm, or for a receipt the sum of `credit` of the firm's `RCT` ledger lines
+with that number that are not cancelled. None found, or not positive: the plain words, never a
+failure. The title is unchanged; the body is `₹1,23,456.00 · ` (Indian grouping, 2 decimals) before
+its usual words, e.g. "₹1,23,456.00 · Dated 20-11-2026. See it in Documents." or "₹50,000.00 ·
+Dated 20-11-2026. Thank you." The amount is `NotificationFields.amount`, a decimal string
+accepted by `pushTextProblem` only as `^\d{1,12}\.\d{2}$` and only for those three kinds; the
+80/120 length limits still hold.
+
+`pushTextProblem` must pass before any send, else the message fails `bad_params` and raises
+`notify_params_refused`: the document reference, date and brand by `messageParamsProblem`; an
+order by its `MG-` reference and one of the seven notice states; the title at most 80 characters
+and the body at most 120.
+
+The data payload is `{ "n": "<notice id>", "firm": "<firm id>" }` and nothing else (`PushData`).
+A tap opens that notice exactly as a tap in the list does (Ruling 319).
+
+## 3. API
+
+`/v1/me` carries `features.push`: true only when push is offered on the caller's own channel
+(bearer session = app, cookie session = web; Ruling 314). Offered = the API setting is on, the
+worker's heartbeat row in `core.push_channel` is under 5 minutes old and its mode is `live` (or
+`fake` outside production); for the web in mode `live` the row also holds the VAPID public key.
+
+All routes need `notifications.view` and answer 404 while the caller's channel is not offered.
+
+| Route                             | Body                   | Answer                                                                                                                                                                        |
+| --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/push/subscription`       |                        | `PushStateResponse` (`on` = this device has a row)                                                                                                                            |
+| `PUT /v1/push/subscription`       | `PushSubscriptionBody` | `PushStateResponse` with `on: true`; 400 bad body or platform not matching the transport (web = cookie, ios/android = bearer); 422 `push_unsupported` for an unknown web host |
+| `POST /v1/push/subscription/sync` | `PushSyncBody`         | `PushStateResponse`; never creates a row                                                                                                                                      |
+| `DELETE /v1/push/subscription`    |                        | 204                                                                                                                                                                           |
+
+`GET /v1/notifications/prefs` and `PUT` answer when message alerts or push are offered; the
+Order updates group is listed only while push is offered. `amounts` (boolean, Ruling 457) is in the
+answer only while push is offered on the caller's channel and the role has `documents.pdf` or
+`credit.view`; a `PUT` may carry it (400 when it is not offered), and a body without it leaves the
+stored value as it is. The web and the app show the switch "Show amounts in notifications" (default
+off) while the answer carries it, with a hint that on an iPhone Settings > Notifications > Show
+Previews > When Unlocked keeps notifications off the locked screen.
+
+**App icon badge (Ruling 458).** Every app push carries the person's unread count for that firm,
+worked out by the worker at send time by the bell's rule (`apps/sync-worker/src/notify/unread.ts`
+mirrors the API's `VISIBLE` query; capped at `NOTIFY_COUNT_CAP`): APNs `aps.badge`, FCM
+`android.notification.notification_count`. A count that cannot be read sends no badge. Web push
+ignores it. The app sets the badge again whenever the bell's count is known (`setBadge` on the
+provider; nothing when push is off or not granted), and to 0 on log out. A push while the app is
+in front still changes no badge (Ruling 320).
+
+**Android channels (Ruling 459).** One channel per group, `PUSH_CHANNELS` in `@mygronext/shared`:
+documents "Invoices and credit notes", payments "Payments received", deliveries "Deliveries" and
+orders "Order updates" (high importance); offers "Brand offers" and launches "New launches"
+(default). The app creates exactly these (idempotent) and deletes the old `alerts` channel; FCM
+sends `channel_id` = the notice's group.
+
+## 4. Settings
+
+Worker (`core.env`, `infra/compose/core.yml`). The app goes directly to Google FCM and Apple APNs
+(Ruling 328); there is no Expo push.
+
+| Setting                      | Values                            | Notes                                                              |
+| ---------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| `NOTIFY_PUSH`                | `off` (default), `fake`, `direct` | `fake` only in development and test; `direct` needs all five below |
+| `FCM_SERVICE_ACCOUNT_FILE`   | path to the service-account JSON  | absolute, outside the repository; production: mode 0600 or 0400    |
+| `APNS_KEY_FILE`              | path to the APNs `.p8` key        | absolute, outside the repository; production: mode 0600 or 0400    |
+| `APNS_KEY_ID`                | the key's 10-character id         |                                                                    |
+| `APNS_TEAM_ID`               | the Apple team's 10-character id  |                                                                    |
+| `APNS_BUNDLE_ID`             | `in.gronext.my`                   | the `apns-topic`                                                   |
+| `APNS_ENV`                   | `production` (default), `sandbox` | `sandbox` for development builds only                              |
+| `WEB_PUSH`                   | `off` (default), `fake`, `vapid`  | `fake` only in development and test                                |
+| `WEB_PUSH_VAPID_PUBLIC_KEY`  | base64url, 65 bytes               | needed with `vapid`, refused otherwise                             |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | base64url, 32 bytes               | needed with `vapid`, refused otherwise; must make the public key   |
+| `WEB_PUSH_SUBJECT`           | an https address of the portal    | needed with `vapid`, refused otherwise                             |
+
+Each app setting is refused when `NOTIFY_PUSH` is not `direct`. The two key files are mounted
+read-only into the worker container by `infra/compose/core.push.yml`
+(`PUSH_KEYS_DIR` -> `/run/secrets/push`): `FCM_SERVICE_ACCOUNT_FILE=/run/secrets/push/fcm-service-account.json`,
+`APNS_KEY_FILE=/run/secrets/push/apns-key.p8`. In production each file must not be readable by
+group or others and must lie outside the repository; the service account must be an RSA key whose
+`token_uri` is Google's, the `.p8` an EC P-256 key. The worker logs only the modes, never a path, a
+token or a key. In mode `fake` an app token starts `fa4ef00d` and a web endpoint is on
+`fake.push.invalid`; the API accepts them only while the heartbeat says `fake`, and refuses them
+while it says `live`.
+
+API (`dmz.env`, `infra/compose/dmz.yml`): `PUSH_APP` and `PUSH_WEB`, `off` (default) or `on`.
+
+App build: `APP_PUSH=on` adds `expo-notifications`' config plugin, the Android
+`POST_NOTIFICATIONS` permission, the notification icon and `extra.push`. `GOOGLE_SERVICES_FILE`
+(absolute path outside the repository) is needed for a preview or production build with
+`APP_PUSH=on`. The app registers the native device token (`getDevicePushTokenAsync`); no Expo
+project id is needed for push.
+
+None of these limits the pilot: push may be on while `PILOT_READ_ONLY` is true (Ruling 305).
+
+## 5. Removal and limits
+
+- One subscription per trusted device (`auth.push_subscription`, Ruling 311); the API may write a
+  token and never read it back.
+- A subscription goes (Ruling 312) when: the switch is turned off on that device; the device logs
+  out; "Log out everywhere"; "Log out this device" or the eviction of a fourth device (cascade);
+  the push service says the token is dead (Rulings 330, 332: FCM 404 with `UNREGISTERED` or 400 on
+  the token; APNs 410 or `BadDeviceToken`; web 404 or 410); the device was not
+  used for 90 days; the person is deleted. A blocked person or an inactive firm or membership keeps
+  the row and gets nothing.
+- A token belongs to one person at a time (Ruling 313): registering a token another row holds
+  replaces that row; after every sign-in and app start the client syncs what the device holds.
+- Outbox (Ruling 321): one `push` row per notice per person, with `delivered` (which devices got
+  it) so a retry sends only to the devices that failed. Backoff 1, 5, 30, 60 minutes (never sooner
+  than a `Retry-After`); 5 tries; `notify_send_failed` once a day. A web push carries a `Topic`, an
+  APNs push an `apns-collapse-id` and an FCM push a `collapse_key` (the notice id).
+- Credential errors (401/403, FCM `SENDER_ID_MISMATCH` and APNs `DeviceTokenNotForTopic`, a wrong
+  bundle id) raise `push_sender_refused` (once a day, the error class and channel only), retry and
+  keep the row (Ruling 332). Any other FCM 404 is an ordinary failure. After an APNs 401/403 the
+  provider token is made again at most once per 20 minutes.
+- The APNs HTTP/2 session is closed after 5 idle minutes and never reused after a timeout, a
+  transport error or GOAWAY (Ruling 333).
+- `push_unknown_host` is raised at most once a day in total, naming the first host (Ruling 334).
+- Caps count a message once it reached any device (Ruling 336).
+- Rich alerts (Ruling 331): a push may carry an image on a catalogue photo host; no notice uses it
+  yet.
+
+## 6. Owner switch-on
+
+Nothing below is needed to build or to pass the gate. Until it is done, push stays off and
+invisible.
+
+**Common (both VMs)**
+
+1. FortiGate, core VM outbound 443 to (the full list is in `infra/README.md`): `fcm.googleapis.com`, `oauth2.googleapis.com` (Android);
+   `api.push.apple.com` (and `api.sandbox.push.apple.com` only for a development build) (iPhone);
+   `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com`,
+   `*.push.apple.com`, `*.notify.windows.com` (web).
+2. Privacy notice and store forms: name the push token (a device identifier kept until the person
+   switches push off, logs out, or the device is unused for 90 days) and that Google, Apple, Mozilla
+   and Microsoft carry the notice text.
+
+**Android**
+
+1. A Firebase project on the company Google account; add the Android app `in.gronext.my`; download
+   `google-services.json`. Keep it outside the repository; give its path to the build as
+   `GOOGLE_SERVICES_FILE`.
+2. Firebase Cloud Messaging API (V1) on; a service account with the "Firebase Cloud Messaging API
+   Admin" role; download its JSON key. Put it on the core VM outside the repository (mode 0600,
+   owned by the worker's user), mount it into the worker and set `FCM_SERVICE_ACCOUNT_FILE`.
+3. Build with `APP_PUSH=on` (add it to the `preview` and `production` profiles' `env` in
+   `eas.json`).
+
+**iPhone**
+
+1. The company Apple Developer account (D-U-N-S, already carried from plan 11), with the Push
+   Notifications capability on the App ID `in.gronext.my`.
+2. Keys → create an APNs authentication key (`.p8`); note its key id and the team id. Put the file
+   on the core VM outside the repository (mode 0600), mount it into the worker and set
+   `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID=in.gronext.my`,
+   `APNS_ENV=production`. The `.p8` can be downloaded only once: keep a sealed copy.
+   Check before the first send: `APNS_ENV` must match the build type. `production` is for preview
+   (TestFlight) and store builds. `sandbox` is only for a development build run from Xcode or EAS
+   development. A mismatch makes APNs answer `BadDeviceToken`, and that deletes the iPhone
+   subscriptions it touches (Ruling 332).
+3. The build with `APP_PUSH=on` carries the push entitlement (`aps-environment`).
+4. Later (Ruling 331): images on an iPhone need a Notification Service Extension (native target).
+
+**Switch the app on**
+
+1. `core.env`: `NOTIFY_PUSH=direct` and the six settings above. `dmz.env`: `PUSH_APP=on`. Restart
+   the worker first, then the API.
+
+**Web**
+
+1. On the core VM, once: `docker compose -f infra/compose/core.yml run --rm --no-deps sync-worker
+node dist/cli/vapid-keys.js`; put both lines into `core.env`. Keep a sealed copy with the other secrets: losing the private
+   key means every browser must switch on again.
+2. `core.env`: `WEB_PUSH=vapid`, `WEB_PUSH_SUBJECT=https://my.gronext.in`. `dmz.env`:
+   `PUSH_WEB=on`. Restart the worker first, then the API.
+3. iPhone and iPad: web push works only after the partner adds the portal to the Home Screen (iOS
+   16.4+). Nothing to configure; nothing is shown otherwise.
+
+**Checks on real devices (owner)**
+
+- Android 13+: the prompt appears only after the switch; the notice on the lock screen holds no
+  amount; a tap opens the right screen; "Log out this device" from another device stops pushes.
+- iPhone: the same, plus a second person signing in on the same phone.
+- Chrome and Edge on Windows, Safari on a Mac, Firefox: switch on, receive, click, log out.
+- A wrong service account or APNs key raises `push_sender_refused` to the alert numbers within a
+  day.
+
+**To switch off again:** `PUSH_APP=off` / `PUSH_WEB=off` in `dmz.env` (the switch disappears at
+the next `/me`), or `NOTIFY_PUSH=off` / `WEB_PUSH=off` in `core.env` (within 5 minutes).
+Subscriptions stay in the database and are used again when it is switched back on; delete them
+with `DELETE FROM auth.push_subscription` if the switch-off is for good.

@@ -1,0 +1,61 @@
+/* Owner 27-11 ("HP store and all stores are looking generic"; amazon.in/stores/HP, Samsung,
+   ASUS, Lenovo). The same atoms as the rest of the app (cards, price, yellow buttons); the
+   brand's own colour (its kit's, Ruling 441; the neutral look when it has none) carries the
+   store: the hero band with a soft depth, the store bar in the brand's colour, a short mark under
+   each section title, and the product rails on a soft panel of the brand's colour. Real products
+   and counts only; no claim, no stock word. */
+.bs .bs-hero-band {
+  background:
+    linear-gradient(135deg, transparent 40%, color-mix(in srgb, var(--bs-band) 78%, #000) 100%),
+    var(--bs-band);
+}
+
+/* the store bar: Amazon's store navigation in the brand's colour */
+.bs .bs-bar {
+  border-top-color: transparent;
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--bs-band) 88%, #000);
+}
+.bs .bs-tab,
+.bs .bs-search-open {
+  color: var(--bs-band-ink);
+}
+.bs .bs-tab:hover {
+  color: var(--bs-band-ink);
+  opacity: 0.8;
+}
+.bs .bs-tab[aria-selected='true']::after {
+  background: var(--bs-band-ink);
+}
+.bs .bs-tab:focus-visible,
+.bs .bs-search-open:focus-visible {
+  outline-color: var(--bs-band-ink);
+}
+.bs .bs-tabs-more {
+  color: var(--bs-band-ink);
+  background: transparent;
+}
+
+/* section titles: a short bar in the brand's colour under the words */
+.bs .bs-sec .sec-title {
+  position: relative;
+  padding-bottom: 8px;
+}
+.bs .bs-sec .sec-title::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 36px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bs-band);
+}
+
+/* Bestsellers and New launches on a soft panel of the brand's colour, white cards on it */
+.bs .bs-rail {
+  background: var(--bs-soft);
+}
+.bs .bs-rail .pc {
+  background: var(--surface);
+}
