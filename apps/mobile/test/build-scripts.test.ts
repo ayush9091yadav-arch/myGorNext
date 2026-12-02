@@ -159,7 +159,7 @@ describe('child tools get no signing secret they do not need (security review I2
       ANDROID_KEY_PASSWORD: 'p2',
       OTA_PRIVATE_KEY_PATH: '/secure/ota.pem',
       OTA_CERTIFICATE_PATH: '/secure/ota-cert.pem',
-    };
+    } as unknown as NodeJS.ProcessEnv;
     expect(withoutSigningSecrets(env)).toEqual({
       PATH: '/usr/bin',
       APP_ENV: 'production',

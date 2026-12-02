@@ -326,7 +326,7 @@ describe('app updates: serving signed manifests', () => {
       runtimeVersion: rt,
       message: 'emb',
       signer,
-    }) as { updates: { meta: { id: string; platform: string } }[] };
+    }) as unknown as { updates: { meta: { id: string; platform: string } }[] };
     const dirId = d.updates.find((u) => u.meta.platform === 'ios')!.meta.id;
     const staged = JSON.parse(
       readFileSync(join(root, 'updates/staging', rt, 'ios', dirId, 'directive.json'), 'utf8'),
