@@ -70,7 +70,6 @@ export function androidBuildProblem(
 ): string | null {
   if (profile !== 'development' && profile !== 'preview' && profile !== 'production')
     return 'usage: build-android.ts <development|preview|production>';
-  if (env['EAS_BUILD'] !== undefined) return 'this script is for local builds only';
   const code = env['ANDROID_VERSION_CODE'];
   if (profile === 'production' && code === undefined)
     return 'set ANDROID_VERSION_CODE (Play needs a higher number for every upload)';

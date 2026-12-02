@@ -3,6 +3,8 @@
 Date: 16-11-2026 · Status: draft for owner approval
 Supersedes the hosting and stack sections of `research/partner-portal-blueprint-2026-11-16.md` (AWS + Frappe). Module list and phases in the blueprint still apply.
 
+> **Superseded in part (Ruling 512, 02-12-2026):** no Expo account or EAS is ever used. Builds are local and updates are self-hosted and signed at publish time (see `docs/deploy/app-release.md`). The EAS wording below (section 4 stack table, section 10a) is kept as the record of the 16-11 decision.
+
 ## 1. Intent
 
 GroNext is a distributor: we sell to retailers (dealers), who sell to consumers. The partner portal gives **our dealers** a self-service website and mobile app to see their account with us (outstanding, ledger, invoices, deliveries) and later our catalogue, GST-inclusive prices and ordering (partners never see stock quantities or warehouses) — so they stop calling sales/back office for routine questions and order from us instead of from JioMart Digital / other channels.
