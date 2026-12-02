@@ -44,7 +44,8 @@ export function CategoryTiles({
   // Ruling 475: four tiles a row on a wide window (even, for the fold); two on a phone as before
   // Ruling 496: three on the folded Duo (466 pt: two were 215 pt tiles); a phone keeps two
   const column = useStatusColumn();
-  const cols = width >= MEDIUM_FROM ? 4 : column > 0 ? 3 : 2;
+  // Ruling 511: three from 520 pt of content (a Fold's 590), four from 600, two on a phone
+  const cols = width >= MEDIUM_FROM ? 4 : column > 0 || width >= 520 ? 3 : 2;
   const w = Math.floor((width - 16 * (cols - 1)) / cols);
   return (
     <View>

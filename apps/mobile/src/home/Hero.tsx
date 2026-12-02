@@ -44,7 +44,13 @@ import { fontFamily, lift, t, TARGET } from '../theme';
 import { az, compactInr, SHORTCUT_TINT } from '../amazon';
 import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
 import { heroCardWidth } from '../ui/layout';
-import { useContentWidth, useHeroWidth, useRightInset, useStatusColumn, useWindow } from '../ui/useLayout';
+import {
+  useContentWidth,
+  useHeroWidth,
+  useRightInset,
+  useStatusColumn,
+  useWindow,
+} from '../ui/useLayout';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -301,10 +307,6 @@ export function BannerFace({
             <Stop offset="0" stopColor={t.cardBg} stopOpacity="0.75" />
             <Stop offset="0.7" stopColor={t.cardBg} stopOpacity="0" />
           </RadialGradient>
-          <LinearGradient id={`hf${tone}`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={t.pageBg} stopOpacity="0" />
-            <Stop offset="1" stopColor={t.pageBg} stopOpacity="1" />
-          </LinearGradient>
         </Defs>
         <Rect width={width} height={height} fill={`url(#hs${tone})`} />
         <Rect width={width} height={height} fill={`url(#hl${tone})`} />
@@ -328,6 +330,14 @@ export function BannerFace({
         style={{ position: 'absolute', left: 0, top: height - fade }}
         pointerEvents="none"
       >
+        {/* Android resolves url(#id) only inside its own Svg (iOS shares ids across Svgs: the fill
+            was black there), so this gradient is defined here, not in the stage Svg above. */}
+        <Defs>
+          <LinearGradient id={`hf${tone}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={t.pageBg} stopOpacity="0" />
+            <Stop offset="1" stopColor={t.pageBg} stopOpacity="1" />
+          </LinearGradient>
+        </Defs>
         <Rect width={width} height={fade} fill={`url(#hf${tone})`} />
       </Svg>
       <View style={{ position: 'absolute', left: tx + 16 * k, top: 28 * k, width: wordsW }}>
@@ -773,8 +783,9 @@ const CARD_W = 150;
 
 export const s = StyleSheet.create({
   shortcutBand: { backgroundColor: t.cardBg },
-  // Ruling 424: the shortcuts and the cards start on the 16px page gutter
-  shortcuts: { gap: az.circleGap, paddingHorizontal: 10, paddingTop: 10, paddingBottom: 8 },
+  // Ruling 424: the shortcuts and the cards start on the 16px page gutter; Ruling 511: the first
+  // word ("Buy again", wider than its circle) starts on it, not 3 pt left of it
+  shortcuts: { gap: az.circleGap, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8 },
   // owner 27-11: every label on one line, whole words: the column is as wide as its word
   shortcut: {
     minWidth: az.circleColumn,

@@ -9,6 +9,7 @@ import {
   EdgeInsetContext,
   usePageScrolled,
   useRightInset,
+  useContentWidth,
   useStatusCorner,
   useWindow,
 } from '../ui/useLayout';
@@ -293,6 +294,8 @@ export interface CartViewProps {
   /** Owner 27-11 (Amazon cart): a line's "See more like this" and "Share" (absent: none). */
   onSeeMore?: (productId: string) => void;
   onShare?: (line: CartLine) => void;
+  /** Ruling 511: the subtotal card on the lines' 16 pt gutter (a Fold's width), not 8. */
+  wideCart?: boolean;
 }
 
 /**
@@ -301,6 +304,7 @@ export interface CartViewProps {
  * `sticky` is the subtotal's place in the list (null when the cart is empty).
  */
 export function cartBlocks({
+  wideCart,
   cart,
   busy,
   error,
@@ -361,7 +365,7 @@ export function cartBlocks({
     blocks.push(
       // Ruling 429: the subtotal as a floating card, pinned while the lines scroll
       // Ruling 495: the band behind the card reaches the screen edge (Band), the card stays clear
-      <Band key="subtotal" style={c.sumWrap}>
+      <Band key="subtotal" style={[c.sumWrap, wideCart && c.sumWrapWide]}>
         <PinnedClear>
           <View style={c.sumCard} accessibilityLabel="Cart total">
             {/* owner 27-11 (Amazon): "Subtotal (N items): ₹X" on one line, "incl. GST" under it;
@@ -485,6 +489,7 @@ export function CartScreen({
   onList?: (q: ListQuery) => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
+  const contentW = useContentWidth();
   // owner 27-11: the line's item group, read from its product page (cached by the API)
   const seeMore = async (productId: string) => {
     if (!onList) return;
@@ -553,6 +558,7 @@ export function CartScreen({
   const view =
     state === 'ok' && cart
       ? cartBlocks({
+          wideCart: contentW >= 520,
           cart,
           busy,
           error,
@@ -713,6 +719,8 @@ const c = StyleSheet.create({
   emptyGo: { marginTop: 8 },
   // Ruling 429: the subtotal as a floating white card
   sumWrap: { paddingHorizontal: 8, paddingVertical: 4, backgroundColor: t.floor },
+  // Ruling 511: from a Fold's width the card sits on the lines' 16 pt gutter
+  sumWrapWide: { paddingHorizontal: 16 },
   sumCard: {
     paddingHorizontal: 16,
     paddingTop: 14,

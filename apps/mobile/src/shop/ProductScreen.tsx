@@ -79,20 +79,23 @@ import {
 import { useUsageView } from '../usage';
 import { SkeletonProductPage } from '../ui/Skeleton';
 import { useContentWidth, useCreaseRoom, useWindow } from '../ui/useLayout';
-import { galleryWidth } from '../ui/layout';
+import { columnPad, galleryWidth, photoSide } from '../ui/layout';
+import { SheetPadContext } from '../account/ui';
 
 /** Photos: swipe with dots (one photo: no dots). */
 function Gallery({ p }: { p: Product }) {
   const width = useContentWidth();
   const win = useWindow();
   // Ruling 467: on a wide window the gallery is the product page's left column
-  const w = win.wide ? galleryWidth(win.width, win.height) : Math.max(200, width - 32);
+  // Ruling 511: below the wide layout the photo is held to 360 pt (centred) from a Fold's width
+  const w = win.wide ? galleryWidth(win.width, win.height) : photoSide(width);
+  const centred = !win.wide && w < width - 32;
   const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
   const [at, setAt] = useState(0);
   const glyph = productGlyph(p.name, p.category);
   if (ids.length <= 1)
     return (
-      <View style={{ width: w }}>
+      <View style={[{ width: w }, centred && p_.centred]}>
         <Photo
           id={ids[0]}
           size="full"
@@ -109,6 +112,7 @@ function Gallery({ p }: { p: Product }) {
       <EdgeScroll
         horizontal
         pagingEnabled
+        style={centred ? [{ width: w }, p_.centred] : undefined}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScroll}
         accessibilityLabel="Photos"
@@ -669,81 +673,90 @@ export function ProductScreen({
   const [sharing, setSharing] = useState(false);
   const v = p ? priceView(p) : null;
   const model = p ? modelText(p.model) : null;
+  const pageWin = useWindow();
+  // Ruling 511: a Fold's column is centred at COMFORT_MAX; the white sheets still reach the edges
+  const colPad = columnPad(pageWin.width, pageWin.height);
+  const photoBox =
+    !pageWin.wide && pageWin.width >= 520
+      ? { width: photoSide(pageWin.width), alignSelf: 'center' as const }
+      : undefined;
   const page = (
     <View style={p_.screen}>
-      <EdgeScroll
-        style={m_.scroll}
-        contentContainerStyle={m_.body}
-        scrollEventThrottle={64}
-        onScroll={(e) => {
-          const y = e.nativeEvent.contentOffset.y;
-          const next = inSheet.current > 0 && y > top.current + inSheet.current;
-          if (next !== past) setPast(next);
-        }}
-      >
-        {/* Ruling 450: Back reads "Back to Home" (never a second Home button); Share is on the photo */}
-        <BackRow label={nav.backLabel} onPress={nav.back} spelled />
-        {/* review P1 point 41: the standard empty state, not a bare line */}
-        {q.state === 'not_found' ? (
-          <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
-        ) : (
-          <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
-        )}
-        {p && (
-          <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
-            <ProductView
-              p={p}
-              role={role}
-              onOpen={nav.open}
-              offersOpen={offersOpen}
-              onToggleOffers={() => setOffersOpen((x) => !x)}
-              aboutOpen={aboutOpen}
-              onToggleAbout={() => setAboutOpen((x) => !x)}
-              family={
-                <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
-              }
-              deskLine={<DeskLine category={p.category} />}
-              onReport={() => setReporting(true)}
-              together={
-                <BoughtTogether
-                  key={p.id}
-                  p={p}
-                  role={role}
-                  onOpen={(pid) => nav.open({ name: 'product', id: pid })}
-                />
-              }
-              gallery={
-                <View>
-                  <Gallery p={p} />
-                  <View style={p_.shareOn}>
-                    <ShareProductButton p={p} onPress={() => setSharing(true)} />
+      <SheetPadContext.Provider value={colPad}>
+        <EdgeScroll
+          style={m_.scroll}
+          contentContainerStyle={m_.body}
+          scrollEventThrottle={64}
+          onScroll={(e) => {
+            const y = e.nativeEvent.contentOffset.y;
+            const next = inSheet.current > 0 && y > top.current + inSheet.current;
+            if (next !== past) setPast(next);
+          }}
+        >
+          {/* Ruling 450: Back reads "Back to Home" (never a second Home button); Share is on the photo */}
+          <BackRow label={nav.backLabel} onPress={nav.back} spelled />
+          {/* review P1 point 41: the standard empty state, not a bare line */}
+          {q.state === 'not_found' ? (
+            <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
+          ) : (
+            <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
+          )}
+          {p && (
+            <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
+              <ProductView
+                p={p}
+                role={role}
+                onOpen={nav.open}
+                offersOpen={offersOpen}
+                onToggleOffers={() => setOffersOpen((x) => !x)}
+                aboutOpen={aboutOpen}
+                onToggleAbout={() => setAboutOpen((x) => !x)}
+                family={
+                  <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
+                }
+                deskLine={<DeskLine category={p.category} />}
+                onReport={() => setReporting(true)}
+                together={
+                  <BoughtTogether
+                    key={p.id}
+                    p={p}
+                    role={role}
+                    onOpen={(pid) => nav.open({ name: 'product', id: pid })}
+                  />
+                }
+                gallery={
+                  <View style={photoBox}>
+                    <Gallery p={p} />
+                    <View style={p_.shareOn}>
+                      <ShareProductButton p={p} onPress={() => setSharing(true)} />
+                    </View>
                   </View>
-                </View>
-              }
-              add={
-                <View
-                  onLayout={(e) =>
-                    (inSheet.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)
-                  }
-                >
-                  {ordering && <AddToCart productId={p.id} />}
-                  {/* Ruling 400: every role may keep a Wish List. */}
-                  <WishButton productId={p.id} />
-                </View>
-              }
-            />
-          </View>
-        )}
-        {p && <ProductRails p={p} nav={nav} />}
-        {p && (
-          <View style={m_.pad}>
-            <CategoryTeam category={p.category} lead="Need details?" />
-          </View>
-        )}
-        <UpdatedLine asOf={q.asOf} what="Catalogue" />
-        {/* room for the bar */}
-        {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
-      </EdgeScroll>
+                }
+                add={
+                  <View
+                    onLayout={(e) =>
+                      (inSheet.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)
+                    }
+                  >
+                    {ordering && <AddToCart productId={p.id} />}
+                    {/* Ruling 400: every role may keep a Wish List. */}
+                    <WishButton productId={p.id} />
+                  </View>
+                }
+              />
+            </View>
+          )}
+          {p && <ProductRails p={p} nav={nav} />}
+          {p && (
+            <View style={m_.pad}>
+              <CategoryTeam category={p.category} lead="Need details?" />
+            </View>
+          )}
+          <UpdatedLine asOf={q.asOf} what="Catalogue" />
+          {/* room for the bar */}
+          {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
+        </EdgeScroll>
+      </SheetPadContext.Provider>
       {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
       {p && sharing && (
         <ShareCardSheet
@@ -907,6 +920,7 @@ const p_ = StyleSheet.create({
   gst: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   figLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   screen: { flex: 1 },
+  centred: { alignSelf: 'center' },
   // Ruling 467: the wide product page's two columns (the gallery column sizes itself)
   twoCol: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
   colGallery: { flexShrink: 0 },
