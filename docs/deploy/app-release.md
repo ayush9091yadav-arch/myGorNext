@@ -64,7 +64,7 @@ ANDROID_KEY_ALIAS=upload ANDROID_KEY_PASSWORD=... \
   pnpm build:android production        # or: preview, development
 ```
 
-It runs `expo prebuild` and Gradle with `scripts/android-signing.init.gradle`, which signs from those environment variables (nothing is written into the generated `android/` folder, no password is on a command line). The file lands in `apps/mobile/build-out/` (`myGroNext-production.aab` to upload to Play Console, internal testing first). The script refuses a keystore inside the repository, a missing or group/other-readable keystore, and missing passwords. Check the signer afterwards: `keytool -printcert -jarfile build-out/myGroNext-production.aab` must show the upload key, not "Android Debug".
+It runs `expo prebuild` and Gradle with `scripts/android-signing.init.gradle`, which signs from those environment variables (nothing is written into the generated `android/` folder, no password is on a command line). The file lands in `apps/mobile/build-out/` (`myGroNext-production.aab` to upload to Play Console, internal testing first). The script refuses a keystore inside the repository, a missing or group/other-readable keystore, and missing passwords. Check the signer afterwards: `keytool -printcert -jarfile build-out/myGroNext-production.aab` must show the upload key, not "Android Debug". Only Gradle gets the keystore and its passwords: `expo`, CocoaPods and `xcodebuild` (and the publisher's `expo export`) run without any signing secret in their environment (`withoutSigningSecrets` in `scripts/safe-files.ts`).
 
 iPhone and iPad (on the owner's Mac with Xcode and CocoaPods only; this cannot be run or tested on the Linux development machines, so the first run on the Mac is its real test):
 

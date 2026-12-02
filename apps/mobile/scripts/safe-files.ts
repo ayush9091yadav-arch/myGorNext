@@ -32,3 +32,26 @@ export function secretFileProblem(
   if ((st.mode & 0o077) !== 0) return `${what} must be readable by its owner only (chmod 600)`;
   return null;
 }
+
+/**
+ * The signing secrets (the Android upload keystore and its passwords, the OTA key path). Only
+ * the step that signs needs them (Gradle's signing init script); `expo`, CocoaPods and
+ * xcodebuild never get them (security review 02-12-2026, I2).
+ */
+export const SIGNING_SECRETS = [
+  'ANDROID_KEYSTORE_PATH',
+  'ANDROID_KEYSTORE_PASSWORD',
+  'ANDROID_KEY_ALIAS',
+  'ANDROID_KEY_PASSWORD',
+  'OTA_PRIVATE_KEY_PATH',
+] as const;
+
+/** A copy of `env` without the signing secrets, except those named in `keep`. */
+export function withoutSigningSecrets(
+  env: NodeJS.ProcessEnv,
+  keep: readonly string[] = [],
+): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env };
+  for (const k of SIGNING_SECRETS) if (!keep.includes(k)) delete out[k];
+  return out;
+}

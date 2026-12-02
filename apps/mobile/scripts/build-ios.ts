@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutSigningSecrets } from './safe-files.ts';
 
 export type IosProfile = 'development' | 'preview' | 'production';
 const APP_ENV_OF: Record<IosProfile, string> = {
@@ -84,7 +85,12 @@ function main(): void {
     process.exit(profile === undefined ? 2 : 1);
   }
   const p = profile as IosProfile;
-  const env: NodeJS.ProcessEnv = { ...process.env, APP_ENV: APP_ENV_OF[p], NODE_ENV: 'production' };
+  // No child tool (expo, CocoaPods, xcodebuild) gets a signing secret (review I2).
+  const env = withoutSigningSecrets({
+    ...process.env,
+    APP_ENV: APP_ENV_OF[p],
+    NODE_ENV: 'production',
+  });
   run(
     'npx',
     ['expo', 'prebuild', '--platform', 'ios', '--no-install', '--clean'],

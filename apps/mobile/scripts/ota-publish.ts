@@ -54,7 +54,7 @@ import {
   type UpdateChannel,
   type UpdatePlatform,
 } from '@mygronext/shared';
-import { secretFileProblem } from './safe-files.ts';
+import { secretFileProblem, withoutSigningSecrets } from './safe-files.ts';
 
 export type Channel = UpdateChannel;
 export type Platform = UpdatePlatform;
@@ -551,7 +551,7 @@ function main(): void {
         {
           cwd: MOBILE_ROOT,
           stdio: 'inherit',
-          env: { ...env, APP_ENV: channel, NODE_ENV: 'production' },
+          env: withoutSigningSecrets({ ...env, APP_ENV: channel, NODE_ENV: 'production' }),
         },
       );
       if (r.status !== 0) fail('expo export failed', r.status ?? 1);
@@ -562,7 +562,7 @@ function main(): void {
         const c = spawnSync('npx', ['expo', 'config', '--json', '--type', 'public'], {
           cwd: MOBILE_ROOT,
           encoding: 'utf8',
-          env: { ...env, APP_ENV: channel, NODE_ENV: 'production' },
+          env: withoutSigningSecrets({ ...env, APP_ENV: channel, NODE_ENV: 'production' }),
         });
         if (c.status !== 0) fail(`expo config failed: ${c.stderr}`, c.status ?? 1);
         writeFileSync(join(scratch, 'expoConfig.json'), c.stdout);

@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { secretFileProblem } from './safe-files.ts';
+import { secretFileProblem, withoutSigningSecrets } from './safe-files.ts';
 
 export type AndroidProfile = 'development' | 'preview' | 'production';
 export const APP_ENV_OF: Record<AndroidProfile, string> = {
@@ -108,7 +108,7 @@ function main(): void {
     'npx',
     ['expo', 'prebuild', '--platform', 'android', '--no-install', '--clean'],
     MOBILE_ROOT,
-    env,
+    withoutSigningSecrets(env),
   );
   const android = join(MOBILE_ROOT, 'android');
   const gradle = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
@@ -120,7 +120,13 @@ function main(): void {
       '--no-daemon',
     ],
     android,
-    env,
+    // Gradle's signing init script reads the keystore and its passwords; nothing else does.
+    withoutSigningSecrets(env, [
+      'ANDROID_KEYSTORE_PATH',
+      'ANDROID_KEYSTORE_PASSWORD',
+      'ANDROID_KEY_ALIAS',
+      'ANDROID_KEY_PASSWORD',
+    ]),
   );
   const out = join(MOBILE_ROOT, 'build-out');
   mkdirSync(out, { recursive: true });
