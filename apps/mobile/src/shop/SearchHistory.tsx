@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { MEDIUM_FROM } from '../ui/layout';
 import {
   INVALIDATES,
   SEARCHES_PATH,
@@ -68,6 +69,7 @@ export function SearchHistoryPanel({
   /** Ruling 435: an "in <group>" line or a category: opens that list. */
   onList?: (q: ListQuery) => void;
 }) {
+  const wideTiles = useWindowDimensions().width >= MEDIUM_FROM;
   const empty = typed.trim() === '';
   // Ruling 438: what people search, never a model code; a typed code shows "Search for" only
   const sug = !read || empty ? null : suggestWords(typed, read);
@@ -283,7 +285,7 @@ export function SearchHistoryPanel({
                 accessibilityRole="link"
                 accessibilityLabel={storeLabel(b.name)}
                 onPress={() => onStore?.(b)}
-                style={h.tile}
+                style={[h.tile, wideTiles && h.tileWide]}
               >
                 {hasBrandLogo(b.slug) ? (
                   <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} />
@@ -429,6 +431,8 @@ const h = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: t.surface,
   },
+  /** Ruling 499: five a row on a wide window, not three 250 pt tiles. */
+  tileWide: { width: '18.8%' },
   tileName: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
   chip: {

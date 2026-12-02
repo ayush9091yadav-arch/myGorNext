@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import { READABLE_MAX, centrePad, contentWidth, statusColumn } from '../ui/layout';
+import { READABLE_MAX, centrePad, contentWidth, readableCapped, statusCorner } from '../ui/layout';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { WideFrame } from '../ui/WideFrame';
@@ -36,14 +36,14 @@ export function SearchScreen({
   // Ruling 467: on a wide window the search panel is at most READABLE_MAX, centred (the bar's
   // band stays full width); a phone: 0
   const win = useWindowDimensions();
-  const cap = centrePad(
-    win.width,
-    contentWidth(win.width) - insets.left - insets.right,
-    READABLE_MAX,
-  );
-  // Ruling 495: on the folded Duo the bar's grey band reaches the screen edge (its field and the
-  // list keep clear of the status column); elsewhere the screen keeps its side insets as before
-  const column = statusColumn(win.width, win.height, insets.right) ? insets.right : 0;
+  // Ruling 499 (owner 02-12-2026, "this should be full"): as Ruling 491, the cap only from
+  // READABLE_FROM pt of content; the open Duo and a Fold span the width
+  const usable = contentWidth(win.width) - insets.left - insets.right;
+  const cap = readableCapped(usable) ? centrePad(win.width, usable, READABLE_MAX) : 0;
+  // Ruling 495/498: on the Duo (folded or open) the bar's grey band and the page reach the
+  // screen edge; the field and the list keep clear of the status corner. Elsewhere the screen
+  // keeps its side insets as before.
+  const column = statusCorner(win.width, win.height, insets.right) ? insets.right : 0;
   return (
     <Modal
       visible

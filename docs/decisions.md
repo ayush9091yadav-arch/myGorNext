@@ -3688,3 +3688,9 @@ Folded, the Duo's outer screen is portrait with the camera, clock and Wi-Fi in a
 ## Ruling 496 — folded Duo: full-width pages, corner kept clear (02-12-2026)
 
 Amends Ruling 495 after owner review ("the full stretch is not there"). On the folded iPhone Duo (portrait, status column top right) pages run **full width** again; the module right inset is 0. Only what sits beside the status column at the top (first `STATUS_COLUMN_CLEAR` = 160 pt) keeps clear of it: the Home shortcut row, the Letters chips, the Search bar's field (its grey band reaches the edge). When a page scrolls, a white cap beside the column hides content passing under the clock; the cart's pinned subtotal card stops before it while pinned (full width at rest). Category tiles are three a row on the folded screen; cart line pills sit two by two at one width from 440 pt. Phones are unchanged.
+
+## Rulings 497-499 — open Duo pass (02-12-2026)
+
+- **497** Added to cart on a wide window (open Duo, Fold, iPad) is a full-height panel sliding in from the right (≤400 pt, in the right half, swipe right to close), like Amazon's site; phones keep the bottom sheet.
+- **498** The scroll cap and the pinned cart card's clearance follow the Duo's top-right status corner both folded and open (`statusCorner`: right inset and portrait or ≥600 pt tall); a landscape phone (notch mid-side) has none. Cart line pills: two by two only 440-599 pt; wide windows keep one row.
+- **499** Search spans the width below READABLE_FROM (open Duo, Fold) like other pages (Ruling 491); its grey bar reaches the edge on the Duo; Popular stores five a row on wide windows.
