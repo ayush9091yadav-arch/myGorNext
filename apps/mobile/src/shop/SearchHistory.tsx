@@ -1,6 +1,7 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { MEDIUM_FROM } from '../ui/layout';
+import { useStatusColumn, useStatusCorner } from '../ui/useLayout';
 import {
   INVALIDATES,
   SEARCHES_PATH,
@@ -70,6 +71,13 @@ export function SearchHistoryPanel({
   onList?: (q: ListQuery) => void;
 }) {
   const wideTiles = useWindowDimensions().width >= MEDIUM_FROM;
+  // Ruling 500 (owner 02-12-2026, "where is the right side"): the panel spans the screen to its
+  // edge on the Duo; only what sits beside the clock keeps clear of it: open, the "Clear all"
+  // head; folded (the column reaches lower), the recent searches with their ✕
+  const corner = useStatusCorner();
+  const folded = useStatusColumn() > 0;
+  const clearSection = corner > 0 && folded ? { marginRight: corner } : undefined;
+  const clearHead = corner > 0 && !clearSection ? { marginRight: corner } : undefined;
   const empty = typed.trim() === '';
   // Ruling 438: what people search, never a model code; a typed code shows "Search for" only
   const sug = !read || empty ? null : suggestWords(typed, read);
@@ -113,9 +121,9 @@ export function SearchHistoryPanel({
       accessibilityLabel="Search suggestions"
     >
       {recent.length > 0 && (
-        <View style={h.section}>
+        <View style={[h.section, clearSection]}>
           {empty && (
-            <View style={h.head}>
+            <View style={[h.head, clearHead]}>
               <Text style={h.title} accessibilityRole="header">
                 Your recent searches
               </Text>
@@ -278,23 +286,25 @@ export function SearchHistoryPanel({
               Popular stores
             </Text>
           </View>
-          <View style={h.tiles}>
+          <View style={[h.tiles, wideTiles && h.tilesWide]}>
             {popular.map((b) => (
-              <Pressable
-                key={b.slug}
-                accessibilityRole="link"
-                accessibilityLabel={storeLabel(b.name)}
-                onPress={() => onStore?.(b)}
-                style={[h.tile, wideTiles && h.tileWide]}
-              >
-                {hasBrandLogo(b.slug) ? (
-                  <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} />
-                ) : (
-                  <Text style={h.tileName} numberOfLines={1}>
-                    {b.name}
-                  </Text>
-                )}
-              </Pressable>
+              <Cell key={b.slug} wide={wideTiles}>
+                <Pressable
+                  key={b.slug}
+                  accessibilityRole="link"
+                  accessibilityLabel={storeLabel(b.name)}
+                  onPress={() => onStore?.(b)}
+                  style={[h.tile, wideTiles && h.tileWide]}
+                >
+                  {hasBrandLogo(b.slug) ? (
+                    <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} />
+                  ) : (
+                    <Text style={h.tileName} numberOfLines={1}>
+                      {b.name}
+                    </Text>
+                  )}
+                </Pressable>
+              </Cell>
             ))}
           </View>
         </View>
@@ -361,6 +371,11 @@ export async function removeSearch(q: string): Promise<void> {
 /** `DELETE /catalogue/searches`; the answer (recent emptied) is the copy. */
 export async function clearSearches(): Promise<void> {
   keep(await request('DELETE', SEARCHES_PATH, SearchHistoryResponse));
+}
+
+/** Ruling 499: a wide window's store tile sits in a fifth-width cell (edges flush). */
+function Cell({ wide, children }: { wide: boolean; children: ReactNode }) {
+  return wide ? <View style={h.cellWide}>{children}</View> : <>{children}</>;
 }
 
 /** The read (only while the panel shows, so only once the field is focused) and the panel. */
@@ -431,8 +446,10 @@ const h = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: t.surface,
   },
-  /** Ruling 499: five a row on a wide window, not three 250 pt tiles. */
-  tileWide: { width: '18.8%' },
+  /** Ruling 499: five a row on a wide window, not three 250 pt tiles; each in a 20% cell. */
+  tilesWide: { gap: 0, rowGap: 8, paddingHorizontal: 12 },
+  cellWide: { width: '20%', paddingHorizontal: 4 },
+  tileWide: { width: '100%' },
   tileName: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 },
   chip: {

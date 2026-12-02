@@ -30,6 +30,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
+import { useStatusCorner } from '../ui/useLayout';
 
 /**
  * Ruling 433 (Switch firm, review point 81; amends Ruling 432(a) and (c)): the firm's name is the
@@ -250,11 +251,7 @@ export function FirmSheetBody({
           >
             <Text style={f.btnText}>{v.busy ? SWITCHING : 'Switch'}</Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onStay}
-            style={[f.btn, f.btnWhite]}
-          >
+          <Pressable accessibilityRole="button" onPress={onStay} style={[f.btn, f.btnWhite]}>
             <Text style={f.btnText}>Stay</Text>
           </Pressable>
         </View>
@@ -325,6 +322,8 @@ export function FirmSheet({
   const [asking, setAsking] = useState<FirmRowView | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
+  // Ruling 500: on the Duo a bottom sheet runs to the screen edge (the clock is at the top)
+  const sheetRight = useStatusCorner() > 0 ? 0 : insets.right;
   const rows = firmRows(me.firms, me.firm.id);
   const go = (x: FirmRowView) => {
     setTarget(x.id);
@@ -340,11 +339,11 @@ export function FirmSheet({
     target,
     error,
     bottom: insets.bottom,
-    aside: sheetAsideMax(useWindowDimensions().width, insets.right),
+    aside: sheetAsideMax(useWindowDimensions().width, sheetRight),
   };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={[f.scrim, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <View style={[f.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}>
         <Pressable accessibilityLabel="Close" style={f.outside} onPress={onClose} />
         <FirmSheetBody
           v={v}

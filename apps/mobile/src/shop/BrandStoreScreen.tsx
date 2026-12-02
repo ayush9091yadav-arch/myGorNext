@@ -96,7 +96,7 @@ import {
 } from './ui';
 import { az, bannerTone } from '../amazon';
 import { artTopics, artUrl, useDemoArt, type DemoArtManifest } from './demoArt';
-import { useContentWidth, useRightInset, useWindow } from '../ui/useLayout';
+import { useContentWidth, useRightInset, useStatusCorner, useWindow } from '../ui/useLayout';
 import { gridCellPct, gridColumns, heroImageHeight } from '../ui/layout';
 import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -768,7 +768,9 @@ function Bar({
   // Ruling 471: the sections sheet keeps clear of the side safe areas
   const insets = useSafeAreaInsets();
   // Ruling 486: on a wide window the sheet sits in the right half, clear of the fold
-  const aside = sheetAsideMax(useWindowDimensions().width, insets.right);
+  // Ruling 500: on the Duo a bottom sheet runs to the screen edge (the clock is at the top)
+  const sheetRight = useStatusCorner() > 0 ? 0 : insets.right;
+  const aside = sheetAsideMax(useWindowDimensions().width, sheetRight);
   const label = brandSearchLabel(d.brand.name);
   const tabs = brandTabs(d);
   if (search.open)
@@ -884,7 +886,7 @@ function Bar({
       {menu && (
         <Modal transparent animationType="fade" onRequestClose={() => setMenu(false)}>
           <Pressable
-            style={[b.scrim, { paddingLeft: insets.left, paddingRight: insets.right }]}
+            style={[b.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}
             onPress={() => setMenu(false)}
             accessibilityLabel="Close"
           >

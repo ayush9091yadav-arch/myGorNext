@@ -81,6 +81,8 @@ export interface AddedSheetViewProps {
   onSeeMore?: (g: RecGroup) => void;
   /** Ruling 471: a wide window; Cart and Proceed sit in the sheet's right half, off the fold. */
   wide?: boolean;
+  /** Ruling 500: the head row keeps clear of the Duo's clock (pt); the rest spans the panel. */
+  headRight?: number;
 }
 
 /** One suggestion: photo, teal name, the GST-inclusive price and a yellow "+ Add". */
@@ -144,7 +146,7 @@ function Row({
 export function AddedSheetView(p: AddedSheetViewProps) {
   return (
     <View style={x.body}>
-      <View style={x.top}>
+      <View style={[x.top, p.headRight ? { marginRight: p.headRight } : null]}>
         {p.line && (
           <Photo
             id={p.line.product.photo?.id}
@@ -308,8 +310,8 @@ function Shown({
         x.side,
         {
           width: panelW + insets.right,
+          // Ruling 500: its rows run to the screen edge; only the head row clears the clock
           paddingTop: insets.top + 8,
-          paddingRight: insets.right,
           paddingBottom: insets.bottom,
         },
       ]
@@ -400,6 +402,7 @@ function Shown({
           {!wide && <View style={x.grip} />}
           <ScrollView contentContainerStyle={x.scroll}>
             <AddedSheetView
+              headRight={wide ? insets.right : 0}
               line={cart?.lines.find((l) => l.product.id === added.productId)}
               cart={cart}
               title={shown.current.title}

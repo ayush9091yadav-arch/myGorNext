@@ -35,6 +35,7 @@ import { fontFamily, r, t } from '../theme';
 import { base64ToBytes, bytesToBase64 } from './base64';
 import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStatusCorner } from '../ui/useLayout';
 
 /*
  * Owner 27-11-2026: Share on a product makes the customer card (the same layout as the web's,
@@ -337,20 +338,19 @@ export function ShareCardSheet({
 
   // the card on a grey mat (12 each side), as the web; its border never clipped
   // Ruling 483: on a wide window the sheet sits in the right half, clear of the open fold
-  const aside = sheetAsideMax(width, insets.right);
+  // Ruling 500: on the Duo a bottom sheet runs to the screen edge (the clock is at the top)
+  const sheetRight = useStatusCorner() > 0 ? 0 : insets.right;
+  const aside = sheetAsideMax(width, sheetRight);
   const prev = Math.min((aside ?? width) - 32 - 24, 340);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
-        style={[s.scrim, { paddingLeft: insets.left, paddingRight: insets.right }]}
+        style={[s.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable accessibilityLabel="Close" style={s.outside} onPress={onClose} />
         <View
-          style={[
-            s.sheet,
-            aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside },
-          ]}
+          style={[s.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
           accessibilityViewIsModal
         >
           <View style={s.head}>
@@ -428,11 +428,7 @@ export function ShareCardSheet({
               accessibilityState={{ disabled: off }}
               disabled={off}
               onPress={share}
-              style={({ pressed }) => [
-                s.btn,
-                off && s.btnOff,
-                pressed && s.btnOn,
-              ]}
+              style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
             >
               <Icon
                 name={Platform.OS === 'ios' ? 'share' : 'share-android'}

@@ -9,7 +9,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { EdgeScroll, Band } from '../ui/Bleed';
-import { SHEET_MAX, centrePad, contentWidth } from '../ui/layout';
+import { SHEET_MAX, centrePad, contentWidth, readableCapped } from '../ui/layout';
+import { useStatusCorner } from '../ui/useLayout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CATEGORY_NAMES,
@@ -150,6 +151,7 @@ export function FilterSheetView({
   bottomInset = 0,
   leftInset = 0,
   rightInset = 0,
+  headRight = 0,
   pane = false,
 }: {
   role: Role;
@@ -174,6 +176,8 @@ export function FilterSheetView({
   /** Side insets (the Duo's right edge) plus the wide window's 640 pt cap, as side padding. */
   leftInset?: number;
   rightInset?: number;
+  /** Ruling 500: the head keeps clear of the Duo's clock (pt). */
+  headRight?: number;
   /** Ruling 483: the persistent left pane of an expanded window: no Close button. */
   pane?: boolean;
 }) {
@@ -197,7 +201,7 @@ export function FilterSheetView({
         (leftInset > 0 || rightInset > 0) && { paddingLeft: leftInset, paddingRight: rightInset },
       ]}
     >
-      <View style={f.head}>
+      <View style={[f.head, headRight > 0 && { marginRight: headRight }]}>
         <Text style={f.title} accessibilityRole="header">
           Filters{n > 0 ? ` (${n})` : ''}
         </Text>
@@ -390,7 +394,11 @@ export function FilterSheet(
   const win = useWindowDimensions();
   const { visible, ...rest } = props;
   // Ruling 467: side insets, and on a wide window the body held to SHEET_MAX, centred
-  const cap = centrePad(win.width, contentWidth(win.width) - insets.left - insets.right, SHEET_MAX);
+  // Ruling 500: as Ruling 491, no narrow centred column below READABLE_FROM (open Duo, Fold); on
+  // the Duo the sheet runs to the screen edge, only its head (the ✕) clears the clock
+  const usable = contentWidth(win.width) - insets.left - insets.right;
+  const cap = readableCapped(usable) ? centrePad(win.width, usable, SHEET_MAX) : 0;
+  const corner = useStatusCorner();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={props.onClose}>
       <WideFrame>
@@ -399,7 +407,8 @@ export function FilterSheet(
           topInset={insets.top}
           bottomInset={insets.bottom}
           leftInset={insets.left + cap}
-          rightInset={insets.right + cap}
+          rightInset={(corner > 0 ? 0 : insets.right) + cap}
+          headRight={corner}
         />
       </WideFrame>
     </Modal>

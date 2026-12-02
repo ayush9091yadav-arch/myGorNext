@@ -111,7 +111,6 @@ export function SearchScreen({
               s.body,
               { paddingBottom: insets.bottom },
               cap > 0 && { paddingLeft: cap, paddingRight: cap },
-              column > 0 && { paddingRight: column },
             ]}
           >
             {children}
