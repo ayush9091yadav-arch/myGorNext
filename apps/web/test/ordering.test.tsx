@@ -347,10 +347,11 @@ describe('#cart', () => {
       ],
     });
     await open('#cart');
+    // wait for the loaded cart, not just the heading: the heading is also on the loading page
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Shopping Cart' }),
+      await main().findByText('Price changed since you added it: was ₹52,990'),
     ).toBeInTheDocument();
-    expect(main().getByText('Price changed since you added it: was ₹52,990')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Shopping Cart' })).toBeInTheDocument();
     expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
     expect(main().getByText(/Price on request\. Call your GroNext team/)).toBeInTheDocument();
     expect(main().getAllByText(/No longer offered by GroNext/)[0]).toBeInTheDocument();
@@ -367,7 +368,7 @@ describe('#cart', () => {
     });
     const user = await open('#cart');
     await screen.findByRole('group', { name: /Units of Nimbus Book 1/ });
-    expect(main().getByRole('link', { name: 'Proceed to order' })).toHaveAttribute(
+    expect(await main().findByRole('link', { name: 'Proceed to order' })).toHaveAttribute(
       'href',
       '#checkout',
     );

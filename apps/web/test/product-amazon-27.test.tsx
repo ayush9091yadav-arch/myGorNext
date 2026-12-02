@@ -215,7 +215,7 @@ describe('product page as Amazon (owner 27-11)', () => {
     f.api({ [`GET /catalogue/products/${PID(1)}`]: [product()] });
     const user = await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1 });
-    expect(document.querySelectorAll('.gal-thumbs button')).toHaveLength(2);
+    await waitFor(() => expect(document.querySelectorAll('.gal-thumbs button')).toHaveLength(2));
     expect(document.querySelectorAll('.gal-dots button')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'See full view of photo 2 of 2' }));
     const dlg = await screen.findByRole('dialog', { name: `Photos of ${NAME}` });

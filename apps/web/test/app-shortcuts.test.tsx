@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import { APP_SHORTCUTS, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
+import { settle } from './helpers/settle';
 import { FIRM_A, apiError, fakeApi, me, ok } from './helpers/fake-api';
 
 // App shortcuts (owner 23-11-2026): the PWA's long-press shortcuts, the same four as the phone.
@@ -34,6 +35,7 @@ async function open(hash: string, m: Me = as('owner')) {
   f.api({ 'GET /me': [ok(m)] });
   render(<App />);
   await screen.findByRole('banner');
+  await settle();
 }
 const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
 

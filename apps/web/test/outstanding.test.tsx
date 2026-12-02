@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -299,8 +299,7 @@ describe('outstanding rows open their document (Ruling 385)', () => {
     expect(screen.queryByRole('heading', { name: 'Outstanding' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /^Outstanding$/ }));
     expect(await screen.findByRole('heading', { name: 'Outstanding' })).toBeInTheDocument();
-    await new Promise((r) => requestAnimationFrame(r));
-    expect(scrollTo).toHaveBeenLastCalledWith(0, 640);
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith(0, 640));
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });
 
