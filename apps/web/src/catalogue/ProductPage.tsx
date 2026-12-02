@@ -56,7 +56,6 @@ import { PageBadges } from './Badges';
 import { BundleBlock, OfferStrip } from './BundleBlock';
 import { RailFetch } from './CategoryLanding';
 import { ProductCarousel } from './Carousel';
-import { CATEGORY_GLYPH } from './CategoryGrid';
 import { AskPrice } from './AskPrice';
 import { SchemeProgress } from './SchemeProgress';
 import {
