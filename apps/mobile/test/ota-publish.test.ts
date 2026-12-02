@@ -423,7 +423,7 @@ describe('rollback', () => {
         outDir: out,
         channel: 'production',
         runtimeVersion: RT,
-        group: back.group.replace(/./, '0'),
+        group: back.group.replace(/./, (c) => (c === '0' ? '1' : '0')),
         message: 'x',
         signer,
       }),
