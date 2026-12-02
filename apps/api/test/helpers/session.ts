@@ -4,6 +4,7 @@ import { bootstrapLocked, ROLE_DRIFT_LOCK } from '@mygronext/db/testing';
 import { DATA_START, type Role, SESSION_COOKIE } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pg from 'pg';
+import { PersonVersionCache } from '../../src/auth/person-version.cache.js';
 import type { UaFamily } from '../../src/auth/request-context.js';
 import { type SessionKind, SessionStore } from '../../src/auth/session.store.js';
 import { Infra } from '../../src/infra.js';
@@ -46,6 +47,9 @@ export async function loginAs(
      ON CONFLICT (id) DO NOTHING`,
     [deviceId, s.personId, transport === 'bearer' ? 'app' : 'chrome'],
   );
+  // As the real login does (login.service): the guard's cached device list must learn the new device
+  // now, not when the async person_changed notice or the 15 s TTL gets round to it (a flaky 401).
+  app.get(PersonVersionCache).evict(s.personId);
   const sid = await app.get(SessionStore).create({
     personId: s.personId,
     firmId: s.firmId,
