@@ -17,6 +17,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
@@ -97,7 +98,7 @@ import { az, bannerTone } from '../amazon';
 import { artTopics, artUrl, useDemoArt, type DemoArtManifest } from './demoArt';
 import { useContentWidth, useRightInset, useWindow } from '../ui/useLayout';
 import { gridCellPct, gridColumns, heroImageHeight } from '../ui/layout';
-import { SHEET_MAX } from '../ui/layout';
+import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** The store's kit: the showcase's, else the brand's own (an older API sends none). */
@@ -766,6 +767,8 @@ function Bar({
 }) {
   // Ruling 471: the sections sheet keeps clear of the side safe areas
   const insets = useSafeAreaInsets();
+  // Ruling 486: on a wide window the sheet sits in the right half, clear of the fold
+  const aside = sheetAsideMax(useWindowDimensions().width, insets.right);
   const label = brandSearchLabel(d.brand.name);
   const tabs = brandTabs(d);
   if (search.open)
@@ -885,7 +888,11 @@ function Bar({
             onPress={() => setMenu(false)}
             accessibilityLabel="Close"
           >
-            <Pressable style={b.sheet} accessibilityRole="menu" onPress={() => undefined}>
+            <Pressable
+              style={[b.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
+              accessibilityRole="menu"
+              onPress={() => undefined}
+            >
               <Text style={b.sheetTitle} accessibilityRole="header">
                 {`${d.brand.name} store`}
               </Text>
@@ -1013,6 +1020,24 @@ export function BrandStoreScreen({ slug, role, nav }: { slug: string; role: Role
         />
       )}
     />
+  );
+}
+
+/**
+ * Ruling 485: the store's offer tiles: one column on a phone (as before); two to a row on a wide
+ * window (an even count, nothing on the fold), so a tile is not 870 pt across.
+ */
+export function OfferGrid({ children }: { children: ReactNode[] }) {
+  const wide = useWindow().wide;
+  if (!wide) return <View style={b.offerList}>{children}</View>;
+  return (
+    <View style={b.offerGrid}>
+      {children.map((c, i) => (
+        <View key={i} style={b.offerCell}>
+          {c}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -1184,7 +1209,7 @@ export function BrandStoreView({
                 nav.open({ name: 'offers', filter: { brand: slug } });
               }}
             />
-            <View style={b.offerList}>
+            <OfferGrid>
               {d.offers.map((o) => (
                 <OfferTile
                   key={o.id}
@@ -1196,7 +1221,7 @@ export function BrandStoreView({
                   }}
                 />
               ))}
-            </View>
+            </OfferGrid>
           </Sheet>
         )}
         {/* owner 27-11 (phone as rich as the laptop): Bestsellers scroll sideways, as Amazon's */}
@@ -1666,5 +1691,7 @@ const b = StyleSheet.create({
   rangeItems: { paddingVertical: 12 },
   offers: { gap: cardGap + 2 },
   offerList: { gap: cardGap + 2 },
+  offerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: cardGap + 2 },
+  offerCell: { flexGrow: 0, flexShrink: 1, flexBasis: '48.5%' },
   sorts: { gap: 8, paddingBottom: 10 },
 });

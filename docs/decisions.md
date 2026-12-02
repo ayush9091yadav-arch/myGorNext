@@ -3632,3 +3632,21 @@ keep Ruling 478. A phone has no such column and is unchanged.
 
 - Every centred bottom sheet (Business Partner switch, Share with your customer; Added to cart already) sits wholly in the window's right half on a wide window (`sheetAsideMax`), hugging its content; inside, buttons are full width as on a phone.
 - `Btn` (Add all to cart, Proceed to order, Place order, Buy all again, Add to cart box ...) is held to 360 pt on a wide window (`actionMax`, via `actionMaxNow` set by the shell), left aligned in its column. A phone is unchanged.
+
+## Ruling 484: checkout is one readable column on a wide window
+
+- Delivery / Review your order, the "getting ready" and error states of the review, and Order request sent hold their blocks to the readable column (`useReadable`, 720 pt, centred) like Orders and Documents; before, each block and the remarks box ran 870 pt across on the open Duo. Phones get their `contentContainerStyle` unchanged. The sticky "Order total" bar keeps Ruling 471's grouping right of the fold and its capped button (Ruling 483).
+- Checked and left as they were (already done by Rulings 467, 468, 471, 483): Wish List and Notifications (readable column, bands bleed), Search (panel held to 720 pt, bar full width), Filters (pane from 840 pt, 640 pt sheet below), results grid (pane-aware columns), Login (form held to 440 pt).
+
+## Ruling 485: brand store offers two to a row
+
+- On a wide window the store's "Customer offers" tiles sit two to a row (`OfferGrid`, 48.5% cells, an odd last tile is half width) instead of one 870 pt tile each. A phone keeps the single column.
+
+## Ruling 486: the store's sections sheet sits in the right half
+
+- The brand store's sections menu (the ☰ sheet) is a bottom sheet in the window's right half on a wide window (`sheetAsideMax`), clear of the open fold, like the other sheets (Ruling 483). A phone's sheet is as before.
+
+## Ruling 487: Android fold and unfold (checked, no change)
+
+- `plugins/large-screens.ts` already sets `resizeableActivity` and `configChanges` (screenSize, smallestScreenSize, screenLayout, orientation, density, uiMode, keyboard) so a fold or unfold does not restart the activity; no screen reads the window width at module load (the shell writes it each render; all layouts use `useWindowDimensions`). The app's `orientation: 'portrait'` is overridden on a large screen from Android 16; on Android 12 to 15 a Fold's inner screen may stay letterboxed in portrait. Not changed, because lifting the lock would also rotate phones (owner's choice).
+- Open item for a real device: the sign-in form (440 pt, centred) sits across the fold of an open Duo or Fold; moving it into the right half would be a design change and is not made.

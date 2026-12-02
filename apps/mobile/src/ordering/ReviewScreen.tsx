@@ -45,6 +45,7 @@ import { success, warning } from '../haptics';
 import { errorCode, errorText, orderingApi } from './api';
 import { unitsText } from './model';
 import { Block, Btn, o } from './ui';
+import { useReadable } from '../ui/Readable';
 import { useCreaseRoom, useWindow } from '../ui/useLayout';
 import { GstRows, useGstSplit, type GstSplit } from './gst';
 
@@ -302,11 +303,13 @@ export function ReviewView({
   // Ruling 471: wide, the total and button are grouped at the right edge, off the foldable's centre
   const room = useCreaseRoom(16);
   const edgePad = useEdgePad();
+  // Ruling 484: wide, the blocks are one readable column, not 870 pt-wide forms
+  const readable = useReadable();
   return (
     <View style={v.screen}>
       <EdgeScroll
         style={o.scroll}
-        contentContainerStyle={o.gap}
+        contentContainerStyle={readable(o.gap)}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
@@ -584,6 +587,7 @@ export function ReviewScreen({
   onBack: () => void;
   onSent: (o: OrderDetail) => void;
 }) {
+  const readable = useReadable();
   const [shipTos, setShipTos] = useState<ShipTo[]>([]);
   const [shipToId, setShipToId] = useState<string | null>(null);
   const [review, setReview] = useState<OrderReview | null>(null);
@@ -795,7 +799,11 @@ export function ReviewScreen({
       />
     );
   return (
-    <EdgeScroll style={o.scroll} contentContainerStyle={o.gap} keyboardShouldPersistTaps="handled">
+    <EdgeScroll
+      style={o.scroll}
+      contentContainerStyle={readable(o.gap)}
+      keyboardShouldPersistTaps="handled"
+    >
       {back}
       {state === 'loading' && <Text style={v.notice}>Getting your order ready…</Text>}
       {state === 'error' && (

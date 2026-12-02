@@ -1,5 +1,6 @@
 import {} from 'react-native';
 import { EdgeScroll } from '../ui/Bleed';
+import { useReadable } from '../ui/Readable';
 import { orderRef } from '@mygronext/shared';
 import { BackRow } from '../shop/ui';
 import { CartScreen } from './CartScreen';
@@ -35,6 +36,7 @@ export function OrderingStack({
   /** Deliveries on (Me features): the order tracker ends with Delivered. */
   deliveries?: boolean;
 }) {
+  const readable = useReadable();
   const top = stack[stack.length - 1];
   if (!top) return null;
   const label = orderBackLabel(stack[stack.length - 2], from);
@@ -59,7 +61,7 @@ export function OrderingStack({
       );
     case 'sent':
       return (
-        <EdgeScroll style={o.scroll} contentContainerStyle={o.gap}>
+        <EdgeScroll style={o.scroll} contentContainerStyle={readable(o.gap)}>
           <BackRow label={from} onPress={close} />
           <SentView
             orderRef={top.ref || orderRef(top.id)}
