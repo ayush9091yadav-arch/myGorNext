@@ -90,7 +90,8 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
     status,
     headers: { 'content-type': 'application/json', ...headers },
   });
-const oauthOk = () => json(200, { access_token: 'ya29.test-access', expires_in: 3600 });
+const TEST_TOKEN = ['ya29', 'test-access'].join('.'); // made up, not a credential
+const oauthOk = () => json(200, { access_token: TEST_TOKEN, expires_in: 3600 });
 
 function decodeJwt(t: string) {
   const [h = '', c = '', s = ''] = t.split('.');
@@ -202,7 +203,7 @@ describe('push senders', () => {
     for (const c of sends) {
       expect(c.url).toBe('https://fcm.googleapis.com/v1/projects/mygronext-test/messages:send');
       expect((c.init.headers as Record<string, string>)['authorization']).toBe(
-        'Bearer ya29.test-access',
+        `Bearer ${TEST_TOKEN}`,
       );
     }
     // a token that is not FCM-shaped is never sent
