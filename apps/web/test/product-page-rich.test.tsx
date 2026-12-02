@@ -95,12 +95,15 @@ describe('product page (Ruling 387)', () => {
 
     // Similar (Ruling 415): the API's spec match in its order, each with its spec line.
     await screen.findByRole('region', { name: 'Products related to this item' });
-    expect(cardNames('Products related to this item')).toEqual([4, 2, 3].map((n) => `#product/${PID(n)}`));
-    expect(rail('Products related to this item')).toHaveTextContent('Core 3 · 8 GB · 256 GB · 15.6"');
-    expect(within(rail('Products related to this item')).getByRole('link', { name: /See all/ })).toHaveAttribute(
-      'href',
-      '#products?group=laptops',
+    expect(cardNames('Products related to this item')).toEqual(
+      [4, 2, 3].map((n) => `#product/${PID(n)}`),
     );
+    expect(rail('Products related to this item')).toHaveTextContent(
+      'Core 3 · 8 GB · 256 GB · 15.6"',
+    );
+    expect(
+      within(rail('Products related to this item')).getByRole('link', { name: /See all/ }),
+    ).toHaveAttribute('href', '#products?group=laptops');
     const brand = await screen.findByRole('region', { name: 'More from Nimbus' });
     expect(cardNames('More from Nimbus')?.[0]).toBe(`#product/${PID(7)}`);
     expect(within(brand).queryByRole('link', { name: /Nimbus Book 1 / })).toBeNull();
@@ -126,14 +129,16 @@ describe('product page (Ruling 387)', () => {
     });
     await open(`#product/${PID(1)}`, as('viewer'));
     await screen.findByRole('heading', { level: 1, name: NAME });
-    expect(screen.getByRole('region', { name: 'About this item' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'About this item' })).toBeInTheDocument();
     expect(
       within(screen.getByRole('table', { name: 'Specifications' })).getByRole('rowheader', {
         name: 'Warranty',
       }),
     ).toBeInTheDocument();
     await screen.findByRole('region', { name: 'Products related to this item' });
-    expect(cardNames('Products related to this item')).toEqual([2, 3].map((n) => `#product/${PID(n)}`));
+    expect(cardNames('Products related to this item')).toEqual(
+      [2, 3].map((n) => `#product/${PID(n)}`),
+    );
     // review P1 point 38: no "Customer offers in <group>" rail at the foot
     expect(screen.queryByRole('region', { name: 'Customer offers in Laptops' })).toBeNull();
     // One card besides the product itself: the brand rail is left out.

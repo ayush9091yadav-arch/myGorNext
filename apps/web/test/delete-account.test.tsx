@@ -132,7 +132,7 @@ describe('#delete-account inside the signed-in area', () => {
       'POST /me/account-deletion': [ok({ data: request({ handover: 'sending' }) }, 201)],
     });
     await screen.findByRole('heading', { name: 'Delete my account', level: 1 });
-    expect(visible()).toContain('What is deleted');
+    await screen.findByText('What is deleted');
     expect(visible()).toContain('Usually done within 30 days.');
     await user.type(screen.getByLabelText('Why are you leaving? (optional)'), 'Closing the shop');
     await user.click(screen.getByRole('button', { name: 'Continue' }));

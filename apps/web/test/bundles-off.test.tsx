@@ -126,7 +126,7 @@ describe('bundles off (Ruling 445)', () => {
     f.api({ [`GET ${LIST}`]: [catList([card(1), card(2)])] });
     await open('#products?category=IT&group=laptops', on());
     await screen.findByRole('link', { name: /Nimbus Book 1/ });
-    expect(screen.getByRole('button', { name: 'Bundles' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Bundles' })).toBeInTheDocument();
   });
 
   it('the product page has no bundle block or Bundle price', async () => {

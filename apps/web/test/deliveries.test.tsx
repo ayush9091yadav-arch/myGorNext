@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NO_PROMISE_KEYS } from '@mygronext/shared';
 import { App } from '../src/App';
 import { periodRange } from '../src/account/Deliveries';
+import { settle } from './helpers/settle';
 import { fakeApi, me, ok } from './helpers/fake-api';
 
 // 2026-11-20 11:30 IST. Every number below is made up.
@@ -72,6 +73,7 @@ describe('deliveries', () => {
     f.api({ 'GET /me': [ok(me())] });
     render(<App />);
     await screen.findByRole('navigation', { name: 'Main' });
+    await settle();
     expect(screen.queryByRole('heading', { name: 'Deliveries' })).toBeNull();
     expect(f.sent('GET', LAST30)).toHaveLength(0);
     window.history.replaceState(null, '', '/#account');
@@ -84,7 +86,9 @@ describe('deliveries', () => {
     // owner 28-11: no Deliveries shortcut on You (status lives on each invoice); the route stays
     window.history.replaceState(null, '', '/#deliveries');
     f.api({
-      'GET /me': [ok(me({ features: { deliveries: true, messages: false, ordering: false, push: false } }))],
+      'GET /me': [
+        ok(me({ features: { deliveries: true, messages: false, ordering: false, push: false } })),
+      ],
       [LAST30]: [ok({ data: { items }, asOf: FRESH })],
       [FY]: [ok({ data: { items: [] }, asOf: FRESH })],
     });

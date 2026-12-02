@@ -7,6 +7,7 @@ import { BUSY_TEXT, OFFLINE_TEXT, type Me } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { clearAccountCache } from '../src/account/useAccountQuery';
+import { settle } from './helpers/settle';
 import { FIRM_A, FIRM_B, apiError, catHome, me, ok, type Reply } from './helpers/fake-api';
 
 // Review P1 Part C (Ruling 432): the frame, You, login and errors (points 12, 58, 59, 64, 66,
@@ -56,6 +57,7 @@ async function open(hash: string, m: Me = me(), more: [RegExp, Reply][] = []) {
   routes = [[/^GET \/me$/, ok(m)], ...more];
   render(<App />);
   await screen.findByRole('banner');
+  await settle();
   return userEvent.setup();
 }
 
@@ -256,7 +258,7 @@ describe('review P1 point 64: one error block', () => {
         },
       ],
     ]);
-    expect(await screen.findByText(BUSY_TEXT, {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText(BUSY_TEXT)).toBeTruthy();
     expect(screen.getByText('We could not load this')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/connection/i);
   });
