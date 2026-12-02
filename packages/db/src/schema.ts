@@ -827,6 +827,15 @@ export const waStop = core.table('wa_stop', {
   stoppedAt: timestamp('stopped_at', { withTimezone: true }).notNull(),
 });
 
+/**
+ * STOPs of erased people, by a keyed hash of the number (migration 077, Ruling 504 note): the
+ * opt-out keeps working without the number. Read and written by database functions only.
+ */
+export const waStopErased = core.table('wa_stop_erased', {
+  mobileHmac: bytea('mobile_hmac').primaryKey(),
+  stoppedAt: timestamp('stopped_at', { withTimezone: true }).notNull(),
+});
+
 /** The last STOP or START applied per number, kept 8 days (migration 026, Ruling 199). */
 export const waKeywordSeen = core.table('wa_keyword_seen', {
   mobile: text('mobile').primaryKey(),

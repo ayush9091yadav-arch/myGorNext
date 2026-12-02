@@ -51,6 +51,23 @@ export function acceptsMultipart(accept: string | undefined): boolean {
   });
 }
 
+/**
+ * The channel written into the SIGNED bytes by the publisher: `metadata.channel` of a manifest,
+ * `extra.channel` of a directive. Undefined when absent or unreadable.
+ */
+export function signedChannel(bytes: Buffer, kind: UpdateMeta['kind']): string | undefined {
+  try {
+    const doc = JSON.parse(bytes.toString('utf8')) as {
+      metadata?: { channel?: unknown };
+      extra?: { channel?: unknown };
+    } | null;
+    const c = kind === 'manifest' ? doc?.metadata?.channel : doc?.extra?.channel;
+    return typeof c === 'string' ? c : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 interface Stored {
   meta: UpdateMeta;
   /** The exact signed bytes, as the publisher wrote them. */
@@ -191,6 +208,11 @@ export class AppUpdatesController {
       const signature = (await this.read(join(dir, 'signature.txt'))).toString('utf8').trim();
       if (bytes === null || !SIGNATURE_HEADER.test(signature))
         throw new Error('missing bytes or a malformed signature');
+      // Security review L2: the channel is checked in the SIGNED bytes, not only in the unsigned
+      // meta.json. A validly signed staging update copied under production (or an update signed
+      // before channels were bound) is never served there.
+      if (signedChannel(bytes, meta.kind) !== channel)
+        throw new Error('the signed update names another channel');
       return { meta, bytes, signature };
     } catch (err) {
       if (!isMissing(err))

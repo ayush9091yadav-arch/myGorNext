@@ -146,3 +146,41 @@ describe('iOS build (Ruling 512; the real run is on the Mac)', () => {
     expect(r.stderr).toMatch(/macOS/);
   });
 });
+
+describe('child tools get no signing secret they do not need (security review I2)', () => {
+  it('withoutSigningSecrets drops the keystore, its passwords and the OTA key path, keeping the rest', async () => {
+    const { withoutSigningSecrets } = await import('../scripts/safe-files');
+    const env = {
+      PATH: '/usr/bin',
+      APP_ENV: 'production',
+      ANDROID_KEYSTORE_PATH: '/secure/k.jks',
+      ANDROID_KEYSTORE_PASSWORD: 'p1',
+      ANDROID_KEY_ALIAS: 'upload',
+      ANDROID_KEY_PASSWORD: 'p2',
+      OTA_PRIVATE_KEY_PATH: '/secure/ota.pem',
+      OTA_CERTIFICATE_PATH: '/secure/ota-cert.pem',
+    } as unknown as NodeJS.ProcessEnv;
+    expect(withoutSigningSecrets(env)).toEqual({
+      PATH: '/usr/bin',
+      APP_ENV: 'production',
+      OTA_CERTIFICATE_PATH: '/secure/ota-cert.pem',
+    });
+    expect(withoutSigningSecrets(env, ['ANDROID_KEY_PASSWORD'])).toHaveProperty(
+      'ANDROID_KEY_PASSWORD',
+      'p2',
+    );
+    expect(env).toHaveProperty('OTA_PRIVATE_KEY_PATH'); // the input is not changed
+  });
+
+  it('every child tool of the build and publish scripts gets a filtered environment', () => {
+    for (const f of ['build-android.ts', 'build-ios.ts', 'ota-publish.ts']) {
+      const s = readFileSync(join(mobile, 'scripts', f), 'utf8');
+      // no spawn is handed the raw environment
+      expect(s, f).not.toMatch(/env: \{ \.\.\.env,/);
+      expect(s, f).toContain('withoutSigningSecrets(');
+    }
+    const android = readFileSync(join(mobile, 'scripts', 'build-android.ts'), 'utf8');
+    // expo prebuild without the keystore secrets; only Gradle keeps them
+    expect(android).toMatch(/'prebuild'[\s\S]*?withoutSigningSecrets\(env\)/);
+  });
+});

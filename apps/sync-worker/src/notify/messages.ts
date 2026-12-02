@@ -304,7 +304,7 @@ export class NotificationMessages {
               n.kind, n.doc_code, n.doc_number, to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date,
               n.brand, n.name, n.created_at AS note_at,
               p.mobile, p.email, (p.id IS NOT NULL) AS person_active, m.role,
-              EXISTS (SELECT 1 FROM core.wa_stop s WHERE s.mobile = p.mobile) AS stopped,
+              core.wa_stopped(p.mobile) AS stopped,
               ${PREF_COLUMNS}
          FROM core.notify_message q
          JOIN dealer.notification n ON n.id = q.notification_id

@@ -214,7 +214,7 @@ describe('publish: manifests, hashes, signatures, upload folder', () => {
       expect(UPDATE_ID_RE.test(m.id)).toBe(true);
       expect(m.createdAt).toBe('2026-12-02T10:00:00.000Z');
       expect(m.runtimeVersion).toBe(RT);
-      expect(m.metadata).toEqual({});
+      expect(m.metadata).toEqual({ channel: 'staging' });
       expect(m.extra.expoClient).toMatchObject({ extra: { apiBaseUrl: 'https://my.gronext.in' } });
       for (const a of [m.launchAsset, ...m.assets]) {
         expect(ASSET_HASH_RE.test(a.hash)).toBe(true);
@@ -408,6 +408,8 @@ describe('rollback', () => {
       expect(m.createdAt).toBe('2026-12-04T10:00:00.000Z');
       expect(m.launchAsset).toEqual(was.launchAsset);
       expect(m.assets).toEqual(was.assets);
+      // the channel stays bound in the signed bytes
+      expect(m.metadata).toEqual({ channel: 'production' });
       expect(
         verifyBytes(bytes, sigOf(readFileSync(join(u.dir, 'signature.txt'), 'utf8')), certPem),
       ).toBe(true);
@@ -421,7 +423,7 @@ describe('rollback', () => {
         outDir: out,
         channel: 'production',
         runtimeVersion: RT,
-        group: back.group.replace(/./, '0'),
+        group: back.group.replace(/./, (c) => (c === '0' ? '1' : '0')),
         message: 'x',
         signer,
       }),
@@ -445,6 +447,7 @@ describe('rollback', () => {
       expect(JSON.parse(bytes.toString('utf8'))).toEqual({
         type: 'rollBackToEmbedded',
         parameters: { commitTime: '2026-12-05T10:00:00.000Z' },
+        extra: { channel: 'production' },
       });
       expect(
         verifyBytes(bytes, sigOf(readFileSync(join(u.dir, 'signature.txt'), 'utf8')), certPem),

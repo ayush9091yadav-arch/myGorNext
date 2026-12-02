@@ -122,11 +122,26 @@ export class AccountDeletionService {
     };
   }
 
+  /**
+   * The token hash of the session's own trusted device, or null when it is gone or stale. The
+   * deletion code runs in that device's lane (review L1): a stranger who types the number on the
+   * login page asks in the new-device lane, so they neither cancel nor throttle this code. Without
+   * a usable device the database falls back to the new-device lane, as before.
+   */
+  private async deviceHash(personId: string, deviceId: string): Promise<Buffer | null> {
+    const r = await this.infra.authPool.query<{ token_hash: Buffer }>(
+      'SELECT token_hash FROM auth.trusted_device WHERE id = $1 AND person_id = $2',
+      [deviceId, personId],
+    );
+    return r.rows[0]?.token_hash ?? null;
+  }
+
   /** Sends the fresh code to the person's own number. */
   async sendCode(
-    personId: string,
+    s: { personId: string; deviceId: string },
     ip: string,
   ): Promise<{ resendAfterSeconds: number; codeLength: number }> {
+    const { personId } = s;
     const p = await this.person(personId);
     if (p === null || p.ext_ref === null)
       throw new DeletionError('deletion_unavailable', HttpStatus.UNPROCESSABLE_ENTITY);
@@ -139,11 +154,20 @@ export class AccountDeletionService {
       3600,
     );
     if (!hit.ok) throw this.limited(hit.retryAfterSeconds);
+    // The trusted-device lane has no resend gap of its own: keep the new-device lane's 60 seconds
+    // between codes here, per person (a stranger cannot touch it).
+    const gap = await fixedWindowHit(
+      this.infra.redis,
+      `rate:acctdel:gap:${personId}`,
+      1,
+      OTP_RESEND_SECONDS,
+    );
+    if (!gap.ok) throw this.limited(gap.retryAfterSeconds);
     const secret = randomBytes(32).toString('base64url');
     const { ipKey, netKey } = ipKeys(ip);
     const r = await this.infra.authPool.query<{ outcome: string; retry_after_s: number | null }>(
       'SELECT outcome, retry_after_s FROM auth.request_otp($1, $2, $3, $4, $5)',
-      [p.mobile, ipKey, netKey, sha256(secret), null],
+      [p.mobile, ipKey, netKey, sha256(secret), await this.deviceHash(personId, s.deviceId)],
     );
     const out = r.rows[0];
     switch (out?.outcome) {
@@ -182,7 +206,7 @@ export class AccountDeletionService {
 
   /** Checks the code (single use), then stores the request. */
   async create(
-    s: { personId: string; transport: Transport },
+    s: { personId: string; deviceId: string; transport: Transport },
     code: string,
     rawNote: string | undefined,
   ): Promise<AccountDeletionRequest> {
@@ -210,7 +234,7 @@ export class AccountDeletionService {
     }>(
       `SELECT outcome, person_id, tries_left, retry_after_s
          FROM auth.verify_otp_login($1, $2, $3, $4)`,
-      [p.mobile, sha256(secret), code, null],
+      [p.mobile, sha256(secret), code, await this.deviceHash(s.personId, s.deviceId)],
     );
     const out = v.rows[0];
     switch (out?.outcome) {

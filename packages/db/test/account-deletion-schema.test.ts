@@ -220,3 +220,78 @@ describe('account deletion schema (migration 076)', () => {
     }
   });
 });
+
+describe('the erase reaches every copy of the number (migration 077, review M2)', () => {
+  it('moves a STOP to the hashed list and deletes the keyword time and quarantined events', async () => {
+    const p = await seed.person();
+    const num = () => `+9177${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+    const mobile = num();
+    const keep = num();
+    const ref = `PU-${seed.run}-77`;
+    const admin = seed.admin;
+    await auth.query(`SELECT core.record_wa_keyword($1, true, now() - interval '1 minute')`, [
+      mobile,
+    ]);
+    await auth.query(`SELECT core.record_wa_keyword($1, true, now() - interval '1 minute')`, [
+      keep,
+    ]);
+    await admin.query(
+      `INSERT INTO provisioning.quarantine (event_id, reason, body)
+       VALUES ('e77a', 'seq_gap', $1), ('e77b', 'seq_gap', $2), ('e77c', 'seq_gap', $3)`,
+      [
+        { type: 'user.upsert', personRef: ref, mobile: keep },
+        { type: 'user.upsert', personRef: 'PU-other', mobile },
+        { type: 'user.upsert', personRef: 'PU-keep', mobile: keep },
+      ],
+    );
+    const stopped = async (m: string) =>
+      (await seed.sync.query<{ v: boolean }>('SELECT core.wa_stopped($1) AS v', [m])).rows[0]!.v;
+    expect(await stopped(mobile)).toBe(true);
+
+    await seed.sync.query('SELECT auth.erase_login_data($1, $2, $3)', [p, mobile, ref]);
+
+    const plain = await admin.query('SELECT mobile FROM core.wa_stop WHERE mobile = ANY($1)', [
+      [mobile, keep],
+    ]);
+    expect(plain.rows).toEqual([{ mobile: keep }]);
+    const seen = await admin.query(
+      'SELECT mobile FROM core.wa_keyword_seen WHERE mobile = ANY($1)',
+      [[mobile, keep]],
+    );
+    expect(seen.rows).toEqual([{ mobile: keep }]);
+    const hashed = await admin.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM core.wa_stop_erased',
+    );
+    expect(hashed.rows[0]!.n).toBeGreaterThan(0);
+    const q = await admin.query(
+      `SELECT event_id FROM provisioning.quarantine WHERE event_id LIKE 'e77%' ORDER BY 1`,
+    );
+    expect(q.rows).toEqual([{ event_id: 'e77c' }]);
+    // the opt-out still holds for the number, and a START lifts it
+    expect(await stopped(mobile)).toBe(true);
+    expect(await stopped(keep)).toBe(true);
+    expect(await stopped(num())).toBe(false);
+    await auth.query('SELECT core.record_wa_keyword($1, false, now())', [mobile]);
+    expect(await stopped(mobile)).toBe(false);
+    await admin.query(`DELETE FROM provisioning.quarantine WHERE event_id LIKE 'e77%'`);
+    await admin.query('DELETE FROM core.wa_stop WHERE mobile = $1', [keep]);
+    await admin.query('DELETE FROM core.wa_stop_erased');
+    await admin.query('DELETE FROM core.wa_keyword_seen WHERE mobile = ANY($1)', [[mobile, keep]]);
+  });
+
+  it('only the worker may erase or ask the STOP check; nobody may compute a number key', async () => {
+    const r = await seed.admin.query<{ r: string; f: string; ok: boolean }>(
+      `SELECT r, f, has_function_privilege(r, f, 'EXECUTE') AS ok
+         FROM unnest(ARRAY['portal_api', 'portal_auth', 'portal_sync']) r,
+              unnest(ARRAY['auth.erase_login_data(uuid, text, text)', 'core.wa_stopped(text)',
+                           'core.wa_number_hmac(text)']) f
+        ORDER BY 1, 2`,
+    );
+    const allowed = r.rows.filter((x) => x.ok).map((x) => `${x.r} ${x.f}`);
+    expect(allowed).toEqual([
+      'portal_sync auth.erase_login_data(uuid, text, text)',
+      'portal_sync core.wa_stopped(text)',
+    ]);
+    await expect(api.query('SELECT * FROM core.wa_stop_erased')).rejects.toThrow(/permission/);
+  });
+});

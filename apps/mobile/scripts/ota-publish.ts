@@ -54,7 +54,7 @@ import {
   type UpdateChannel,
   type UpdatePlatform,
 } from '@mygronext/shared';
-import { secretFileProblem } from './safe-files.ts';
+import { secretFileProblem, withoutSigningSecrets } from './safe-files.ts';
 
 export type Channel = UpdateChannel;
 export type Platform = UpdatePlatform;
@@ -189,6 +189,12 @@ export function buildManifest(opts: {
   assetsBaseUrl: string;
   id: string;
   createdAt: string;
+  /**
+   * The channel the update is for, written into the SIGNED manifest (`metadata.channel`). The
+   * server refuses to serve a manifest on another channel's route, so a validly signed staging
+   * update copied into the production folder is never served (security review L2).
+   */
+  channel: Channel;
   expoClient?: unknown;
 }): PlatformFiles {
   if (!RUNTIME_VERSION_RE.test(opts.runtimeVersion))
@@ -231,7 +237,7 @@ export function buildManifest(opts: {
       runtimeVersion: opts.runtimeVersion,
       launchAsset: launch,
       assets,
-      metadata: {},
+      metadata: { channel: opts.channel },
       extra: opts.expoClient === undefined ? {} : { expoClient: opts.expoClient },
     },
   };
@@ -329,6 +335,7 @@ export function publishExport(opts: {
       assetsBaseUrl: opts.assetsBaseUrl,
       id,
       createdAt,
+      channel: opts.channel,
       expoClient: config,
     });
     const bytes = manifestBytes(manifest);
@@ -382,7 +389,13 @@ export function republishGroup(opts: {
       old.id,
     );
     const m = JSON.parse(readFileSync(join(triple, 'manifest.json'), 'utf8')) as Manifest;
-    const manifest: Manifest = { ...m, id: randomUUID(), createdAt };
+    // The channel stays bound in the signed bytes (an older manifest without it gets it now).
+    const manifest: Manifest = {
+      ...m,
+      id: randomUUID(),
+      createdAt,
+      metadata: { ...m.metadata, channel: old.channel },
+    };
     const bytes = manifestBytes(manifest);
     return writeUpdate({
       outDir: opts.outDir,
@@ -419,7 +432,12 @@ export function publishEmbeddedRollback(opts: {
   const createdAt = (opts.now ?? (() => new Date()))().toISOString();
   const updates = UPDATE_PLATFORMS.map((platform) => {
     const bytes = Buffer.from(
-      JSON.stringify({ type: 'rollBackToEmbedded', parameters: { commitTime: createdAt } }),
+      // `extra.channel`: the directive is bound to its channel in the signed bytes, as a manifest.
+      JSON.stringify({
+        type: 'rollBackToEmbedded',
+        parameters: { commitTime: createdAt },
+        extra: { channel: opts.channel },
+      }),
     );
     return writeUpdate({
       outDir: opts.outDir,
@@ -533,7 +551,7 @@ function main(): void {
         {
           cwd: MOBILE_ROOT,
           stdio: 'inherit',
-          env: { ...env, APP_ENV: channel, NODE_ENV: 'production' },
+          env: withoutSigningSecrets({ ...env, APP_ENV: channel, NODE_ENV: 'production' }),
         },
       );
       if (r.status !== 0) fail('expo export failed', r.status ?? 1);
@@ -544,7 +562,7 @@ function main(): void {
         const c = spawnSync('npx', ['expo', 'config', '--json', '--type', 'public'], {
           cwd: MOBILE_ROOT,
           encoding: 'utf8',
-          env: { ...env, APP_ENV: channel, NODE_ENV: 'production' },
+          env: withoutSigningSecrets({ ...env, APP_ENV: channel, NODE_ENV: 'production' }),
         });
         if (c.status !== 0) fail(`expo config failed: ${c.stderr}`, c.status ?? 1);
         writeFileSync(join(scratch, 'expoConfig.json'), c.stdout);

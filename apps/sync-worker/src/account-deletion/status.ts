@@ -200,7 +200,16 @@ export class AccountDeletionStatusJob {
       }
       let result: 'moved' | 'approved' = 'moved';
       if (e.status === 'approved') {
-        await erasePerson(c, f.person_id, f.person_ref, row.sc_name ?? '', now);
+        const erased = await erasePerson(c, f.person_id, f.person_ref, row.sc_name ?? '', now);
+        // Never "approved" while the person is still there (review L4): unless the person is
+        // already a tombstone, nothing erased is an error; the rollback and the alert apply.
+        if (!erased.erased) {
+          const t = await c.query<{ erased_at: Date | null }>(
+            'SELECT erased_at FROM auth.person WHERE id = $1',
+            [f.person_id],
+          );
+          if (t.rows[0]?.erased_at == null) throw new Error('erase_not_done');
+        }
         // The request's own snapshots hold the name, the note and the mobile's end: cleared too.
         await c.query(
           `UPDATE auth.deletion_request

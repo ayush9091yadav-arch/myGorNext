@@ -14,6 +14,7 @@ import { formatWhen } from './format';
 import { Icon } from './icons';
 import { Skeleton } from './Skeleton';
 import { useLogOut } from './useLogOut';
+import { followDeletionState } from './erased';
 import './delete-account.css';
 
 /** Where the partner is signed in: each trusted device, this one marked, any one logged out. */
@@ -63,7 +64,10 @@ export function Devices() {
   useEffect(() => {
     let live = true;
     apiGet('/me/account-deletion', AccountDeletionState).then(
-      (r) => live && setDeleteNote(deletionRowNote(r.data.request)),
+      (r) => {
+        followDeletionState(r.data.request);
+        if (live) setDeleteNote(deletionRowNote(r.data.request));
+      },
       () => undefined,
     );
     return () => {

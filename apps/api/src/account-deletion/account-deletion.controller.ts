@@ -4,11 +4,22 @@ import {
   type AccountDeletionCreated,
   type AccountDeletionState,
 } from '@mygronext/shared';
-import { Body, Controller, Get, HttpCode, HttpException, Inject, Post, Req } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import { DEVICE_COOKIE, SESSION_COOKIE } from '@mygronext/shared';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpException,
+  Inject,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { clientIp } from '../auth/request-context.js';
 import { CurrentSession } from '../auth/session.guard.js';
-import type { SessionData } from '../auth/session.store.js';
+import { SESSION_COOKIE_OPTIONS, type SessionData } from '../auth/session.store.js';
 import type { AppConfig } from '../config.js';
 import { CLOCK, CONFIG, type Clock } from '../infra.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
@@ -29,11 +40,19 @@ export class AccountDeletionController {
 
   @Get()
   @RequirePermission('self.manage')
-  async state(@CurrentSession() s: SessionData): Promise<AccountDeletionState> {
-    return {
-      data: await this.svc.state(s.personId),
-      asOf: new Date(this.clock.now()).toISOString(),
-    };
+  async state(
+    @CurrentSession() s: SessionData,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<AccountDeletionState> {
+    const data = await this.svc.state(s.personId);
+    // Security review L5: "approved" means the login is erased; a browser drops its session and
+    // trusted-device cookies with this answer (they are HttpOnly: the page cannot).
+    if (data.request?.status === 'approved' && s.transport === 'cookie') {
+      const cleared = { ...SESSION_COOKIE_OPTIONS, maxAge: 0 } as const;
+      void reply.setCookie(SESSION_COOKIE, '', cleared);
+      void reply.setCookie(DEVICE_COOKIE, '', cleared);
+    }
+    return { data, asOf: new Date(this.clock.now()).toISOString() };
   }
 
   /** Sends a fresh code to the person's own mobile. */
@@ -44,7 +63,7 @@ export class AccountDeletionController {
     @CurrentSession() s: SessionData,
     @Req() req: FastifyRequest,
   ): Promise<AccountDeletionCodeResponse> {
-    return this.svc.sendCode(s.personId, clientIp(req, this.cfg.trustProxyHeader));
+    return this.svc.sendCode(s, clientIp(req, this.cfg.trustProxyHeader));
   }
 
   @Post()

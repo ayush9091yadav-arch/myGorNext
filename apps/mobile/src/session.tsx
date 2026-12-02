@@ -11,6 +11,8 @@ import {
 import { AppState } from 'react-native';
 import { Me, busyWait, deliveryDraft } from '@mygronext/shared';
 import { ApiError, apiGet, setOnUnauthenticated } from './api/client';
+import { setOnErased } from './account/erased';
+import { forgetErasedLogin } from './account/forget-login';
 import { clearPdfs } from './account/pdf';
 import { openFirm } from './auth/firm-switch';
 import { logout as logoutCall } from './auth/login-api';
@@ -181,6 +183,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setOnUnauthenticated(() => {
       if (signedInRef.current) signedOut();
     });
+    // Security review L5: an approved deletion wipes the phone at once (copies, both tokens).
+    setOnErased(() => {
+      clearPendingNotice();
+      void setAppBadge(0);
+      void forgetErasedLogin();
+    });
     clearPdfs(); // anything an earlier run left behind
     // Ruling 396: the saved copies first (they open only for this session), then `/me`.
     void queryCache.hydrate().finally(() => void reload());
@@ -194,6 +202,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       off();
       setOnUnauthenticated(null);
+      setOnErased(null);
     };
   }, [reload, signedOut]);
 

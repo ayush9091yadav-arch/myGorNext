@@ -56,8 +56,22 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       (docs/specs/2026-11-16-partner-portal-security-design.md section 6), per client IP. The API
       adds its own 120 per minute per session behind these (security review 30-11):
   - `/v1/auth/*`: 10 requests per minute.
-  - `/v1/public/*` (the WhatsApp webhook and other public routes): 60 requests per minute.
+  - `/v1/public/*` (the WhatsApp webhook and other public routes) **except**
+    `/v1/public/app-updates/*`: 60 requests per minute. Expression:
+    `starts_with(http.request.uri.path, "/v1/public/") and not starts_with(http.request.uri.path, "/v1/public/app-updates/")`.
+  - `/v1/public/app-updates/*` (signed app updates, Ruling 512): its **own** rule, 600 requests
+    per minute per IP (security review 02-12, L3). One app update downloads many asset files,
+    and several phones in one shop share one IP: under the 60-a-minute rule the update would
+    fail or stall. Leave these paths out of the whole-site rule below too, or check that a full
+    update stays under it.
   - The whole site `my.gronext.in`: 300 requests per minute.
+- [ ] **Edge cache for app update assets** (Caching, then Cache Rules): cache
+      `/v1/public/app-updates/assets/*` ("Eligible for cache", respect the origin's
+      `cache-control: public, max-age=31536000, immutable`). They are public and never change
+      under their hash, so the edge serves them and the origin (which has no rate limit of its own
+      on these routes) is not asked again. Never cache `/v1/public/app-updates/manifest` (it is
+      `private, no-cache` and differs per device rollout). **Check with one real phone** that a
+      full update downloads before the first production update is published.
 - [ ] **Client IP and country headers come from Cloudflare only.** The API trusts
       `cf-connecting-ip` and `cf-ipcountry` because the tunnel is the only way in. Any other
       ingress added later (a second proxy, a load balancer, a direct port) must **overwrite**

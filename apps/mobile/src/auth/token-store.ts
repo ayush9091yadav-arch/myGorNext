@@ -30,6 +30,11 @@ export const tokenStore = {
   setDevice: (t: string): Promise<void> => SecureStore.setItemAsync(DEVICE, t, OPTS),
   /** Ends the session on this phone. The trusted-device token stays, as on the web. */
   clear: (): Promise<void> => SecureStore.deleteItemAsync(SESSION, OPTS),
+  /**
+   * Forgets the trusted-device token. Only when the login itself is gone (an approved account
+   * deletion, security review L5): a normal sign-out keeps it.
+   */
+  forgetDevice: (): Promise<void> => SecureStore.deleteItemAsync(DEVICE, OPTS),
   /** The offline copies' AES key, hex (Ruling 396). */
   getOfflineKey: (): Promise<string | null> => read(OFFLINE_KEY),
   setOfflineKey: (hex: string): Promise<void> => SecureStore.setItemAsync(OFFLINE_KEY, hex, OPTS),
