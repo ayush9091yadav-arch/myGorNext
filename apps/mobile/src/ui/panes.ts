@@ -6,7 +6,11 @@
 import { EXPANDED_FROM, MEDIUM_FROM, contentWidth } from './layout';
 
 /** List and detail side by side (Orders, Documents): expanded windows only. */
-export const listDetailSplit = (width: number): boolean => width >= EXPANDED_FROM;
+// Ruling 493 (owner 02-12-2026, "the Amazon way"): no two panes on any window. Orders and
+// Documents are one full-width page and an order or document opens as its own page, like Amazon's
+// iPad app; the width rules stay for a later change of mind.
+export const TWO_PANES = false;
+export const listDetailSplit = (width: number): boolean => TWO_PANES && width >= EXPANDED_FROM;
 
 /** The list pane's share of the content, and its least width (pt). */
 export const LIST_SHARE = 0.4;
@@ -25,7 +29,8 @@ export function listDetailWidths(total: number): { list: number; detail: number 
 }
 
 /** The cart's summary goes to a right column on medium and expanded windows. */
-export const cartSplit = (width: number): boolean => width >= MEDIUM_FROM;
+// Ruling 493: the cart is one page on every window (its subtotal card on top, as on a phone)
+export const cartSplit = (width: number): boolean => TWO_PANES && width >= MEDIUM_FROM;
 
 /** The cart lines' share of the content on a wide window. */
 export const CART_MAIN_SHARE = 0.62;
@@ -37,7 +42,8 @@ export function cartWidths(total: number): { main: number; side: number } {
 }
 
 /** The filter options as a persistent left pane: expanded windows only (medium keeps the sheet). */
-export const filtersPane = (width: number): boolean => width >= EXPANDED_FROM;
+// Ruling 493: the filters are a sheet on every window
+export const filtersPane = (width: number): boolean => TWO_PANES && width >= EXPANDED_FROM;
 
 /** The filter pane's width (pt). */
 export const FILTER_PANE = 260;

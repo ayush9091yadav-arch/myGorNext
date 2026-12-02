@@ -3672,3 +3672,7 @@ READABLE_MAX (720) now applies only from READABLE_FROM = 960 pt of content (band
 ## Home banner pace (owner 02-12-2026)
 
 BANNER_AUTO_MS 5000 -> 8000 in packages/shared: every platform (phone, web, Duo, Fold) moves the Home banner every 8 seconds.
+
+## Ruling 493: the Amazon way, one page on every window (owner 02-12-2026)
+
+After the Duo check the owner chose Amazon's iPad approach over two panes split at the fold: no list-detail (Orders, Documents), no cart summary column and no persistent filter pane on any window. Each is one full-width page as on a phone (an order or document opens as its own page; the cart's subtotal card is on top; filters are a sheet). The left rail stays. `TWO_PANES = false` in `ui/panes.ts` switches them off; the width rules are kept for a later change of mind. Rulings 480-483, 488 (cart summary column) and 489 no longer show while it is off.

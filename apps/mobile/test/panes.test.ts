@@ -22,13 +22,12 @@ describe('which pane mode by width (Rulings 480-483)', () => {
       expect(filtersPane(w)).toBe(false);
     }
   });
-  it('list-detail and the filter pane start at 840; the cart split at 600', () => {
-    expect(listDetailSplit(839)).toBe(false);
-    expect(listDetailSplit(840)).toBe(true);
-    expect(filtersPane(839)).toBe(false);
-    expect(filtersPane(840)).toBe(true);
-    expect(cartSplit(599)).toBe(false);
-    expect(cartSplit(600)).toBe(true);
+  it('Ruling 493 (the Amazon way): no list-detail, filter pane or cart split on any width', () => {
+    for (const w of [390, 600, 839, 840, 871, 1114, 1366]) {
+      expect(listDetailSplit(w)).toBe(false);
+      expect(filtersPane(w)).toBe(false);
+      expect(cartSplit(w)).toBe(false);
+    }
   });
   it('the pane total is the content width', () => {
     expect(paneTotal(1200)).toBe(contentWidth(1200));
