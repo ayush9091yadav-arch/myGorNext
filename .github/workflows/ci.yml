@@ -103,7 +103,11 @@ jobs:
         run: NODE_ENV=test pnpm --filter @mygronext/db migrate
 
       - name: Lint, typecheck, test, build
-        run: pnpm exec turbo run lint typecheck test build
+        # Tests one package at a time: all suites at once on the 4-core runner pushed tests past
+        # their time limits (each suite already runs its files in parallel).
+        run: |
+          pnpm exec turbo run lint typecheck build
+          pnpm exec turbo run test --concurrency=1
 
       - name: Code scan (semgrep)
         run: |
