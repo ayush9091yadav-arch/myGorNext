@@ -2,14 +2,14 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EdgeScroll, Band } from '../ui/Bleed';
-import { gridCellPct } from '../ui/layout';
+import { gridCellPct, MEDIUM_FROM } from '../ui/layout';
 import { PaneWidthContext, usePaneGrid } from '../ui/PaneWidth';
 import { cartSplit, cartWidths, paneTotal } from '../ui/panes';
 import {
   EdgeInsetContext,
   usePageScrolled,
   useRightInset,
-  useStatusColumn,
+  useStatusCorner,
   useWindow,
 } from '../ui/useLayout';
 import {
@@ -82,7 +82,7 @@ function OpenProduct({
  * Duo's status column then (at rest it spans the page; elsewhere nothing changes).
  */
 function PinnedClear({ children }: { children: ReactNode }) {
-  const column = useStatusColumn();
+  const column = useStatusCorner();
   return column > 0 ? <PinnedClearLive column={column}>{children}</PinnedClearLive> : children;
 }
 function PinnedClearLive({ column, children }: { column: number; children: ReactNode }) {
@@ -116,9 +116,11 @@ export function CartLineView({
   const listed = l.problem !== 'not_listed';
   const open = listed ? onOpen : undefined;
   const bm = [l.product.brand, modelText(l.product.model)].filter(Boolean).join(' · ');
-  // Ruling 496: past a phone (the folded Duo and wider) the four pills sit two by two at one
-  // width, not three and a lone Share; a phone wraps them as before
-  const grid = useWindow().width >= 440;
+  // Ruling 496: on the folded Duo (440-599 pt) the four pills sit two by two at one width, not
+  // three and a lone Share; a phone wraps them as before
+  const winW = useWindow().width;
+  // wide windows have room for the four in one row at their own width
+  const grid = winW >= 440 && winW < MEDIUM_FROM;
   const pill = (label: string, a11y: string, onPress: () => void) => (
     <Pressable
       key={label}

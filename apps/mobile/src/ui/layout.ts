@@ -309,5 +309,12 @@ export function scrollPadRight(inset: number, base: BleedBase | undefined): numb
 /** How far down the folded Duo's status column reaches (pt, measured 02-12-2026, with margin). */
 export const STATUS_COLUMN_CLEAR = 160;
 
+/**
+ * Ruling 498: the Duo's clock and Wi-Fi sit at the top right, folded (portrait) and open (a tall
+ * landscape window); a landscape phone's side inset is its notch, mid-height, with no clock.
+ */
+export const statusCorner = (width: number, height: number, right: number): boolean =>
+  right > 0 && (height > width || height >= 600);
+
 export const statusColumn = (width: number, height: number, right: number): boolean =>
   right > 0 && height > width;

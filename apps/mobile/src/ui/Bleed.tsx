@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { bleedRight, scrollPadRight } from './layout';
-import { setPageScrolled, useBottomInset, useRightInset, useStatusColumn } from './useLayout';
+import { setPageScrolled, useBottomInset, useRightInset, useStatusCorner } from './useLayout';
 
 /**
  * Ruling 478: backgrounds run to the screen edge under the right safe area (the open Duo's status
@@ -63,7 +63,7 @@ export function EdgeScroll({
 }: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
   // Ruling 496: on the folded Duo a page scroller reports whether it is scrolled (the shell then
   // caps the strip beside the status column, and clears the flag when the page changes)
-  const column = useStatusColumn();
+  const column = useStatusCorner();
   const vertical = rest.horizontal !== true;
   const watch = column > 0 && vertical;
   const inset = useRightInset();

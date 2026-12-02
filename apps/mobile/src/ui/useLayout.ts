@@ -60,6 +60,15 @@ export function useStatusColumn(): number {
  * Ruling 496: whether the page under the folded Duo's status column is scrolled (its content then
  * slides under a cap beside the column instead of under the clock). Written by EdgeScroll.
  */
+/** Ruling 498: the width of the top-right status corner (folded or open Duo), else 0. */
+let cornerRight = 0;
+export function setStatusCornerRight(n: number): void {
+  cornerRight = n;
+}
+export function useStatusCorner(): number {
+  return cornerRight;
+}
+
 let pageScrolled = false;
 let scrolledBy: unknown = null;
 const scrolledSubs = new Set<() => void>();

@@ -3,11 +3,12 @@ import {
   setBottomInset,
   setSideInsets,
   setStatusColumnRight,
+  setStatusCornerRight,
   setWindowWidth,
   setPageScrolled,
   usePageScrolled,
 } from './ui/useLayout';
-import { railTotal, STATUS_COLUMN_CLEAR, statusColumn } from './ui/layout';
+import { railTotal, STATUS_COLUMN_CLEAR, statusColumn, statusCorner } from './ui/layout';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -512,6 +513,8 @@ export function Home({ me }: { me: Me }) {
   useEffect(() => setPageScrolled(false), [tab, stack.length, orderStack.length, page, notifying]);
   setSideInsets(rail + left, 0);
   setStatusColumnRight(column ? insets.right : 0);
+  const corner = statusCorner(windowWidth, windowHeight, insets.right);
+  setStatusCornerRight(corner ? insets.right : 0);
   const capH = STATUS_COLUMN_CLEAR - bodyY;
   setWindowWidth(windowWidth);
   setBottomInset(rail > 0 ? insets.bottom : 0);
@@ -596,7 +599,7 @@ export function Home({ me }: { me: Me }) {
             {/* Ruling 468: side insets (the Duo's right edge, a landscape phone) are kept clear of the
                 screens; a phone upright has none, so the padding is 0 */}
             <View
-              onLayout={column ? (e) => setBodyY(e.nativeEvent.layout.y) : undefined}
+              onLayout={corner ? (e) => setBodyY(e.nativeEvent.layout.y) : undefined}
               style={[
                 s.body,
                 {
@@ -836,7 +839,7 @@ export function Home({ me }: { me: Me }) {
               {/* Ruling 496: on the folded Duo, a scrolled page slides under a cap beside the
                   status column (the clock never sits on a product name); at rest it is hidden, so
                   the page's top runs full width */}
-              {column && scrolled && capH > 0 && (
+              {corner && scrolled && capH > 0 && (
                 <View
                   pointerEvents="none"
                   style={[s.columnCap, { width: insets.right, height: capH }]}

@@ -273,3 +273,13 @@ describe('status column (Ruling 495)', () => {
     expect(statusColumn(951, 669, 84)).toBe(false); // the open Duo
   });
 });
+
+import { statusCorner } from '../src/ui/layout';
+describe('statusCorner (Ruling 498)', () => {
+  it('the Duo folded and open have the top-right clock; a phone and a landscape phone do not', () => {
+    expect(statusCorner(466, 678, 84)).toBe(true);
+    expect(statusCorner(951, 669, 84)).toBe(true);
+    expect(statusCorner(390, 844, 0)).toBe(false);
+    expect(statusCorner(844, 390, 47)).toBe(false);
+  });
+});
