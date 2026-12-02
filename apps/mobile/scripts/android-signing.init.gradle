@@ -1,0 +1,25 @@
+// Ruling 512: signs the release build with the upload keystore, read from the environment only
+// (ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD).
+// Used by scripts/build-android.ts as `gradlew -I android-signing.init.gradle`; nothing about the
+// keystore is written into the generated android/ folder, and no password is on a command line.
+// This hook is registered before the app's own build.gradle is read, so it runs after that file
+// (which points `release` at the debug key) and before the Android plugin creates its variants.
+allprojects { proj ->
+  proj.afterEvaluate { p ->
+    if (p.path != ':app' || !p.plugins.hasPlugin('com.android.application')) return
+    def path = System.getenv('ANDROID_KEYSTORE_PATH')
+    def ksPassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+    def alias = System.getenv('ANDROID_KEY_ALIAS')
+    def keyPass = System.getenv('ANDROID_KEY_PASSWORD')
+    if (!path || !ksPassword || !alias || !keyPass) {
+      throw new GradleException('release signing: the ANDROID_KEYSTORE_* and ANDROID_KEY_* variables are not all set')
+    }
+    def upload = p.android.signingConfigs.create('upload') {
+      storeFile = new File(path)
+      storePassword = ksPassword
+      keyAlias = alias
+      keyPassword = keyPass
+    }
+    p.android.buildTypes.release.signingConfig = upload
+  }
+}
