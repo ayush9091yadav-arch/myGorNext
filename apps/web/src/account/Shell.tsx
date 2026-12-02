@@ -36,6 +36,7 @@ import { NewDeviceBanner } from './NewDeviceBanner';
 import { OfflineBar } from './OfflineBar';
 import { NotificationBell, Notifications } from './Notifications';
 import { Outstanding } from './Outstanding';
+import { DeleteAccount } from './DeleteAccount';
 import { Report } from './Report';
 import { Deliveries } from './Deliveries';
 import { orderingOf } from '../orders/cart';
@@ -65,6 +66,8 @@ type SubPage =
   | 'offers'
   | 'offer'
   | 'report'
+  // Ruling 501: Delete my account (under Account; the public page's sign-in lands here).
+  | 'delete-account'
   | 'deliveries'
   | 'notifications'
   // Ruling 401: Letters (under Home; Owner and Purchaser).
@@ -136,6 +139,7 @@ function routeFromHash(role: Role, f: Features): Route {
   if (h === 'search') return { page: 'home', arg: 'search' };
   if (h === 'wishlist') return { page: 'wishlist', arg: '' };
   if (h === 'report') return { page: 'report', arg: '' };
+  if (h === 'delete-account') return { page: 'delete-account', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
   if (h === 'notifications') return { page: 'notifications', arg: '' };
   // Ruling 401: Letters, only for a role that may read them; else Home.
@@ -214,7 +218,7 @@ const tabOf = (p: Route['page']): Page =>
     ? 'shop'
     : p === 'order' || p === 'ordered'
       ? 'orders'
-      : p === 'report' || p === 'deliveries' || p === 'wishlist'
+      : p === 'report' || p === 'delete-account' || p === 'deliveries' || p === 'wishlist'
         ? 'account'
         : p === 'notifications' || p === 'letters' || p === 'letter'
           ? 'home'
@@ -807,6 +811,8 @@ export function Shell() {
               <OfferPage key={route.arg} id={route.arg} />
             ) : page === 'report' ? (
               <Report />
+            ) : page === 'delete-account' ? (
+              <DeleteAccount />
             ) : page === 'letters' ? (
               <LettersPage key={route.arg} brand={route.arg || undefined} />
             ) : page === 'letter' ? (

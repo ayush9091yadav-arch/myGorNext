@@ -43,23 +43,42 @@ export function privacyPath(): Plugin {
   };
 }
 
+/**
+ * The public "delete your account" page (Ruling 507) is its own page, delete-account.html, served at
+ * /delete-account the same way (nginx maps it; this does it for `vite` and `vite preview`).
+ */
+export function deleteAccountPath(): Plugin {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    if (req.url !== undefined && /^\/delete-account\/?(\?.*)?$/.test(req.url))
+      req.url = req.url.replace(/^\/delete-account\/?/, '/delete-account.html');
+    next();
+  };
+  return {
+    name: 'mygronext-delete-account-path',
+    configureServer: (server) => void server.middlewares.use(rewrite),
+    configurePreviewServer: (server) => void server.middlewares.use(rewrite),
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
-    plugins: [react(), privacyPath(), releaseGuard(mode, env['VITE_TURNSTILE_SITE_KEY'])],
+    plugins: [react(), privacyPath(), deleteAccountPath(), releaseGuard(mode, env['VITE_TURNSTILE_SITE_KEY'])],
     server: {
       // Local sign-in needs https (dev-server.ts); plain http otherwise.
       https: devTls(process.env, (p) => readFileSync(p)),
       proxy: { '/v1': { target: apiTarget, changeOrigin: false } },
     },
-    // Three pages: the portal, the app's Turnstile token page (/turnstile.html) and the public
-    // privacy policy (/privacy, served from privacy.html).
+    // Four pages: the portal, the app's Turnstile token page (/turnstile.html), the public
+    // privacy policy (/privacy, served from privacy.html) and the public delete-account page
+    // (/delete-account, served from delete-account.html).
     build: {
       rollupOptions: {
         input: {
           main: resolve(import.meta.dirname, 'index.html'),
           turnstile: resolve(import.meta.dirname, 'turnstile.html'),
           privacy: resolve(import.meta.dirname, 'privacy.html'),
+          deleteAccount: resolve(import.meta.dirname, 'delete-account.html'),
         },
       },
     },

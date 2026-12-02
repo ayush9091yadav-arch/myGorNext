@@ -16,6 +16,9 @@ import {
   type DocumentRow,
   type Me,
   deviceName,
+  ACCOUNT_DELETION_TITLE,
+  AccountDeletionState,
+  deletionRowNote,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
@@ -42,7 +45,56 @@ import { amount } from './OutstandingScreen';
 import { istParts } from './ui';
 import { PartnerCard } from '../home/FirmSwitch';
 
-function Devices({ onAllOut, onLogout }: { onAllOut: () => void; onLogout?: () => void }) {
+/**
+ * Ruling 501: the "Delete my account" row, a plain list row above Log out. A second line says
+ * where the request stands (and, once, that GroNext has decided: the in-app notice). Pure of the
+ * read: `note` is what the page learned.
+ */
+export function DeleteAccountRow({ note, onPress }: { note: string | null; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={note ? `${ACCOUNT_DELETION_TITLE}, ${note}` : ACCOUNT_DELETION_TITLE}
+      onPress={onPress}
+      style={({ pressed }) => [a.link, a.deleteRow, pressed && a.pressed]}
+    >
+      <View style={a.hair} />
+      {note ? (
+        <View style={a.linkTwo}>
+          <Text style={a.linkText}>{ACCOUNT_DELETION_TITLE}</Text>
+          <Text style={a.linkSub} numberOfLines={1}>
+            {note}
+          </Text>
+        </View>
+      ) : (
+        <Text style={a.linkText}>{ACCOUNT_DELETION_TITLE}</Text>
+      )}
+      <Icon name="chevron" size={16} color={t.ink500} />
+    </Pressable>
+  );
+}
+
+function Devices({
+  onAllOut,
+  onLogout,
+  onDelete,
+}: {
+  onAllOut: () => void;
+  onLogout?: () => void;
+  onDelete?: () => void;
+}) {
+  const [deleteNote, setDeleteNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (onDelete === undefined) return;
+    let live = true;
+    apiGet('/me/account-deletion', AccountDeletionState).then(
+      (res) => live && setDeleteNote(deletionRowNote(res.data.request)),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [onDelete]);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -127,6 +179,8 @@ function Devices({ onAllOut, onLogout }: { onAllOut: () => void; onLogout?: () =
       )}
       {/* Owner 28-11 ("Logout button not needed over here, do like Amazon"): Log out sits with
           the devices, not as a row at the bottom of You */}
+      {/* Ruling 501: Delete my account, a list row above Log out */}
+      {onDelete && !confirm && <DeleteAccountRow note={deleteNote} onPress={onDelete} />}
       {onLogout && !confirm && (
         <Pressable accessibilityRole="button" onPress={onLogout} style={a.act}>
           <Text style={a.actText}>Log out</Text>
@@ -392,6 +446,7 @@ export function AccountScreen({
   onDocument,
   onMessages,
   onLogout,
+  onDeleteAccount,
   onSwitchFirm,
   shop,
 }: {
@@ -412,6 +467,8 @@ export function AccountScreen({
   /** Message settings (only while messages are on). */
   onMessages?: () => void;
   onLogout?: () => void;
+  /** Ruling 501: opens Delete my account. */
+  onDeleteAccount?: () => void;
   /** Ruling 446: 2+ Business Partners only; the card under the hello opens the sheet. */
   onSwitchFirm?: () => void;
 }) {
@@ -502,7 +559,11 @@ export function AccountScreen({
           devicesAt.current = e.nativeEvent.layout.y;
         }}
       >
-        <Devices onAllOut={onAllOut} {...(onLogout ? { onLogout } : {})} />
+        <Devices
+          onAllOut={onAllOut}
+          {...(onLogout ? { onLogout } : {})}
+          {...(onDeleteAccount ? { onDelete: onDeleteAccount } : {})}
+        />
       </View>
 
       {/* Ruling 511: Report a problem is in the list below; the team sheet does not repeat it */}
@@ -608,6 +669,7 @@ const a = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: t.line300,
   },
+  deleteRow: { marginTop: 6 },
   linkText: { flex: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink900 },
   linkTwo: { flex: 1, gap: 2 },
   linkSub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
