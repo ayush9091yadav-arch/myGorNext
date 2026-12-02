@@ -84,6 +84,11 @@ import {
 import { appPush, pushCapable } from './push/push';
 import { fontFamily, t } from './theme';
 
+/** Ruling 511: the search words of a results page, undefined on any other screen. */
+function resultsQuery(r: ShopRoute | undefined): string | undefined {
+  return r?.name === 'products' ? r.query.q : undefined;
+}
+
 /**
  * Ruling 348 (the Amazon India pattern): the bottom bar is Home · Shop · Cart · You; Outstanding,
  * Documents and Your Orders are pages pushed over the You tab, each with a back arrow (Ruling 399:
@@ -544,6 +549,7 @@ export function Home({ me }: { me: Me }) {
                 nav={{ open: openShop }}
                 right={<BellButton count={unread} onPress={openNotifications} />}
                 focusKey={searchFocus}
+                activeQuery={tab === 'shop' ? resultsQuery(stack[stack.length - 1]) : undefined}
               />
             </PhotoAuth.Provider>
           </View>

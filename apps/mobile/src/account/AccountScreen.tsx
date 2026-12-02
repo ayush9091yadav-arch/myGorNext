@@ -332,7 +332,8 @@ export function YouGrid({
             <Text style={a.gridText} numberOfLines={1}>
               {YOU_BUTTON_LABEL[b]}
             </Text>
-            <Text style={[a.gridSub, alert[b] && a.gridSubAlert]} numberOfLines={1}>
+            {/* Ruling 511: a long line ("Invoices, credit notes, returns") wraps, not "note…" */}
+            <Text style={[a.gridSub, alert[b] && a.gridSubAlert]} numberOfLines={2}>
               {sub}
             </Text>
           </Pressable>
@@ -565,7 +566,8 @@ export function AccountScreen({
         />
       </View>
 
-      <TeamSheet onReport={onReport} />
+      {/* Ruling 511: Report a problem is in the list below; the team sheet does not repeat it */}
+      <TeamSheet onReport={onReport} showReport={false} />
 
       <Sheet label="Account and help" dense>
         <SectionHeader quiet title="Account and help" />

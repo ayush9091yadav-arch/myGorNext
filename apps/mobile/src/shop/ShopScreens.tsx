@@ -132,11 +132,14 @@ export function ShopSearch({
   nav,
   right,
   focusKey,
+  activeQuery,
 }: {
   nav: Pick<ShopNav, 'open'>;
   right?: ReactNode;
   /** App shortcuts: a new value opens the search (Ruling 439). */
   focusKey?: number;
+  /** The words of the results page now on top, if any; the box shows them there and is empty elsewhere (Ruling 511). */
+  activeQuery?: string;
 }) {
   const [text, setText] = useState('');
   // Ruling 439: the full-screen search (Amazon's app); the band's box only opens it
@@ -146,6 +149,10 @@ export function ShopSearch({
   useEffect(() => {
     if (focusKey && focusKey > 0) setOpen(true);
   }, [focusKey]);
+  // Ruling 511: once the search is left, the box holds the results page's words, else nothing
+  useEffect(() => {
+    if (!open) setText(activeQuery ?? '');
+  }, [open, activeQuery]);
   const close = () => setOpen(false);
   /** Ruling 424: a brand's store (a "HP Store" suggestion, or the brand searched alone). */
   const openStore = (b: { slug: string; name: string }) => {

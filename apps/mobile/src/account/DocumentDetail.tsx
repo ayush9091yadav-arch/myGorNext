@@ -888,7 +888,9 @@ const x = StyleSheet.create({
   shipNote: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
   track: {
     marginBottom: 4,
-    padding: 12,
+    // Ruling 511: 8 pt at the sides gives each stage 4 pt more, so two dates never touch
+    paddingHorizontal: 8,
+    paddingVertical: 12,
     borderRadius: r.tile,
     backgroundColor: t.floor,
   },
@@ -917,7 +919,7 @@ const x = StyleSheet.create({
   },
   stageReached: { color: t.ink900 },
   stageNow: { color: t.green700 },
-  stageOn: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  stageOn: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   note: { marginTop: 10, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   facts: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.line200, gap: 6 },
   factsTitle: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
