@@ -299,3 +299,12 @@ export function scrollPadRight(inset: number, base: BleedBase | undefined): numb
   const b = base ?? {};
   return side(num(b.paddingRight), num(b.paddingHorizontal), num(b.padding)) + inset;
 }
+
+/**
+ * Ruling 495 (owner 02-12-2026, the Duo folded): a side inset on a portrait window is the status
+ * column (clock and camera at the top right), not a notch down the side. Content keeps clear of it
+ * (backgrounds still reach the edge); the bottom tab bar, below the column, spans the full width.
+ * A phone in portrait has no side inset, so it is unchanged.
+ */
+export const statusColumn = (width: number, height: number, right: number): boolean =>
+  right > 0 && height > width;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { setBottomInset, setSideInsets, setWindowWidth } from './ui/useLayout';
-import { railTotal } from './ui/layout';
+import { railTotal, statusColumn } from './ui/layout';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -87,7 +87,7 @@ import { fontFamily, t } from './theme';
  */
 export function Home({ me }: { me: Me }) {
   const insets = useSafeAreaInsets();
-  const windowWidth = useWindowDimensions().width;
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // Ruling 471: the shell's side space is only for the signed-in screens; login starts from 0.
   useEffect(
     () => () => {
@@ -497,7 +497,9 @@ export function Home({ me }: { me: Me }) {
   // camera at the top only) is not kept clear: content spans to the screen edge, so a section's
   // padding is the same on both sides. The top bars below still keep it. The module's right inset
   // stays 0, which turns every Ruling 478 bleed (StackView, Band, EdgeScroll) into a plain View.
-  setSideInsets(rail + left, 0);
+  // Ruling 495: the folded Duo (portrait) keeps content clear of its status column.
+  const column = statusColumn(windowWidth, windowHeight, insets.right);
+  setSideInsets(rail + left, column ? insets.right : 0);
   setWindowWidth(windowWidth);
   setBottomInset(rail > 0 ? insets.bottom : 0);
   return (
@@ -524,9 +526,14 @@ export function Home({ me }: { me: Me }) {
       <View
         style={[
           { paddingLeft: left, paddingRight: insets.right },
-          strip && (left > 0 || insets.right > 0) && s.stripInset,
+          // Ruling 495: the firm line too (You, Letters…), not only the "Ordering for" strip
+          (left > 0 || insets.right > 0) && s.stripInset,
         ]}
       >
+        {/* Ruling 495: the row's divider carries on under the status column to the screen edge */}
+        {insets.right > 0 && !barOn && (
+          <View pointerEvents="none" style={[s.stripRule, { width: insets.right }]} />
+        )}
         {/* Review P1 point 12: the "Deliver to" row (the firm strip, with Switch firm) only on
             Home, the cart, checkout, the orders, Outstanding and Documents; else one 12 pt line. */}
         {strip ? (
@@ -580,6 +587,9 @@ export function Home({ me }: { me: Me }) {
                 s.body,
                 {
                   paddingLeft: left,
+                  // Ruling 495: the folded Duo's screens sit clear of the status column (their
+                  // backgrounds still run out to the edge, Ruling 478)
+                  paddingRight: column ? insets.right : 0,
                   // Ruling 490: no bottom tab bar on the rail, and no padding either: the screens
                   // reach the window's foot and their scrollers and bars keep the indicator clear
                 },
@@ -843,6 +853,7 @@ const s = StyleSheet.create({
   grow: { flex: 1 },
   body: { flex: 1, backgroundColor: t.floor },
   stripInset: { backgroundColor: t.surface },
+  stripRule: { position: 'absolute', right: 0, bottom: 0, height: 1, backgroundColor: t.line200 },
   hidden: { display: 'none' },
   error: {
     padding: 12,

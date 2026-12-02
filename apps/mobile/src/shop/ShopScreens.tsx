@@ -331,9 +331,9 @@ export function ShopMenuView({
       )}
       {d.categories.length === 0 && <Text style={m_.notice}>The catalogue is being set up.</Text>}
       {sel && (
-        <View
+        <Band
           style={[
-            m_.menu,
+            m_.menu, // Ruling 495: a Band, its white reaches the screen edge
             win.wide && { minHeight: cappedOnWide(win.width, 420, win.height * 0.5) },
           ]}
         >
@@ -414,7 +414,7 @@ export function ShopMenuView({
             ))}
             {!cat && blocks.length === 0 && sel !== 'offers' && <SkeletonProductGrid cards={4} />}
           </View>
-        </View>
+        </Band>
       )}
     </>
   );

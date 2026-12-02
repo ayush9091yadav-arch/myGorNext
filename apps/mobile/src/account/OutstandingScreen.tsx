@@ -3,7 +3,7 @@ import { useReadable } from '../ui/Readable';
 import { HowToPay, HowToPayGeneral } from './HowToPay';
 import { RecentInvoices } from './RecentInvoices';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { EdgeScroll } from '../ui/Bleed';
+import { Band, EdgeScroll } from '../ui/Bleed';
 import {
   OutstandingResponse,
   ageingOf,
@@ -206,7 +206,7 @@ export function OutstandingScreen({
                 {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
                 {o && o.items.length > 0 && (
                   <>
-                    <View style={o_.band}>
+                    <Band style={o_.band}>
                       <View style={o_.money} accessibilityLabel="Total outstanding">
                         <Text style={h.moneyLabel}>
                           Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
@@ -253,7 +253,7 @@ export function OutstandingScreen({
                           </Pressable>
                         ))}
                       </EdgeScroll>
-                    </View>
+                    </Band>
 
                     <EdgeScroll
                       horizontal

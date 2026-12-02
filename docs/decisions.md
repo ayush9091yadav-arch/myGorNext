@@ -3680,3 +3680,7 @@ After the Duo check the owner chose Amazon's iPad approach over two panes split 
 ## Ruling 494: the checkout bar spans the width (owner 02-12-2026, the Amazon way)
 
 Delivery and Review's foot bar no longer groups the total and the button in the right half (Ruling 471, a split-at-the-fold rule). On every width the total sits at the left under the page's text and the yellow button at the right, as on a phone.
+
+## Ruling 495: the folded Duo keeps clear of its status column (owner 02-12-2026)
+
+Folded, the Duo's outer screen is portrait with the camera, clock and Wi-Fi in a column at the top right (iOS reports it as a right safe-area inset). A side inset on a portrait window is that column (`statusColumn`): the screens sit clear of it (the shell pads the body; Sheet, Block, PageHead, the cart's subtotal band, Shop's menu and Outstanding's summary are Bands, so their backgrounds still reach the screen edge), the firm line's inset area is white with its divider carried to the edge, Home's shortcut row scrolls inside the content, and the bottom tab bar, below the column, spans the full width. The open Duo (landscape) keeps Ruling 482; a phone has no side inset and is unchanged.

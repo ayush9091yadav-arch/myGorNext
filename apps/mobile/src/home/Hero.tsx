@@ -14,7 +14,7 @@ import {
   View,
   type GestureResponderHandlers,
 } from 'react-native';
-import { EdgeScroll } from '../ui/Bleed';
+import { Band, EdgeScroll } from '../ui/Bleed';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   cardTitle,
@@ -113,9 +113,13 @@ export function ShortcutRowView({
   onBrand?: (b: BrandCircle) => void;
 }) {
   const shownBrands = onBrand ? brands : [];
+  // Ruling 495: on the folded Duo the row sits beside the status column, so it scrolls inside the
+  // content (its white band still reaches the edge) and no shortcut rests under the clock
+  const besideColumn = useRightInset() > 0;
   if (tiles.length === 0 && shownBrands.length === 0) return null;
-  return (
-    <EdgeScroll
+  const Row = besideColumn ? ScrollView : EdgeScroll;
+  const row = (
+    <Row
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={s.shortcuts}
@@ -164,8 +168,9 @@ export function ShortcutRowView({
           </Text>
         </Pressable>
       ))}
-    </EdgeScroll>
+    </Row>
   );
+  return besideColumn ? <Band style={s.shortcutBand}>{row}</Band> : row;
 }
 
 /** Ruling 433: a slide's light stage, the API's, else by what it is (an older answer). */

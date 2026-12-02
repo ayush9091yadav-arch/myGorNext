@@ -4,7 +4,7 @@ import { az } from '../amazon';
 import { fontFamily, t } from '../theme';
 import { Icon, type IconName } from './icons';
 import { TAB_LABEL, type Tab } from './model';
-import { RAIL_WIDTH, hasRail } from '../ui/layout';
+import { RAIL_WIDTH, hasRail, statusColumn } from '../ui/layout';
 
 const TAB_ICON: Record<Tab, IconName> = {
   home: 'home',
@@ -41,7 +41,10 @@ export function TabBar({
   cartLines?: number;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = hasRail(useWindowDimensions().width);
+  const win = useWindowDimensions();
+  const rail = hasRail(win.width);
+  // Ruling 495: the status column ends well above the bar, so the bar spans the full width
+  const barRight = statusColumn(win.width, win.height, insets.right) ? 0 : insets.right;
   const items = tabs.map((tab) => {
     const on = tab === current;
     const badge = tab === 'cart' ? tabBadge(cartLines) : null;
@@ -101,7 +104,7 @@ export function TabBar({
               {
                 paddingBottom: insets.bottom,
                 paddingLeft: insets.left,
-                paddingRight: insets.right,
+                paddingRight: barRight,
               },
             ]
       }

@@ -336,7 +336,8 @@ export function cartBlocks({
     sticky = blocks.length;
     blocks.push(
       // Ruling 429: the subtotal as a floating card, pinned while the lines scroll
-      <View key="subtotal" style={c.sumWrap}>
+      // Ruling 495: the band behind the card reaches the screen edge (Band), the card stays clear
+      <Band key="subtotal" style={c.sumWrap}>
         <View style={c.sumCard} accessibilityLabel="Cart total">
           {/* owner 27-11 (Amazon): "Subtotal (N items): ₹X" on one line, "incl. GST" under it;
               review P1 point 45: the cart's one total card */}
@@ -372,7 +373,7 @@ export function cartBlocks({
             </Text>
           )}
         </View>
-      </View>,
+      </Band>,
       <Block key="lines" label="Products in your cart">
         {cart.lines.map((l) => (
           <CartLineView

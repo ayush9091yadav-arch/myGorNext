@@ -263,3 +263,13 @@ describe('Ruling 483: sheets in the right half, capped action buttons', () => {
     expect(m.actionMax(951)).toBe(m.ACTION_MAX);
   });
 });
+
+describe('status column (Ruling 495)', () => {
+  it('is a side inset on a portrait window only', async () => {
+    const { statusColumn } = await import('../src/ui/layout');
+    expect(statusColumn(466, 678, 84)).toBe(true); // the folded Duo
+    expect(statusColumn(390, 844, 0)).toBe(false); // a phone in portrait
+    expect(statusColumn(844, 390, 47)).toBe(false); // a phone in landscape: a real notch
+    expect(statusColumn(951, 669, 84)).toBe(false); // the open Duo
+  });
+});
