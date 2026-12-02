@@ -182,11 +182,11 @@ describe('Readable (Ruling 468)', () => {
   });
   it('Ruling 502: a Fold column (560-639, tall window) is capped at 520; others as before', async () => {
     const m = await import('../src/ui/layout');
-    expect(m.readableMax(593, 841)).toBe(m.COMFORT_MAX);
-    expect(m.readableMax(593, 400)).toBeNull(); // a landscape phone
-    expect(m.readableMax(390, 844)).toBeNull();
-    expect(m.readableMax(871, 669)).toBeNull(); // the open Duo (Ruling 491)
-    expect(m.readableMax(960, 800)).toBe(m.READABLE_MAX);
+    expect(m.readableMax(593)).toBeNull(); // Fold lists stay full width (Ruling 491)
+    expect(m.readableMax(593)).toBeNull(); // a landscape phone
+    expect(m.readableMax(390)).toBeNull();
+    expect(m.readableMax(871)).toBeNull(); // the open Duo (Ruling 491)
+    expect(m.readableMax(960)).toBe(m.READABLE_MAX);
     expect(m.readableStyle(true, { a: 1 }, 520)).toEqual([
       { a: 1 },
       { ...m.READABLE_STYLE, maxWidth: 520 },

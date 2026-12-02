@@ -107,22 +107,18 @@ export const READABLE_FROM = READABLE_MAX + 240;
 /** Whether a content width holds its rows to READABLE_MAX. */
 export const readableCapped = (width: number): boolean => width >= READABLE_FROM;
 /**
- * Ruling 502 (Android Fold pass): an open Fold gives a 590 pt content column beside its rail (no
- * Duo has one this size), where rows stretch to ~560 pt with the price and chevron far from their
- * words. From COMFORT_FROM to COMFORT_UNTIL, on a tall window, rows hold to COMFORT_MAX, centred
- * (bands of 30 pt or so). Wider windows keep READABLE_MAX from READABLE_FROM, as before; a landscape
- * phone is a short window and is not touched.
+ * Ruling 502 (Android Fold pass): an open Fold gives a 590 pt content column beside its rail. Lists of
+ * rows stay full width there (Ruling 491: no grey side bands; ~560 pt rows read fine). Only the
+ * product page centres its column at COMFORT_MAX on such a tall window (its white sheets still reach
+ * the edges); see columnPad.
  */
 export const COMFORT_FROM = 560;
 export const COMFORT_UNTIL = 640;
 export const COMFORT_MAX = 520;
 
 /** The widest a list of rows may be in a `usable`-wide, `height`-high window; null: no cap. */
-export function readableMax(usable: number, height: number): number | null {
-  if (readableCapped(usable)) return READABLE_MAX;
-  if (usable >= COMFORT_FROM && usable < COMFORT_UNTIL && height >= SHORT_WINDOW)
-    return COMFORT_MAX;
-  return null;
+export function readableMax(usable: number): number | null {
+  return readableCapped(usable) ? READABLE_MAX : null;
 }
 
 /** The search field's widest on a wide window. */
@@ -221,10 +217,10 @@ export function readableStyle<T>(
 export const photoSide = (usable: number): number =>
   usable >= 520 ? 360 : Math.max(200, usable - 32);
 
-/** The extra side padding that centres a COMFORT_MAX column in `usable` pt; 0 when no cap applies. */
+/** The product page only: the side padding that centres a COMFORT_MAX column on a tall Fold-sized window; else 0. */
 export function columnPad(usable: number, height: number): number {
-  const max = readableMax(usable, height);
-  return max === null || max === READABLE_MAX ? 0 : Math.max(0, Math.floor((usable - max) / 2));
+  if (usable < COMFORT_FROM || usable >= COMFORT_UNTIL || height < SHORT_WINDOW) return 0;
+  return Math.max(0, Math.floor((usable - COMFORT_MAX) / 2));
 }
 
 /** The width "Keep shopping for" sizes its cards from: the content width on a phone, a phone's 390 on a wide window. */
