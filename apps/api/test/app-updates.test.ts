@@ -316,6 +316,58 @@ describe('app updates: serving signed manifests', () => {
     expect(verifies(p.body, p.headers['expo-signature'])).toBe(true);
   });
 
+  it("app updates: the channel is bound in the signed bytes; another channel's or an unbound update is not served", async () => {
+    const rt = '5.0.0';
+    const h = { 'expo-channel-name': 'production', 'expo-runtime-version': rt };
+    // a signed staging directive copied under production, meta.json edited to match
+    const d = pub.publishEmbeddedRollback({
+      outDir: root,
+      channel: 'staging',
+      runtimeVersion: rt,
+      message: 'emb',
+      signer,
+    }) as { updates: { meta: { id: string; platform: string } }[] };
+    const dirId = d.updates.find((u) => u.meta.platform === 'ios')!.meta.id;
+    const staged = JSON.parse(
+      readFileSync(join(root, 'updates/staging', rt, 'ios', dirId, 'directive.json'), 'utf8'),
+    ) as { extra?: { channel?: string } };
+    expect(staged.extra?.channel).toBe('staging');
+    const prod = join(root, 'updates/production', rt, 'ios');
+    mkdirSync(join(prod, dirId), { recursive: true });
+    for (const f of ['directive.json', 'signature.txt'])
+      writeFileSync(
+        join(prod, dirId, f),
+        readFileSync(join(root, 'updates/staging', rt, 'ios', dirId, f)),
+      );
+    const meta = JSON.parse(
+      readFileSync(join(root, 'updates/staging', rt, 'ios', dirId, 'meta.json'), 'utf8'),
+    ) as Record<string, unknown>;
+    writeFileSync(
+      join(prod, dirId, 'meta.json'),
+      JSON.stringify({ ...meta, channel: 'production' }),
+    );
+    writeFileSync(join(prod, 'current.json'), JSON.stringify({ id: dirId }));
+    expect((await get(h)).statusCode).toBe(204);
+
+    // a production manifest signed WITHOUT a channel (as before the binding) is not served either
+    const g = publish('production', 100, rt);
+    const ios = g.updates.find((u) => u.meta.platform === 'ios')!;
+    const dir = join(prod, ios.meta.id);
+    expect((await get(h)).statusCode).toBe(200);
+    const m = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+    expect(m['metadata']).toEqual({ channel: 'production' });
+    const unbound = Buffer.from(JSON.stringify({ ...m, metadata: {} }));
+    writeFileSync(join(dir, 'manifest.json'), unbound);
+    writeFileSync(
+      join(dir, 'signature.txt'),
+      (signer as { sign(b: Buffer): string }).sign(unbound),
+    );
+    expect((await get(h)).statusCode).toBe(204);
+  });
+
   it('app updates: a damaged store (bad json, bad signature, foreign meta) is "no update", never an error', async () => {
     const dir = join(root, 'updates/production/1.2.3/android');
     mkdirSync(dir, { recursive: true });

@@ -381,7 +381,7 @@ describe('OTA chain of trust: only the offline key makes a phone accept an updat
     }
   });
 
-  it('VULNERABLE (finding L2): a staging-signed update copied into the production folder is not something a production phone accepts', async () => {
+  it('a staging-signed update copied into the production folder is not something a production phone accepts (finding L2 fixed)', async () => {
     // Someone with write access to the update store (not the key), or a copy mistake, moves a
     // validly signed STAGING update under production. meta.json (unsigned) is edited to match.
     const staged = publish('staging', { tag: 'staging-only-build' });
