@@ -59,7 +59,16 @@ function TeamRow({ card }: { card: TeamCard }) {
 }
 
 /** Home's sheet: the rows (or the help card), and Report a problem. Pure, for tests. */
-export function TeamSheetView({ team, onReport }: { team?: Team; onReport: () => void }) {
+export function TeamSheetView({
+  team,
+  onReport,
+  showReport = true,
+}: {
+  team?: Team;
+  onReport: () => void;
+  /** false where the page lists Report a problem itself (You, Ruling 511). */
+  showReport?: boolean;
+}) {
   return (
     <Sheet label="Your GroNext team">
       <SectionHeader accent title="Your GroNext team" />
@@ -80,17 +89,31 @@ export function TeamSheetView({ team, onReport }: { team?: Team; onReport: () =>
           <HelpCard />
         </>
       )}
-      <Pressable accessibilityRole="link" onPress={onReport} style={k.report}>
-        <Text style={k.reportText}>Report a problem</Text>
-        <Icon name="chevron" size={16} color={t.link} />
-      </Pressable>
+      {showReport && (
+        <Pressable accessibilityRole="link" onPress={onReport} style={k.report}>
+          <Text style={k.reportText}>Report a problem</Text>
+          <Icon name="chevron" size={16} color={t.link} />
+        </Pressable>
+      )}
     </Sheet>
   );
 }
 
-export function TeamSheet({ onReport }: { onReport: () => void }) {
+export function TeamSheet({
+  onReport,
+  showReport = true,
+}: {
+  onReport: () => void;
+  showReport?: boolean;
+}) {
   const q = useTeam();
-  return <TeamSheetView team={q.state === 'ok' ? q.data : undefined} onReport={onReport} />;
+  return (
+    <TeamSheetView
+      team={q.state === 'ok' ? q.data : undefined}
+      onReport={onReport}
+      showReport={showReport}
+    />
+  );
 }
 
 /** Product and offer screens: that category's card. Pure, for tests. */

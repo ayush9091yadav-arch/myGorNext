@@ -139,7 +139,10 @@ export function RecentRowsView({
   data,
   open,
   width = 390,
+  bleed = false,
 }: {
+  /** Ruling 511: the Keep shopping rail runs to its card's edge (a Fold's width and up). */
+  bleed?: boolean;
   data: HomeRecent | undefined;
   open: (r: ShopRoute) => void;
   /** The screen's width (the cards share it). */
@@ -157,6 +160,8 @@ export function RecentRowsView({
             horizontal
             scrollEnabled={keep.length > 2}
             showsHorizontalScrollIndicator={false}
+            // Ruling 511: from a Fold's width the rail runs to its card's edge (a scroll peek)
+            style={bleed ? { marginRight: -16 } : undefined}
             contentContainerStyle={k.rail}
           >
             {keep.map((g) => (
@@ -192,9 +197,17 @@ export function RecentRows({ open }: { open: (r: ShopRoute) => void }) {
   const q = useAccountQuery(RECENT_PATH, HomeRecentResponse);
   const win = useWindow();
   // Ruling 471: on a wide window the cards keep a phone card's size (not 430 pt with one photo)
-  const width = keepWidth(win.width, useContentWidth());
+  const content = useContentWidth();
+  const width = keepWidth(win.width, content);
   useEffect(refreshRecent, []);
-  return <RecentRowsView data={q.state === 'ok' ? q.data : undefined} open={open} width={width} />;
+  return (
+    <RecentRowsView
+      data={q.state === 'ok' ? q.data : undefined}
+      open={open}
+      width={width}
+      bleed={content >= 520}
+    />
+  );
 }
 
 const k = StyleSheet.create({

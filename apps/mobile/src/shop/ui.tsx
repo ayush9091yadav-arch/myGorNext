@@ -55,7 +55,7 @@ import { QuickAdd } from '../ordering/ui';
 import { AskPrice, onRequest } from './AskPrice';
 import { ErrorState } from '../ui/EmptyState';
 import { Icon, type IconName } from '../account/icons';
-import { istParts } from '../account/ui';
+import { istParts, useSheetPad } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { badge, fontFamily, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
@@ -579,12 +579,16 @@ export function ProductGrid({
   );
 }
 
+/** Content width (pt) from which a product rail bleeds to its card's edge (phones keep their padding). */
+const RAIL_BLEED_FROM = 520;
+
 /** A rail of cards, about 2.5 showing so it plainly scrolls (study 1.10; Ruling 394). */
 export function ProductRail({
   items,
   onOpen,
   badges,
   lead,
+  bleed = true,
 }: {
   items: readonly (ProductCard & { why?: string | null })[];
   onOpen: (id: string) => void;
@@ -592,11 +596,21 @@ export function ProductRail({
   badges?: (p: ProductCard) => readonly ProductBadge[];
   /** Ruling 428: a lead tile before the cards (Home's Bundles and New launches). */
   lead?: (cardWidth: number) => ReactNode;
+  /** false inside a coloured panel (the brand store's): the rail ends with the panel. */
+  bleed?: boolean;
 }) {
   const cw = usePaneContentWidth();
+  const sheetPad = useSheetPad();
   const width = railCardWidth(cw, railVisible(cw));
   return (
-    <EdgeScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={u.rail}>
+    <EdgeScroll
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      // Ruling 511: from a Fold's width the rail runs on through its card's 16 pt padding to the
+      // card's edge, so the cut-off last card reads as "scroll" (its own paddingRight keeps the gutter)
+      style={bleed && cw >= RAIL_BLEED_FROM ? { marginRight: -(16 + sheetPad) } : undefined}
+      contentContainerStyle={u.rail}
+    >
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {lead?.(width)}
       {items.map((p) => (
@@ -1106,7 +1120,8 @@ export const u = StyleSheet.create({
   rows: { marginHorizontal: -16, backgroundColor: t.surface },
   // owner 27-11 (Amazon's results): a 120 pt photo on light grey at left, tighter rows
   row: {
-    paddingHorizontal: 12,
+    // Ruling 511: the 16 pt page gutter, like the headings above the list (was 12)
+    paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,

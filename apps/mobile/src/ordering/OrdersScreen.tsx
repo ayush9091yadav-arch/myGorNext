@@ -591,7 +591,11 @@ export function OrdersScreen({
       <EdgeInsetContext.Provider value={split ? 0 : null}>
         <PaneWidthContext.Provider value={split ? widths.list : null}>
           <EdgeScroll
-            style={split ? [o.scroll, p.listPane, { width: widths.list, flexBasis: widths.list }] : o.scroll}
+            style={
+              split
+                ? [o.scroll, p.listPane, { width: widths.list, flexBasis: widths.list }]
+                : o.scroll
+            }
             contentContainerStyle={readable(o.gap)}
             automaticallyAdjustKeyboardInsets
           >
@@ -819,7 +823,8 @@ const l = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 16,
-    right: 0,
+    // Ruling 511: ends on the 16 pt gutter like it starts (the search box above has it)
+    right: 16,
     height: StyleSheet.hairlineWidth,
     backgroundColor: t.line300,
   },

@@ -243,7 +243,9 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
                 <Text style={s.helpText}>Help</Text>
               </Pressable>
             </View>
-            {layout.frame > 0 && <ShowcaseTop height={layout.frame} side={side + insets.left} />}
+            {layout.frame > 0 && (
+              <ShowcaseTop height={layout.frame} side={formSide + insets.left} />
+            )}
             <View
               style={[
                 s.form,

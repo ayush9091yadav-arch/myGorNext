@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Band } from '../ui/Bleed';
 import {
@@ -23,6 +23,21 @@ import type { AccountQuery } from './useAccountQuery';
  * amends 387), a hairline under it. `dense` (Ruling 348):
  * the account pages' tighter sheet.
  */
+/**
+ * Ruling 511: extra side padding every Sheet below adds (the product page centres its column on a
+ * Fold while the white bands still reach the edges). 0 elsewhere.
+ */
+export const SheetPadContext = createContext(0);
+
+/** The context's value; tests expand components outside a render, where there is none (0). */
+export function useSheetPad(): number {
+  try {
+    return useContext(SheetPadContext);
+  } catch {
+    return 0;
+  }
+}
+
 export function Sheet({
   children,
   label,
@@ -32,8 +47,12 @@ export function Sheet({
   label?: string;
   dense?: boolean;
 }) {
+  const pad = useSheetPad();
   return (
-    <Band style={[s.sheet, dense && s.sheetDense]} accessibilityLabel={label}>
+    <Band
+      style={[s.sheet, dense && s.sheetDense, pad > 0 && { paddingHorizontal: 16 + pad }]}
+      accessibilityLabel={label}
+    >
       {children}
     </Band>
   );
