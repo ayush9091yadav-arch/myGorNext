@@ -39,6 +39,9 @@ describe('route coverage gate', () => {
       .sort();
     expect(publicKeys).toEqual([
       'GET /v1/health',
+      // Ruling 512: our own signed app updates; read-only files, no partner data.
+      'GET /v1/public/app-updates/assets/:hash',
+      'GET /v1/public/app-updates/manifest',
       // Task 12c (Ruling 46): GroNext's own login pictures and alt text; no partner data.
       'GET /v1/public/login-slides',
       // Ruling 193: Meta's STOP webhook; 404 unless set, the POST checked by its signature.

@@ -5,6 +5,7 @@ import {
   type OrderLimits,
   parseAppVersion,
 } from '@mygronext/shared';
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
@@ -69,6 +70,11 @@ const Env = z.object({
   CITY_HEADER: optionalText,
   TURNSTILE_MODE: z.enum(['cloudflare', 'fake']).default('cloudflare'),
   TURNSTILE_SECRET: optionalText,
+  /**
+   * Ruling 512: the read-only folder of signed app updates the offline publisher wrote
+   * (scripts/ota-publish.ts), an absolute path. Unset: the update routes answer 404.
+   */
+  APP_UPDATES_DIR: optionalText,
   /** Task 12c: the only origin login-slide pictures may come from (unset: no server slides). */
   SLIDES_CDN_ORIGIN: optionalText,
   /** Ruling 58: while true, slide alt text may not promise ordering, carts, tracking or payment. */
@@ -198,6 +204,8 @@ export interface AppConfig {
   push: { app: boolean; web: boolean; allowFake: boolean };
   /** Ruling 225: the oldest app version served; '0.0.0' = no check. */
   minAppVersion: string;
+  /** Ruling 512: the read-only folder of signed app updates; absent = the update routes answer 404. */
+  appUpdatesDir?: string;
   /** Ruling 193: the Meta webhook; absent = the route answers 404. */
   whatsappWebhook?: { appSecret: string; verifyToken: string; phoneNumberId: string };
 }
@@ -223,6 +231,12 @@ export function loadConfig(
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['PORTAL_ORIGINS'], message: problem });
     }
+    if (v.APP_UPDATES_DIR !== undefined && !isAbsolute(v.APP_UPDATES_DIR))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_UPDATES_DIR'],
+        message: 'APP_UPDATES_DIR must be an absolute path',
+      });
     if (v.SLIDES_CDN_ORIGIN !== undefined) {
       // Pictures load in partners' browsers: https only, even in development.
       const problem = originProblem(v.SLIDES_CDN_ORIGIN, false);
@@ -371,6 +385,7 @@ export function loadConfig(
       maxDayInr: e.ORDER_DAY_MAX_VALUE_INR,
     },
     minAppVersion: e.MIN_APP_VERSION,
+    ...(e.APP_UPDATES_DIR !== undefined && { appUpdatesDir: e.APP_UPDATES_DIR }),
     ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&
       e.WA_WEBHOOK_VERIFY_TOKEN !== undefined &&
       e.NOTIFY_WA_PHONE_NUMBER_ID !== undefined && {
