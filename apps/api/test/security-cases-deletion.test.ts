@@ -99,12 +99,17 @@ const requests = async (personId: string) =>
 
 /**
  * The number waited out its resend gaps (60 seconds, and 3 codes in 15 minutes): the request log
- * rows are aged, nothing else changes (a waiting code stays live).
+ * rows are aged and the person's deletion-code gap is cleared; nothing else changes (a waiting
+ * code stays live).
  */
-const waitedAMinute = (mobile: string) =>
-  seed.admin.query(`UPDATE otp.request_log SET at = at - interval '16 minutes' WHERE mobile = $1`, [
-    mobile,
-  ]);
+const waitedAMinute = async (w: Who) => {
+  await seed.admin.query(
+    `UPDATE otp.request_log SET at = at - interval '16 minutes' WHERE mobile = $1`,
+    [w.mobile],
+  );
+  // ... and the person's own 60-second gap between deletion codes (kept in Redis).
+  await app.get(Infra).redis.del(`rate:acctdel:gap:${w.id}`);
+};
 
 /** Erases the person with the worker's own code, in one transaction, as the status job does. */
 async function erase(w: Who): Promise<void> {
@@ -140,9 +145,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await resetOtpState(seed.admin);
-  const redis = app.get(Infra).redis;
-  const keys = await redis.keys('rate:acctdel:*');
-  if (keys.length > 0) await redis.del(...keys);
+  // No Redis wipe: each test has its own person and so its own rate keys; a global wipe would
+  // reset the limits of a test running at the same time in another file (shared Redis).
 });
 
 describe('account deletion: the fresh code cannot be skipped, guessed, replayed or borrowed', () => {
@@ -187,7 +191,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
     expect(replay.statusCode).toBe(422);
     expect(errCode(replay)).toBe('deletion_code_expired');
     // ... also while a fresh code is waiting: the old one is still dead
-    await waitedAMinute(w.mobile);
+    await waitedAMinute(w);
     const fresh = await codeFor(w);
     expect(fresh).not.toBe(c);
     const replay2 = await call('POST', '/v1/me/account-deletion', w.cred, { code: c });
@@ -255,7 +259,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
     let last = 0;
     let guesses = 0;
     for (let round = 0; round < 3 && last !== 429; round++) {
-      await waitedAMinute(w.mobile);
+      await waitedAMinute(w);
       let guess = await codeFor(w);
       for (let i = 0; i < 2 && last !== 429; i++) {
         guess = wrongCode(guess);
@@ -266,7 +270,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
     expect(last).toBe(429);
     expect(guesses).toBe(6);
     // the right code is refused too while the limit holds
-    await waitedAMinute(w.mobile);
+    await waitedAMinute(w);
     const c = await codeFor(w);
     const r = await call('POST', '/v1/me/account-deletion', w.cred, { code: c });
     expect(r.statusCode).toBe(429);
@@ -277,7 +281,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
     const w = await who();
     const seen: number[] = [];
     for (let i = 0; i < 7; i++) {
-      await waitedAMinute(w.mobile);
+      await waitedAMinute(w);
       seen.push((await call('POST', '/v1/me/account-deletion/code', w.cred)).statusCode);
     }
     expect(seen).toEqual([202, 202, 202, 202, 202, 429, 429]);
@@ -400,10 +404,10 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
 });
 
 describe('account deletion: a third party who only knows the mobile number', () => {
-  it('VULNERABLE (finding L1): a stranger asking for a login code for my number does not kill my waiting deletion code', async () => {
+  it('a stranger asking for a login code for my number does not kill my waiting deletion code (finding L1 fixed)', async () => {
     const w = await who();
     const c = await codeFor(w);
-    await waitedAMinute(w.mobile);
+    await waitedAMinute(w);
     // Anyone on the internet may type the number on the login page (it answers 202 for any number).
     const stranger = await login.request(w.national, { ip: freshIp() });
     expect(stranger.statusCode).toBe(202);
@@ -412,7 +416,7 @@ describe('account deletion: a third party who only knows the mobile number', () 
     expect(r.statusCode, r.body).toBe(201);
   });
 
-  it('VULNERABLE (finding L1): a stranger asking for login codes for my number does not stop me asking for a deletion code', async () => {
+  it('a stranger asking for login codes for my number does not stop me asking for a deletion code (finding L1 fixed)', async () => {
     const w = await who();
     const stranger = await login.request(w.national, { ip: freshIp() });
     expect(stranger.statusCode).toBe(202);

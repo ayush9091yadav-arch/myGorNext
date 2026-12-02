@@ -87,6 +87,9 @@ async function codeFor(w: Who, transport: 'cookie' | 'bearer' = 'cookie'): Promi
 async function request(w: Who, note?: string, transport: 'cookie' | 'bearer' = 'cookie') {
   // the number's 60-second resend wait is its own test; a person who asks again waited it out
   await resetOtpState(seed.admin);
+  await app
+    .get(await import('../src/infra.js').then((m) => m.Infra))
+    .redis.del(`rate:acctdel:gap:${w.id}`);
   const c = await codeFor(w, transport);
   return call(
     'POST',
@@ -120,11 +123,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await resetOtpState(seed.admin);
   await seed.admin.query('TRUNCATE audit.event');
-  const keys = await app
-    .get(await import('../src/infra.js').then((m) => m.Infra))
-    .redis.keys('rate:acctdel:*');
-  if (keys.length > 0)
-    await app.get(await import('../src/infra.js').then((m) => m.Infra)).redis.del(...keys);
+  // No Redis wipe: every test has its own person, so its rate keys are its own, and a global wipe
+  // would reset the limits of a test running at the same time in another file (shared Redis).
 });
 
 describe('the code step (a fresh code, never only the session)', () => {
@@ -170,11 +170,17 @@ describe('the code step (a fresh code, never only the session)', () => {
     const quick = await call('POST', '/v1/me/account-deletion/code', w.cred);
     expect(quick.statusCode).toBe(429);
     expect(code(quick)).toBe('rate_limited');
-    for (let i = 0; i < 3; i++) {
+    const waited = async () => {
       await resetOtpState(seed.admin);
+      await app
+        .get(await import('../src/infra.js').then((m) => m.Infra))
+        .redis.del(`rate:acctdel:gap:${w.id}`);
+    };
+    for (let i = 0; i < 3; i++) {
+      await waited();
       expect((await call('POST', '/v1/me/account-deletion/code', w.cred)).statusCode).toBe(202);
     }
-    await resetOtpState(seed.admin);
+    await waited();
     const sixth = await call('POST', '/v1/me/account-deletion/code', w.cred);
     expect(sixth.statusCode).toBe(429);
     expect(code(sixth)).toBe('rate_limited');

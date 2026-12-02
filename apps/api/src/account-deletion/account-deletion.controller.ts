@@ -44,7 +44,7 @@ export class AccountDeletionController {
     @CurrentSession() s: SessionData,
     @Req() req: FastifyRequest,
   ): Promise<AccountDeletionCodeResponse> {
-    return this.svc.sendCode(s.personId, clientIp(req, this.cfg.trustProxyHeader));
+    return this.svc.sendCode(s, clientIp(req, this.cfg.trustProxyHeader));
   }
 
   @Post()
