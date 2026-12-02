@@ -118,7 +118,8 @@ afterEach(() => {
 describe('S3PdfSource reads (Ruling 286)', () => {
   it('reads a manifest signed with the configured key, reuses it, then revalidates by ETag', async () => {
     s3.routes.set('/docs-test/manifest/2026-27/documents.csv', ok('﻿' + CSV));
-    const src = source({ limits: { ...FAST, manifestReuseMs: 50 } });
+    // 1 s, not 50 ms: a slow CI runner took longer than 50 ms between the first two reads
+    const src = source({ limits: { ...FAST, manifestReuseMs: 1_000 } });
     const rows = await src.manifest('2026-27');
     expect(rows).toEqual([
       {
@@ -135,7 +136,7 @@ describe('S3PdfSource reads (Ruling 286)', () => {
     expect(s3.seen[0]?.auth).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIDTEST\//);
     await src.manifest('2026-27');
     expect(s3.seen).toHaveLength(1); // reused
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((r) => setTimeout(r, 1_050));
     expect(await src.manifest('2026-27')).toEqual(rows);
     expect(s3.seen.map((s) => s.ifNoneMatch)).toEqual([undefined, '"e1"']); // 304, same rows
     src.destroy();
