@@ -78,3 +78,4 @@ export * from './home-look.js';
 export * from './shop-look.js';
 export * from './nav-look.js';
 export * from './login-showcase.js';
+export * from './account-deletion.js';
