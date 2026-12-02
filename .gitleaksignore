@@ -1,0 +1,6 @@
+# Known non-secrets, each pinned to one finding (gitleaks fingerprint: commit:file:rule:line).
+# The public dev provisioning key ("mygronext-dev-provisioning-key!!"); production refuses it (config.ts).
+a62ce3badd7fe35d91d5cbf096e284760b5c71de:apps/sync-worker/src/config.ts:generic-api-key:87
+# Made-up Turnstile token and secret in a unit test.
+20377ea36f76d1e0e9a2fbf75bb0515ee77a0e84:apps/api/test/turnstile.test.ts:generic-api-key:11
+20377ea36f76d1e0e9a2fbf75bb0515ee77a0e84:apps/api/test/turnstile.test.ts:generic-api-key:12

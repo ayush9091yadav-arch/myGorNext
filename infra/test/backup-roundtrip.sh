@@ -8,7 +8,7 @@
 #      over mygronext, a missing role; prune keeps the newest files.
 # Needs: dev DB up (pnpm db:up, migrated), docker, and `age`/`age-keygen` on PATH.
 # Seeds one throwaway core.firm row and removes it on exit. pg_dump/psql come from PATH, else the
-# postgres:17.12 image. DEV_PG_CONTAINER (default mygronext-dev-postgres-1) is the dev container.
+# postgres:17.12 image (also when the PATH copy is older than 17). DEV_PG_CONTAINER (default mygronext-dev-postgres-1) is the dev container.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$here/../.."
@@ -30,8 +30,11 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 command -v age >/dev/null && command -v age-keygen >/dev/null || fail "age and age-keygen must be on PATH"
 
 mkdir "$work/bin"
+# A client older than the server (e.g. the runner's pg_dump 16 against Postgres 17) refuses to dump,
+# so anything below major 17 also goes through the image.
+pg_major() { "$1" --version 2>/dev/null | sed -nE 's/.* ([0-9]+)(\.[0-9]+)*( .*)?$/\1/p' | head -1; }
 for tool in pg_dump psql; do
-  if ! command -v "$tool" >/dev/null; then
+  if ! command -v "$tool" >/dev/null || [ "$(pg_major "$tool")" -lt 17 ] 2>/dev/null || [ -z "$(pg_major "$tool")" ]; then
     printf '#!/usr/bin/env bash\nexec docker run --rm -i --network host -e PGPASSWORD postgres:17.12 %s "$@"\n' "$tool" > "$work/bin/$tool"
     chmod +x "$work/bin/$tool"
   fi
