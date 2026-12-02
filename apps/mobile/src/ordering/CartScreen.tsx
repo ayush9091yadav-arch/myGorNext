@@ -1,5 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import { gridCellPct } from '../ui/layout';
 import { PaneWidthContext, usePaneGrid } from '../ui/PaneWidth';
@@ -557,6 +558,9 @@ export function CartScreen({
   const win = useWindow();
   const widths = cartWidths(paneTotal(win.width));
   const inset = useRightInset();
+  // Ruling 488: the summary column is at the right edge, under the open Duo's clock column; its
+  // content keeps the device's right inset clear (its background still reaches the edge)
+  const deviceRight = useSafeAreaInsets().right;
   const summary =
     cartSplit(win.width) && view.sticky !== null ? view.blocks[view.sticky] : undefined;
   const blocks = summary ? view.blocks.filter((b) => b !== summary) : view.blocks;
@@ -567,7 +571,7 @@ export function CartScreen({
       <EdgeInsetContext.Provider value={summary ? 0 : null}>
         <PaneWidthContext.Provider value={summary ? widths.main : null}>
           <EdgeScroll
-            style={summary ? [o.scroll, c.mainPane, { width: widths.main }] : o.scroll}
+            style={summary ? [o.scroll, c.mainPane, { width: widths.main, flexBasis: widths.main }] : o.scroll}
             contentContainerStyle={o.gap}
             stickyHeaderIndices={
               view.sticky === null || summary ? undefined : [before.length + view.sticky]
@@ -587,7 +591,7 @@ export function CartScreen({
       {summary && (
         <EdgeScroll
           style={[c.sidePane, { width: widths.side + inset }]}
-          contentContainerStyle={o.gap}
+          contentContainerStyle={deviceRight > 0 ? [o.gap, { paddingRight: deviceRight }] : o.gap}
           accessibilityLabel="Order summary"
         >
           {summary}

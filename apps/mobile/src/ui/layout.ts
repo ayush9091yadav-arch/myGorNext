@@ -90,6 +90,14 @@ export const wideMax = (width: number, max: number): number | undefined =>
 
 /** A readable column (lists of rows) is at most this wide, centred, on a wide window. */
 export const READABLE_MAX = 720;
+/**
+ * Ruling 491 (owner 02-12-2026): the readable cap only starts when the content is at least this
+ * wide, so the bands either side are 120 pt or more. Below it (the open Duo's 871 pt, a Fold) the
+ * rows span the content width: narrow grey bands read as a page broken in half.
+ */
+export const READABLE_FROM = READABLE_MAX + 240;
+/** Whether a content width holds its rows to READABLE_MAX. */
+export const readableCapped = (width: number): boolean => width >= READABLE_FROM;
 /** The search field's widest on a wide window. */
 export const SEARCH_MAX = 640;
 /** A form / login card's widest on a wide window. */

@@ -282,6 +282,9 @@ export function DocumentsScreen({
       ? '1 document'
       : `${items.length} documents`;
 
+  // Ruling 489 (owner 02-12-2026): on a two-pane window the first document in the list opens on
+  // the right, so the document pane is never an empty "Select a document"
+  const paneDoc = opened ?? (split ? (groupByMonth(items, (x) => x.date)[0]?.rows[0] ?? null) : null);
   const closeOpen = () => {
     if (outside && onCloseOpen) onCloseOpen();
     else setOpened(null);
@@ -371,7 +374,7 @@ export function DocumentsScreen({
                     today={today}
                     mayPdf={mayPdf}
                     onOpen={setOpened}
-                    selected={split ? opened?.id === x.id : undefined}
+                    selected={split ? paneDoc?.id === x.id : undefined}
                   />
                 ))}
               </View>
@@ -421,10 +424,10 @@ export function DocumentsScreen({
       {split && (
         <PaneWidthContext.Provider value={widths.detail}>
           <View style={[d.detailPane, { width: widths.detail }]} accessibilityLabel="Document">
-            {opened ? (
+            {paneDoc ? (
               <DocumentDetailScreen
-                key={opened.id}
-                row={opened}
+                key={paneDoc.id}
+                row={paneDoc}
                 today={today}
                 mayPdf={mayPdf}
                 onBack={closeOpen}

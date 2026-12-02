@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { setSideInsets, setWindowWidth } from './ui/useLayout';
+import { setBottomInset, setSideInsets, setWindowWidth } from './ui/useLayout';
 import { railTotal } from './ui/layout';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -93,6 +93,7 @@ export function Home({ me }: { me: Me }) {
     () => () => {
       setSideInsets(0);
       setWindowWidth(0);
+      setBottomInset(0);
     },
     [],
   );
@@ -498,6 +499,7 @@ export function Home({ me }: { me: Me }) {
   // stays 0, which turns every Ruling 478 bleed (StackView, Band, EdgeScroll) into a plain View.
   setSideInsets(rail + left, 0);
   setWindowWidth(windowWidth);
+  setBottomInset(rail > 0 ? insets.bottom : 0);
   return (
     <View style={[s.screen, rail > 0 && { paddingLeft: rail }]}>
       {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home and Shop, then
@@ -578,8 +580,8 @@ export function Home({ me }: { me: Me }) {
                 s.body,
                 {
                   paddingLeft: left,
-                  // no bottom tab bar on the rail: the home-indicator area is kept clear here
-                  paddingBottom: rail > 0 ? insets.bottom : 0,
+                  // Ruling 490: no bottom tab bar on the rail, and no padding either: the screens
+                  // reach the window's foot and their scrollers and bars keep the indicator clear
                 },
               ]}
             >

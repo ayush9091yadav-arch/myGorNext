@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { bleedRight, scrollPadRight } from './layout';
-import { useRightInset } from './useLayout';
+import { useBottomInset, useRightInset } from './useLayout';
 
 /**
  * Ruling 478: backgrounds run to the screen edge under the right safe area (the open Duo's status
@@ -32,9 +32,15 @@ export function useBleed(): (style?: StyleProp<ViewStyle>) => StyleProp<ViewStyl
  */
 export function useEdgePad(): (base: StyleProp<ViewStyle>) => StyleProp<ViewStyle> {
   const inset = useRightInset();
+  const bottom = useBottomInset();
   return (base) => {
-    const pad = scrollPadRight(inset, StyleSheet.flatten(base) ?? undefined);
-    return pad === null ? undefined : { right: -inset, paddingRight: pad };
+    const flat = StyleSheet.flatten(base) ?? undefined;
+    const pad = scrollPadRight(inset, flat);
+    const side = pad === null ? null : { right: -inset, paddingRight: pad };
+    if (bottom <= 0) return side ?? undefined;
+    // Ruling 490: the bar reaches the window's foot; its content stays above the home indicator
+    const own = Number(flat?.paddingBottom ?? flat?.paddingVertical ?? flat?.padding ?? 0);
+    return { ...(side ?? {}), paddingBottom: own + bottom };
   };
 }
 
@@ -54,13 +60,23 @@ export function EdgeScroll({
   ...rest
 }: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
   const inset = useRightInset();
-  const pad = scrollPadRight(inset, StyleSheet.flatten(contentContainerStyle) ?? undefined);
+  const bottom = useBottomInset();
+  const flat = StyleSheet.flatten(contentContainerStyle) ?? undefined;
+  const pad = scrollPadRight(inset, flat);
+  // Ruling 490: on the rail the scroller reaches the window's foot; its end stays above the
+  // home indicator
+  const foot =
+    bottom > 0
+      ? { paddingBottom: Number(flat?.paddingBottom ?? flat?.paddingVertical ?? flat?.padding ?? 0) + bottom }
+      : null;
   return (
     <ScrollView
       {...rest}
       style={inset > 0 ? [style, { marginRight: -inset }] : style}
       contentContainerStyle={
-        pad === null ? contentContainerStyle : [contentContainerStyle, { paddingRight: pad }]
+        pad === null && foot === null
+          ? contentContainerStyle
+          : [contentContainerStyle, pad === null ? null : { paddingRight: pad }, foot]
       }
     />
   );

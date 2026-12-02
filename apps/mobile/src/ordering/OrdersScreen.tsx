@@ -577,7 +577,13 @@ export function OrdersScreen({
           : tab === 'cancelled'
             ? 'No cancelled orders in this period.'
             : 'No orders in this period.';
-  const selected = split && sel !== null && items?.some((x) => x.id === sel) ? sel : null;
+  // Ruling 489 (owner 02-12-2026): on a two-pane window the first order opens on the right, so
+  // the detail pane is never an empty "Select an order"
+  const selected = !split
+    ? null
+    : sel !== null && items?.some((x) => x.id === sel)
+      ? sel
+      : (items?.[0]?.id ?? null);
   return (
     <View style={[o.scroll, split && p.row]}>
       {/* Ruling 478: the list pane is not at the screen edge, so nothing in it reaches under the
@@ -585,7 +591,7 @@ export function OrdersScreen({
       <EdgeInsetContext.Provider value={split ? 0 : null}>
         <PaneWidthContext.Provider value={split ? widths.list : null}>
           <EdgeScroll
-            style={split ? [o.scroll, p.listPane, { width: widths.list }] : o.scroll}
+            style={split ? [o.scroll, p.listPane, { width: widths.list, flexBasis: widths.list }] : o.scroll}
             contentContainerStyle={readable(o.gap)}
             automaticallyAdjustKeyboardInsets
           >

@@ -1,5 +1,5 @@
 import type { StyleProp, ViewStyle } from 'react-native';
-import { readableStyle } from './layout';
+import { readableCapped, readableStyle } from './layout';
 import { useWindow } from './useLayout';
 
 /**
@@ -8,6 +8,7 @@ import { useWindow } from './useLayout';
  * `contentContainerStyle={readable(styles.body)}`; a phone gets `styles.body` unchanged.
  */
 export function useReadable(): <T>(base: T) => StyleProp<ViewStyle> {
-  const wide = useWindow().wide;
-  return (base) => readableStyle(wide, base) as StyleProp<ViewStyle>;
+  // Ruling 491: only a window wide enough for real bands either side is capped
+  const capped = readableCapped(useWindow().width);
+  return (base) => readableStyle(capped, base) as StyleProp<ViewStyle>;
 }

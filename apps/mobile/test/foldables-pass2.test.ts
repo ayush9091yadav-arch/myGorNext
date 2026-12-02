@@ -64,11 +64,16 @@ describe('brand store offer tiles', () => {
 });
 
 describe('readable column of the checkout screens', () => {
-  it('review and sent scrolls: unchanged on a phone, held to READABLE_MAX when wide', () => {
+  it('review and sent scrolls: unchanged on a phone and an open Duo, held to READABLE_MAX when wider', () => {
     const base = { gap: 8 };
     width = 390;
     expect(useReadable()(base)).toBe(base);
+    // Ruling 491: the open Duo (669 / 871 pt of content) spans the content, no narrow bands
     width = 669;
+    expect(useReadable()(base)).toBe(base);
+    width = 871;
+    expect(useReadable()(base)).toBe(base);
+    width = 1114;
     const wide = useReadable()(base) as unknown as Record<string, unknown>[];
     expect(wide[0]).toBe(base);
     expect(wide[1]?.maxWidth).toBe(READABLE_MAX);

@@ -52,6 +52,7 @@ import {
 } from './ui';
 import { h } from './HomeScreen';
 import { useUsageView } from '../usage';
+import { useWindow } from '../ui/useLayout';
 
 /** "₹1,000.00" when owed, "₹1,000.00 Cr" in the partner's favour. */
 export const amount = (m: string) => (toPaise(m) < 0n ? formatDrCr(m) : formatInr(m));
@@ -171,6 +172,8 @@ export function OutstandingScreen({
   useUsageView('outstanding_view');
   const o = q.state === 'ok' ? q.data : undefined;
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
+  // Ruling 492 (owner 02-12-2026): on a wide window the at-a-glance cards share the row
+  const glanceFill = useWindow().wide;
   const groups = o ? openGroups(o.items, today) : [];
   const split = o ? openSplit(o.items, today) : null;
   const visible = show === 'all' ? groups : groups.filter((g) => g.key === show);
@@ -222,7 +225,7 @@ export function OutstandingScreen({
                       <EdgeScroll
                         horizontal
                         showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={h.rail}
+                        contentContainerStyle={glanceFill ? [h.rail, { flexGrow: 1 }] : h.rail}
                         accessibilityLabel="At a glance"
                       >
                         {glanceCards(o, today).map((c) => (
@@ -230,7 +233,7 @@ export function OutstandingScreen({
                             key={c.title}
                             accessibilityRole="link"
                             onPress={() => go(c.to)}
-                            style={h.card}
+                            style={glanceFill ? [h.card, { flexGrow: 1, flexBasis: 0 }] : h.card}
                           >
                             <Text style={h.cardTitle}>{c.title}</Text>
                             {/* review P1 point 53: a full-rupee figure never clips its card */}

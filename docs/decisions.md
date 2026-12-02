@@ -3650,3 +3650,25 @@ keep Ruling 478. A phone has no such column and is unchanged.
 
 - `plugins/large-screens.ts` already sets `resizeableActivity` and `configChanges` (screenSize, smallestScreenSize, screenLayout, orientation, density, uiMode, keyboard) so a fold or unfold does not restart the activity; no screen reads the window width at module load (the shell writes it each render; all layouts use `useWindowDimensions`). The app's `orientation: 'portrait'` is overridden on a large screen from Android 16; on Android 12 to 15 a Fold's inner screen may stay letterboxed in portrait. Not changed, because lifting the lock would also rotate phones (owner's choice).
 - Open item for a real device: the sign-in form (440 pt, centred) sits across the fold of an open Duo or Fold; moving it into the right half would be a design change and is not made.
+
+## Ruling 488: two-pane widths are a real flex basis; the cart summary keeps the clock column clear (02-12-2026)
+
+Seen on the iPhone Duo simulator: the Cart lines pane and the Orders list pane measured 0 pt wide. Their style carried `flex: 1` (`o.scroll`) and `flexBasis: 'auto'`, and Yoga treats `auto` as unset, so `flex: 1` made the basis 0 with grow and shrink 0. The pane's width now goes in `flexBasis` too. The cart's summary column sits at the right edge under the open Duo's clock column, so its content is padded by the device's right inset (`useSafeAreaInsets().right`); its background still reaches the edge.
+
+## Ruling 489: the first order and the first document open in the detail pane (owner 02-12-2026)
+
+On a two-pane window, Orders and Documents never show an empty "Select an order / document": the first row opens on the right and is shown selected until another is tapped.
+
+## Ruling 490: on the rail the screens reach the window's foot (owner 02-12-2026)
+
+With the left rail there is no bottom tab bar, and the shell's bottom padding left an empty grey strip under every screen. The shell no longer pads the bottom; it writes the home-indicator inset (`setBottomInset`), and `EdgeScroll` and `useEdgePad` foot bars add it to their own bottom padding. A phone has no rail, so the inset written is 0 and nothing changes.
+
+## Ruling 491: the readable cap starts at 960 pt of content (owner 02-12-2026: "pages look broken in half")
+
+READABLE_MAX (720) now applies only from READABLE_FROM = 960 pt of content (bands of 120 pt or more). The open Duo (871 pt) and a Fold span the content width; an iPad in landscape keeps the centred column.
+
+## Ruling 492: Outstanding's at-a-glance cards share the row on a wide window (owner 02-12-2026)
+
+## Home banner pace (owner 02-12-2026)
+
+BANNER_AUTO_MS 5000 -> 8000 in packages/shared: every platform (phone, web, Duo, Fold) moves the Home banner every 8 seconds.

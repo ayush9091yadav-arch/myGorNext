@@ -26,8 +26,8 @@ import {
 /** At most this many banners in the carousel; managed slots are 1..MAX_HOME_BANNERS. */
 export const MAX_HOME_BANNERS = 8;
 
-/** The carousel moves on by itself every 5 seconds (Amazon's pace; the login's is 4). */
-export const BANNER_AUTO_MS = 5000;
+/** The carousel moves on by itself every 8 seconds (owner 02-12-2026: 5 s was too fast; every platform). */
+export const BANNER_AUTO_MS = 8000;
 
 /**
  * The phone's banner box, width / height (390 x 320; Ruling 427, was 280): tall as Amazon's, so the card row can sit

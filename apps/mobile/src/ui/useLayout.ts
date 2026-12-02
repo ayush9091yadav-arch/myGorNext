@@ -39,6 +39,19 @@ export function setSideInsets(n: number, right = 0): void {
 }
 
 /**
+ * Ruling 490 (owner 02-12-2026): on the rail (no bottom tab bar) the screens run to the bottom edge
+ * of the window, and scrollers and foot bars pad their own content by the home-indicator inset
+ * instead, so no empty strip shows below them. Written by the app shell; 0 on a phone.
+ */
+let bottomInset = 0;
+export function setBottomInset(n: number): void {
+  bottomInset = n;
+}
+export function useBottomInset(): number {
+  return bottomInset;
+}
+
+/**
  * Ruling 483: the window's width, written by the app shell with the insets (0 elsewhere), for the
  * few hook-free views that need to know whether the window is wide (a primary button's cap).
  */
