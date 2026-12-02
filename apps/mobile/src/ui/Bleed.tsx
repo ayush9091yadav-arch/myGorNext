@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { bleedRight, scrollPadRight } from './layout';
-import { useBottomInset, useRightInset } from './useLayout';
+import { setPageScrolled, useBottomInset, useRightInset, useStatusColumn } from './useLayout';
 
 /**
  * Ruling 478: backgrounds run to the screen edge under the right safe area (the open Duo's status
@@ -57,8 +57,15 @@ export function Band({ style, ...rest }: ViewProps) {
 export function EdgeScroll({
   style,
   contentContainerStyle,
+  onScroll,
+  scrollEventThrottle,
   ...rest
 }: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
+  // Ruling 496: on the folded Duo a page scroller reports whether it is scrolled (the shell then
+  // caps the strip beside the status column, and clears the flag when the page changes)
+  const column = useStatusColumn();
+  const vertical = rest.horizontal !== true;
+  const watch = column > 0 && vertical;
   const inset = useRightInset();
   const bottom = useBottomInset();
   const flat = StyleSheet.flatten(contentContainerStyle) ?? undefined;
@@ -67,11 +74,23 @@ export function EdgeScroll({
   // home indicator
   const foot =
     bottom > 0
-      ? { paddingBottom: Number(flat?.paddingBottom ?? flat?.paddingVertical ?? flat?.padding ?? 0) + bottom }
+      ? {
+          paddingBottom:
+            Number(flat?.paddingBottom ?? flat?.paddingVertical ?? flat?.padding ?? 0) + bottom,
+        }
       : null;
   return (
     <ScrollView
       {...rest}
+      onScroll={
+        watch
+          ? (e) => {
+              setPageScrolled(e.nativeEvent.contentOffset.y > 4);
+              onScroll?.(e);
+            }
+          : onScroll
+      }
+      scrollEventThrottle={watch ? (scrollEventThrottle ?? 32) : scrollEventThrottle}
       style={inset > 0 ? [style, { marginRight: -inset }] : style}
       contentContainerStyle={
         pad === null && foot === null

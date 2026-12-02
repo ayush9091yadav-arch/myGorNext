@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import { READABLE_MAX, centrePad, contentWidth } from '../ui/layout';
+import { READABLE_MAX, centrePad, contentWidth, statusColumn } from '../ui/layout';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { WideFrame } from '../ui/WideFrame';
@@ -41,6 +41,9 @@ export function SearchScreen({
     contentWidth(win.width) - insets.left - insets.right,
     READABLE_MAX,
   );
+  // Ruling 495: on the folded Duo the bar's grey band reaches the screen edge (its field and the
+  // list keep clear of the status column); elsewhere the screen keeps its side insets as before
+  const column = statusColumn(win.width, win.height, insets.right) ? insets.right : 0;
   return (
     <Modal
       visible
@@ -53,10 +56,20 @@ export function SearchScreen({
         <View
           style={[
             s.screen,
-            { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right },
+            {
+              paddingTop: insets.top,
+              paddingLeft: insets.left,
+              paddingRight: column > 0 ? 0 : insets.right,
+            },
           ]}
         >
-          <View style={[s.bar, cap > 0 && { paddingLeft: 4 + cap, paddingRight: 12 + cap }]}>
+          <View
+            style={[
+              s.bar,
+              cap > 0 && { paddingLeft: 4 + cap, paddingRight: 12 + cap },
+              column > 0 && { paddingRight: 12 + column },
+            ]}
+          >
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Back"
@@ -98,6 +111,7 @@ export function SearchScreen({
               s.body,
               { paddingBottom: insets.bottom },
               cap > 0 && { paddingLeft: cap, paddingRight: cap },
+              column > 0 && { paddingRight: column },
             ]}
           >
             {children}

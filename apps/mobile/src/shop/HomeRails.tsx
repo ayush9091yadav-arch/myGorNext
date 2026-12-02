@@ -16,7 +16,7 @@ import { useCatalogueHome } from './ShopScreens';
 import { fontFamily, t } from '../theme';
 import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
 import { MEDIUM_FROM, railVisible } from '../ui/layout';
-import { useContentWidth } from '../ui/useLayout';
+import { useContentWidth, useStatusColumn } from '../ui/useLayout';
 
 /** A brand with its product count (the list's brand facet). */
 export interface BrandCount {
@@ -42,7 +42,9 @@ export function CategoryTiles({
   onAll: () => void;
 }) {
   // Ruling 475: four tiles a row on a wide window (even, for the fold); two on a phone as before
-  const cols = width >= MEDIUM_FROM ? 4 : 2;
+  // Ruling 496: three on the folded Duo (466 pt: two were 215 pt tiles); a phone keeps two
+  const column = useStatusColumn();
+  const cols = width >= MEDIUM_FROM ? 4 : column > 0 ? 3 : 2;
   const w = Math.floor((width - 16 * (cols - 1)) / cols);
   return (
     <View>

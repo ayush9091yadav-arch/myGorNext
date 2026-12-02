@@ -306,5 +306,8 @@ export function scrollPadRight(inset: number, base: BleedBase | undefined): numb
  * (backgrounds still reach the edge); the bottom tab bar, below the column, spans the full width.
  * A phone in portrait has no side inset, so it is unchanged.
  */
+/** How far down the folded Duo's status column reaches (pt, measured 02-12-2026, with margin). */
+export const STATUS_COLUMN_CLEAR = 160;
+
 export const statusColumn = (width: number, height: number, right: number): boolean =>
   right > 0 && height > width;

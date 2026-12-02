@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { setBottomInset, setSideInsets, setWindowWidth } from './ui/useLayout';
-import { railTotal, statusColumn } from './ui/layout';
+import {
+  setBottomInset,
+  setSideInsets,
+  setStatusColumnRight,
+  setWindowWidth,
+  setPageScrolled,
+  usePageScrolled,
+} from './ui/useLayout';
+import { railTotal, STATUS_COLUMN_CLEAR, statusColumn } from './ui/layout';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -499,7 +506,13 @@ export function Home({ me }: { me: Me }) {
   // stays 0, which turns every Ruling 478 bleed (StackView, Band, EdgeScroll) into a plain View.
   // Ruling 495: the folded Duo (portrait) keeps content clear of its status column.
   const column = statusColumn(windowWidth, windowHeight, insets.right);
-  setSideInsets(rail + left, column ? insets.right : 0);
+  const scrolled = usePageScrolled();
+  const [bodyY, setBodyY] = useState(0);
+  // Ruling 496: a page change starts the new page at its top (the cap hides until it scrolls)
+  useEffect(() => setPageScrolled(false), [tab, stack, orderStack, page, notifying]);
+  setSideInsets(rail + left, 0);
+  setStatusColumnRight(column ? insets.right : 0);
+  const capH = STATUS_COLUMN_CLEAR - bodyY;
   setWindowWidth(windowWidth);
   setBottomInset(rail > 0 ? insets.bottom : 0);
   return (
@@ -583,13 +596,11 @@ export function Home({ me }: { me: Me }) {
             {/* Ruling 468: side insets (the Duo's right edge, a landscape phone) are kept clear of the
                 screens; a phone upright has none, so the padding is 0 */}
             <View
+              onLayout={column ? (e) => setBodyY(e.nativeEvent.layout.y) : undefined}
               style={[
                 s.body,
                 {
                   paddingLeft: left,
-                  // Ruling 495: the folded Duo's screens sit clear of the status column (their
-                  // backgrounds still run out to the edge, Ruling 478)
-                  paddingRight: column ? insets.right : 0,
                   // Ruling 490: no bottom tab bar on the rail, and no padding either: the screens
                   // reach the window's foot and their scrollers and bars keep the indicator clear
                 },
@@ -822,6 +833,15 @@ export function Home({ me }: { me: Me }) {
                   })),
                 ]}
               />
+              {/* Ruling 496: on the folded Duo, a scrolled page slides under a cap beside the
+                  status column (the clock never sits on a product name); at rest it is hidden, so
+                  the page's top runs full width */}
+              {column && scrolled && capH > 0 && (
+                <View
+                  pointerEvents="none"
+                  style={[s.columnCap, { width: insets.right, height: capH }]}
+                />
+              )}
             </View>
             {ordering && (
               <AddedSheet
@@ -852,6 +872,13 @@ const s = StyleSheet.create({
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   grow: { flex: 1 },
   body: { flex: 1, backgroundColor: t.floor },
+  columnCap: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    backgroundColor: t.surface,
+    borderBottomLeftRadius: 12,
+  },
   stripInset: { backgroundColor: t.surface },
   stripRule: { position: 'absolute', right: 0, bottom: 0, height: 1, backgroundColor: t.line200 },
   hidden: { display: 'none' },

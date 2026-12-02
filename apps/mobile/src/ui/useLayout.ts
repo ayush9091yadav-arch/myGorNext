@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { BANNER_ASPECT } from '@mygronext/shared';
 import {
@@ -43,6 +43,40 @@ export function setSideInsets(n: number, right = 0): void {
  * of the window, and scrollers and foot bars pad their own content by the home-indicator inset
  * instead, so no empty strip shows below them. Written by the app shell; 0 on a phone.
  */
+/**
+ * Ruling 495 (owner 02-12-2026): the folded Duo's status column (camera, clock, Wi-Fi) at the top
+ * right, its width in pt (0 elsewhere). Pages span the full width; only what sits in the top
+ * STATUS_COLUMN_CLEAR pt keeps clear of it. Written by the app shell.
+ */
+let columnRight = 0;
+export function setStatusColumnRight(n: number): void {
+  columnRight = n;
+}
+export function useStatusColumn(): number {
+  return columnRight;
+}
+
+/**
+ * Ruling 496: whether the page under the folded Duo's status column is scrolled (its content then
+ * slides under a cap beside the column instead of under the clock). Written by EdgeScroll.
+ */
+let pageScrolled = false;
+const scrolledSubs = new Set<() => void>();
+export function setPageScrolled(v: boolean): void {
+  if (v === pageScrolled) return;
+  pageScrolled = v;
+  scrolledSubs.forEach((f) => f());
+}
+export function usePageScrolled(): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      scrolledSubs.add(f);
+      return () => scrolledSubs.delete(f);
+    },
+    () => pageScrolled,
+  );
+}
+
 let bottomInset = 0;
 export function setBottomInset(n: number): void {
   bottomInset = n;

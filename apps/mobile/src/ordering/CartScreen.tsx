@@ -5,7 +5,13 @@ import { EdgeScroll, Band } from '../ui/Bleed';
 import { gridCellPct } from '../ui/layout';
 import { PaneWidthContext, usePaneGrid } from '../ui/PaneWidth';
 import { cartSplit, cartWidths, paneTotal } from '../ui/panes';
-import { EdgeInsetContext, useRightInset, useWindow } from '../ui/useLayout';
+import {
+  EdgeInsetContext,
+  usePageScrolled,
+  useRightInset,
+  useStatusColumn,
+  useWindow,
+} from '../ui/useLayout';
 import {
   PLACE_ORDER_OFFLINE,
   ProductResponse,
@@ -71,6 +77,19 @@ function OpenProduct({
 }
 
 /** One cart line, hook-free. */
+/**
+ * Ruling 496: the subtotal card, pinned at the top once the cart scrolls, keeps clear of the folded
+ * Duo's status column then (at rest it spans the page; elsewhere nothing changes).
+ */
+function PinnedClear({ children }: { children: ReactNode }) {
+  const column = useStatusColumn();
+  return column > 0 ? <PinnedClearLive column={column}>{children}</PinnedClearLive> : children;
+}
+function PinnedClearLive({ column, children }: { column: number; children: ReactNode }) {
+  const scrolled = usePageScrolled();
+  return <View style={scrolled ? { paddingRight: column } : undefined}>{children}</View>;
+}
+
 export function CartLineView({
   l,
   busy,
@@ -97,6 +116,9 @@ export function CartLineView({
   const listed = l.problem !== 'not_listed';
   const open = listed ? onOpen : undefined;
   const bm = [l.product.brand, modelText(l.product.model)].filter(Boolean).join(' · ');
+  // Ruling 496: past a phone (the folded Duo and wider) the four pills sit two by two at one
+  // width, not three and a lone Share; a phone wraps them as before
+  const grid = useWindow().width >= 440;
   const pill = (label: string, a11y: string, onPress: () => void) => (
     <Pressable
       key={label}
@@ -105,7 +127,7 @@ export function CartLineView({
       disabled={busy}
       onPress={onPress}
       hitSlop={{ top: 4, bottom: 4 }}
-      style={({ pressed }) => [c.pill, pressed && c.pillOn]}
+      style={({ pressed }) => [c.pill, grid && c.pillCell, pressed && c.pillOn]}
     >
       <Text style={c.pillText}>{label}</Text>
     </Pressable>
@@ -338,41 +360,43 @@ export function cartBlocks({
       // Ruling 429: the subtotal as a floating card, pinned while the lines scroll
       // Ruling 495: the band behind the card reaches the screen edge (Band), the card stays clear
       <Band key="subtotal" style={c.sumWrap}>
-        <View style={c.sumCard} accessibilityLabel="Cart total">
-          {/* owner 27-11 (Amazon): "Subtotal (N items): ₹X" on one line, "incl. GST" under it;
+        <PinnedClear>
+          <View style={c.sumCard} accessibilityLabel="Cart total">
+            {/* owner 27-11 (Amazon): "Subtotal (N items): ₹X" on one line, "incl. GST" under it;
               review P1 point 45: the cart's one total card */}
-          <View
-            style={c.subtotalRow}
-            accessible
-            accessibilityLabel={`${subtotalLabel(cart.units)} ${rupees(cart.totalInclGst)} incl. GST`}
-          >
-            <Text style={c.subtotal}>{subtotalLabel(cart.units)} </Text>
-            <PriceFig fig={rupees(cart.totalInclGst)} size={22} />
+            <View
+              style={c.subtotalRow}
+              accessible
+              accessibilityLabel={`${subtotalLabel(cart.units)} ${rupees(cart.totalInclGst)} incl. GST`}
+            >
+              <Text style={c.subtotal}>{subtotalLabel(cart.units)} </Text>
+              <PriceFig fig={rupees(cart.totalInclGst)} size={22} />
+            </View>
+            <Text style={c.inclGst}>incl. GST</Text>
+            {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
+            {gst && <GstRows split={gst} />}
+            <View style={c.cta}>
+              <Btn
+                label="Proceed to order"
+                tone="gold"
+                onPress={onReview}
+                disabled={!cart.ready || busy || blocked}
+              />
+            </View>
+            {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
+            {!offline && pending > 0 && <Text style={o.sub}>Saving your cart changes…</Text>}
+            {waitingAdds > 0 && (
+              <Text style={o.sub}>
+                {unitsText(waitingAdds)} added on this phone will show here once you’re online.
+              </Text>
+            )}
+            {!cart.ready && (
+              <Text style={o.error}>
+                Some lines cannot be sent. Remove them or call your GroNext team.
+              </Text>
+            )}
           </View>
-          <Text style={c.inclGst}>incl. GST</Text>
-          {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
-          {gst && <GstRows split={gst} />}
-          <View style={c.cta}>
-            <Btn
-              label="Proceed to order"
-              tone="gold"
-              onPress={onReview}
-              disabled={!cart.ready || busy || blocked}
-            />
-          </View>
-          {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
-          {!offline && pending > 0 && <Text style={o.sub}>Saving your cart changes…</Text>}
-          {waitingAdds > 0 && (
-            <Text style={o.sub}>
-              {unitsText(waitingAdds)} added on this phone will show here once you’re online.
-            </Text>
-          )}
-          {!cart.ready && (
-            <Text style={o.error}>
-              Some lines cannot be sent. Remove them or call your GroNext team.
-            </Text>
-          )}
-        </View>
+        </PinnedClear>
       </Band>,
       <Block key="lines" label="Products in your cart">
         {cart.lines.map((l) => (
@@ -572,7 +596,11 @@ export function CartScreen({
       <EdgeInsetContext.Provider value={summary ? 0 : null}>
         <PaneWidthContext.Provider value={summary ? widths.main : null}>
           <EdgeScroll
-            style={summary ? [o.scroll, c.mainPane, { width: widths.main, flexBasis: widths.main }] : o.scroll}
+            style={
+              summary
+                ? [o.scroll, c.mainPane, { width: widths.main, flexBasis: widths.main }]
+                : o.scroll
+            }
             contentContainerStyle={o.gap}
             stickyHeaderIndices={
               view.sticky === null || summary ? undefined : [before.length + view.sticky]
@@ -642,6 +670,7 @@ const c = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: t.surface,
   },
+  pillCell: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
   pillOn: { backgroundColor: t.floor },
   pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink900 },
   pillLink: { fontFamily: fontFamily.regular, fontSize: 13, color: t.link },

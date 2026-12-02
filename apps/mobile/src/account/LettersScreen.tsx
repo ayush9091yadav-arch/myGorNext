@@ -28,6 +28,7 @@ import { AsOf, Chip, Notice, PageHead, SectionHeader, s as ui } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 import { LogoMark, logoSource } from '../shop/BrandLogo';
 import { StackView } from '../nav/StackView';
+import { useStatusColumn } from '../ui/useLayout';
 
 type Filter = { kind?: LetterKind; brand?: string };
 
@@ -124,6 +125,7 @@ export function LettersScreen({
   initialBrand?: string;
 }) {
   const readable = useReadable();
+  const column = useStatusColumn();
   const [open, setOpen] = useState<string | null>(initialOpen);
   const q = useAccountQuery('/letters', LettersResponse);
   const [f, setF] = useState<Filter>(initialBrand === undefined ? {} : { brand: initialBrand });
@@ -147,18 +149,22 @@ export function LettersScreen({
       {d && d.letters.length > 0 && (
         <>
           {(d.kinds.length > 1 || d.brands.length > 0) && (
-            <EdgeScroll
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={o_.chips}
-              style={l.chipBand}
-            >
-              {chip('all', 'All', f.kind === undefined && f.brand === undefined, {})}
-              {d.kinds.map((k) => chip(`k-${k}`, LETTER_KIND_LABEL[k], f.kind === k, { kind: k }))}
-              {d.brands.map((b) =>
-                chip(`b-${b.code}`, b.name, f.brand === b.code, { brand: b.code }),
-              )}
-            </EdgeScroll>
+            // Ruling 495: just under the head, beside the folded Duo's status column, the chips
+            // scroll inside the content; their white band still reaches the edge
+            <View style={column > 0 ? [l.chipBand, { paddingRight: column }] : undefined}>
+              <EdgeScroll
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={o_.chips}
+                style={l.chipBand}
+              >
+                {chip('all', 'All', f.kind === undefined && f.brand === undefined, {})}
+                {d.kinds.map((k) => chip(`k-${k}`, LETTER_KIND_LABEL[k], f.kind === k, { kind: k }))}
+                {d.brands.map((b) =>
+                  chip(`b-${b.code}`, b.name, f.brand === b.code, { brand: b.code }),
+                )}
+              </EdgeScroll>
+            </View>
           )}
           <Band style={ui.sheet}>
             <SectionHeader title={`Current (${current.length})`} />

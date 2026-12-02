@@ -14,7 +14,7 @@ import {
   View,
   type GestureResponderHandlers,
 } from 'react-native';
-import { Band, EdgeScroll } from '../ui/Bleed';
+import { EdgeScroll } from '../ui/Bleed';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {
   cardTitle,
@@ -44,7 +44,7 @@ import { fontFamily, lift, t, TARGET } from '../theme';
 import { az, compactInr, SHORTCUT_TINT } from '../amazon';
 import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
 import { heroCardWidth } from '../ui/layout';
-import { useContentWidth, useHeroWidth, useRightInset, useWindow } from '../ui/useLayout';
+import { useContentWidth, useHeroWidth, useRightInset, useStatusColumn, useWindow } from '../ui/useLayout';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -115,9 +115,9 @@ export function ShortcutRowView({
   const shownBrands = onBrand ? brands : [];
   // Ruling 495: on the folded Duo the row sits beside the status column, so it scrolls inside the
   // content (its white band still reaches the edge) and no shortcut rests under the clock
-  const besideColumn = useRightInset() > 0;
+  const column = useStatusColumn();
   if (tiles.length === 0 && shownBrands.length === 0) return null;
-  const Row = besideColumn ? ScrollView : EdgeScroll;
+  const Row = column > 0 ? ScrollView : EdgeScroll;
   const row = (
     <Row
       horizontal
@@ -170,7 +170,7 @@ export function ShortcutRowView({
       ))}
     </Row>
   );
-  return besideColumn ? <Band style={s.shortcutBand}>{row}</Band> : row;
+  return column > 0 ? <View style={[s.shortcutBand, { paddingRight: column }]}>{row}</View> : row;
 }
 
 /** Ruling 433: a slide's light stage, the API's, else by what it is (an older answer). */
