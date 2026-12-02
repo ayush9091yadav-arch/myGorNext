@@ -479,7 +479,7 @@ describe('erase: what is left behind', () => {
     expect(await tablesHolding(`${s.ref.toLowerCase()}@example.test`)).toEqual([]);
   });
 
-  it('VULNERABLE (finding M1): an earlier rejected request of the same person is scrubbed too (name, note, last 4)', async () => {
+  it('an earlier rejected request of the same person is scrubbed too (name, note, last 4; finding M1 fixed)', async () => {
     const s = await seedPerson();
     const ch = fake();
     // first request: rejected by GroNext; the person asks again (allowed) and is approved
@@ -501,7 +501,7 @@ describe('erase: what is left behind', () => {
     expect(await tablesHolding(NAME)).toEqual([]);
   });
 
-  it('VULNERABLE (finding M2): the full mobile number is in no table after the erase (WhatsApp STOP list, quarantined provisioning events)', async () => {
+  it('the full mobile number is in no table after the erase (WhatsApp STOP list, quarantined provisioning events; finding M2 fixed)', async () => {
     const s = await seedPerson();
     // The person once replied STOP on WhatsApp (the webhook records it with the full number) ...
     await admin.query(`SELECT core.record_wa_keyword($1, true, now())`, [s.mobile]);
@@ -520,5 +520,49 @@ describe('erase: what is left behind', () => {
     expect(await statusJob(ch).runOnce()).toMatchObject({ approved: 1 });
     // SAFE: nothing in the database still holds the erased person's number.
     expect(await tablesHolding(s.mobile)).toEqual([]);
+  });
+
+  it("an erased person's WhatsApp STOP still holds for the number (kept as a keyed hash), and START lifts it", async () => {
+    const s = await seedPerson();
+    const other = await seedPerson();
+    await admin.query(`SELECT core.record_wa_keyword($1, true, now() - interval '1 minute')`, [
+      s.mobile,
+    ]);
+    const ch = fake();
+    const id = await sentRequest(s, ch);
+    ch.decide(id, 'approved');
+    expect(await statusJob(ch).runOnce()).toMatchObject({ approved: 1 });
+    expect(await tablesHolding(s.mobile)).toEqual([]);
+    const stopped = async (m: string) =>
+      (await sync.query<{ v: boolean }>('SELECT core.wa_stopped($1) AS v', [m])).rows[0]!.v;
+    // the same number, now given to a new person, is still opted out; another number is not
+    expect(await stopped(s.mobile)).toBe(true);
+    expect(await stopped(other.mobile)).toBe(false);
+    // the worker cannot read the hashed list or compute a key itself
+    await expect(sync.query('SELECT * FROM core.wa_stop_erased')).rejects.toThrow(/permission/);
+    await expect(sync.query('SELECT core.wa_number_hmac($1)', [s.mobile])).rejects.toThrow(
+      /permission/,
+    );
+    // a START from the number lifts the opt-out again
+    await admin.query(`SELECT core.record_wa_keyword($1, false, now())`, [s.mobile]);
+    expect(await stopped(s.mobile)).toBe(false);
+  });
+
+  it('an approval that erases nobody (the Partner User name moved) is not marked approved (finding L4)', async () => {
+    const s = await seedPerson();
+    const ch = fake();
+    const id = await sentRequest(s, ch);
+    await admin.query(
+      `UPDATE auth.person SET ext_ref = ext_ref || '-moved', version = version + 1 WHERE id = $1`,
+      [s.personId],
+    );
+    ch.decide(id, 'approved');
+    expect(await statusJob(ch).runOnce()).toMatchObject({ outcome: 'ok', approved: 0 });
+    expect(await requestRow(id)).toMatchObject({ status: 'requested', name: NAME });
+    expect(await person(s.personId)).toMatchObject({ status: 'active', erased_at: null });
+    const alerts = await admin.query(
+      `SELECT 1 FROM audit.alert WHERE code = 'account_deletion_status_not_applied'`,
+    );
+    expect(alerts.rowCount).toBe(1);
   });
 });

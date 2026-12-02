@@ -7,8 +7,11 @@
  * blocked and its version raised), notification settings and quiet hours, notification read
  * marks and queued messages, cart, wish list, saved lines, recent views and searches, letter
  * and announcement marks, usage events, held provisioning changes, the admin and membership
- * blocks, every membership, and the sign-in history and message queue of the number (through
- * `auth.erase_login_data`).
+ * blocks, every membership, the sign-in history and message queue of the number, its WhatsApp
+ * keyword time and any quarantined provisioning event of the person (through
+ * `auth.erase_login_data`, migration 077), and the snapshots (name, last 4, firms, note) of
+ * every deletion request the person ever made. A WhatsApp STOP is moved to a keyed-hash list
+ * (`core.wa_stop_erased`): the opt-out keeps working, the number is no longer stored.
  *
  * Kept: the person row as a tombstone (`ext_ref` = the Partner User name, `erased_at`, a
  * placeholder mobile no login can match, the name "Former user"), so orders, order help and
@@ -60,7 +63,18 @@ export async function erasePerson(
   for (const [table, col] of BY_PERSON)
     await c.query(`DELETE FROM ${table} WHERE ${col} = $1`, [personId]);
   await c.query('DELETE FROM provisioning.held_change WHERE person_ref = $1', [personRef]);
-  await c.query('SELECT auth.erase_login_data($1, $2)', [personId, row.mobile]);
+  await c.query('SELECT auth.erase_login_data($1, $2, $3)', [personId, row.mobile, personRef]);
+  // Every request row of the person, not only the approved one: an earlier rejected, cancelled
+  // or "not received" request still held the name, the note and the number's end (review M1).
+  // A rejected row must keep a reason (table check), so GroNext's words become a fixed text.
+  await c.query(
+    `UPDATE auth.deletion_request
+        SET name = $2, mobile_last4 = '0000', firms = '[]'::jsonb, last_owner_of = '{}',
+            note = NULL,
+            partner_reason = CASE WHEN status = 'rejected' THEN 'Removed' ELSE NULL END
+      WHERE person_id = $1`,
+    [personId, FORMER_USER],
+  );
   await c.query(
     `UPDATE auth.person
         SET mobile = 'erased:' || id::text, display_name = $2, email = NULL, status = 'blocked',
