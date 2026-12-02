@@ -366,6 +366,23 @@ describe('GET /v1/me/account-deletion', () => {
     }
     expect((await call('GET', '/v1/me/account-deletion', null)).statusCode).toBe(401);
   });
+
+  it('an answer that reads approved clears the session and trusted-device cookies (review L5)', async () => {
+    const w = await who('owner');
+    const created = AccountDeletionCreated.parse((await request(w)).json()).data;
+    const open = await call('GET', '/v1/me/account-deletion', w.cred);
+    expect(open.headers['set-cookie']).toBeUndefined();
+    await seed.admin.query(`UPDATE auth.deletion_request SET status = 'approved' WHERE id = $1`, [
+      created.id,
+    ]);
+    const done = await call('GET', '/v1/me/account-deletion', w.cred);
+    expect(AccountDeletionState.parse(done.json()).data.request).toMatchObject({
+      status: 'approved',
+    });
+    const cookies = ([] as string[]).concat(done.headers['set-cookie'] ?? []).join('\n');
+    expect(cookies).toMatch(/__Host-tdid=;[^\n]*Max-Age=0/);
+    expect(cookies).toMatch(/__Host-sid=;[^\n]*Max-Age=0/);
+  });
 });
 
 describe('POST /v1/me/account-deletion/code', () => {

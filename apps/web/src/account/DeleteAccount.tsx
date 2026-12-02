@@ -27,6 +27,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError, apiGet, apiPost } from '../api/client';
 import { istParts } from './format';
+import { followDeletionState } from './erased';
 import { HelpCard, SectionHeader, Skeleton, cx } from './ui';
 import './delete-account.css';
 
@@ -149,6 +150,7 @@ export function DeleteAccount() {
     setStage('loading');
     try {
       const res = await apiGet('/me/account-deletion', AccountDeletionState);
+      followDeletionState(res.data.request);
       setRequest(res.data.request);
       setStage(res.data.request === null ? 'form' : 'status');
     } catch {

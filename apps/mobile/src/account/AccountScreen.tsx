@@ -44,6 +44,7 @@ import { h } from './HomeScreen';
 import { amount } from './OutstandingScreen';
 import { istParts } from './ui';
 import { PartnerCard } from '../home/FirmSwitch';
+import { followDeletionState } from './erased';
 
 /**
  * Ruling 501: the "Delete my account" row, a plain list row above Log out. A second line says
@@ -88,7 +89,10 @@ function Devices({
     if (onDelete === undefined) return;
     let live = true;
     apiGet('/me/account-deletion', AccountDeletionState).then(
-      (res) => live && setDeleteNote(deletionRowNote(res.data.request)),
+      (res) => {
+        followDeletionState(res.data.request);
+        if (live) setDeleteNote(deletionRowNote(res.data.request));
+      },
       () => undefined,
     );
     return () => {

@@ -51,6 +51,15 @@ describe('tokenStore', () => {
     expect(await tokenStore.getDevice()).toBe('d1');
   });
 
+  it('forgetDevice() drops the trusted-device token (an erased login only, review L5)', async () => {
+    await tokenStore.setSession('s1');
+    await tokenStore.setDevice('d1');
+    await tokenStore.forgetDevice();
+    expect(await tokenStore.getDevice()).toBeNull();
+    expect(await tokenStore.getSession()).toBe('s1');
+    expect(deleteItemAsync.mock.calls.at(-1)?.at(-1)).toEqual({ keychainAccessible: 'WUTDO' });
+  });
+
   it('clear() drops the session and keeps the trusted-device token', async () => {
     await tokenStore.setSession('s1');
     await tokenStore.setDevice('d1');
