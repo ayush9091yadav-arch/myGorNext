@@ -112,7 +112,8 @@ export function OpenItemRow({
         </View>
       </View>
       <View style={o_.line}>
-        <Text style={[o_.meta, o_.fill]} numberOfLines={1}>
+        {/* Ruling 502: a part-paid row's "of ₹…" wraps to a second line rather than being cut */}
+        <Text style={[o_.meta, o_.fill]} numberOfLines={part ? 2 : 1}>
           {part ? `${when} · of ${amount(i.amount)}` : when}
         </Text>
         <StatusBadge badge={badge} soft />

@@ -99,8 +99,14 @@ const ASPECT = 390 / 320;
 
 describe('phones are unchanged by the new sizing functions', () => {
   it('banner art is the window width on every phone, whatever the height', () => {
-    for (const w of PHONES)
+    // Ruling 502: from 520 pt (a Fold's column) the banner is held to a phone banner's height
+    for (const w of PHONES.filter((x) => x < 520))
       for (const h of [320, 568, 844, 932]) expect(heroArt(w, h, ASPECT)).toBe(w);
+  });
+  it('Ruling 502: a Fold column (520-599) holds its banner to 300 pt high', () => {
+    expect(heroArt(593, 841, ASPECT)).toBe(Math.round(300 * ASPECT));
+    expect(heroArt(593, 841, ASPECT) / ASPECT).toBeLessThan(301);
+    expect(heroArt(519, 841, ASPECT)).toBe(519);
   });
   it('caps and maxWidths do nothing on a phone', () => {
     for (const w of PHONES) {
@@ -173,6 +179,22 @@ describe('Readable (Ruling 468)', () => {
     expect(readableStyle(false, base)).toBe(base);
     expect(readableStyle(true, base)).toEqual([base, READABLE_STYLE]);
     expect(READABLE_STYLE.maxWidth).toBe(720);
+  });
+  it('Ruling 502: a Fold column (560-639, tall window) is capped at 520; others as before', async () => {
+    const m = await import('../src/ui/layout');
+    expect(m.readableMax(593, 841)).toBe(m.COMFORT_MAX);
+    expect(m.readableMax(593, 400)).toBeNull(); // a landscape phone
+    expect(m.readableMax(390, 844)).toBeNull();
+    expect(m.readableMax(871, 669)).toBeNull(); // the open Duo (Ruling 491)
+    expect(m.readableMax(960, 800)).toBe(m.READABLE_MAX);
+    expect(m.readableStyle(true, { a: 1 }, 520)).toEqual([
+      { a: 1 },
+      { ...m.READABLE_STYLE, maxWidth: 520 },
+    ]);
+    expect(m.columnPad(593, 841)).toBe(36);
+    expect(m.columnPad(390, 844)).toBe(0);
+    expect(m.photoSide(593)).toBe(360);
+    expect(m.photoSide(390)).toBe(358);
   });
 });
 
@@ -261,6 +283,11 @@ describe('Ruling 483: sheets in the right half, capped action buttons', () => {
   it('a wide action button is held to ACTION_MAX', async () => {
     const m = await import('../src/ui/layout');
     expect(m.actionMax(951)).toBe(m.ACTION_MAX);
+  });
+  it('Ruling 502: a Fold window (673) lets the button fill its card', async () => {
+    const m = await import('../src/ui/layout');
+    expect(m.actionMax(673)).toBeUndefined();
+    expect(m.actionMax(744)).toBe(m.ACTION_MAX);
   });
 });
 

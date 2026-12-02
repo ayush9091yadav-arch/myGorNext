@@ -479,6 +479,18 @@ describe('new-login banner (Ruling 216)', () => {
     expect(textOf(failed)).toContain('That did not go through. Try again.');
   });
 
+  it('Ruling 502: an unnamed device reads "another device"', () => {
+    const tree = render(nb.NewLoginBannerView, {
+      label: 'Unknown device',
+      busy: false,
+      error: '',
+      onOut: vi.fn(),
+      onMe: vi.fn(),
+    });
+    expect(textOf(tree)).toContain('New login on another device.');
+    expect(textOf(tree)).not.toContain('Unknown');
+  });
+
   it('log it out deletes the device, it was me acknowledges it; then /me again', async () => {
     const reload = vi.fn(async () => undefined);
     api.apiDelete.mockResolvedValue(undefined);

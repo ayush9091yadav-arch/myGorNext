@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { z } from 'zod';
-import type { Me } from '@mygronext/shared';
+import { UNKNOWN_DEVICE, type Me } from '@mygronext/shared';
 import { ApiError, apiDelete, apiPost } from '../api/client';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { fontFamily, r, t } from '../theme';
 
 export const NEW_LOGIN_FAILED = 'That did not go through. Try again.';
 
@@ -45,13 +45,17 @@ export function NewLoginBannerView({
   return (
     <View style={b.banner} accessibilityRole="alert">
       <Text style={b.text}>
-        New login on <Text style={b.bold}>{label}</Text>.
+        {/* Ruling 502: the API names a device from its user agent; the app's own (okhttp, CFNetwork)
+            names nothing, so "Unknown device" reads as another device */}
+        New login on{' '}
+        <Text style={b.bold}>{label === UNKNOWN_DEVICE ? 'another device' : label}</Text>.
       </Text>
       <View style={b.acts}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy, disabled: busy }}
           disabled={busy}
+          hitSlop={4}
           onPress={onOut}
           style={b.out}
         >
@@ -61,6 +65,7 @@ export function NewLoginBannerView({
           accessibilityRole="button"
           accessibilityState={{ disabled: busy }}
           disabled={busy}
+          hitSlop={4}
           onPress={onMe}
           style={b.me}
         >
@@ -112,26 +117,29 @@ export function NewLoginBanner({
 
 const b = StyleSheet.create({
   banner: {
-    gap: 8,
-    margin: 8,
-    padding: 12,
+    gap: 4,
+    marginHorizontal: 8,
+    marginVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: r.card,
     borderWidth: 1,
     borderColor: t.noteEdge,
     backgroundColor: t.noteBg,
   },
-  text: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink900 },
+  text: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.ink900 },
   bold: { fontFamily: fontFamily.semibold },
-  acts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  acts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
+  // Ruling 502: 36 pt buttons with a 4 pt hit slop (44 pt to touch) keep the banner short on a phone
   out: {
-    minHeight: TARGET,
-    paddingHorizontal: 16,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: r.pill,
     backgroundColor: t.btnPrimary,
     justifyContent: 'center',
   },
-  outText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
-  me: { minHeight: TARGET, paddingHorizontal: 12, justifyContent: 'center' },
-  meText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.link },
+  outText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  me: { minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
+  meText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   bad: { fontFamily: fontFamily.medium, fontSize: 14, color: t.red700 },
 });

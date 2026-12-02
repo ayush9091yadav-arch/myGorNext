@@ -1146,7 +1146,12 @@ export function BrandStoreView({
       />
       {/* owner 27-11: the brand's soft colour behind its rows, white cards on it (as the web) */}
       <View style={[b.railPanel, { backgroundColor: look.soft }]}>
-        <ProductRail items={items} onOpen={product(s)} badges={(p) => storeCardBadges(p, s)} />
+        <ProductRail
+          items={items}
+          onOpen={product(s)}
+          badges={(p) => storeCardBadges(p, s)}
+          bleed={false}
+        />
       </View>
     </Sheet>
   );
@@ -1629,7 +1634,8 @@ const b = StyleSheet.create({
     backgroundColor: t.btnBuy,
   },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  railPanel: { marginHorizontal: -8, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10 },
+  // Ruling 502: the panel's edges are on the page gutter like the heading above it (was 8 pt out)
+  railPanel: { paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10 },
   more: {
     position: 'absolute',
     top: 0,

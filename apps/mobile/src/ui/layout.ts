@@ -65,6 +65,10 @@ export const BANNER_HEIGHT_SHARE = 0.42;
 /** Ruling 466: the banner's words never scale below a phone's (art width floor, pt). */
 export const BANNER_ART_MIN = 360;
 
+/** Ruling 502: from this content width (pt) a window below MEDIUM_FROM holds its banner to HERO_FOLD_HEIGHT. */
+export const HERO_FOLD_FROM = 520;
+export const HERO_FOLD_HEIGHT = 300;
+
 /**
  * Ruling 466: the banner's art width (its words and products scale from art / 390, its height is
  * art / aspect). A phone: exactly heroWidth. A wide window: held so the banner is no taller than
@@ -72,6 +76,10 @@ export const BANNER_ART_MIN = 360;
  */
 export function heroArt(width: number, windowHeight: number, aspect: number): number {
   const w = heroWidth(width);
+  // Ruling 502: a Fold's 590 pt column is below MEDIUM_FROM but not a phone; its banner is held to a
+  // phone banner's height (HERO_FOLD_HEIGHT) instead of 487 pt of it
+  if (width >= HERO_FOLD_FROM && width < MEDIUM_FROM)
+    return Math.min(w, Math.max(BANNER_ART_MIN, Math.round(HERO_FOLD_HEIGHT * aspect)));
   if (width < MEDIUM_FROM) return w;
   const byHeight = Math.round(windowHeight * BANNER_HEIGHT_SHARE * aspect);
   return Math.min(w, Math.max(BANNER_ART_MIN, byHeight));
@@ -98,6 +106,25 @@ export const READABLE_MAX = 720;
 export const READABLE_FROM = READABLE_MAX + 240;
 /** Whether a content width holds its rows to READABLE_MAX. */
 export const readableCapped = (width: number): boolean => width >= READABLE_FROM;
+/**
+ * Ruling 502 (Android Fold pass): an open Fold gives a 590 pt content column beside its rail (no
+ * Duo has one this size), where rows stretch to ~560 pt with the price and chevron far from their
+ * words. From COMFORT_FROM to COMFORT_UNTIL, on a tall window, rows hold to COMFORT_MAX, centred
+ * (bands of 30 pt or so). Wider windows keep READABLE_MAX from READABLE_FROM, as before; a landscape
+ * phone is a short window and is not touched.
+ */
+export const COMFORT_FROM = 560;
+export const COMFORT_UNTIL = 640;
+export const COMFORT_MAX = 520;
+
+/** The widest a list of rows may be in a `usable`-wide, `height`-high window; null: no cap. */
+export function readableMax(usable: number, height: number): number | null {
+  if (readableCapped(usable)) return READABLE_MAX;
+  if (usable >= COMFORT_FROM && usable < COMFORT_UNTIL && height >= SHORT_WINDOW)
+    return COMFORT_MAX;
+  return null;
+}
+
 /** The search field's widest on a wide window. */
 export const SEARCH_MAX = 640;
 /** A form / login card's widest on a wide window. */
@@ -176,8 +203,28 @@ export const READABLE_STYLE = {
 } as const;
 
 /** A scroll content style with the readable cap added on a wide window; on a phone `base` itself. */
-export function readableStyle<T>(wide: boolean, base: T): T | readonly [T, typeof READABLE_STYLE] {
-  return wide ? [base, READABLE_STYLE] : base;
+export function readableStyle<T>(
+  wide: boolean,
+  base: T,
+  max: number = READABLE_MAX,
+):
+  | T
+  | readonly [
+      T,
+      { readonly width: '100%'; readonly maxWidth: number; readonly alignSelf: 'center' },
+    ] {
+  if (!wide) return base;
+  return [base, max === READABLE_MAX ? READABLE_STYLE : { ...READABLE_STYLE, maxWidth: max }];
+}
+
+/** Product page photo side (a square) on a `usable`-pt column that is not "wide": a phone's own, held to 360 from 520. */
+export const photoSide = (usable: number): number =>
+  usable >= 520 ? 360 : Math.max(200, usable - 32);
+
+/** The extra side padding that centres a COMFORT_MAX column in `usable` pt; 0 when no cap applies. */
+export function columnPad(usable: number, height: number): number {
+  const max = readableMax(usable, height);
+  return max === null || max === READABLE_MAX ? 0 : Math.max(0, Math.floor((usable - max) / 2));
 }
 
 /** The width "Keep shopping for" sizes its cards from: the content width on a phone, a phone's 390 on a wide window. */
@@ -246,7 +293,13 @@ export const ACTION_MAX = 360;
 
 /** An action button's maxWidth on a wide window; undefined (full width, as today) on a phone. */
 export const actionMax = (width: number): number | undefined =>
-  width >= MEDIUM_FROM ? ACTION_MAX : undefined;
+  width >= ACTION_CAP_FROM ? ACTION_MAX : undefined;
+
+/**
+ * Ruling 502: below this window width the button fills its column (a Fold's 673 pt window leaves
+ * "Proceed to order" a blank right third at ACTION_MAX); iPad, the Duo and wider keep the cap.
+ */
+export const ACTION_CAP_FROM = 700;
 
 /**
  * How a sticky bar spreads its price and button: a phone spaces them out as today; a wide window
