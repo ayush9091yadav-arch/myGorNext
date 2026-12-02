@@ -182,7 +182,7 @@ describe('dev inbox', () => {
   async function inboxStatus(env: Record<string, string | undefined>): Promise<number> {
     const config = loadConfig(env);
     const fake = new FakeWhatsAppSender();
-    await fake.sendAuthCode('+919876543210', '01234567');
+    await fake.sendAuthCode('+919876543210', '012345');
     const app = buildHealthServer(checks, devInboxSource(config, fake));
     const res = await app.inject({ method: 'GET', url: '/dev/inbox' });
     await app.close();
@@ -203,14 +203,14 @@ describe('dev inbox', () => {
     const config = loadConfig({ ...fakes, NODE_ENV: 'development' });
     const fake = new FakeWhatsAppSender();
     for (let i = 0; i < 25; i++)
-      await fake.sendAuthCode('+919876543210', String(i).padStart(8, '0'));
+      await fake.sendAuthCode('+919876543210', String(i).padStart(6, '0'));
     const app = buildHealthServer(checks, devInboxSource(config, fake));
     const res = await app.inject({ method: 'GET', url: '/dev/inbox' });
     await app.close();
     const body = res.json<{ messages: { code: string }[] }>();
     expect(body.messages).toHaveLength(20);
-    expect(body.messages[0]?.code).toBe('00000005');
-    expect(body.messages[19]?.code).toBe('00000024');
+    expect(body.messages[0]?.code).toBe('000005');
+    expect(body.messages[19]?.code).toBe('000024');
   });
 });
 

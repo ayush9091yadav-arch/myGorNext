@@ -1,5 +1,5 @@
 /** Input helpers for the partner portal login screens (web and app). Display and parsing only. */
-import { OTP_TRIES_PER_CODE } from './auth.js';
+import { OTP_LENGTH, OTP_TRIES_PER_CODE } from './auth.js';
 
 /** Strip non-digits; drop a leading 91 from 12 digits or a leading 0 from 11; keep the first 10. */
 export function normaliseMobile(raw: string): string {
@@ -19,9 +19,9 @@ export function maskMobileForCode(digits: string): string {
   return `+91 ${digits.slice(0, 5)} ••••${digits.slice(-1)}`;
 }
 
-/** Every digit in pasted text, at most 8. */
+/** Every digit in pasted text, at most OTP_LENGTH. */
 export function codeDigitsFromPaste(text: string): string[] {
-  return [...text.replace(/\D/g, '')].slice(0, 8);
+  return [...text.replace(/\D/g, '')].slice(0, OTP_LENGTH);
 }
 
 /** The design's wording (direction F); the main button then reads "Send a new code". */

@@ -170,7 +170,7 @@ describe('login flow', () => {
     const login = await loadLogin();
     secure.set('tdid', 'dev-1');
     fetchMock.mockResolvedValueOnce(
-      json(202, { resendAfterSeconds: 60, codeLength: 8, flowToken: 'flow-1' }),
+      json(202, { resendAfterSeconds: 60, codeLength: 6, flowToken: 'flow-1' }),
     );
     fetchMock.mockResolvedValueOnce(
       step({
@@ -190,13 +190,13 @@ describe('login flow', () => {
     expect(headersOf(0).get('x-device-token')).toBe('dev-1');
     expect(headersOf(0).has('x-login-flow')).toBe(false);
 
-    const next = await login.verifyOtp('9825000000', '12345678');
+    const next = await login.verifyOtp('9825000000', '123456');
     expect(next.next).toBe('pick_firm');
     expect(headersOf(1).get('x-login-flow')).toBe('flow-1');
     expect(headersOf(1).get('x-device-token')).toBe('dev-1');
     expect(JSON.parse(String(initOf(1).body))).toEqual({
       mobile: '9825000000',
-      code: '12345678',
+      code: '123456',
       client: 'app',
     });
 
@@ -212,12 +212,12 @@ describe('login flow', () => {
     const login = await loadLogin();
     secure.set('tdid', 'dev-1');
     fetchMock.mockResolvedValueOnce(
-      json(202, { resendAfterSeconds: 60, codeLength: 8, flowToken: 'flow-1' }),
+      json(202, { resendAfterSeconds: 60, codeLength: 6, flowToken: 'flow-1' }),
     );
     fetchMock.mockResolvedValueOnce(step({ next: 'done', firm: FIRM, token: 'sid-9' }));
     fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
     await login.requestOtp('9825000000', 'tok');
-    await login.verifyOtp('9825000000', '12345678');
+    await login.verifyOtp('9825000000', '123456');
     expect(secure.get('tdid')).toBe('dev-1');
     expect(secure.get('sid')).toBe('sid-9');
     const { apiGet } = await import('../src/api/client');

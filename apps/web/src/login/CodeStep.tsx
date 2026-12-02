@@ -38,7 +38,7 @@ const secondsLeft = (total: number, since: number, now: number) =>
   Math.max(0, total - Math.floor((now - since) / 1000));
 /** `0:23`. */
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-/** The pause after the 8th digit before the code goes (design: 160 ms). */
+/** The pause after the 6th digit before the code goes (design: 160 ms). */
 const AUTO_SUBMIT_MS = 160;
 const SHAKE_MS = 400;
 
@@ -46,8 +46,8 @@ const coarsePointer = () =>
   typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 
 /**
- * The 8-digit code: ONE input (one-time-code autofill, paste, screen readers) drawn as 4 + 4
- * cells. The 8th digit submits; paste anywhere fills it; one resend timer; a wrong code shakes,
+ * The 6-digit code: ONE input (one-time-code autofill, paste, screen readers) drawn as 3 + 3
+ * cells. The 6th digit submits; paste anywhere fills it; one resend timer; a wrong code shakes,
  * says how many tries are left, clears and refocuses.
  */
 export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
@@ -134,7 +134,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
     [mobile, needNew, onStep, onLocked],
   );
 
-  // The 8th digit submits, once per code.
+  // The 6th digit submits, once per code.
   useEffect(() => {
     if (code.length !== OTP_LENGTH || mode !== 'code') {
       if (code.length < OTP_LENGTH) sentFor.current = '';
@@ -172,7 +172,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
     return () => document.removeEventListener('paste', onPaste);
   }, [fill]);
 
-  // Back from the chat app on a phone: offer the code when the clipboard holds exactly 8 digits.
+  // Back from the chat app on a phone: offer the code when the clipboard holds exactly OTP_LENGTH digits.
   // Phones only: on a computer the code is on the phone, and reading the clipboard would prompt.
   useEffect(() => {
     if (!coarsePointer()) return;
@@ -239,7 +239,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
   return (
     <section className="step step-code" aria-labelledby="t-code">
       <h1 id="t-code" className="title" tabIndex={-1}>
-        Enter the <span className="nw">8-digit</span> code
+        Enter the <span className="nw">{OTP_LENGTH}-digit</span> code
       </h1>
       <p className="lede sent">
         Sent on WhatsApp to{' '}
@@ -300,7 +300,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
           <span>{NEVER_ASK_COPY}</span>
         </p>
         {offer && !off ? (
-          // The code is in the clipboard: "Paste 1234 5678" takes the Sign in button's place
+          // The code is in the clipboard: "Paste 123 456" takes the Sign in button's place
           // (same size, so nothing moves).
           <button
             type="button"
@@ -310,7 +310,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
           >
             <span className="btn-label">
               <PasteIcon />
-              Paste <span className="nw">{`${offer.slice(0, 4)} ${offer.slice(4)}`}</span>
+              Paste <span className="nw">{`${offer.slice(0, OTP_LENGTH / 2)} ${offer.slice(OTP_LENGTH / 2)}`}</span>
             </span>
           </button>
         ) : (

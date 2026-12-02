@@ -193,7 +193,7 @@ describe('codes', () => {
   it('a malformed code costs a try and never matches', async () => {
     const { mobile } = await registered();
     const { code, binding } = await otp.issue(mobile);
-    expect(await otp.verify(mobile, binding, code.slice(0, 7))).toMatchObject({
+    expect(await otp.verify(mobile, binding, code.slice(0, 5))).toMatchObject({
       outcome: 'wrong',
       tries_left: 2,
     });
@@ -271,7 +271,7 @@ describe('Ruling 45: trusted and new-device codes are independent', () => {
     const stranger = await otp.request(mobile);
     expect(stranger.outcome).toBe('accepted');
     for (const left of [2, 1, 0])
-      expect((await otp.verify(mobile, stranger.binding, '12345678')).tries_left).toBe(left);
+      expect((await otp.verify(mobile, stranger.binding, '123456')).tries_left).toBe(left);
     expect(await otp.verify(mobile, mine.binding, mine.code, device)).toEqual({
       outcome: 'ok',
       person_id: personId,
@@ -450,7 +450,7 @@ describe('locks, breakers and caps', () => {
     const known = o.registered ?? true;
     const req = known
       ? await otp.issue(mobile, o.device === undefined ? {} : { device: o.device })
-      : { ...(await otp.request(mobile)), code: '12345678' };
+      : { ...(await otp.request(mobile)), code: '123456' };
     if ('outcome' in req && req.outcome !== 'accepted') throw new Error(`request: ${req.outcome}`);
     let last = '';
     for (let i = 0; i < OTP_TRIES_PER_CODE; i++)
@@ -468,14 +468,14 @@ describe('locks, breakers and caps', () => {
     const free = await otp.request(mobile);
     expect(free.outcome).toBe('accepted');
     // The third code: its tries carry over, so it burns after the same 3 wrong guesses.
-    for (let i = 0; i < OTP_TRIES_PER_CODE; i++) await otp.verify(mobile, free.binding, '00000000');
+    for (let i = 0; i < OTP_TRIES_PER_CODE; i++) await otp.verify(mobile, free.binding, '000000');
     expect(await alerts('otp_wrong_guess_lock')).toEqual([{ severity: 2 }]);
 
     const locked = await otp.request(mobile);
     expect(locked.outcome).toBe('locked');
     expect(locked.retry_after_s).toBeGreaterThan(FIRST_LOCK - 60);
     expect(locked.retry_after_s).toBeLessThanOrEqual(FIRST_LOCK);
-    expect((await otp.verify(mobile, locked.binding, '12345678')).outcome).toBe('locked');
+    expect((await otp.verify(mobile, locked.binding, '123456')).outcome).toBe('locked');
 
     // A stranger's wrong guesses never lock out the partner's trusted device (Ruling 45).
     const { code, binding } = await otp.issue(mobile, { device });
@@ -756,7 +756,7 @@ describe('locks, breakers and caps', () => {
     // one new-device wrong guess: 1 counted failure, not 7
     const r = await otp.request(mobile);
     expect(r.outcome).toBe('accepted');
-    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
+    expect((await otp.verify(mobile, r.binding, '123456')).outcome).toBe('wrong');
     expect(await alerts('otp_wrong_guess_lock')).toEqual([]);
     await backdate(seed.admin, 'otp.request_log', mobile, 61);
     expect((await otp.request(mobile)).outcome).toBe('accepted');
@@ -772,7 +772,7 @@ describe('locks, breakers and caps', () => {
       nets.push(net);
       const r = await otp.request(m, { net });
       expect(r.outcome).toBe('accepted');
-      await otp.verify(m, r.binding, '12345678');
+      await otp.verify(m, r.binding, '123456');
     }
     expect(await alerts('otp_spray_breaker')).toEqual([{ severity: 1 }]);
     const held = await otp.request(seed.mobile(), { net: nets[0] ?? '' });
@@ -791,7 +791,7 @@ describe('locks, breakers and caps', () => {
     for (let i = 0; i < 10; i++) {
       const m = seed.mobile();
       const r = await otp.request(m);
-      await otp.verify(m, r.binding, '12345678');
+      await otp.verify(m, r.binding, '123456');
     }
     expect((await otp.request(seed.mobile())).outcome).toBe('accepted');
   });
@@ -905,7 +905,7 @@ describe('who gets a code', () => {
     const r = await otp.request(mobile);
     out.push([r.outcome, r.retry_after_s]);
     for (let i = 0; i < 2; i++) {
-      const v = await otp.verify(mobile, r.binding, '12345678');
+      const v = await otp.verify(mobile, r.binding, '123456');
       out.push([v.outcome, v.person_id, v.tries_left]);
     }
     await backdateAll(seed.admin, mobile, 30);
@@ -1063,21 +1063,21 @@ describe('send side', () => {
     const set = async (code: string) =>
       (await seed.sync.query<{ ok: boolean }>('SELECT auth.set_otp_code($1, $2) AS ok', [id, code]))
         .rows[0]?.ok;
-    expect(await set('12345678')).toBe(false); // still pending
+    expect(await set('123456')).toBe(false); // still pending
     const claimed = await seed.sync.query<{ challenge_id: string }>(
       'SELECT * FROM auth.claim_otp_sends(1000)',
     );
     expect(claimed.rows.map((r) => r.challenge_id)).toContain(id);
     expect(await set('1234567')).toBe(false);
     expect(await set('1234567a')).toBe(false);
-    expect(await set('12345678')).toBe(true);
-    expect(await set('87654321')).toBe(false); // already sent
+    expect(await set('123456')).toBe(true);
+    expect(await set('654321')).toBe(false); // already sent
     const row = await seed.admin.query<{ code_hmac: Buffer; send_state: string }>(
       'SELECT code_hmac, send_state FROM otp.challenge WHERE id = $1',
       [id],
     );
     expect(row.rows[0]?.send_state).toBe('sent');
-    expect(row.rows[0]?.code_hmac.toString('utf8')).not.toContain('12345678');
+    expect(row.rows[0]?.code_hmac.toString('utf8')).not.toContain('123456');
     expect(row.rows[0]?.code_hmac).toHaveLength(32);
   });
 
@@ -1109,8 +1109,8 @@ describe('send side', () => {
     // The delivered code never reached the partner; any guess is `wrong`, as for an unknown number.
     const unknown = seed.mobile();
     const u = await otp.request(unknown);
-    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
-    expect((await otp.verify(unknown, u.binding, '12345678')).outcome).toBe('wrong');
+    expect((await otp.verify(mobile, r.binding, '123456')).outcome).toBe('wrong');
+    expect((await otp.verify(unknown, u.binding, '123456')).outcome).toBe('wrong');
   });
 
   it('code M4 (014): fail_otp_send leaves a used or void code as it is', async () => {
@@ -1140,7 +1140,7 @@ describe('send side', () => {
       seed.sync.query('SELECT * FROM auth.verify_otp($1, $2, $3, NULL)', [
         '+910000000000',
         Buffer.alloc(32),
-        '12345678',
+        '123456',
       ]),
     ).rejects.toThrow(/permission denied/);
     await expect(auth.query('SELECT * FROM auth.claim_otp_sends(1)')).rejects.toThrow(
@@ -1157,7 +1157,7 @@ describe('purge', () => {
     const freshDevice = await trust(fresh.personId);
     for (const m of [old.mobile, fresh.mobile]) {
       const r = await otp.request(m);
-      await otp.verify(m, r.binding, '12345678');
+      await otp.verify(m, r.binding, '123456');
     }
     await seed.admin.query(
       `INSERT INTO otp.number_lock (mobile, locked_until) VALUES ($1, now() - interval '1 second'),
@@ -1433,7 +1433,7 @@ describe('spray breaker counts numbers and networks (027, Ruling 240, security M
   async function wrongFrom(mobile: string, net: string) {
     const r = await otp.request(mobile, { net, ip: otp.key('ip') });
     expect(r.outcome).toBe('accepted');
-    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
+    expect((await otp.verify(mobile, r.binding, '123456')).outcome).toBe('wrong');
   }
 
   async function sprayDetail() {
@@ -1536,7 +1536,7 @@ describe('security review 30-11: the spray breaker is network-scoped', () => {
   async function wrongFrom(mobile: string, net: string) {
     const r = await otp.request(mobile, { net, ip: otp.key('ip') });
     expect(r.outcome).toBe('accepted');
-    expect((await otp.verify(mobile, r.binding, '12345678')).outcome).toBe('wrong');
+    expect((await otp.verify(mobile, r.binding, '123456')).outcome).toBe('wrong');
   }
   async function globalPause() {
     return (
@@ -1641,11 +1641,11 @@ describe('security review 30-11: the spray breaker is network-scoped', () => {
     await pauseNet(net);
     const before = await failCount();
     const a = await otp.verify(knownMobile, known.binding, wrongCode(known.code));
-    const b = await otp.verify(unknownMobile, unknown.binding, '12345678');
+    const b = await otp.verify(unknownMobile, unknown.binding, '123456');
     expect(a).toEqual(b);
     expect(a.outcome).toBe('limited');
     for (const t of theirs)
-      expect((await otp.verify(t.mobile, t.binding, '12345678')).outcome).toBe('limited');
+      expect((await otp.verify(t.mobile, t.binding, '123456')).outcome).toBe('limited');
     expect(await failCount()).toBe(before);
     expect(await globalPause()).toBeNull();
     // the tries were not spent either

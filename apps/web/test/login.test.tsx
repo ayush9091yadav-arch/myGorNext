@@ -39,7 +39,7 @@ const err = (status: number, code: string, details?: Record<string, number>): Re
   status,
   body: { error: { code, message: code, requestId: 'r-1', ...(details && { details }) } },
 });
-const ACCEPTED = ok({ resendAfterSeconds: 60, codeLength: 8 }, 202);
+const ACCEPTED = ok({ resendAfterSeconds: 60, codeLength: 6 }, 202);
 
 /** Each call to a path takes the next queued reply; the last one repeats. */
 function api(r: Record<string, Reply[]>) {
@@ -103,7 +103,7 @@ afterEach(() => {
 
 const mobileInput = () => screen.getByLabelText('Mobile number');
 const getCode = () => screen.getByRole('button', { name: 'Get code' });
-const codeInput = () => screen.getByRole('textbox', { name: 'Enter the 8-digit code' });
+const codeInput = () => screen.getByRole('textbox', { name: 'Enter the 6-digit code' });
 
 /** The locked wait screen (Ruling 391): copy, live countdown, Call GroNext, no hint line. */
 async function expectLocked(countdown?: string) {
@@ -139,7 +139,7 @@ async function toCodeStep(user = userEvent.setup()) {
   render(<LoginPage onDone={() => undefined} />);
   await user.type(mobileInput(), '9825000000');
   await user.click(getCode());
-  await screen.findByRole('heading', { name: 'Enter the 8-digit code' });
+  await screen.findByRole('heading', { name: 'Enter the 6-digit code' });
   return user;
 }
 
@@ -153,7 +153,7 @@ describe('phone step', () => {
           new Promise<never>((resolve) => {
             release = () =>
               resolve(
-                new Response(JSON.stringify({ resendAfterSeconds: 60, codeLength: 8 }), {
+                new Response(JSON.stringify({ resendAfterSeconds: 60, codeLength: 6 }), {
                   status: 202,
                 }) as never,
               );
@@ -181,7 +181,7 @@ describe('phone step', () => {
       client: 'web',
     });
     await act(async () => release());
-    await screen.findByRole('heading', { name: 'Enter the 8-digit code' });
+    await screen.findByRole('heading', { name: 'Enter the 6-digit code' });
   });
 
   it('pasting a formatted mobile normalises it', async () => {
@@ -305,7 +305,7 @@ describe('code step', () => {
     expect(NEVER_ASK_COPY).toBe('GroNext will never ask for this code on a call.');
     expect(codeInput()).toHaveAttribute('autocomplete', 'one-time-code');
     expect(codeInput()).toHaveAttribute('inputmode', 'numeric');
-    expect(cells()).toHaveLength(8);
+    expect(cells()).toHaveLength(6);
   });
 
   it('Ruling 57: a locked number gets the "Number locked" screen from Get code', async () => {
@@ -324,22 +324,22 @@ describe('code step', () => {
   it('a locked answer to a code also shows "Number locked"', async () => {
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [err(429, 'login_locked', { retryAfterSeconds: 3600 })] });
-    await user.type(codeInput(), '12345678');
+    await user.type(codeInput(), '123456');
     await expectLocked('Try again in 1 h');
   });
 
-  it('pasting a code fills all 8 boxes and submits once', async () => {
+  it('pasting a code fills all 6 boxes and submits once', async () => {
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [ok({ next: 'done', firm: FIRM })] });
     // Paste anywhere on the page, not only into the field.
     fireEvent.paste(document.body, {
       clipboardData: { getData: () => 'Your GroNext code is 1234-5678' },
     });
-    expect(cells()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(cells()).toEqual(['1', '2', '3', '4', '5', '6']);
     await waitFor(() => expect(posts('/auth/otp/verify')).toHaveLength(1));
     expect(posts('/auth/otp/verify')[0]?.body).toEqual({
       mobile: '9825000000',
-      code: '12345678',
+      code: '123456',
       client: 'web',
     });
     const done = await screen.findByRole('heading', { name: 'You are signed in' });
@@ -359,12 +359,12 @@ describe('code step', () => {
     expect(mobileInput()).toHaveValue('98250 00000');
     expect(document.querySelector('.bar')).toBeNull();
     await user.click(getCode());
-    await screen.findByRole('heading', { name: 'Enter the 8-digit code' });
+    await screen.findByRole('heading', { name: 'Enter the 6-digit code' });
     await user.click(screen.getByText('Change number', { selector: '.card button' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('back from the chat app: "Paste 1234 5678" takes the Sign in button\'s place', async () => {
+  it('back from the chat app: "Paste 123 456" takes the Sign in button\'s place', async () => {
     stubMatchMedia(false, true);
     // jsdom reports the page as hidden; the browser does not once they are back.
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
@@ -372,23 +372,23 @@ describe('code step', () => {
     // After setup: user-event installs its own clipboard on navigator.
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
-      value: { readText: () => Promise.resolve('Code: 1234 5678') },
+      value: { readText: () => Promise.resolve('Code: 123 456') },
     });
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
     api({ '/auth/otp/verify': [ok({ next: 'done', firm: FIRM })] });
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
     });
-    const paste = await screen.findByRole('button', { name: 'Paste code 1 2 3 4 5 6 7 8' });
-    expect(paste).toHaveTextContent('Paste 1234 5678');
+    const paste = await screen.findByRole('button', { name: 'Paste code 1 2 3 4 5 6' });
+    expect(paste).toHaveTextContent('Paste 123 456');
     expect(paste).toHaveClass('primary');
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     await user.click(paste);
     await waitFor(() => expect(posts('/auth/otp/verify')).toHaveLength(1));
-    expect(posts('/auth/otp/verify')[0]?.body).toMatchObject({ code: '12345678' });
+    expect(posts('/auth/otp/verify')[0]?.body).toMatchObject({ code: '123456' });
   });
 
-  it('typing the 8th digit submits', async () => {
+  it('typing the 6th digit submits', async () => {
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [ok({ next: 'done', firm: FIRM })] });
     await user.type(codeInput(), '1234567');
@@ -400,7 +400,7 @@ describe('code step', () => {
   it('wrong code shakes, shows tries left and clears', async () => {
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [err(401, 'otp_wrong', { triesLeft: 2 })] });
-    await user.type(codeInput(), '11112222');
+    await user.type(codeInput(), '111122');
     const msg = await screen.findByText(wrongCodeMessage(2));
     expect(msg.closest('[aria-live="polite"]')).not.toBeNull();
     expect(msg).toHaveClass('bad');
@@ -417,7 +417,7 @@ describe('code step', () => {
       '/auth/otp/verify': [err(401, 'otp_wrong', { triesLeft: 0 })],
       '/auth/otp/request': [ACCEPTED],
     });
-    await user.type(codeInput(), '11112222');
+    await user.type(codeInput(), '111122');
     expect(await screen.findByText(wrongCodeMessage(0))).toBeInTheDocument();
     expect(codeInput()).toBeDisabled();
     // The server holds one code a minute per number: the button says how long, and waits.
@@ -464,7 +464,7 @@ describe('code step', () => {
   it('code I2: otp_expired from the server closes the boxes the same way', async () => {
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [err(401, 'otp_expired')] });
-    await user.type(codeInput(), '11112222');
+    await user.type(codeInput(), '111122');
     expect(await screen.findByText(EXPIRED)).toBeInTheDocument();
     expect(codeInput()).toBeDisabled();
   });
@@ -478,7 +478,7 @@ describe('code step', () => {
     expect(
       await screen.findByText('Too many code requests for now. Try again in 2 hours.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Enter the 8-digit code' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Enter the 6-digit code' })).toBeInTheDocument();
     expect(codeInput()).toBeEnabled();
   });
 
@@ -499,15 +499,15 @@ describe('code step', () => {
     await user.type(codeInput(), '1234');
     const ids = (codeInput().getAttribute('aria-describedby') ?? '').split(' ');
     const said = ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
-    expect(said).toContain('4 of 8 digits');
+    expect(said).toContain('4 of 6 digits');
   });
 
   it('design M4: the same message twice is spoken twice (a new node each time)', async () => {
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [err(500, 'internal_error')] });
-    await user.type(codeInput(), '11112222');
+    await user.type(codeInput(), '111122');
     const first = await screen.findByText('Something went wrong on our side. Try again.');
-    await user.type(codeInput(), '11112222');
+    await user.type(codeInput(), '111122');
     await waitFor(() => expect(posts('/auth/otp/verify')).toHaveLength(2));
     const second = await screen.findByText('Something went wrong on our side. Try again.');
     expect(second).not.toBe(first);
@@ -554,7 +554,7 @@ describe('code step', () => {
     const cookie = vi.spyOn(document, 'cookie', 'set');
     const user = await toCodeStep();
     api({ '/auth/otp/verify': [err(401, 'otp_wrong', { triesLeft: 2 })] });
-    await user.type(codeInput(), '11112222');
+    await user.type(codeInput(), '111122');
     await screen.findByText(wrongCodeMessage(2));
     expect(setItem).not.toHaveBeenCalled();
     expect(cookie).not.toHaveBeenCalled();
@@ -581,7 +581,7 @@ describe('after the code', () => {
       ],
       '/auth/complete': [err(401, 'login_ticket_missing')],
     });
-    await user.type(codeInput(), '12345678');
+    await user.type(codeInput(), '123456');
     // Design I1: the new step's title takes focus.
     const title = await screen.findByRole('heading', { name: 'Before you start' });
     await waitFor(() => expect(title).toHaveFocus());
@@ -614,7 +614,7 @@ describe('after the code', () => {
     render(<LoginPage onDone={onDone} />);
     await user.type(mobileInput(), '9825000000');
     await user.click(getCode());
-    await screen.findByRole('heading', { name: 'Enter the 8-digit code' });
+    await screen.findByRole('heading', { name: 'Enter the 6-digit code' });
     const firms = [FIRM, { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Shree Agencies' }];
     api({
       '/auth/otp/verify': [
@@ -631,7 +631,7 @@ describe('after the code', () => {
       ],
       '/auth/complete': [ok({ next: 'pick_firm', firms }), ok({ next: 'done', firm: FIRM })],
     });
-    await user.type(codeInput(), '12345678');
+    await user.type(codeInput(), '123456');
     await user.click(await screen.findByRole('button', { name: 'I agree' }));
     expect(posts('/auth/complete')[0]?.body).toEqual({ acceptPrivacyVersion: 'pilot-1' });
     await user.click(await screen.findByRole('radio', { name: 'Shree Traders' }));
@@ -662,7 +662,7 @@ describe('layout and motion', () => {
     expect(root).toHaveClass('reduced-motion');
     // A wrong code would shake; with reduced motion it does not.
     api({ '/auth/otp/verify': [err(401, 'otp_wrong', { triesLeft: 2 })] });
-    await userEvent.setup().type(codeInput(), '11112222');
+    await userEvent.setup().type(codeInput(), '111122');
     await screen.findByText(wrongCodeMessage(2));
     expect(document.querySelector('.otp')).toHaveClass('shake');
     const otp = document.querySelector('.otp') as Element;

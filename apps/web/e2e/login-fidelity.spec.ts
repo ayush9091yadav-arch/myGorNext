@@ -21,7 +21,7 @@ mkdirSync(OUT, { recursive: true });
 
 const FIRM = { id: '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', name: 'Shree Traders' };
 const WRONG = '11111111';
-const RIGHT = '12345678';
+const RIGHT = '123456';
 const MOBILE = '9876543210';
 
 type State =
@@ -103,7 +103,7 @@ async function mockApi(page: Page, afterCode: Mode) {
     if (path === '/auth/otp/request')
       return afterCode === 'locked'
         ? json(route, 429, err('login_locked', { retryAfterSeconds: 86_400 }))
-        : json(route, 202, { resendAfterSeconds: 60, codeLength: 8 });
+        : json(route, 202, { resendAfterSeconds: 60, codeLength: 6 });
     if (path === '/auth/otp/verify') {
       const body = req.postDataJSON() as { code: string };
       if (body.code === WRONG) return json(route, 401, err('otp_wrong', { triesLeft: 2 }));
@@ -293,7 +293,7 @@ for (const size of [WIDTHS[0], WIDTHS[2]] as const) {
 test('the design file is the binding one', () => {
   // A guard so a stale copy is never compared: the design names direction F's controls.
   const html = readFileSync(resolve(ROOT, 'docs/design/login.html'), 'utf8');
-  if (!html.includes('mgnDemo') || !html.includes("DEMO_CODE='12345678'"))
+  if (!html.includes('mgnDemo') || !html.includes("DEMO_CODE='123456'"))
     throw new Error('docs/design/login.html is not the direction F mock');
 });
 
@@ -312,7 +312,7 @@ async function appTo(page: Page, state: State) {
   if (state === 'phone-ready') return phone.blur();
   await page.getByRole('button', { name: 'Get code' }).click();
   if (state === 'locked') return page.getByText('Number locked').waitFor();
-  const code = page.getByLabel('8-digit code');
+  const code = page.getByLabel('6-digit code');
   await code.waitFor();
   await page.clock.fastForward(1000);
   if (state === 'code') return;

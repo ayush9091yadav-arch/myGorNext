@@ -61,7 +61,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 | Main button | 56px tall, 28px radius, 17px/600, #FECC00. A spinner (20px, 0.7s) replaces the label while waiting. The "Get code" button is always enabled and checks the number when tapped.                                                                                                    |
 | Code        | One input (`one-time-code`, numeric), drawn as 4 + 4 cells: 56px tall, 1px #888 border, 8px radius, 24px/600, 6px gap, 12px between the groups. The current cell gets `0 0 0 2px #FECC00, 0 0 0 3.5px #000` and a blinking caret. A wrong code gives red cells and a 0.36s shake. |
 | Trust line  | 13px, with a green shield: "GroNext will never ask for this code on a call." (Ruling 55)                                                                                                                                                                                          |
-| Paste offer | When the clipboard holds 8 digits on a phone, "Paste 1234 5678" (the main button, with a clipboard icon) takes the Sign in button's place.                                                                                                                                        |
+| Paste offer | When the clipboard holds 6 digits on a phone, "Paste 123 456" (the main button, with a clipboard icon) takes the Sign in button's place.                                                                                                                                        |
 | Resend      | "Resend code in 0:59", then "Resend code" (Ruling 56), 15px/600                                                                                                                                                                                                                   |
 | Legal       | 12px: "By continuing, you agree to GroNext's Terms of use and Privacy notice."                                                                                                                                                                                                    |
 | Help line   | 13px (14px on desktop, with a 1px #E2E2DE line above): "New to myGroNext? Contact your GroNext sales representative to get your login."                                                                                                                                                                             |
@@ -82,7 +82,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
   - "Enter all 10 digits of your mobile number."
 - **No internet:** "No internet connection" / "Nothing was sent. Check your connection and try again." / "Try again"
 - **Code step:**
-  - "Enter the 8-digit code" / "Sent on WhatsApp to +91 98250 ••••0." / "Change number" / "Sign in"
+  - "Enter the 6-digit code" / "Sent on WhatsApp to +91 98250 ••••0." / "Change number" / "Sign in"
   - Wrong code: "That code is not right. 2 tries left."
   - After 3 wrong tries: "3 wrong tries, so this code no longer works. Send a new code to continue." / "Send a new code"
   - Expired: "This code has expired. Send a new code to continue."

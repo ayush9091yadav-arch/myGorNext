@@ -35,7 +35,7 @@ export async function readIssuedCode(mobile: string): Promise<string> {
     const mine = claimed.rows.filter((r) => r.mobile === e164);
     const last = mine.at(-1);
     if (last === undefined) throw new Error('no pending send for this mobile');
-    const code = String(randomInt(10_000_000, 100_000_000));
+    const code = String(randomInt(100_000, 1_000_000));
     const ok = await sync.query<{ ok: boolean }>('SELECT auth.set_otp_code($1, $2) AS ok', [
       last.challenge_id,
       code,
@@ -47,9 +47,9 @@ export async function readIssuedCode(mobile: string): Promise<string> {
   }
 }
 
-/** A different 8-digit code from `code`. */
+/** A different 6-digit code from `code`. */
 export const wrongCode = (code: string): string =>
-  String(((Number(code) - 10_000_000 + 1) % 90_000_000) + 10_000_000);
+  String((Number(code) + 1) % 1_000_000).padStart(6, '0');
 
 /** Empty OTP state and no pause: only for a test file on its own isolated database. */
 export async function resetOtpState(admin: pg.Client): Promise<void> {

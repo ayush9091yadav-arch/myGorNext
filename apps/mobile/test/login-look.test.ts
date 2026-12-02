@@ -144,13 +144,13 @@ describe('Ruling 392: the code boxes take autofill and paste', () => {
     expect(src).toContain('textContentType="oneTimeCode"');
     expect(src).toContain('autoComplete="sms-otp"');
     expect(src).toContain('keyboardType="number-pad"');
-    // The field takes a whole pasted message (more than 8 characters) and keeps the digits.
+    // The field takes a whole pasted message (more than 6 characters) and keeps the digits.
     expect(src).toMatch(/maxLength=\{OTP_LENGTH \+ 8\}/);
     expect(src).toContain('codeDigitsFromPaste(v)');
     expect(src).toContain('contextMenuHidden={false}');
   });
-  it('a pasted message keeps only its first 8 digits', () => {
-    expect(codeDigitsFromPaste('Your myGroNext code is 1234 5678.').join('')).toBe('12345678');
-    expect(codeDigitsFromPaste('1234-5678-99').join('')).toBe('12345678');
+  it('a pasted message keeps only its first 6 digits', () => {
+    expect(codeDigitsFromPaste('Your myGroNext code is 123 456.').join('')).toBe('123456');
+    expect(codeDigitsFromPaste('123-456-99').join('')).toBe('123456');
   });
 });

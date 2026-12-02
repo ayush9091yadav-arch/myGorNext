@@ -3,7 +3,7 @@ import { USAGE_PRIVACY_LINE } from './usage.js';
 import { Role } from './roles.js';
 
 /** OTP parameters (security design §3). The code goes out on WhatsApp only. */
-export const OTP_LENGTH = 8;
+export const OTP_LENGTH = 6;
 export const OTP_TTL_SECONDS = 300;
 export const OTP_RESEND_SECONDS = 60;
 export const OTP_TRIES_PER_CODE = 3;
@@ -50,7 +50,7 @@ export function toE164(m: string): string {
   return '+91' + m;
 }
 
-export const OtpCode = z.string().regex(/^\d{8}$/);
+export const OtpCode = z.string().regex(new RegExp(`^\\d{${OTP_LENGTH}}$`));
 export const LoginClient = z.enum(['web', 'app']);
 export type LoginClient = z.infer<typeof LoginClient>;
 
