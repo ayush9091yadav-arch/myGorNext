@@ -143,6 +143,34 @@ describe('Top picks from data (Ruling 394)', () => {
   });
 });
 
+describe('Top picks: one tile a type (owner 02-12-2026)', () => {
+  test('a type in two categories is one tile with the summed count, opening the whole type', () => {
+    const g = (count: number, n: number, name = 'Cooler') => ({
+      slug: 'cooler',
+      name,
+      count,
+      photo: ph(n),
+    });
+    const h = home({
+      categories: [
+        {
+          code: 'CE',
+          name: 'Consumer electronics',
+          groups: [g(6, 1), { slug: 'tv', name: 'LED TV Smart (18%)', count: 4, photo: null }],
+        },
+        { code: 'SDA', name: 'Small domestic appliances', groups: [g(7, 2)] },
+      ] as CatalogueHome['data']['categories'],
+    });
+    const tiles = topPicks(h)[0]?.tiles ?? [];
+    expect(tiles.map((t) => t.label)).toEqual(['Cooler', 'LED TV Smart']);
+    expect(tiles[0]).toMatchObject({
+      photo: ph(2).id,
+      open: { list: { group: 'cooler' } },
+      a11y: '13 products',
+    });
+  });
+});
+
 describe('tile navigation (Ruling 394)', () => {
   test('a category tile opens its group list; zero-count groups are left out', () => {
     const t = categoryTiles(home().categories[0]!);

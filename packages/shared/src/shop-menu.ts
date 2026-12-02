@@ -1,6 +1,7 @@
 import type { CatalogueHome, CategoryCode, ProductCard } from './catalogue.js';
 import type { ListQuery } from './catalogue-view.js';
 import { brandLogo } from './brand-kit.js';
+import { tileName } from './home-look.js';
 
 /**
  * Ruling 394 (owner 23-11-2026: "what about 3 in a row for items? Ours is 2 and looks big"):
@@ -128,9 +129,26 @@ const productTile = (p: ProductCard): MenuTile => ({
  * "Bought before" (from its invoices) and bundles. A block with nothing is left out.
  */
 export function topPicks(home: HomeData): MenuBlock[] {
-  const groups = home.categories
-    .flatMap((c) => c.groups.map((g) => ({ ...g, category: c.code })))
-    .filter((g) => g.count > 0)
+  // owner 02-12-2026: a type whose products sit in two categories (Cooler: CE and SDA) is one
+  // tile, not two of the same name; its count is the sum, its photo the bigger part's, and it
+  // opens the whole type. The SAP GST-rate suffix is dropped ("LED TV Smart (18%)", Ruling 428).
+  type Part = CatalogueHome['data']['categories'][number]['groups'][number] & {
+    category?: CategoryCode;
+  };
+  const bySlug = new Map<string, Part>();
+  for (const c of home.categories)
+    for (const g of c.groups) {
+      if (g.count <= 0) continue;
+      const had = bySlug.get(g.slug);
+      if (!had) bySlug.set(g.slug, { ...g, category: c.code });
+      else
+        bySlug.set(g.slug, {
+          ...(g.count > had.count ? g : had),
+          count: had.count + g.count,
+          category: undefined,
+        });
+    }
+  const groups = [...bySlug.values()]
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
     .slice(0, TOP_TILES);
   const blocks: MenuBlock[] = [
@@ -138,10 +156,10 @@ export function topPicks(home: HomeData): MenuBlock[] {
       id: 'popular',
       title: 'Popular types',
       tiles: groups.map((g) => ({
-        key: `g-${g.category}-${g.slug}`,
-        label: g.name,
+        key: `g-${g.category ?? 'all'}-${g.slug}`,
+        label: tileName(g.name),
         photo: g.photo?.id ?? null,
-        open: { list: { category: g.category, group: g.slug } },
+        open: { list: g.category ? { category: g.category, group: g.slug } : { group: g.slug } },
         a11y: productsText(g.count),
       })),
     },
