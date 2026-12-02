@@ -1,6 +1,7 @@
 import { type DynamicModule, Module, type ModuleMetadata } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import type { Logger } from 'pino';
+import { AccountDeletionModule } from './account-deletion/account-deletion.module.js';
 import { AccountModule } from './account/account.module.js';
 import { AnnouncementsController } from './announcements/announcements.controller.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
@@ -47,6 +48,7 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [
+        AccountDeletionModule,
         AccountModule,
         CatalogueModule,
         NotificationsModule,

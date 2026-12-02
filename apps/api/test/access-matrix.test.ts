@@ -82,6 +82,15 @@ const PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/orders/review': PRICE,
 };
 
+/** Ruling 501: "Delete my account": every role asks for its own login to be deleted. */
+const ACCOUNT_DELETION: Readonly<Record<string, Cell>> = {
+  'GET /v1/me/account-deletion': ALL,
+  'POST /v1/me/account-deletion': ALL,
+  'POST /v1/me/account-deletion/cancel': ALL,
+  'POST /v1/me/account-deletion/code': ALL,
+  'POST /v1/me/account-deletion/seen': ALL,
+};
+
 /** Ruling 405: "Help with this order", for the roles that see orders (Owner, Purchaser). */
 const ORDER_HELP: Readonly<Record<string, Cell>> = {
   'GET /v1/order-issues': PRICE,
@@ -218,7 +227,7 @@ afterAll(async () => {
 });
 
 describe('access matrix (Ruling 266)', () => {
-  it('the route set is exactly the routes before plan 13 plus the plan 13, plan 15, Ruling 400, letters, Ruling 411, Ruling 406, Ruling 418, Ruling 423, Ruling 432 and order help routes', () => {
+  it('the route set is exactly the routes before plan 13 plus the plan 13, plan 15, Ruling 400, letters, Ruling 411, Ruling 406, Ruling 418, Ruling 423, Ruling 432, order help and account deletion routes', () => {
     expect(listRoutes(app)).toEqual(
       Object.keys({
         ...BEFORE_PLAN_13,
@@ -227,6 +236,7 @@ describe('access matrix (Ruling 266)', () => {
         ...LETTERS,
         ...RULING_411,
         ...ORDER_HELP,
+        ...ACCOUNT_DELETION,
         ...RULING_418,
         ...RULING_423,
         ...RULING_432,
@@ -234,6 +244,11 @@ describe('access matrix (Ruling 266)', () => {
         ...PLAN_15,
       }).sort(),
     );
+  });
+
+  it("Ruling 501: the account deletion routes are every role's", async () => {
+    for (const [route, want] of Object.entries(ACCOUNT_DELETION))
+      expect(await observe(route), route).toEqual(want);
   });
 
   it("Ruling 418: a brand store is every role's", async () => {
