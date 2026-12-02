@@ -9,8 +9,11 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "ota:staging": "node scripts/ota-publish.ts staging",
-    "ota:production": "node scripts/ota-publish.ts production"
+    "build:android": "node scripts/build-android.ts",
+    "build:ios": "node scripts/build-ios.ts",
+    "ota": "node scripts/ota-publish.ts",
+    "ota:staging": "node scripts/ota-publish.ts publish staging",
+    "ota:production": "node scripts/ota-publish.ts publish production"
   },
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
