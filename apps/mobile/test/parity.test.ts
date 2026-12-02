@@ -559,7 +559,7 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
     // bottom of You; it sits in Devices, beside "Log out all devices"
     expect(s).not.toMatch(/items=\{\[LOGOUT_LINK\]\}/);
     expect(s).toMatch(
-      /<Devices onAllOut=\{onAllOut\} \{\.\.\.\(onLogout \? \{ onLogout \} : \{\}\)\} \/>/,
+      /<Devices\s+onAllOut=\{onAllOut\}\s+\{\.\.\.\(onLogout \? \{ onLogout \} : \{\}\)\}/,
     );
     const dev = s.slice(s.indexOf('function Devices('), s.indexOf('export type LinkKey'));
     expect(dev.indexOf('<Text style={a.actText}>Log out</Text>')).toBeGreaterThan(0);

@@ -51,7 +51,7 @@ export const ACCOUNT_DELETION_DELETED: readonly string[] = [
 ];
 export const ACCOUNT_DELETION_KEPT_HEAD = 'What is kept';
 export const ACCOUNT_DELETION_KEPT =
-  "Your firm's orders, invoices, payments and documents. They belong to the firm, other people of the firm still see them, and GroNext keeps them as the law requires. Orders you placed then show \"Former user\".";
+  'Your firm\'s orders, invoices, payments and documents. They belong to the firm, other people of the firm still see them, and GroNext keeps them as the law requires. Orders you placed then show "Former user".';
 export const ACCOUNT_DELETION_FULL_USE =
   'You can keep using the app while the request waits. You can cancel it until GroNext has decided.';
 export const ACCOUNT_DELETION_NOTE_LABEL = 'Why are you leaving? (optional)';
@@ -127,6 +127,26 @@ export function accountDeletionErrorText(code: string | undefined): string {
   }
 }
 
+/**
+ * The second line of the "Delete my account" row (You, web and app): where the request stands, and
+ * that GroNext has decided (the in-app notice, until the rejection is opened). Null: no line.
+ */
+export function deletionRowNote(
+  r: {
+    status: AccountDeletionStatus;
+    handover: string;
+    cancelling: boolean;
+    unseen: boolean;
+  } | null,
+): string | null {
+  if (r === null || r.status === 'cancelled') return null;
+  if (r.status === 'rejected') return r.unseen ? 'GroNext has replied to your request' : 'Rejected';
+  if (r.status === 'approved') return 'Approved';
+  if (r.handover === 'not_received') return 'Not received by GroNext';
+  if (r.cancelling) return 'Cancelling';
+  return r.status === 'in_review' ? 'Being reviewed' : 'Requested';
+}
+
 // ---------------------------------------------------------------- the partner-facing API
 
 export const AccountDeletionRequest = z.strictObject({
@@ -138,7 +158,10 @@ export const AccountDeletionRequest = z.strictObject({
   /** Whether GroNext has it, as order help: sending / received / not_received. */
   handover: z.enum(['sending', 'received', 'not_received']),
   /** GroNext's words on a rejection, else null. */
-  reason: z.string().max(ACCOUNT_DELETION_REASON_MAX * 2).nullable(),
+  reason: z
+    .string()
+    .max(ACCOUNT_DELETION_REASON_MAX * 2)
+    .nullable(),
   /** A rejection the partner has not opened yet (the in-app notice). */
   unseen: z.boolean(),
   createdAt: z.iso.datetime(),

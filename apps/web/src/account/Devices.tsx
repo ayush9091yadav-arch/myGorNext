@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { DeviceList, deviceName, type Device } from '@mygronext/shared';
+import {
+  ACCOUNT_DELETION_TITLE,
+  AccountDeletionState,
+  DeviceList,
+  deletionRowNote,
+  deviceName,
+  type Device,
+} from '@mygronext/shared';
 import { z } from 'zod';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { useSession } from '../session';
@@ -7,6 +14,7 @@ import { formatWhen } from './format';
 import { Icon } from './icons';
 import { Skeleton } from './Skeleton';
 import { useLogOut } from './useLogOut';
+import './delete-account.css';
 
 /** Where the partner is signed in: each trusted device, this one marked, any one logged out. */
 export function Devices() {
@@ -49,6 +57,19 @@ export function Devices() {
       first.focus();
     }
   };
+
+  // Ruling 501: the Delete my account row says where a request stands (and a decision is a notice).
+  const [deleteNote, setDeleteNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    apiGet('/me/account-deletion', AccountDeletionState).then(
+      (r) => live && setDeleteNote(deletionRowNote(r.data.request)),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -149,6 +170,11 @@ export function Devices() {
           ))}
         </ul>
       )}
+      {/* Ruling 501: Delete my account, above Log out */}
+      <a className="devices-delete" href="#delete-account">
+        <b>{ACCOUNT_DELETION_TITLE}</b>
+        {deleteNote !== null && <span>{deleteNote}</span>}
+      </a>
       {/* Owner 28-11: a phone width has no "You & Account" menu, so Log out sits here */}
       <div className="devices-out">
         <button

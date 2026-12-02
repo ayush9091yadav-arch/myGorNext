@@ -1,7 +1,7 @@
 # Ruling 455: how long a browser keeps the web's own files. Vite names every built file under
 # /assets/ by its content hash, so a new release has new names: a year, never asked again.
 # Icons and the manifest keep their names: a day. Everything else the web serves (index.html, the
-# app's routes, sw.js, privacy.html) is asked again every time, so a release shows at once. API
+# app's routes, sw.js, privacy.html, delete-account.html) is asked again every time, so a release shows at once. API
 # replies (/v1/) get no header from here: the API sets its own (an empty value adds nothing).
 map $uri $portal_cache {
     ~^/v1/                                              "";
@@ -97,6 +97,13 @@ server {
     # index.html, whose App shows the same page.
     location = /privacy {
         try_files /privacy.html =404;
+    }
+
+    # Ruling 507: the public "delete your account" page (Google Play asks for one outside the app):
+    # its own static page, no sign-in, https://my.gronext.in/delete-account. "/delete-account/"
+    # falls to index.html, whose App shows the same page.
+    location = /delete-account {
+        try_files /delete-account.html =404;
     }
 
     # Ruling 455: a missing built file is a 404, never index.html (which would then be kept a year

@@ -64,6 +64,17 @@ describe('account deletion schema (migration 076)', () => {
     await expect(request(p, `PU-${seed.run}-2`)).resolves.toBeTruthy();
   });
 
+  it('a request Sales Connect refused for good is not open: the person may ask again', async () => {
+    const p = await seed.person();
+    const first = await request(p, `PU-${seed.run}-5`);
+    await seed.sync.query(`UPDATE auth.deletion_request SET push_state = 'refused' WHERE id = $1`, [
+      first,
+    ]);
+    await expect(request(p, `PU-${seed.run}-5`)).resolves.toBeTruthy();
+    // and now that one is open again
+    await expect(request(p, `PU-${seed.run}-5`)).rejects.toMatchObject({ code: '23505' });
+  });
+
   it('a rejection carries a reason and nothing else does; sent carries its name', async () => {
     const p = await seed.person();
     const id = await request(p, `PU-${seed.run}-3`);
