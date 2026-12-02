@@ -129,6 +129,7 @@ when nothing was locked), or `rejected` (`stale`, `unknown_person`) as `user.log
 | `200 {"outcome":"duplicate"}`                 | This event id was already handled.                                               | Delivered (a retry of an applied event).                     |
 | `200 {"outcome":"quarantined","reason":"…"}`  | Refused by a rule; staff fix the cause.                                          | Quarantined, notify.                                         |
 | `200 {"outcome":"rejected","reason":"stale"}` | `seq` is not newer than the last applied one (or `unknown_person` for a logout). | Rejected, notify.                                            |
+| `200 {"outcome":"rejected","reason":"erased"}` | The person was erased after an approved account deletion (`docs/account-deletion-contract.md`). Any event for that `personRef` but a status list. | Rejected, notify. Never retry: a new login needs a new Partner User. |
 | `400`, `401`, `403`, `413`                    | Invalid body or event id, bad signature, wrong source, too large. Final.         | Failed, notify; never retried.                               |
 | `5xx` or network failure                      | The portal did not finish.                                                       | Retry with backoff, the same event id and a fresh timestamp. |
 

@@ -1,4 +1,8 @@
 import { PrivacyPolicyPage, isPrivacyPath } from './privacy/PrivacyPolicyPage';
+import {
+  PublicDeleteAccountPage,
+  isDeleteAccountPath,
+} from './delete-account/PublicDeleteAccountPage';
 import { LoginPage } from './login/LoginPage';
 import { Shell } from './account/Shell';
 import { BusyScreen } from './account/BusyScreen';
@@ -29,6 +33,8 @@ export function App() {
   // The public privacy policy needs no session: nginx serves privacy.html at /privacy; any other
   // way the portal's index.html is reached on that path ("/privacy/") shows the same page.
   if (isPrivacyPath(window.location.pathname)) return <PrivacyPolicyPage />;
+  // Ruling 507: the public delete-account page, the same way (nginx serves delete-account.html).
+  if (isDeleteAccountPath(window.location.pathname)) return <PublicDeleteAccountPage />;
   return (
     <SessionProvider>
       <Root />

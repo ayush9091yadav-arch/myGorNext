@@ -314,7 +314,8 @@ export const POLICY = {
       id: 'account-deletion',
       title: 'Account deletion',
       blocks: [
-        `To close your login and delete your personal data, open ${PRIVACY_REQUEST} in myGroNext and write “Please close my login and delete my data”, or e-mail ${GRIEVANCE_EMAIL} from your registered e-mail address. Our team handles every request.`,
+        'To delete your login, open **You**, then **Delete my account** in myGroNext, confirm with a code sent to your mobile number, and GroNext checks the request, usually within 30 days. Without the app, use the public page [my.gronext.in/delete-account](/delete-account). When GroNext approves it, your login is deleted within minutes.',
+        `You can also open ${PRIVACY_REQUEST} in myGroNext and write “Please close my login and delete my data”, or e-mail ${GRIEVANCE_EMAIL} from your registered e-mail address. Our team handles every request.`,
         'When we close your login, you are signed out on every device and we delete your personal data, except records the law requires us to keep, such as orders and invoices, which we keep for the periods in section 10. Your Business Partner’s Owner can also ask GroNext to remove any login of that Business Partner. When a Business Partner stops using myGroNext, its account data, document copies, carts, wish lists, history and notifications are removed from myGroNext.',
       ],
     },

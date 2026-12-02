@@ -1,0 +1,89 @@
+/* "Delete my account" (Ruling 501): the signed-in page and the public page share these. */
+.del-info {
+  display: grid;
+  gap: 8px;
+  color: var(--ink-700);
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 64ch;
+}
+.del-info p,
+.del-info ul {
+  margin: 0;
+}
+.del-info ul {
+  padding-left: 20px;
+}
+.del-h {
+  margin: 8px 0 0;
+  color: var(--ink-900);
+  font-size: 16px;
+  font-weight: 600;
+}
+.del-usual {
+  color: var(--ink-900);
+  font-weight: 600;
+}
+.del-meta {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.del-note {
+  min-height: 96px;
+}
+.del-code {
+  max-width: 14ch;
+  font-size: 22px;
+  letter-spacing: 0.25em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.del-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 0;
+}
+.del-status {
+  display: grid;
+  gap: 8px;
+}
+.del-state {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: 20px;
+  font-weight: 700;
+}
+.del-reason {
+  padding: 12px;
+  border-radius: var(--r-tile);
+  background: var(--tile-50);
+}
+.del-reason-text {
+  margin: 4px 0 0;
+  white-space: pre-line;
+  color: var(--ink-900);
+}
+.del-act {
+  justify-self: start;
+  width: auto;
+  min-width: 160px;
+  padding: 0 24px;
+}
+/* the You page's row, above Log out */
+.devices-delete {
+  display: grid;
+  gap: 2px;
+  margin: 12px 0 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-300);
+  color: var(--ink-900);
+  text-decoration: none;
+}
+.devices-delete b {
+  font-weight: 600;
+}
+.devices-delete span {
+  color: var(--ink-600);
+  font-size: 13px;
+}

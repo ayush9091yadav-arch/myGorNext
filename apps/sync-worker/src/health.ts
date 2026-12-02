@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { FakeIssueReceiver } from './issues/receiver.js';
 import { PickupState, ScOrderState } from '@mygronext/shared';
+import type { FakeAccountDeletionChannel } from './account-deletion/channel.js';
 import type { FakeOrderChannel } from './orders/channel.js';
 import type { FakeNotifySender } from './notify/notify-sender.js';
 import type { FakePushSender } from './notify/push-sender.js';
@@ -40,6 +41,10 @@ async function safe(check: () => Promise<boolean>): Promise<boolean> {
  * what the fake answers the next status pull with (to walk an order through its states locally).
  * With it come `GET /dev/order-issues` and `POST /dev/order-issues/:id/status`
  * (`{"status":"closed","replies":[{"id":"c1","text":"..."}]}`, Ruling 405).
+ * `devAccountDeletions` (development with ACCOUNT_DELETION=fake only, Ruling 502) adds
+ * `GET /dev/account-deletions`, the requests the fake Sales Connect got, and
+ * `POST /dev/account-deletions/:id/decide` (`{"status":"in_review"|"approved"|"rejected","reason":"..."}`),
+ * which sets what the fake answers the next status pull with (the Sales Manager and Credit Head).
  * `devPush` (development with a fake push sender only, Ruling 324) adds `GET /dev/push`: the last
  * pushes of the fakes (subscription id, platform, words, data, time; never a token).
  */
@@ -50,6 +55,7 @@ export function buildHealthServer(
   devNotify?: FakeNotifySender,
   devOrders?: FakeOrderChannel,
   devPush?: readonly FakePushSender[],
+  devAccountDeletions?: FakeAccountDeletionChannel,
 ): FastifyInstance {
   const app = Fastify({ logger: false });
   // Security review 30-11: DNS rebinding. A browser page on another name that resolves to
@@ -103,6 +109,25 @@ export function buildHealthServer(
           return reply.code(400).send({ error: 'bad status' });
         if (!devOrders.setIssue(req.params.id, b.status, replies as { id: string; text: string }[]))
           return reply.code(404).send({ error: 'no such issue' });
+        return { ok: true };
+      },
+    );
+  }
+  if (devAccountDeletions !== undefined) {
+    app.get('/dev/account-deletions', async () => ({
+      requests: devAccountDeletions.recent(20),
+    }));
+    app.post<{ Params: { id: string }; Body: unknown }>(
+      '/dev/account-deletions/:id/decide',
+      async (req, reply) => {
+        const b = (req.body ?? {}) as { status?: unknown; reason?: unknown };
+        if (
+          (b.status !== 'in_review' && b.status !== 'approved' && b.status !== 'rejected') ||
+          (b.reason !== undefined && typeof b.reason !== 'string')
+        )
+          return reply.code(400).send({ error: 'bad decision' });
+        if (!devAccountDeletions.decide(req.params.id, b.status, b.reason))
+          return reply.code(404).send({ error: 'no such request' });
         return { ok: true };
       },
     );

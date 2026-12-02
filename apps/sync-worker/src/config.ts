@@ -278,6 +278,19 @@ const Env = z.object({
   ORDER_ISSUE_PUSH_URL: optionalText,
   ORDER_ISSUE_STATUS_URL: optionalText,
   /**
+   * Ruling 502: "Delete my account" (docs/account-deletion-contract.md): off (requests wait in
+   * their outbox), fake (development/test: an in-memory Sales Connect, decided on `/dev/account-deletions`)
+   * or http (its own ACCOUNT_DELETION_KEYS, never another channel's; both URLs https outside
+   * development/test). The fake is refused in production.
+   */
+  ACCOUNT_DELETION: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'fake', 'http']).default('off'),
+  ),
+  ACCOUNT_DELETION_PUSH_URL: optionalText,
+  ACCOUNT_DELETION_STATUS_URL: optionalText,
+  ACCOUNT_DELETION_KEYS: optionalText,
+  /**
    * Message alerts for notifications (plan 10, Rulings 190-191): off (default), fake
    * (development/test: kept in memory and shown on `/dev/notifications`) or meta (the Cloud API
    * from the NOTIFICATION number, its own NOTIFY_WA_* settings). meta is refused while
@@ -516,6 +529,11 @@ export interface SyncConfig {
         /** Ruling 405: the order help endpoints, when set (both). */
         issueUrls?: { push: string; status: string };
       };
+  /** "Delete my account" push and status pull (Ruling 502). */
+  accountDeletion:
+    | { mode: 'off' }
+    | { mode: 'fake' }
+    | { mode: 'http'; pushUrl: string; statusUrl: string; keys: Map<string, Buffer> };
   /** Message alerts for notifications (plan 10, Rulings 190-194). */
   notify: { whatsapp: NotifyWhatsAppConfig; email: boolean };
   /** Push (plan 15, Rulings 328, 329, 308). */
@@ -911,6 +929,45 @@ export function loadConfig(
       if (orderKeys.size === 0)
         issue('ORDER_KEYS', 'ORDER_KEYS is required when ORDER_PUSH is http');
     }
+    // Ruling 502: "Delete my account", its own two URLs and its own keys.
+    let accountDeletionKeys = new Map<string, Buffer>();
+    if (v.ACCOUNT_DELETION === 'fake' && !devOrTest)
+      issue(
+        'ACCOUNT_DELETION',
+        'the fake account deletion receiver is allowed only in development or test',
+      );
+    if (v.ACCOUNT_DELETION !== 'http')
+      for (const key of [
+        'ACCOUNT_DELETION_PUSH_URL',
+        'ACCOUNT_DELETION_STATUS_URL',
+        'ACCOUNT_DELETION_KEYS',
+      ] as const)
+        if (v[key] !== undefined) issue(key, `${key} is used only when ACCOUNT_DELETION is http`);
+    if (v.ACCOUNT_DELETION === 'http') {
+      for (const key of ['ACCOUNT_DELETION_PUSH_URL', 'ACCOUNT_DELETION_STATUS_URL'] as const) {
+        let url: URL | undefined;
+        try {
+          url = new URL(v[key] ?? '');
+        } catch {
+          url = undefined;
+        }
+        if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+          issue(key, `${key} is required when ACCOUNT_DELETION is http`);
+        else if (url.protocol !== 'https:' && !devOrTest) issue(key, `${key} must be https`);
+        else if (url.username !== '' || url.password !== '')
+          issue(key, `${key} must not carry credentials`);
+      }
+      try {
+        accountDeletionKeys = parseKeys(v.ACCOUNT_DELETION_KEYS ?? '', 'ACCOUNT_DELETION_KEYS');
+      } catch (err) {
+        issue('ACCOUNT_DELETION_KEYS', err instanceof Error ? err.message : 'invalid');
+      }
+      if (accountDeletionKeys.size === 0)
+        issue(
+          'ACCOUNT_DELETION_KEYS',
+          'ACCOUNT_DELETION_KEYS is required when ACCOUNT_DELETION is http',
+        );
+    }
     // Plan 10 (Rulings 190, 191, 194): message alerts.
     if (v.NOTIFY_WHATSAPP === 'fake' && !devOrTest)
       issue(
@@ -1047,6 +1104,20 @@ export function loadConfig(
         ].some((k) => k.equals(key))
       )
         issue('LETTER_READS_KEYS', `LETTER_READS_KEYS: ${id} is another channel's key`);
+    // Ruling 502: the account deletion channel has its own key too: never any other channel's.
+    for (const [id, key] of accountDeletionKeys)
+      if (
+        key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')) ||
+        [
+          ...keys.values(),
+          ...catalogueKeys.values(),
+          ...issuePushKeys.values(),
+          ...deliveryKeys.values(),
+          ...orderKeys.values(),
+          ...letterReadsKeys.values(),
+        ].some((k) => k.equals(key))
+      )
+        issue('ACCOUNT_DELETION_KEYS', `ACCOUNT_DELETION_KEYS: ${id} is another channel's key`);
     // Ruling 155: one key, one job. Two lists that share a key, or a list that repeats a key
     // under two ids, are refused in every environment.
     for (const [name, list] of [
@@ -1056,6 +1127,7 @@ export function loadConfig(
       ['DELIVERY_FEED_KEYS', deliveryKeys],
       ['ORDER_KEYS', orderKeys],
       ['LETTER_READS_KEYS', letterReadsKeys],
+      ['ACCOUNT_DELETION_KEYS', accountDeletionKeys],
     ] as const) {
       const seen = [...list.values()];
       if (seen.some((k, i) => seen.findIndex((o) => o.equals(k)) !== i))
@@ -1157,6 +1229,15 @@ export function loadConfig(
               }),
           }
         : { mode: e.ORDER_PUSH },
+    accountDeletion:
+      e.ACCOUNT_DELETION === 'http'
+        ? {
+            mode: 'http',
+            pushUrl: e.ACCOUNT_DELETION_PUSH_URL ?? '',
+            statusUrl: e.ACCOUNT_DELETION_STATUS_URL ?? '',
+            keys: parseKeys(e.ACCOUNT_DELETION_KEYS ?? '', 'ACCOUNT_DELETION_KEYS'),
+          }
+        : { mode: e.ACCOUNT_DELETION },
     notify: {
       whatsapp:
         e.NOTIFY_WHATSAPP === 'meta'

@@ -75,56 +75,26 @@ export interface HttpOrderChannelOptions {
 
 type Signed = { kind: 'ok'; bytes: Buffer; status: number } | { kind: 'fail'; answer: PushAnswer };
 
-export class HttpOrderChannel implements OrderChannel, OrderIssueChannel {
+/**
+ * The signed transport every Sales Connect channel shares (one signed POST, an answer signed for
+ * that request); each channel brings its own key list and URLs (Ruling 155, one key one job).
+ */
+export abstract class SignedChannel {
   private readonly fetch: typeof fetch;
   private readonly now: () => number;
 
-  constructor(private readonly o: HttpOrderChannelOptions) {
-    this.fetch = o.fetch ?? globalThis.fetch;
-    this.now = o.now ?? Date.now;
+  constructor(
+    private readonly signer: {
+      keys: Map<string, Buffer>;
+      fetch?: typeof fetch;
+      now?: () => number;
+    },
+  ) {
+    this.fetch = signer.fetch ?? globalThis.fetch;
+    this.now = signer.now ?? Date.now;
   }
 
-  async push(kind: 'order' | 'change', id: string, body: Buffer): Promise<PushAnswer> {
-    const r = await this.call(this.o.pushUrl, body, MAX_ACK_BYTES, true);
-    if (r.kind === 'fail') return r.answer;
-    let json: unknown;
-    try {
-      json = JSON.parse(r.bytes.toString('utf8'));
-    } catch {
-      return { kind: 'retry', reason: 'answer_not_json' };
-    }
-    const ack = OrderPushAck.safeParse(json);
-    const want = kind === 'order' ? 'order_ack' : 'order_change_ack';
-    if (!ack.success || ack.data.id !== id || ack.data.kind !== want)
-      return { kind: 'retry', reason: 'answer_bad_ack' };
-    return { kind: 'ack', name: ack.data.name };
-  }
-
-  async pushIssue(id: string, body: Buffer): Promise<PushAnswer> {
-    if (this.o.issuePushUrl === undefined) return { kind: 'retry', reason: 'no_url' };
-    const r = await this.call(this.o.issuePushUrl, body, MAX_ACK_BYTES, true);
-    if (r.kind === 'fail') return r.answer;
-    let json: unknown;
-    try {
-      json = JSON.parse(r.bytes.toString('utf8'));
-    } catch {
-      return { kind: 'retry', reason: 'answer_not_json' };
-    }
-    const ack = OrderIssuePushAck.safeParse(json);
-    if (!ack.success || ack.data.id !== id) return { kind: 'retry', reason: 'answer_bad_ack' };
-    return { kind: 'ack', name: ack.data.name };
-  }
-
-  async issueStatus(body: Buffer): Promise<StatusAnswer> {
-    if (this.o.issueStatusUrl === undefined) return { kind: 'retry', reason: 'no_url' };
-    return this.statusAt(this.o.issueStatusUrl, body, MAX_ORDER_ISSUE_STATUS_BYTES);
-  }
-
-  async status(body: Buffer): Promise<StatusAnswer> {
-    return this.statusAt(this.o.statusUrl, body, MAX_STATUS_BYTES);
-  }
-
-  private async statusAt(url: string, body: Buffer, cap: number): Promise<StatusAnswer> {
+  protected async statusAt(url: string, body: Buffer, cap: number): Promise<StatusAnswer> {
     const r = await this.call(url, body, cap, false);
     if (r.kind === 'fail')
       return { kind: 'retry', reason: r.answer.kind === 'retry' ? r.answer.reason : 'refused' };
@@ -136,8 +106,8 @@ export class HttpOrderChannel implements OrderChannel, OrderIssueChannel {
   }
 
   /** One signed POST; the answer's bytes when it is a 200 (or 409 for a push) signed for us. */
-  private async call(url: string, body: Buffer, cap: number, push: boolean): Promise<Signed> {
-    const [keyId, key] = [...this.o.keys][0] ?? [];
+  protected async call(url: string, body: Buffer, cap: number, push: boolean): Promise<Signed> {
+    const [keyId, key] = [...this.signer.keys][0] ?? [];
     if (keyId === undefined || key === undefined)
       return { kind: 'fail', answer: { kind: 'retry', reason: 'no_key' } };
     const timestamp = String(Math.floor(this.now() / 1000));
@@ -193,7 +163,7 @@ export class HttpOrderChannel implements OrderChannel, OrderIssueChannel {
         signature: h('x-portal-signature'),
       },
       bytes,
-      this.o.keys,
+      this.signer.keys,
       this.now(),
     );
     if (!verdict.ok) return unsigned(`answer_${verdict.reason}`);
@@ -201,6 +171,52 @@ export class HttpOrderChannel implements OrderChannel, OrderIssueChannel {
     if (h('x-portal-event-id') !== eventId) return unsigned('answer_other_event');
     if (refusal) return { kind: 'fail', answer: { kind: 'refused', status: res.status } };
     return { kind: 'ok', bytes, status: res.status };
+  }
+}
+
+export class HttpOrderChannel extends SignedChannel implements OrderChannel, OrderIssueChannel {
+  constructor(private readonly o: HttpOrderChannelOptions) {
+    super(o);
+  }
+
+  async push(kind: 'order' | 'change', id: string, body: Buffer): Promise<PushAnswer> {
+    const r = await this.call(this.o.pushUrl, body, MAX_ACK_BYTES, true);
+    if (r.kind === 'fail') return r.answer;
+    let json: unknown;
+    try {
+      json = JSON.parse(r.bytes.toString('utf8'));
+    } catch {
+      return { kind: 'retry', reason: 'answer_not_json' };
+    }
+    const ack = OrderPushAck.safeParse(json);
+    const want = kind === 'order' ? 'order_ack' : 'order_change_ack';
+    if (!ack.success || ack.data.id !== id || ack.data.kind !== want)
+      return { kind: 'retry', reason: 'answer_bad_ack' };
+    return { kind: 'ack', name: ack.data.name };
+  }
+
+  async pushIssue(id: string, body: Buffer): Promise<PushAnswer> {
+    if (this.o.issuePushUrl === undefined) return { kind: 'retry', reason: 'no_url' };
+    const r = await this.call(this.o.issuePushUrl, body, MAX_ACK_BYTES, true);
+    if (r.kind === 'fail') return r.answer;
+    let json: unknown;
+    try {
+      json = JSON.parse(r.bytes.toString('utf8'));
+    } catch {
+      return { kind: 'retry', reason: 'answer_not_json' };
+    }
+    const ack = OrderIssuePushAck.safeParse(json);
+    if (!ack.success || ack.data.id !== id) return { kind: 'retry', reason: 'answer_bad_ack' };
+    return { kind: 'ack', name: ack.data.name };
+  }
+
+  async issueStatus(body: Buffer): Promise<StatusAnswer> {
+    if (this.o.issueStatusUrl === undefined) return { kind: 'retry', reason: 'no_url' };
+    return this.statusAt(this.o.issueStatusUrl, body, MAX_ORDER_ISSUE_STATUS_BYTES);
+  }
+
+  async status(body: Buffer): Promise<StatusAnswer> {
+    return this.statusAt(this.o.statusUrl, body, MAX_STATUS_BYTES);
   }
 }
 

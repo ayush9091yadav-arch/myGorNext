@@ -704,6 +704,83 @@ describe('issue push config (plan 9)', () => {
   });
 });
 
+describe('account deletion config (Ruling 502)', () => {
+  const key = Buffer.alloc(32, 13).toString('base64');
+  const http = {
+    ACCOUNT_DELETION: 'http',
+    ACCOUNT_DELETION_PUSH_URL: 'https://sc.internal.test/api/method/account_deletion_push',
+    ACCOUNT_DELETION_STATUS_URL: 'https://sc.internal.test/api/method/account_deletion_status',
+    ACCOUNT_DELETION_KEYS: `d1:${key}`,
+  };
+
+  it('off by default; fake only in development or test, never in production', () => {
+    expect(loadConfig(fakes).accountDeletion).toEqual({ mode: 'off' });
+    expect(loadConfig(real).accountDeletion).toEqual({ mode: 'off' });
+    expect(loadConfig({ ...fakes, ACCOUNT_DELETION: 'fake' }).accountDeletion).toEqual({
+      mode: 'fake',
+    });
+    expect(() => loadConfig({ ...real, ACCOUNT_DELETION: 'fake' })).toThrow(
+      /the fake account deletion receiver is allowed only in development or test/,
+    );
+    const p = loadConfig({ ...real, ...http }).accountDeletion;
+    expect(p.mode === 'http' && [p.pushUrl, p.statusUrl, [...p.keys.keys()]]).toEqual([
+      http.ACCOUNT_DELETION_PUSH_URL,
+      http.ACCOUNT_DELETION_STATUS_URL,
+      ['d1'],
+    ]);
+  });
+
+  it('http needs both https urls without credentials and its own keys', () => {
+    for (const k of ['ACCOUNT_DELETION_PUSH_URL', 'ACCOUNT_DELETION_STATUS_URL'])
+      for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', ''])
+        expect(() => loadConfig({ ...real, ...http, [k]: bad }), `${k} ${bad}`).toThrow(
+          new RegExp(k),
+        );
+    expect(() => loadConfig({ ...real, ...http, ACCOUNT_DELETION_KEYS: '' })).toThrow(
+      /ACCOUNT_DELETION_KEYS is required/,
+    );
+    try {
+      loadConfig({ ...real, ...http, ACCOUNT_DELETION_PUSH_URL: 'http://x.test' });
+    } catch (err) {
+      expect(String(err)).not.toContain(key);
+    }
+  });
+
+  it('the urls and keys are refused unless it is http (nothing half set)', () => {
+    for (const [k, v] of Object.entries(http).filter(([k]) => k !== 'ACCOUNT_DELETION'))
+      expect(() => loadConfig({ ...fakes, [k]: v }), k).toThrow(
+        new RegExp(`${k} is used only when ACCOUNT_DELETION is http`),
+      );
+  });
+
+  it("its key is never another channel's, nor twice in its list (Ruling 155)", () => {
+    for (const k of [
+      Buffer.alloc(32, 4).toString('base64'), // provisioning
+      Buffer.alloc(32, 6).toString('base64'), // issue push
+      DEV_PROVISIONING_KEY_B64,
+    ])
+      expect(() => loadConfig({ ...real, ...http, ACCOUNT_DELETION_KEYS: `d1:${k}` }), k).toThrow(
+        /ACCOUNT_DELETION_KEYS: d1 is another channel's key/,
+      );
+    // the order channel's own key, and the letter reads key, are not usable here either
+    const orderKey = Buffer.alloc(32, 11).toString('base64');
+    expect(() =>
+      loadConfig({
+        ...real,
+        ORDER_PUSH: 'http',
+        ORDER_PUSH_URL: 'https://sc.internal.test/api/method/order_receiver',
+        ORDER_STATUS_URL: 'https://sc.internal.test/api/method/order_status',
+        ORDER_KEYS: `o1:${orderKey}`,
+        ...http,
+        ACCOUNT_DELETION_KEYS: `d1:${orderKey}`,
+      }),
+    ).toThrow(/ACCOUNT_DELETION_KEYS: d1 is another channel's key/);
+    expect(() =>
+      loadConfig({ ...real, ...http, ACCOUNT_DELETION_KEYS: `d1:${key},d2:${key}` }),
+    ).toThrow(/ACCOUNT_DELETION_KEYS repeats one key under two ids/);
+  });
+});
+
 describe('order intake config (plan 13, Ruling 261)', () => {
   const okey = Buffer.alloc(32, 11).toString('base64');
   const http = {

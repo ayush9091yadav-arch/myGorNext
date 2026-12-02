@@ -464,6 +464,9 @@ describe('grants', () => {
       // 028 (plan 13): the cart is the API's (the sync only purges it); orders and requests are
       // the API's inserts, the sync updates states and push columns only (column grants) and
       // prunes; events and invoices are the sync's.
+      // 076: the API inserts requests (portal_auth); the sync reads, updates status and push
+      // columns only (column grant) and prunes.
+      'auth.deletion_request': ['SELECT', 'DELETE'],
       'dealer.cart': ['SELECT', 'DELETE'],
       'dealer.cart_line': ['SELECT', 'DELETE'],
       // 044 (Ruling 400): the Wish List and Saved for later are the API's, as the cart.

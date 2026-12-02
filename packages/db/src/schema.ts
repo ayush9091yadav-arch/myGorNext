@@ -45,6 +45,8 @@ export const person = auth.table('person', {
   privacyVersion: text('privacy_version'),
   privacyAcceptedAt: timestamp('privacy_accepted_at', { withTimezone: true }),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  /** Migration 076 (Ruling 504): set when the person's login was erased; never cleared. */
+  erasedAt: timestamp('erased_at', { withTimezone: true }),
 });
 
 export const firm = core.table('firm', {
@@ -1177,4 +1179,45 @@ export const catalogueAnnouncementSyncState = catalogue.table('announcement_sync
   id: boolean('id').primaryKey().default(true),
   syncedAt: ts('synced_at').notNull(),
   announcements: integer('announcements').notNull(),
+});
+
+/**
+ * "Delete my account" (migration 076, Rulings 501-510): one row per request, and the outbox of the
+ * signed push to Sales Connect. Person-level (no dealer RLS); one open request per person.
+ */
+export const deletionRequest = auth.table('deletion_request', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  personId: uuid('person_id')
+    .notNull()
+    .references(() => person.id, { onDelete: 'cascade' }),
+  personRef: text('person_ref').notNull(),
+  name: text('name').notNull(),
+  mobileLast4: text('mobile_last4').notNull(),
+  firms: jsonb('firms').notNull(),
+  lastOwnerOf: text('last_owner_of')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  source: text('source', { enum: ['app', 'web'] }).notNull(),
+  note: text('note'),
+  status: text('status', {
+    enum: ['requested', 'in_review', 'rejected', 'approved', 'cancelled'],
+  })
+    .notNull()
+    .default('requested'),
+  statusAt: timestamp('status_at', { withTimezone: true }).notNull().defaultNow(),
+  partnerReason: text('partner_reason'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  noticeSeenAt: timestamp('notice_seen_at', { withTimezone: true }),
+  cancelRequestedAt: timestamp('cancel_requested_at', { withTimezone: true }),
+  cancelTries: integer('cancel_tries').notNull().default(0),
+  cancelNextAt: timestamp('cancel_next_at', { withTimezone: true }).notNull().defaultNow(),
+  pushState: text('push_state', { enum: ['pending', 'sent', 'refused', 'withdrawn'] })
+    .notNull()
+    .default('pending'),
+  pushTries: integer('push_tries').notNull().default(0),
+  nextPushAt: timestamp('next_push_at', { withTimezone: true }).notNull().defaultNow(),
+  pushedAt: timestamp('pushed_at', { withTimezone: true }),
+  scName: text('sc_name'),
+  statusCheckedAt: timestamp('status_checked_at', { withTimezone: true }),
 });

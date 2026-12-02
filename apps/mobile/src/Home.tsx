@@ -45,6 +45,7 @@ import { useProtectedScreen } from './security/protect';
 import { protectedScreenFor } from './security/screens';
 import { SHOP_ROOT, pop, push, type ShopRoute } from './shop/model';
 import { ShopTab } from './shop/ShopTab';
+import { DeleteAccountScreen } from './account/DeleteAccountScreen';
 import { ReportScreen } from './account/ReportScreen';
 import { LettersScreen } from './account/LettersScreen';
 import { BellButton, NotificationsScreen, useUnreadCount } from './account/NotificationsScreen';
@@ -125,6 +126,8 @@ export function Home({ me }: { me: Me }) {
   const [picking, setPicking] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // Ruling 501: with `reporting` set, the Account tab's overlay is Delete my account, not Report.
+  const [deleting, setDeleting] = useState(false);
   // Plan 10 (Ruling 195): the notification screen, under the Home tab.
   const [notifying, setNotifying] = useState(false);
   const [unread, setUnread, askUnread] = useUnreadCount();
@@ -244,6 +247,15 @@ export function Home({ me }: { me: Me }) {
   /** Report a problem sits under the Account tab (from Home's team sheet or Account). */
   const openReport = useCallback(() => {
     setPage(null);
+    setDeleting(false);
+    setReporting(true);
+    setTab('account');
+  }, []);
+
+  /** Ruling 501: Delete my account, under the Account tab as Report a problem is. */
+  const openDeleteAccount = useCallback(() => {
+    setPage(null);
+    setDeleting(true);
     setReporting(true);
     setTab('account');
   }, []);
@@ -716,6 +728,7 @@ export function Home({ me }: { me: Me }) {
                                     today={today}
                                     onAllOut={() => void reload()}
                                     onReport={openReport}
+                                    onDeleteAccount={openDeleteAccount}
                                     go={go}
                                     orders={mayViewOrders(me)}
                                     onOrders={() => openOrdering(ORDERS_ROUTE)}
@@ -793,14 +806,23 @@ export function Home({ me }: { me: Me }) {
                                       ),
                                     },
                                   ]
-                                : reporting
+                                : deleting && reporting
                                   ? [
                                       {
-                                        key: 'report',
-                                        node: <ReportScreen onBack={() => setReporting(false)} />,
+                                        key: 'delete',
+                                        node: (
+                                          <DeleteAccountScreen onBack={() => setReporting(false)} />
+                                        ),
                                       },
                                     ]
-                                  : []),
+                                  : reporting
+                                    ? [
+                                        {
+                                          key: 'report',
+                                          node: <ReportScreen onBack={() => setReporting(false)} />,
+                                        },
+                                      ]
+                                    : []),
                             ]}
                           />
                         )}

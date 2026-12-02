@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
+import { FakeAccountDeletionChannel } from '../src/account-deletion/channel.js';
 import { buildHealthServer } from '../src/health.js';
 import { FakePushSender } from '../src/notify/push-sender.js';
 
@@ -137,5 +138,73 @@ describe('GET /dev/push (plan 15, Ruling 324)', () => {
     expect(body.pushes.map((p) => p.subscriptionId)).toEqual(['s1', 's2']);
     expect(res.body).not.toContain('SECRET');
     await s.close();
+  });
+});
+
+describe('dev account deletions (Ruling 502)', () => {
+  it('lists what the fake got and decides a request; refuses a bad decision and an unknown id', async () => {
+    const fake = new FakeAccountDeletionChannel('test');
+    const id = '00000000-0000-4000-8000-0000000000c1';
+    await fake.push(
+      id,
+      Buffer.from(
+        JSON.stringify({
+          v: 1,
+          kind: 'account_deletion_request',
+          id,
+          personRef: 'PU-1',
+          name: 'Partner One',
+          mobileLast4: '1234',
+          firms: [{ cardCode: 'C1', role: 'owner' }],
+          lastOwnerOf: [],
+          source: 'web',
+          reason: null,
+          createdAt: '2026-12-01T06:00:00.000Z',
+        }),
+      ),
+    );
+    const app = buildHealthServer(
+      { checkRedis: async () => true, checkDb: async () => true },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      fake,
+    );
+    const list = await app.inject({ method: 'GET', url: '/dev/account-deletions' });
+    expect(list.json().requests).toMatchObject([{ id, status: 'requested', source: 'web' }]);
+    const bad = await app.inject({
+      method: 'POST',
+      url: `/dev/account-deletions/${id}/decide`,
+      payload: { status: 'cancelled' },
+    });
+    expect(bad.statusCode).toBe(400);
+    const none = await app.inject({
+      method: 'POST',
+      url: '/dev/account-deletions/00000000-0000-4000-8000-0000000000c2/decide',
+      payload: { status: 'approved' },
+    });
+    expect(none.statusCode).toBe(404);
+    const ok = await app.inject({
+      method: 'POST',
+      url: `/dev/account-deletions/${id}/decide`,
+      payload: { status: 'rejected', reason: 'Open invoices' },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(fake.recent(1)[0]).toMatchObject({ status: 'rejected', reason: 'Open invoices' });
+    // without the fake (production, or any non-development run) the routes do not exist
+    const off = buildHealthServer({ checkRedis: async () => true, checkDb: async () => true });
+    expect((await off.inject({ method: 'GET', url: '/dev/account-deletions' })).statusCode).toBe(
+      404,
+    );
+    await app.close();
+    await off.close();
+  });
+
+  it('the fake refuses to exist outside development and test', () => {
+    expect(() => new FakeAccountDeletionChannel('production')).toThrow(
+      /only in development or test/,
+    );
   });
 });

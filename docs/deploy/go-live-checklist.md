@@ -94,6 +94,12 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
     `ORDER_ISSUE_PUSH_URL` and `ORDER_ISSUE_STATUS_URL` (https, both or neither, same keys) once
     Sales Connect has the endpoints of section 9; until then requests for help wait in their outbox.
     The same values go into the Sales Connect settings, under that project's own process.
+  - "Delete my account" (Ruling 502, `docs/account-deletion-contract.md`): `ACCOUNT_DELETION=http`
+    with `ACCOUNT_DELETION_KEYS=ad1:<base64>`, its own key (never one of the lists above), and
+    `ACCOUNT_DELETION_PUSH_URL` and `ACCOUNT_DELETION_STATUS_URL` (https). Only once Sales Connect
+    has built section 5; until then `ACCOUNT_DELETION=off` and requests wait in their outbox
+    (the partner reads "Requested"). Before the Play and App Store forms are filled, check
+    https://my.gronext.in/delete-account opens signed out (nginx serves `delete-account.html`).
 - [ ] **Document PDF reader key** (Rulings 282, 287; `docs/pdf-store-contract.md`): in AWS IAM,
       create the user `mygronext-reader` (no console access) with the inline policy
       `mygronext-read-only` from the contract (GetObject on `invoices/*`, `credit-notes/*`,

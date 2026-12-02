@@ -336,6 +336,27 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-dealer leak: firm B cannot read the help on firm A's order",
     roleTest: "role: only owner and purchaser can read an order's help",
   },
+  // Ruling 501: "Delete my account", the session person's own request (every role).
+  'GET /v1/me/account-deletion': {
+    leakTest: "two-person leak: account deletion state never shows another person's request",
+    roleTest: 'role: every role can read its account deletion state',
+  },
+  'POST /v1/me/account-deletion/code': {
+    leakTest: "two-person leak: the deletion code goes to the session person's own number only",
+    roleTest: 'role: every role can ask for a deletion code; no session is 401',
+  },
+  'POST /v1/me/account-deletion': {
+    leakTest: 'two-person leak: a deletion request is stored for the session person only',
+    roleTest: 'role: every role can request deletion with a fresh code',
+  },
+  'POST /v1/me/account-deletion/cancel': {
+    leakTest: "two-person leak: cancel touches only the session person's deletion request",
+    roleTest: 'role: every role can cancel its own deletion request',
+  },
+  'POST /v1/me/account-deletion/seen': {
+    leakTest: "two-person leak: seen marks only the session person's deletion notice",
+    roleTest: 'role: every role can mark its deletion notice seen',
+  },
   'GET /v1/order-issues': {
     leakTest: "two-dealer leak: my issues lists the session firm's issues only, with their replies",
     roleTest: "role: only owner and purchaser can list the firm's requests for help",

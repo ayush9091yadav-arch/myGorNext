@@ -220,6 +220,11 @@ services:
       ORDER_KEYS: ${ORDER_KEYS:-}
       ORDER_ISSUE_PUSH_URL: ${ORDER_ISSUE_PUSH_URL:-}
       ORDER_ISSUE_STATUS_URL: ${ORDER_ISSUE_STATUS_URL:-}
+      # Ruling 502: "Delete my account" to Sales Connect, its own keys. off until SC deploys it.
+      ACCOUNT_DELETION: ${ACCOUNT_DELETION:-off}
+      ACCOUNT_DELETION_PUSH_URL: ${ACCOUNT_DELETION_PUSH_URL:-}
+      ACCOUNT_DELETION_STATUS_URL: ${ACCOUNT_DELETION_STATUS_URL:-}
+      ACCOUNT_DELETION_KEYS: ${ACCOUNT_DELETION_KEYS:-}
       # Plan 10 (Rulings 190, 191, 194): message alerts. off for the pilot: meta is refused while
       # PILOT_READ_ONLY is true, the fake outside development, the e-mail copy while
       # PILOT_READ_ONLY is true. The in-app notifications need no setting.
