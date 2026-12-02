@@ -290,7 +290,11 @@ describe('home modules', () => {
                 g('mouse', 1, 5),
               ],
             },
-            { code: 'SDA', name: 'Small domestic appliances', groups: [g('fan', 9, 6), g('iron', 3, null)] },
+            {
+              code: 'SDA',
+              name: 'Small domestic appliances',
+              groups: [g('fan', 9, 6), g('iron', 3, null)],
+            },
           ],
         }),
       ],
@@ -380,7 +384,11 @@ describe('home modules', () => {
     expect(within(bundles).getAllByRole('listitem')).toHaveLength(1);
     // Your account: overdue, so a red status edge; its open bills carry their status edge
     expect(region('Your account')).toHaveClass('is-bad');
-    expect(region('Oldest open bills').querySelector('.due-card.is-overdue')).not.toBeNull();
+    expect(
+      (await screen.findByRole('region', { name: 'Oldest open bills' })).querySelector(
+        '.due-card.is-overdue',
+      ),
+    ).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/buy for|%/i);
   });
 
@@ -524,10 +532,10 @@ describe('account page', () => {
   it('greets the person and shows payments (cheques in hand), devices and help', async () => {
     await openAs('owner', { 'GET /me/devices': [ok({ devices: [] })] }, '#account');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^Hello, /);
-    const pay = region('Your payments');
+    const pay = await screen.findByRole('region', { name: 'Your payments' });
     await waitFor(() => expect(pay).toHaveTextContent('No. 004512, 22-11-2026'));
-    expect(screen.getByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
-    expect(region('Help')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Your devices' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Help' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/credit limit|pay now|order/i);
   });
 

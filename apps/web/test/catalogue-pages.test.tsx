@@ -59,7 +59,10 @@ describe('catalogue: shop', () => {
     const user = await open('#shop');
     expect(await screen.findByRole('heading', { level: 1, name: 'Shop' })).toBeInTheDocument();
     const rail = within(await screen.findByRole('navigation', { name: 'Categories' }));
-    expect(rail.getAllByRole('link').map((a) => a.textContent)).toEqual(['IT', 'Small domestic appliances']);
+    expect(rail.getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'IT',
+      'Small domestic appliances',
+    ]);
     expect(rail.getByRole('link', { name: 'IT' })).toHaveAttribute('aria-current', 'true');
     const laptops = main().getByRole('link', { name: /Laptops/ });
     expect(laptops).toHaveAttribute('href', '#products?category=IT&group=laptops');
@@ -506,7 +509,7 @@ describe('catalogue: product page', () => {
     await screen.findByRole('heading', { name: 'Home' });
     window.location.hash = `#product/${PID(1)}`;
     await screen.findByRole('heading', { level: 1, name: 'Nimbus Book 1 i5 16GB 512GB' });
-    expect(main().getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '#');
+    expect(await main().findByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '#');
   });
 
   it('gallery dots jump without gliding when less motion is asked for', async () => {

@@ -199,8 +199,8 @@ describe('Added to cart (owner 27-11)', () => {
       'POST /cart/lines': [cartOf([line(1)]), cartOf([line(1), line(11)])],
     });
     const user = await open(`#product/${PID(1)}`);
-    await user.click(await screen.findByRole('button', { name: 'Add to cart' }, { timeout: 3000 }));
-    const sheet = await screen.findByRole('dialog', { name: 'Added to cart' }, { timeout: 4000 });
+    await user.click(await screen.findByRole('button', { name: 'Add to cart' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Added to cart' });
     const s = within(sheet);
     expect(sheet.textContent).toMatch(/Cart subtotal \(1 item\): ₹1,06,490\.00/);
     expect(s.getByRole('heading', { name: 'Recommended products with this laptop' })).toBeVisible();
@@ -228,16 +228,12 @@ describe('Added to cart (owner 27-11)', () => {
       'POST /cart/lines': [cartOf([line(1)])],
     });
     const user = await open(`#product/${PID(1)}`);
-    await user.click(await screen.findByRole('button', { name: 'Add to cart' }, { timeout: 3000 }));
-    const toast = await screen.findByText(
-      (_, el) => el?.classList.contains('ad-toast') ?? false,
-      undefined,
-      { timeout: 4000 },
-    );
+    await user.click(await screen.findByRole('button', { name: 'Add to cart' }));
+    const toast = await screen.findByText((_, el) => el?.classList.contains('ad-toast') ?? false);
     expect(toast.textContent).toBe(' Added to cart');
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.querySelector('.ad-toast')).toBeNull(), {
-      timeout: 4000,
+      timeout: 10_000, // the toast's own real timer, plus a loaded runner
     });
   });
 });
