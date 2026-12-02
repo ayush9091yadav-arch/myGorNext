@@ -267,6 +267,9 @@ export function BannerFace({
   const spare = Math.max(0, width - art - (inset > 0 ? 16 : 0));
   const ox = spare;
   const tx = spare > 0 ? 16 - 16 * k : 0;
+  // owner 02-12-2026: on a wide banner the words use the room up to the products (a phone keeps
+  // its 190 pt column), so a headline and its button read whole
+  const wordsW = spare > 0 ? Math.max(190 * k, ox - (tx + 16 * k) - 24) : 190 * k;
   const key = slideStage(b);
   const st = HERO_STAGES[key];
   const products = b.products ?? [];
@@ -322,7 +325,7 @@ export function BannerFace({
       >
         <Rect width={width} height={fade} fill={`url(#hf${tone})`} />
       </Svg>
-      <View style={{ position: 'absolute', left: tx + 16 * k, top: 28 * k, width: 190 * k }}>
+      <View style={{ position: 'absolute', left: tx + 16 * k, top: 28 * k, width: wordsW }}>
         {b.eyebrow ? (
           <Text
             style={[
@@ -339,7 +342,7 @@ export function BannerFace({
           style={[
             s.head,
             {
-              maxWidth: 176 * k,
+              maxWidth: wordsW - 14 * k,
               marginTop: 4 * k,
               fontSize: (long ? 20 : 24) * k,
               lineHeight: (long ? 24 : 28) * k,
