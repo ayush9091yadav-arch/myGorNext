@@ -39,6 +39,9 @@ import { changeCart, useCart } from './cart-store';
 import { closeAdded, useAdded, type Added } from './added-store';
 import { o } from './ui';
 import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
+
+/** Ruling 497: the wide Added-to-cart panel's width (Amazon's side panel is about this). */
+const SIDE_PANEL_MAX = 400;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Reduce Motion (iOS) / Remove animations (Android): the sheet then appears without a slide. */
@@ -295,15 +298,28 @@ function Shown({
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const wide = isWide(win.width);
-  // Ruling 476: on a wide window the sheet sits wholly in the right half, clear of the open fold
-  // (the window's centre), like the system's own sheets; a phone keeps the full-width sheet.
+  // Ruling 497 (owner 02-12-2026, "a sidebar like on the laptop"): on a wide window (open Duo,
+  // Fold, iPad) Added to cart is a full-height panel that slides in from the right, as on
+  // Amazon's site, wholly in the right half (clear of the open fold); its white runs to the
+  // screen edge, its content keeps the safe area. A phone keeps the bottom sheet.
+  const panelW = Math.min(SIDE_PANEL_MAX, win.width / 2 - 12);
   const aside = wide
-    ? {
-        alignSelf: 'flex-end' as const,
-        maxWidth: Math.min(SHEET_MAX, win.width / 2 - insets.right - 12),
-      }
+    ? [
+        x.side,
+        {
+          width: panelW + insets.right,
+          paddingTop: insets.top + 8,
+          paddingRight: insets.right,
+          paddingBottom: insets.bottom,
+        },
+      ]
     : null;
   const drag = useRef(new Animated.Value(0)).current;
+  const slide = useRef(new Animated.Value(wide && !reduced ? panelW : 0)).current;
+  useEffect(() => {
+    if (!wide || reduced) return;
+    Animated.timing(slide, { toValue: 0, duration: 220, useNativeDriver: true }).start();
+  }, [slide, wide, reduced]);
   const shown = useRef<{ groups: RecGroup[]; title: string } | null>(null);
   useEffect(() => {
     const tm = setTimeout(() => setWaited(true), WAIT_MS);
@@ -312,14 +328,18 @@ function Shown({
   const pan = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
-        onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
+        // a phone's sheet closes on a swipe down, the wide panel on a swipe right
+        onMoveShouldSetPanResponder: (_, g) =>
+          wide
+            ? g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy)
+            : g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => drag.setValue(Math.max(0, wide ? g.dx : g.dy)),
         onPanResponderRelease: (_, g) => {
-          if (g.dy > SWIPE_CLOSE) closeAdded();
+          if ((wide ? g.dx : g.dy) > SWIPE_CLOSE) closeAdded();
           else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
         },
       }),
-    [drag],
+    [drag, wide],
   );
   const decided = recs.ready || waited;
   const isToast = decided && (shown.current ?? recs).groups.length === 0;
@@ -353,11 +373,11 @@ function Shown({
     <Modal
       transparent
       visible
-      animationType={reduced ? 'none' : 'slide'}
+      animationType={reduced ? 'none' : wide ? 'fade' : 'slide'}
       onRequestClose={closeAdded}
       statusBarTranslucent
     >
-      <View style={[x.layer, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+      <View style={[x.layer, !wide && { paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Pressable
           style={x.scrim}
           accessibilityRole="button"
@@ -365,11 +385,19 @@ function Shown({
           onPress={closeAdded}
         />
         <Animated.View
-          style={[x.sheet, aside, { transform: [{ translateY: drag }] }]}
+          style={[
+            x.sheet,
+            aside,
+            {
+              transform: wide
+                ? [{ translateX: Animated.add(slide, drag) }]
+                : [{ translateY: drag }],
+            },
+          ]}
           accessibilityViewIsModal
           {...pan.panHandlers}
         >
-          <View style={x.grip} />
+          {!wide && <View style={x.grip} />}
           <ScrollView contentContainerStyle={x.scroll}>
             <AddedSheetView
               line={cart?.lines.find((l) => l.product.id === added.productId)}
@@ -435,6 +463,23 @@ const x = StyleSheet.create({
     borderTopRightRadius: 16,
     backgroundColor: t.surface,
     paddingTop: 8,
+  },
+  /** Ruling 497: the wide panel, full height at the right edge. */
+  side: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    maxHeight: '100%',
+    maxWidth: undefined,
+    borderTopRightRadius: 0,
+    borderTopLeftRadius: 16,
+    borderBottomLeftRadius: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    shadowOffset: { width: -4, height: 0 },
+    elevation: 12,
   },
   grip: {
     alignSelf: 'center',

@@ -300,7 +300,11 @@ describe('app: Added to cart (owner 27-11)', () => {
     expect(src('ordering/context.tsx')).toMatch(/if \(r\.cart !== null\) showAdded\(productId\);/);
     expect(src('Home.tsx')).toContain('<AddedSheet');
     // reduced motion: no slide
-    expect(src('ordering/AddedSheet.tsx')).toContain("animationType={reduced ? 'none' : 'slide'}");
+    expect(src('ordering/AddedSheet.tsx')).toContain(
+      "animationType={reduced ? 'none' : wide ? 'fade' : 'slide'}",
+    );
+    // Ruling 497: wide, a full-height panel from the right
+    expect(src('ordering/AddedSheet.tsx')).toContain('translateX: Animated.add(slide, drag)');
   });
 });
 
