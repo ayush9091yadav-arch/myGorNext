@@ -206,8 +206,8 @@ invisible.
 2. Firebase Cloud Messaging API (V1) on; a service account with the "Firebase Cloud Messaging API
    Admin" role; download its JSON key. Put it on the core VM outside the repository (mode 0600,
    owned by the worker's user), mount it into the worker and set `FCM_SERVICE_ACCOUNT_FILE`.
-3. Build with `APP_PUSH=on` (add it to the `preview` and `production` profiles' `env` in
-   `eas.json`).
+3. Build with `APP_PUSH=on` in the environment of the local build (`docs/deploy/app-release.md`;
+   there is no `eas.json` since Ruling 512).
 
 **iPhone**
 
@@ -218,8 +218,7 @@ invisible.
    `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID=in.gronext.my`,
    `APNS_ENV=production`. The `.p8` can be downloaded only once: keep a sealed copy.
    Check before the first send: `APNS_ENV` must match the build type. `production` is for preview
-   (TestFlight) and store builds. `sandbox` is only for a development build run from Xcode or EAS
-   development. A mismatch makes APNs answer `BadDeviceToken`, and that deletes the iPhone
+   (TestFlight) and store builds. `sandbox` is only for a development build run from Xcode. A mismatch makes APNs answer `BadDeviceToken`, and that deletes the iPhone
    subscriptions it touches (Ruling 332).
 3. The build with `APP_PUSH=on` carries the push entitlement (`aps-environment`).
 4. Later (Ruling 331): images on an iPhone need a Notification Service Extension (native target).

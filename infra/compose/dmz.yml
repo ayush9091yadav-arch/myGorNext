@@ -46,6 +46,9 @@ services:
       replicas: 4
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
+      # Ruling 512: the signed app updates the offline publisher wrote, mounted read-only; the API
+      # only reads it and never holds the signing key. Copy the upload folder to the host path.
+      - ${APP_UPDATES_HOST_DIR:-./app-updates}:/srv/app-updates:ro
     environment:
       # Security review 30-11: a literal; only infra/rehearsal/dev-mode.*.yml may override it.
       NODE_ENV: production
@@ -68,6 +71,8 @@ services:
       TEAM_DESK_CE_SDA_PHONE: ${TEAM_DESK_CE_SDA_PHONE:?set TEAM_DESK_CE_SDA_PHONE}
       # Task 12c: login-slide pictures only from this origin (unset: no server slides).
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
+      # Ruling 512: empty = the update routes answer 404; /srv/app-updates = the read-only mount above.
+      APP_UPDATES_DIR: ${APP_UPDATES_DIR:-}
       PILOT_READ_ONLY: ${PILOT_READ_ONLY:-true}
       # Plan 4 (Ruling 92): the Deliveries page. false for the pilot; the API refuses true while
       # PILOT_READ_ONLY is true.

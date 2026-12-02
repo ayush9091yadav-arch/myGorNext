@@ -14,7 +14,7 @@ import withAppShortcuts from './plugins/app-shortcuts.ts';
 import withLargeScreens from './plugins/large-screens.ts';
 
 /**
- * Task 14 Minor 1, mirroring the web's `build:release` guard: an EAS build with the `production`
+ * Task 14 Minor 1, mirroring the web's `build:release` guard: a build with the `production`
  * profile is refused while the help number is the placeholder, the privacy data contact is empty
  * or the Gujarati or Hindi notice text is missing. Other profiles (preview, development, local)
  * allow them.
@@ -30,13 +30,37 @@ export function appReleaseProblem(
 
 /** The development OTA certificate committed in certs/ (CN "myGroNext dev OTA"). */
 export const DEV_CERTIFICATE = './certs/ota-certificate.pem';
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The build settings read from the environment (EAS sets EAS_BUILD_PROFILE on its machines). */
+/**
+ * Ruling 512: the build profile comes from APP_ENV only (no cloud builder sets anything else).
+ * development -> `development`, staging -> `preview`, production -> `production`; unset or
+ * anything else is a plain local run.
+ */
+export function profileOf(
+  appEnv: string | undefined,
+): 'development' | 'preview' | 'production' | undefined {
+  if (appEnv === 'development') return 'development';
+  if (appEnv === 'staging') return 'preview';
+  if (appEnv === 'production') return 'production';
+  return undefined;
+}
+
+/** The update channel of a build: the server's `expo-channel-name` (Ruling 512). */
+export function channelOf(profile: string | undefined): 'staging' | 'production' | undefined {
+  if (profile === 'preview') return 'staging';
+  if (profile === 'production') return 'production';
+  return undefined;
+}
+
+/** The build settings read from the environment (APP_ENV picks the profile, Ruling 512). */
 export interface BuildEnv {
   profile: string | undefined;
   apiBaseUrl: string | undefined;
-  projectId: string | undefined;
+  /** Ruling 512: the manifest URL of our own update server; updates are off while it is unset. */
+  updatesUrl: string | undefined;
+  /** Play's versionCode (a whole number, raised for every store upload); iOS build number likewise. */
+  androidVersionCode: string | undefined;
+  iosBuildNumber: string | undefined;
   certificatePath: string;
   iosAppStoreId: string | undefined;
   /** Plan 15 (Ruling 323): APP_PUSH=on builds the app with expo-notifications. */
@@ -53,11 +77,12 @@ export function buildEnv(env: Readonly<Record<string, string | undefined>>): Bui
     return x ? x : undefined;
   };
   return {
-    // Ruling 236: the production rules follow the build's APP_ENV as well as the profile's name,
-    // so a profile that extends `production` under another name cannot skip them.
-    profile: v('APP_ENV') === 'production' ? 'production' : v('EAS_BUILD_PROFILE'),
+    // Ruling 236: the production rules follow the build's APP_ENV (Ruling 512: and nothing else).
+    profile: profileOf(v('APP_ENV')),
     apiBaseUrl: v('API_BASE_URL'),
-    projectId: v('EAS_PROJECT_ID'),
+    updatesUrl: v('OTA_UPDATES_URL'),
+    androidVersionCode: v('ANDROID_VERSION_CODE'),
+    iosBuildNumber: v('IOS_BUILD_NUMBER'),
     certificatePath: v('OTA_CERTIFICATE_PATH') ?? DEV_CERTIFICATE,
     iosAppStoreId: v('IOS_APP_STORE_ID'),
     push: v('APP_PUSH') === 'on',
@@ -103,8 +128,9 @@ export function googleServicesProblem(
 /**
  * Rulings 223-226: why a build may not be made with these settings, or null.
  * - preview and production need an https API address;
- * - production needs the EAS project id (`eas init` on the company account, owner) and an OTA
- *   certificate that is not the committed development one;
+ * - Ruling 512: preview and production need OTA_UPDATES_URL (https, our own server), production
+ *   also an OTA certificate that is not the committed development one; no other profile may set
+ *   it (the channel comes from APP_ENV);
  * - the certificate file must be a public certificate (never a private key);
  * - an App Store id is digits only.
  */
@@ -114,8 +140,8 @@ export function appBuildProblem(
   services: (path: string) => string | null = (p) => googleServicesProblem(p),
 ): string | null {
   const store = b.profile === 'preview' || b.profile === 'production';
-  // Plan 15 (Rulings 323, 328, 329): push uses the native FCM and APNs tokens, so no EAS
-  // project id is needed for it; the Android build needs Firebase's file.
+  // Plan 15 (Rulings 323, 328, 329): push uses the native FCM and APNs tokens, so no
+  // project id of any cloud service is needed for it; the Android build needs Firebase's file.
   // Security review 30-11 (L6): production only; internal preview demo APKs may keep it.
   if (b.profile === 'production' && b.demoArtBase !== undefined)
     return 'EXPO_PUBLIC_DEMO_ART_BASE must be unset for production builds';
@@ -137,8 +163,16 @@ export function appBuildProblem(
     if (url === null || url.protocol !== 'https:')
       return `API_BASE_URL must be an https address for the ${b.profile} profile`;
   }
-  if (b.projectId !== undefined && !UUID_RE.test(b.projectId))
-    return 'EAS_PROJECT_ID must be the project UUID from eas init';
+  if (b.updatesUrl !== undefined || store) {
+    const bad = updatesUrlProblem(b.updatesUrl, store);
+    if (bad !== null) return bad;
+  }
+  for (const [key, val] of [
+    ['ANDROID_VERSION_CODE', b.androidVersionCode],
+    ['IOS_BUILD_NUMBER', b.iosBuildNumber],
+  ] as const)
+    if (val !== undefined && !/^[1-9]\d{0,8}$/.test(val))
+      return `${key} must be a whole number above 0`;
   if (b.iosAppStoreId !== undefined && !/^\d{6,12}$/.test(b.iosAppStoreId))
     return 'IOS_APP_STORE_ID must be the numeric App Store id';
   let pem: string;
@@ -151,10 +185,25 @@ export function appBuildProblem(
     return 'OTA_CERTIFICATE_PATH holds a private key; give the certificate';
   if (!/BEGIN CERTIFICATE/.test(pem)) return 'OTA_CERTIFICATE_PATH is not a certificate';
   if (b.profile === 'production') {
-    if (b.projectId === undefined) return 'EAS_PROJECT_ID is required for the production profile';
     if (pem.trim() === read(DEV_CERTIFICATE).trim())
       return 'the production profile needs the production OTA certificate, not the dev one';
   }
+  return null;
+}
+
+/** Ruling 512: the manifest address of our own update server: https, no credentials, no query. */
+export function updatesUrlProblem(url: string | undefined, required: boolean): string | null {
+  if (url === undefined)
+    return required ? 'OTA_UPDATES_URL is required for preview and production builds' : null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return 'OTA_UPDATES_URL must be an https address';
+  }
+  if (u.protocol !== 'https:') return 'OTA_UPDATES_URL must be an https address';
+  if (u.username !== '' || u.password !== '' || u.search !== '' || u.hash !== '')
+    return 'OTA_UPDATES_URL may not carry credentials, a query or a fragment';
   return null;
 }
 
@@ -228,6 +277,7 @@ export const IPAD_ORIENTATIONS = [
 export default ({ config }: ConfigContext): ExpoConfig => {
   const b = buildEnv(process.env);
   const store = b.profile === 'preview' || b.profile === 'production';
+  const channel = channelOf(b.profile);
   const problem = appReleaseProblem(b.profile, CONTACT.phone, PRIVACY_NOTICE) ?? appBuildProblem(b);
   if (problem !== null) throw new Error(`release build refused: ${problem}`);
   // App shortcuts (owner 23-11-2026): the long-press quick actions, written at `expo prebuild`.
@@ -255,6 +305,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ios: {
         bundleIdentifier: 'in.gronext.my',
         supportsTablet: true,
+        ...(b.iosBuildNumber !== undefined ? { buildNumber: b.iosBuildNumber } : {}),
         infoPlist: {
           UISupportedInterfaceOrientations: [...IPHONE_ORIENTATIONS],
           'UISupportedInterfaceOrientations~ipad': [...IPAD_ORIENTATIONS],
@@ -275,6 +326,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         // Security review 30-11: no Android backup at all (cloud or adb). The tokens were already
         // kept out; this also keeps the encrypted offline copies and settings on the phone.
         allowBackup: false,
+        // Ruling 512: Play wants a higher versionCode for every upload; set per build (env).
+        ...(b.androidVersionCode !== undefined
+          ? { versionCode: Number(b.androidVersionCode) }
+          : {}),
         ...(b.push && b.googleServicesFile !== undefined
           ? { googleServicesFile: b.googleServicesFile }
           : {}),
@@ -300,12 +355,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           : []),
       ],
       // Ruling 224: signed updates. The certificate path comes from OTA_CERTIFICATE_PATH (the
-      // committed one is for development only); the private key never enters this repository and
-      // is given to `eas update` by path (scripts/ota-publish.mjs). Updates stay off until the
-      // owner's `eas init` gives EAS_PROJECT_ID.
+      // committed one is for development only); the private key never enters this repository.
+      // Ruling 512: updates come from our own server (OTA_UPDATES_URL, the manifest address) and
+      // stay off while it is unset; the channel goes to the server as a request header. The
+      // publisher signs each manifest offline (scripts/ota-publish.ts); the server never signs.
       updates: {
-        enabled: b.projectId !== undefined,
-        ...(b.projectId !== undefined ? { url: `https://u.expo.dev/${b.projectId}` } : {}),
+        enabled: b.updatesUrl !== undefined,
+        ...(b.updatesUrl !== undefined ? { url: b.updatesUrl } : {}),
+        ...(channel !== undefined ? { requestHeaders: { 'expo-channel-name': channel } } : {}),
         checkAutomatically: 'ON_LOAD',
         fallbackToCacheTimeout: 0,
         codeSigningCertificate: b.certificatePath,
@@ -314,7 +371,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       extra: {
         apiBaseUrl: b.apiBaseUrl ?? 'https://my.gronext.in',
         ...(b.iosAppStoreId !== undefined ? { iosAppStoreId: b.iosAppStoreId } : {}),
-        ...(b.projectId !== undefined ? { eas: { projectId: b.projectId } } : {}),
         ...(b.push ? { push: true } : {}),
       },
     }),

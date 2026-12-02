@@ -10,7 +10,10 @@ import createConfig, {
   BADGE_PERMISSIONS,
   appReleaseProblem,
   buildEnv,
+  channelOf,
   DEV_CERTIFICATE,
+  profileOf,
+  updatesUrlProblem,
   IPAD_ORIENTATIONS,
   IPHONE_ORIENTATIONS,
   googleServicesProblem,
@@ -28,6 +31,23 @@ const ctx: ConfigContext = {
   config: {},
 };
 const cfg = createConfig(ctx);
+
+/** Runs `fn` with these environment variables set, then puts them back. */
+const withEnv = <T>(over: Record<string, string>, fn: () => T): T => {
+  const before: Record<string, string | undefined> = {};
+  for (const k of Object.keys(over)) {
+    before[k] = process.env[k];
+    process.env[k] = over[k];
+  }
+  try {
+    return fn();
+  } finally {
+    for (const [k, v] of Object.entries(before)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+};
 
 describe('app.config', () => {
   it('uses the brand name and the permanent app id', () => {
@@ -84,10 +104,12 @@ describe('app.config', () => {
     ]);
   });
 
-  it('has no fake EAS project id, so updates stay off until eas init (Ruling 224)', () => {
-    expect(cfg.extra?.eas).toBeUndefined();
+  it('has no Expo account anywhere: no project id, no u.expo.dev, updates off while OTA_UPDATES_URL is unset (Ruling 512)', () => {
+    expect(cfg.extra?.['eas']).toBeUndefined();
     expect(cfg.updates?.enabled).toBe(false);
     expect(cfg.updates?.url).toBeUndefined();
+    expect(cfg.updates?.requestHeaders).toBeUndefined();
+    expect(JSON.stringify(cfg)).not.toMatch(/expo\.dev|projectId/);
   });
 
   it('keeps VIBRATE: the Android haptic taps need it (Ruling 406)', () => {
@@ -148,17 +170,27 @@ describe('signing material', () => {
   });
 });
 
-describe('eas.json', () => {
-  const eas = JSON.parse(readFileSync(join(import.meta.dirname, '../eas.json'), 'utf8')) as {
-    build: Record<string, { channel?: string }>;
-  };
-  it('has development, preview and production profiles (Ruling 223)', () => {
-    expect(Object.keys(eas.build).sort()).toEqual(['development', 'preview', 'production']);
+describe('no EAS (Ruling 512)', () => {
+  it('has no eas.json and no script or package asks for eas-cli', () => {
+    expect(existsSync(join(import.meta.dirname, '../eas.json'))).toBe(false);
+    const pkg = readFileSync(join(import.meta.dirname, '../package.json'), 'utf8');
+    expect(pkg).not.toMatch(/eas-cli|"eas"/);
+    for (const f of readdirSync(join(import.meta.dirname, '../scripts')))
+      expect(readFileSync(join(import.meta.dirname, '../scripts', f), 'utf8'), f).not.toMatch(
+        /spawnSync\([^)]*eas-cli|npx eas|\beas update\b/,
+      );
   });
-  it('preview publishes to staging and production to production; development has no channel', () => {
-    expect(eas.build['preview']?.channel).toBe('staging');
-    expect(eas.build['production']?.channel).toBe('production');
-    expect(eas.build['development']?.channel).toBeUndefined();
+
+  it('the profiles follow APP_ENV: development, staging (preview), production', () => {
+    expect(profileOf('development')).toBe('development');
+    expect(profileOf('staging')).toBe('preview');
+    expect(profileOf('production')).toBe('production');
+    expect(profileOf(undefined)).toBeUndefined();
+    expect(profileOf('prod')).toBeUndefined();
+    expect(channelOf('preview')).toBe('staging');
+    expect(channelOf('production')).toBe('production');
+    expect(channelOf('development')).toBeUndefined();
+    expect(channelOf(undefined)).toBeUndefined();
   });
 });
 
@@ -187,16 +219,16 @@ describe('release guard (production profile)', () => {
       ).toBeNull();
   });
 
-  it('app.config stops a production EAS build while the shipped values are placeholders', () => {
-    const before = process.env['EAS_BUILD_PROFILE'];
+  it('app.config stops a production build while the shipped values are placeholders', () => {
+    const before = process.env['APP_ENV'];
     try {
-      process.env['EAS_BUILD_PROFILE'] = 'production';
+      process.env['APP_ENV'] = 'production';
       expect(() => createConfig(ctx)).toThrow(/release build refused: .*placeholder/);
-      process.env['EAS_BUILD_PROFILE'] = 'development';
+      process.env['APP_ENV'] = 'development';
       expect(() => createConfig(ctx)).not.toThrow();
     } finally {
-      if (before === undefined) delete process.env['EAS_BUILD_PROFILE'];
-      else process.env['EAS_BUILD_PROFILE'] = before;
+      if (before === undefined) delete process.env['APP_ENV'];
+      else process.env['APP_ENV'] = before;
     }
   });
 });
@@ -215,7 +247,7 @@ describe('build settings (OTA signing, project id, API address)', () => {
     if (f === undefined) throw new Error('missing');
     return f;
   };
-  const id = '0f4c8a52-6f7e-4b55-9d3a-2c1b0e9f8a77';
+  const URL_ = 'https://my.gronext.in/v1/public/app-updates/manifest';
   const env = (over: Record<string, string>) => buildEnv(over);
 
   it('reads the certificate path from OTA_CERTIFICATE_PATH, else the dev one', () => {
@@ -227,26 +259,21 @@ describe('build settings (OTA signing, project id, API address)', () => {
 
   it('production builds refuse the demo pictures address; internal preview demos may keep it (security review 30-11)', () => {
     expect(
-      appBuildProblem(
-        env({ EAS_BUILD_PROFILE: 'development', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }),
-        read,
-      ),
+      appBuildProblem(env({ APP_ENV: 'development', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }), read),
     ).toBeNull();
     expect(
       appBuildProblem(
         env({
-          EAS_BUILD_PROFILE: 'preview',
+          APP_ENV: 'staging',
           API_BASE_URL: 'https://staging.example',
+          OTA_UPDATES_URL: URL_,
           EXPO_PUBLIC_DEMO_ART_BASE: 'http://x',
         }),
         read,
       ),
     ).toBeNull();
     expect(
-      appBuildProblem(
-        env({ EAS_BUILD_PROFILE: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }),
-        read,
-      ),
+      appBuildProblem(env({ APP_ENV: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }), read),
     ).toMatch(/EXPO_PUBLIC_DEMO_ART_BASE must be unset/);
     expect(
       appBuildProblem(env({ APP_ENV: 'production', EXPO_PUBLIC_DEMO_ART_BASE: 'http://x' }), read),
@@ -255,47 +282,72 @@ describe('build settings (OTA signing, project id, API address)', () => {
 
   it('a local or development build needs nothing more', () => {
     expect(appBuildProblem(env({}), read)).toBeNull();
-    expect(appBuildProblem(env({ EAS_BUILD_PROFILE: 'development' }), read)).toBeNull();
+    expect(appBuildProblem(env({ APP_ENV: 'development' }), read)).toBeNull();
   });
 
   it('preview and production need an https API address', () => {
-    expect(appBuildProblem(env({ EAS_BUILD_PROFILE: 'preview' }), read)).toMatch(/API_BASE_URL/);
+    expect(appBuildProblem(env({ APP_ENV: 'staging' }), read)).toMatch(/API_BASE_URL/);
     expect(
-      appBuildProblem(
-        env({ EAS_BUILD_PROFILE: 'preview', API_BASE_URL: 'http://staging.example' }),
-        read,
-      ),
+      appBuildProblem(env({ APP_ENV: 'staging', API_BASE_URL: 'http://staging.example' }), read),
     ).toMatch(/https/);
     expect(
       appBuildProblem(
-        env({ EAS_BUILD_PROFILE: 'preview', API_BASE_URL: 'https://staging.example' }),
+        env({ APP_ENV: 'staging', API_BASE_URL: 'https://staging.example', OTA_UPDATES_URL: URL_ }),
         read,
       ),
     ).toBeNull();
   });
 
-  it('production needs the project id and refuses the dev certificate', () => {
-    const base = { EAS_BUILD_PROFILE: 'production', API_BASE_URL: 'https://my.gronext.in' };
-    expect(appBuildProblem(env(base), read)).toMatch(/EAS_PROJECT_ID/);
-    expect(appBuildProblem(env({ ...base, EAS_PROJECT_ID: id }), read)).toMatch(/dev one/);
+  it('preview and production need OTA_UPDATES_URL on https; production refuses the dev certificate (Ruling 512)', () => {
+    const base = { APP_ENV: 'production', API_BASE_URL: 'https://my.gronext.in' };
+    expect(appBuildProblem(env(base), read)).toMatch(/OTA_UPDATES_URL is required/);
+    expect(appBuildProblem(env({ ...base, OTA_UPDATES_URL: URL_ }), read)).toMatch(/dev one/);
     expect(
       appBuildProblem(
-        env({ ...base, EAS_PROJECT_ID: id, OTA_CERTIFICATE_PATH: '/keys/prod-cert.pem' }),
+        env({ ...base, OTA_UPDATES_URL: URL_, OTA_CERTIFICATE_PATH: '/keys/prod-cert.pem' }),
         read,
       ),
     ).toBeNull();
+    const pre = { APP_ENV: 'staging', API_BASE_URL: 'https://staging.example' };
+    expect(appBuildProblem(env(pre), read)).toMatch(/OTA_UPDATES_URL is required/);
+    expect(appBuildProblem(env({ ...pre, OTA_UPDATES_URL: URL_ }), read)).toBeNull();
   });
 
-  it('a profile under another name with APP_ENV=production gets the production rules (Ruling 236)', () => {
-    const base = {
-      EAS_BUILD_PROFILE: 'production-apk',
-      APP_ENV: 'production',
-      API_BASE_URL: 'https://my.gronext.in',
-    };
-    expect(env(base).profile).toBe('production');
-    expect(appBuildProblem(env(base), read)).toMatch(/EAS_PROJECT_ID/);
-    expect(appBuildProblem(env({ ...base, EAS_PROJECT_ID: id }), read)).toMatch(/dev one/);
-    expect(env({ EAS_BUILD_PROFILE: 'preview', APP_ENV: 'staging' }).profile).toBe('preview');
+  it('OTA_UPDATES_URL is https only, with no credentials, query or fragment', () => {
+    expect(updatesUrlProblem(URL_, true)).toBeNull();
+    expect(updatesUrlProblem(undefined, false)).toBeNull();
+    expect(updatesUrlProblem(undefined, true)).toMatch(/required/);
+    expect(updatesUrlProblem('http://my.gronext.in/x', true)).toMatch(/https/);
+    expect(updatesUrlProblem('not a url', false)).toMatch(/https/);
+    expect(updatesUrlProblem('https://u:p@my.gronext.in/x', true)).toMatch(/credentials/);
+    expect(updatesUrlProblem(`${URL_}?a=1`, true)).toMatch(/query/);
+    expect(updatesUrlProblem(`${URL_}#x`, true)).toMatch(/fragment/);
+    const pre = { APP_ENV: 'staging', API_BASE_URL: 'https://staging.example' };
+    expect(
+      appBuildProblem(env({ ...pre, OTA_UPDATES_URL: 'http://my.gronext.in/m' }), read),
+    ).toMatch(/https/);
+    // A local build with a bad address is refused too, not silently ignored.
+    expect(appBuildProblem(env({ OTA_UPDATES_URL: 'http://x.example' }), read)).toMatch(/https/);
+  });
+
+  it('only the APP_ENV value picks the profile; EAS variables mean nothing now', () => {
+    const base = { EAS_BUILD_PROFILE: 'production', API_BASE_URL: 'https://my.gronext.in' };
+    expect(env(base).profile).toBeUndefined();
+    expect(env({ ...base, APP_ENV: 'production' }).profile).toBe('production');
+    expect(appBuildProblem(env({ ...base, APP_ENV: 'production' }), read)).toMatch(
+      /OTA_UPDATES_URL/,
+    );
+  });
+
+  it('the Android version code and the iOS build number are whole numbers above 0', () => {
+    expect(appBuildProblem(env({ ANDROID_VERSION_CODE: '12' }), read)).toBeNull();
+    expect(appBuildProblem(env({ ANDROID_VERSION_CODE: '0' }), read)).toMatch(/ANDROID_VERSION/);
+    expect(appBuildProblem(env({ IOS_BUILD_NUMBER: '1.2' }), read)).toMatch(/IOS_BUILD_NUMBER/);
+    const c = withEnv({ ANDROID_VERSION_CODE: '12', IOS_BUILD_NUMBER: '7' }, () =>
+      createConfig(ctx),
+    );
+    expect(c.android?.versionCode).toBe(12);
+    expect(c.ios?.buildNumber).toBe('7');
   });
 
   it('never accepts a private key, an unreadable path, a malformed id or store id', () => {
@@ -303,23 +355,24 @@ describe('build settings (OTA signing, project id, API address)', () => {
       /private key/,
     );
     expect(appBuildProblem(env({ OTA_CERTIFICATE_PATH: '/nope.pem' }), read)).toMatch(/read/);
-    expect(appBuildProblem(env({ EAS_PROJECT_ID: 'my-project' }), read)).toMatch(/UUID/);
     expect(appBuildProblem(env({ IOS_APP_STORE_ID: 'id123' }), read)).toMatch(/numeric/);
   });
 
-  it('a project id turns signed updates on at its own address', () => {
-    const before = process.env['EAS_PROJECT_ID'];
-    try {
-      process.env['EAS_PROJECT_ID'] = id;
-      const c = createConfig(ctx);
-      expect(c.updates?.enabled).toBe(true);
-      expect(c.updates?.url).toBe(`https://u.expo.dev/${id}`);
-      expect(c.extra?.eas).toEqual({ projectId: id });
-      expect(c.updates?.codeSigningCertificate).toBe(DEV_CERTIFICATE);
-    } finally {
-      if (before === undefined) delete process.env['EAS_PROJECT_ID'];
-      else process.env['EAS_PROJECT_ID'] = before;
-    }
+  it('OTA_UPDATES_URL turns signed updates on at our own address, with the channel as a header', () => {
+    const c = withEnv(
+      { APP_ENV: 'staging', API_BASE_URL: 'https://my.gronext.in', OTA_UPDATES_URL: URL_ },
+      () => createConfig(ctx),
+    );
+    expect(c.updates?.enabled).toBe(true);
+    expect(c.updates?.url).toBe(URL_);
+    expect(c.updates?.requestHeaders).toEqual({ 'expo-channel-name': 'staging' });
+    expect(c.updates?.checkAutomatically).toBe('ON_LOAD');
+    expect(c.updates?.fallbackToCacheTimeout).toBe(0);
+    expect(c.updates?.codeSigningCertificate).toBe(DEV_CERTIFICATE);
+    expect(c.updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
+    expect(c.runtimeVersion).toEqual({ policy: 'appVersion' });
+    expect(c.extra?.['eas']).toBeUndefined();
+    expect(JSON.stringify(c)).not.toMatch(/expo\.dev/);
   });
 });
 
@@ -328,25 +381,10 @@ describe('push build (plan 15, Rulings 323, 328, 329)', () => {
   const read = () => cert;
   const okFile = () => null;
   const STORE = {
-    EAS_BUILD_PROFILE: 'production',
+    APP_ENV: 'production',
     API_BASE_URL: 'https://my.gronext.in',
-    EAS_PROJECT_ID: '0f4c8a52-6f7e-4b55-9d3a-2c1b0e9f8a77',
+    OTA_UPDATES_URL: 'https://my.gronext.in/v1/public/app-updates/manifest',
     OTA_CERTIFICATE_PATH: '/keys/prod.pem',
-  };
-  const withEnv = <T>(over: Record<string, string>, fn: () => T): T => {
-    const before: Record<string, string | undefined> = {};
-    for (const k of Object.keys(over)) {
-      before[k] = process.env[k];
-      process.env[k] = over[k];
-    }
-    try {
-      return fn();
-    } finally {
-      for (const [k, v] of Object.entries(before)) {
-        if (v === undefined) delete process.env[k];
-        else process.env[k] = v;
-      }
-    }
   };
 
   it('config: the version is 0.2.0 and the runtime version follows it', () => {

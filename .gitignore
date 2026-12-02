@@ -31,3 +31,9 @@ apps/web/test-results/
 **/*service-account*.json
 **/*private*.pem
 apps/web/public/demo-brand/
+
+# Ruling 512: in-house builds and the signed-update upload folder (never committed)
+apps/mobile/dist-ota/
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/build-out/

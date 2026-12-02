@@ -1,6 +1,6 @@
 /**
  * Release checks shared by the web build (apps/web/vite.config.ts, `build:release`) and the app
- * build (apps/mobile/app.config.ts, EAS profile `production`; Task 14 Minor 1). Only `production`
+ * build (apps/mobile/app.config.ts, the `production` profile; Task 14 Minor 1). Only `production`
  * is checked: check, staging, dev and test builds allow the placeholders.
  */
 
