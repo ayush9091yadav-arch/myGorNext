@@ -100,6 +100,9 @@ const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
   order: 'cart',
   issue: 'help',
   letter: 'letter',
+  // Schemes and broadcasts (the screens for them are built separately).
+  scheme: 'percent',
+  broadcast: 'bell',
 };
 
 /** Where a notice opens; documents go through the shell's Find document. */
@@ -122,6 +125,13 @@ export function hrefOf(link: NotificationLink): string {
     // Ruling 401: a letter notice opens the letter.
     case 'letter':
       return `#letter/${link.id}`;
+    // Schemes and broadcasts: a scheme's page, a brand's store, or Home.
+    case 'scheme':
+      return `#scheme/${link.code}`;
+    case 'brand':
+      return `#brand/${link.slug}`;
+    case 'home':
+      return '#home';
   }
 }
 

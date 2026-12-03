@@ -94,6 +94,9 @@ const GLYPH: Readonly<Record<Notification['kind'], IconName>> = {
   order: 'cart',
   issue: 'help',
   letter: 'letter',
+  // Schemes and broadcasts (the screens for them are built separately).
+  scheme: 'percent',
+  broadcast: 'bell',
 };
 
 const when = (iso: string) => {
