@@ -2061,6 +2061,7 @@ the same.** The distance (rank order) is not part of the test: myGroNext keeps i
 (f) **Spec lines in the test fixture changed** where the readers now read more: Vestar codes, the
 Smart group, Split on Vestar ACs.
 Undo: revert this branch's merge; re-store specs for the catalogue.
+
 ## Ruling 405 (owner 23-11-2026): Frequently bought together, and Help with this order
 
 The owner picked both features on 23-11-2026. The details below were decided on the owner's behalf
@@ -2070,6 +2071,7 @@ The owner picked both features on 23-11-2026. The details below were decided on 
 (a) **Source.** Real SAP A/R invoices from the last 12 months, read SELECT-only by a nightly Sales
 Connect job (`sales_connect.portal.affinity.nightly`, after the nightly sales job) through `SapReader`.
 The job leaves out:
+
 - internal transfers (`EXCLUDED_SQL` of documents.py: BP group 109, the `NNINT%` series, the same GSTIN);
 - Replacement documents (`SALES_EXCLUDED_SLP_CODE`);
 - cancelled documents, zero-price lines and non-stock items.
@@ -2079,6 +2081,7 @@ Card codes are used only in memory to form baskets. They are never stored or sen
 invoice, so "the same invoice" and "the same customer within a few days" both count. A basket of more
 than 30 items is a stock-up and is dropped. Confidence(A→B) = n(A,B)/n(A); lift = confidence /
 (n(B)/N).
+
 - **Item pairs** need at least 3 baskets, at least 3 different customers, lift ≥ 1.5 and confidence
   ≥ 0.02. B must be in another item group (a laptop is not "bought together" with another laptop). The
   top 8 are kept.
@@ -2086,14 +2089,14 @@ than 30 items is a stock-up and is dropped. Confidence(A→B) = n(A,B)/n(A); lif
   ≥ 1.5, confidence ≥ 0.01, top 5. It also keeps each group's 10 best sellers. When an item has too few
   pairs of its own, its related groups supply the best-selling listed items that are in stock.
 - Only catalogue codes and listed groups leave Sales Connect.
-(c) **Transport.** A new SC-2 feed kind, `affinity` (`sales_connect.portal.affinity_feed?v=1`), on the
-feed keys and signing of the catalogue, offers and team feeds. It is not a catalogue field, because the
-catalogue schema is strict on both sides and an older portal would refuse a new field. The feed carries
-codes, confidence and lift only: no basket or customer counts, no card code and no stock key. The
-myGroNext sync worker pulls it every 6 hours and replaces its copy whole. A failed or empty read keeps the last
-good copy.
-(d) **Display.** The product page shows the section on the web and the phone, Amazon style. Which
-products are suggested:
+  (c) **Transport.** A new SC-2 feed kind, `affinity` (`sales_connect.portal.affinity_feed?v=1`), on the
+  feed keys and signing of the catalogue, offers and team feeds. It is not a catalogue field, because the
+  catalogue schema is strict on both sides and an older portal would refuse a new field. The feed carries
+  codes, confidence and lift only: no basket or customer counts, no card code and no stock key. The
+  myGroNext sync worker pulls it every 6 hours and replaces its copy whole. A failed or empty read keeps the last
+  good copy.
+  (d) **Display.** The product page shows the section on the web and the phone, Amazon style. Which
+  products are suggested:
 - **Order:** the product's own pairs first, then the best sellers of its group's partner groups.
 - **Allowed:** only products in the catalogue now (listed, visible, in stock: Ruling 340) and with a
   price. A "price on request" item is never suggested.
@@ -2102,6 +2105,7 @@ products are suggested:
   section is hidden when fewer than 2 are left.
 
 What each role sees:
+
 - **Owner and Purchaser, ordering on:** the prices, a tick per product (all ticked at first), the
   total, and "Add all N to cart" (or "Add both", "Add selected"). It adds 1 unit of each ticked
   product. When the product on the page is price on request, it has no tick and only the
@@ -2113,12 +2117,14 @@ hours. A bad feed is refused whole and the last good copy stays (alert `affinity
 most once a day). The product detail gains an optional `boughtTogether` (at most 3), which older apps
 ignore. There is no usage event for it yet (a follow-up). Contract: docs/affinity-contract.md.
 A read-only check on live SAP (23-11) found:
+
 - laptops → laptop bags, wireless keyboard and mouse combos, earbuds;
 - ACs → vacuum cleaner, air cooler, refrigerator, TV.
 
 **B. Help with this order.**
 (e) **What it is.** An Owner or Purchaser (the roles that see orders) can ask GroNext for help on any
 order of the firm that GroNext received:
+
 - **type:** Missing item, Damaged item, Wrong item, Delivery delay, Invoice / price question, or Other;
 - **note:** optional, plain text, 1-500 characters;
 - **photos:** up to 4.
@@ -2127,14 +2133,15 @@ In Sales Connect it becomes a **Partner Issue** (source Partner Portal) linked t
 order's SOA and its salesperson. It is **never an RMA**: dealers do not raise RMAs, and the sales team
 writes them (see myGroNext payments and RMA). The form says so ("This is not a return request").
 Limits:
+
 - 5 per order;
 - 10 per person per IST day;
 - none on an order GroNext never received (`not_sent`; the API answers 422 `issue_order_not_sent`).
-(f) **Who sees it.** Requests belong to the order and so to the firm. Every Owner and Purchaser of the
-firm sees an order's requests and replies, as they see the order (firm-wide, Ruling 255). Accounts and
-Viewer see nothing: the routes answer 403 (`orders.view`, pinned in the access matrix). RLS keeps
-every other firm out.
-(g) **Photos.**
+  (f) **Who sees it.** Requests belong to the order and so to the firm. Every Owner and Purchaser of the
+  firm sees an order's requests and replies, as they see the order (firm-wide, Ruling 255). Accounts and
+  Viewer see nothing: the routes answer 403 (`orders.view`, pinned in the access matrix). RLS keeps
+  every other firm out.
+  (g) **Photos.**
 - **Web:** the browser shrinks each photo to at most 1,600 px on the long side and re-encodes it as
   JPEG of at most 1 MB. Re-drawing it drops the camera's EXIF data (place and phone).
 - **API:** it checks each photo's bytes (JPEG, PNG or WebP magic) and size. The route's own body limit
@@ -2145,10 +2152,10 @@ every other firm out.
 - **Phone:** it sends no photos for now. The app has no photo picker, and adding one
   (expo-image-picker) is a new package that needs the owner's approval: a follow-up. The phone form
   says photos can be added on the website.
-(h) **Transport.** These are sibling endpoints on the SC-7 order channel. They use its keys
-(`ORDER_KEYS`), signing, signed answers and signed refusals. The new URLs are `ORDER_ISSUE_PUSH_URL`
-and `ORDER_ISSUE_STATUS_URL`, both or neither. Without them, requests wait in their outbox. The body
-cap is 7 MB.
+  (h) **Transport.** These are sibling endpoints on the SC-7 order channel. They use its keys
+  (`ORDER_KEYS`), signing, signed answers and signed refusals. The new URLs are `ORDER_ISSUE_PUSH_URL`
+  and `ORDER_ISSUE_STATUS_URL`, both or neither. Without them, requests wait in their outbox. The body
+  cap is 7 MB.
 - **Push.** An issue goes only after its order was acknowledged, and is refused if the order was
   refused. Dedupe is on the issue id (a 409 counts as received). Retries back off as for orders;
   after about a week the issue is refused and the partner reads "Not received by GroNext. Please call
@@ -2158,11 +2165,11 @@ cap is 7 MB.
   comments a GroNext person ticked **Visible to partner** (text and time). It never carries an
   author, an internal comment or a closing note: an extra field or a stock-like key refuses the whole
   answer. Contract: docs/order-request-contract.md section 9.
-(i) **Notices.** Each new reply, and the move to Closed, makes one in-app notice (new kind `issue`, in
-the app only, never a message, like `order`) for the firm's Owner and Purchaser. It opens the order and
-its words name the order only: "GroNext replied about order MG-…" and "Your request for help on order
-MG-… is closed".
-(j) **Where it shows.**
+  (i) **Notices.** Each new reply, and the move to Closed, makes one in-app notice (new kind `issue`, in
+  the app only, never a message, like `order`) for the firm's Owner and Purchaser. It opens the order and
+  its words name the order only: "GroNext replied about order MG-…" and "Your request for help on order
+  MG-… is closed".
+  (j) **Where it shows.**
 - On the order (web and phone), the section "Help with this order": each request's type, reference
   (PH-…, the same as Sales Connect shows; "Report a problem" uses PI-), status, note, photo count and hand-over (sending, or not received), GroNext's replies, and
   "Your GroNext team will reply here, usually within 1 working day" while it is open.
@@ -2170,11 +2177,11 @@ MG-… is closed".
   its order.
 - Usage event `issue_raised` (type and photo count only).
 - Audit `order.issue` (ids, type, counts; never the note).
-(k) **Privacy notice** (code and the owner's file, kept chmod 600): "change requests and problems you
-report, and photos you attach"; and the app reads no photos on the phone except the ones the partner
-chooses to attach to a problem.
-(l) **Access** (Ruling 266): GET /v1/orders/:id/issues, GET /v1/order-issues and POST
-/v1/orders/:id/issues behave as follows:
+  (k) **Privacy notice** (code and the owner's file, kept chmod 600): "change requests and problems you
+  report, and photos you attach"; and the app reads no photos on the phone except the ones the partner
+  chooses to attach to a problem.
+  (l) **Access** (Ruling 266): GET /v1/orders/:id/issues, GET /v1/order-issues and POST
+  /v1/orders/:id/issues behave as follows:
 - Owner and Purchaser: allowed while ordering is on;
 - Accounts and Viewer: 403;
 - no session: 401;
@@ -2204,6 +2211,7 @@ tabs. The bar holds the brand's search, "Search HP products" (a field from 768px
 phone), which opens the product list with `brand` and `q`.
 (c) **Order:** Brand offers, Shop by category, Bestsellers, New launches, Bundles, All products,
 Letters.
+
 - Shop by category: a tile per group with its real product photo, its name and "27 products";
   2 per row on a phone, 4 at 768px, 6 at 1200px; at most 12. It is hidden for one group and
   while a group is picked.
@@ -2215,11 +2223,11 @@ Letters.
   fewer than 3 folds into All products.
 - All products shows 2 columns on a phone, 3 at 768px and 5 at 1200px. Rail cards are 160px on
   a phone and 200px from 768px.
-(d) **Item group names** show as people say them, on every screen (the API tidies them where they
-leave): AIO, AC, LED TV, UPS, SSD, with no "(18%)" tax tag and spaces for hyphens. Two groups that
-would read the same keep their tax tag apart; the stored name, its slug and the spec reading never
-change.
-(e) **Skipped, with reasons:**
+  (d) **Item group names** show as people say them, on every screen (the API tidies them where they
+  leave): AIO, AC, LED TV, UPS, SSD, with no "(18%)" tax tag and spaces for hyphens. Two groups that
+  would read the same keep their tax tag apart; the stored name, its slug and the spec reading never
+  change.
+  (e) **Skipped, with reasons:**
 - 5:1 lifestyle banners, lifestyle tiles and video: we have no real art.
 - Follow: no concept or data; Letters carry brand news.
 - Share: the store is behind login.
@@ -2227,10 +2235,10 @@ change.
 - A second compact sticky state.
 - Star ratings, review counts, "% off" and MRP strike-through: no real data.
 - Brand colours and logos: decision 105.
-(f) **Touch:** every control in the store is at least 44px. The product card's heart and Add to
-cart keep their look, with a 44px touch area. On phone widths the web keeps no scrollbar gutter,
-so the last bottom tab reads "Account" in full.
-(g) **After the screenshot review (Fable, same day):**
+  (f) **Touch:** every control in the store is at least 44px. The product card's heart and Add to
+  cart keep their look, with a 44px touch area. On phone widths the web keeps no scrollbar gutter,
+  so the last bottom tab reads "Account" in full.
+  (g) **After the screenshot review (Fable, same day):**
 - The wordmark tile is a wide box, like Amazon's logo slot: 96 x 56 on a phone, 128 x 72 from 768px.
   The name sits on one line when it fits at 14px or more; otherwise on two lines; otherwise as initials.
 - On a phone the count line is one line ("35 products · 4 categories"), so the panel keeps one height.
@@ -2534,6 +2542,7 @@ store's tabs, search, carousel and banners, the Proceed step's colour. Never a r
 invented count or discount, a stock word, a delivery promise, a credit limit or which approval
 is pending. Fable reviewed the shots.
 Why: owner's word. Undo: revert the merge.
+
 ## Ruling 430 (owner 24-11-2026, decided by Fable for the owner): You, Orders and Outstanding, calm but less flat (Showroom Phase 4); Letters show brand logos
 
 The owner: these pages look flat; keep them calm and businesslike, in the same language as Home
@@ -2632,6 +2641,7 @@ P1 points other than the scheme ones (44, 57, 65 wait for the Scheme Master, des
 done). Web and phone alike unless said. Built in three merges by area; each part below is one merge.
 
 ### Part A: Home, Shop and brand stores (points 7, 8, 14-17, 28, 29, 32-35)
+
 (a) **Home** (7, 8): under the hero and the cards: Buy again, Shop by category, Bundles, New
 launches, Keep shopping for, Recently viewed, Shop by brand, the account card, the team. "Your
 documents this month", "Recent documents" and the separate "Open bills" module are gone (Documents
@@ -2669,6 +2679,7 @@ on #EAEDED) and stores that lead with the products (HP 12,200 px to 5,838 px on 
 Undo: revert the Part A merge.
 
 ### Part B: the buying path (points 9, 11, 18, 20, 25, 38-43, 45-49, 53, 54; the yellow rule)
+
 (a) **Cards** (9, 11): once a product is in the cart, its card's Add to cart becomes the line's
 − n + stepper. Spec line 13 px #3D4141; chips and dates 12 px at least.
 (b) **Search** (18): from two typed letters the box suggests up to five products and one category
@@ -2708,6 +2719,7 @@ price, knows what was set, what happens next, and one yellow for every next step
 Undo: revert the Part B merge.
 
 ### Part C: the frame, You, login and errors (points 12, 58, 59, 64, 66; the busy page)
+
 (a) **Firm strip** (12): the firm's name and Switch firm show only where the firm decides what is
 shown or sent: Home, the cart, checkout, the orders (one order, the order sent), Outstanding and
 Documents (shared `FIRM_STRIP_PAGES`). Elsewhere the web shows the firm as a 12 px line under the
@@ -2753,6 +2765,7 @@ photos are very generic, look at Amazon" (points 69-80). Web and phone alike unl
 merges; each part below is one merge.
 
 ### Part A: the P2 points and Switch firm (points 13, 23, 30, 36, 50, 55, 60, 61, 68, 81)
+
 (a) **Home skeleton** (13): Home loads with a grey box the hero's size (one shared size: 390 x 320 on a
 phone, 420 px high on a computer) and the account card as grey blocks; no "Loading" line on screen.
 (b) **Grid | List** (23, web only): from 1024 px a product list offers Grid | List. A List row: 40 px
@@ -2799,6 +2812,7 @@ Why: the review's P2 points, and the owner's Switch firm idea (the name is the c
 Undo: revert the Part A merge.
 
 ### Part B: the Home slider and photos (points 69-80)
+
 (a) **The slider is option A** (69-73; Fable's CHOICE.md): each slide is a light colour stage per kind
 (new launches mint, IT blue, TV violet, home appliances aqua, small appliances peach, Buy again grey,
 customer offers near-white, the GroNext scheme white to pale amber with its eyebrow amber on a black
@@ -2936,6 +2950,7 @@ Why: the owner's words above; Amazon's search box suggests searches, not product
 Undo: revert the merge; nothing is stored.
 
 ## Ruling 436 (owner 25-11-2026): a figure with a unit is one search word (7kg = 7.0kg)
+
 The owner: "7kg is 7.0kg etc!!!! so look into it specially for wm!!!", then "I want 7.0kg also
 and 7kg also". SAP writes "7.0KG", "14.0KG", "10.5/6.0KG", 16.0" and 12.0" (demo catalogue: 16 of
 19 washing machines, 1 of 46 laptops, both tablets; 23 of 293 names with the dealer documents).
@@ -2959,6 +2974,7 @@ catalogue sync rewrites its search text (every run does).
 Undo: revert the merge; the next sync writes the old search text.
 
 ## Ruling 437 (owner 25-11-2026): a cart line's photo and name open the product
+
 The owner: "in cart I am unable to click the product, is it needed?" Yes (Amazon: a cart line's
 photo or name opens the product page). Phone and web alike.
 Now: on the cart and on Saved for later, a line's photo and its name (on the phone, brand and
@@ -2973,6 +2989,7 @@ links there), the cart's data and API.
 Undo: revert the merge; nothing is stored.
 
 ## Ruling 438 (owner 25-11-2026): the search box suggests what people search; brand search; search done properly
+
 The owner, on the phone: "why is there no brand search on search? and why is products showing like
 14-HT0050TU — it should just show previous search history etc and trending searches etc like amazon
 (related to it). And search do proper." Amends Ruling 435 (a), (b) and (d). Web and phone alike (one
@@ -3012,6 +3029,7 @@ search text and the sync; product names as SAP has them.
 Undo: revert the merge.
 
 ## Ruling 439 (owner 25-11-2026): the search opens full screen on a phone, as Amazon's app
+
 The owner: "full screen like amazon can we do search????" Until now a tap on the search box opened
 the panel as a dropdown over Home, with Home and the tab bar around it. Phone app and the web's phone
 width (up to 767 px, the bottom tab bar's width); a computer keeps the dropdown.
@@ -3030,6 +3048,7 @@ the API, the results; the computer's dropdown and its arrow keys.
 Undo: revert the merge.
 
 ## Ruling 440 (owner 25-11-2026): brand stores look like Amazon's, with no made-up pictures
+
 The owner: "also make HP page like amazon / pictures etc are looking AI slop!!!". Amends Rulings
 421, 423 (c)-(e), 429 (a), 432 (f) and 433 (d) for the store; web and phone alike.
 What looked made up (HP, Toshiba, Midea, ASUS before; shots in partner-portal/design/2026-11-25-store-amazon):
@@ -3064,6 +3083,7 @@ GroNext send photos on white.
 Undo: revert the merge.
 
 ## Ruling 441 (owner 25-11-2026): brand stores as rich as Amazon's, built from real products only
+
 The owner: "look at amazon and look at ours ours is very bland!!!". Amends Ruling 440 (a), (c)
 and (d) and Ruling 408's card cap; web and phone alike. Ruling 440's bans stay: no lifestyle
 photo, brand art, dark stage, glow or "Welcome to".
@@ -3369,7 +3389,7 @@ error, 20 px bold section titles everywhere.
   hairline list ("This device" in green words); cheques in hand as rows; Log out a plain white row last.
   (app): the 2x2 buttons are words only with a light grey edge (no amber disc, no shadow); list rows
   without icon circles; devices and cheques as hairline rows; quieter section headers (`SectionHeader
-  quiet`). The help card and the GroNext team rows carry a plain line icon, no tinted tile (all screens).
+quiet`). The help card and the GroNext team rows carry a plain line icon, no tinted tile (all screens).
 - **Orders** (web and app): one white list; a row shows the first product's photo only when there is one
   (never a blank box), the reference with the total right-aligned in tabular figures, the state as a
   coloured dot and words (✓ when billed) with the day sent, then products, units and who. The order
@@ -3714,7 +3734,7 @@ There was no step-up code in the API (Ruling 372 undid the order code and droppe
 
 On approval the worker erases the person in one transaction with marking the request approved and writing the audit event. Deleted: every trusted device and push token, notification settings and quiet hours, read marks and queued messages, cart, wish list and saved lines, recent views and searches, letter and announcement marks, usage events, held provisioning changes, admin and membership blocks, every membership, and the sign-in history and message queue of the number (`auth.erase_login_data`, the one function that reaches the `otp` schema and the outbox). Kept: the person row as a tombstone (`ext_ref`, `erased_at`, a placeholder mobile `erased:<id>` that is never an E.164 number so no login can match it, status blocked, the name "Former user"), the firm's business records (orders, order help, reports), `provisioning.person_seq` and `provisioning.event`. The person's version is raised and the status is blocked, so every session ends at its next request. The request row's own copies (name, last 4 digits, firms, note) are cleared. The audit event `provisioning.user_erased` holds the personRef, the time and the Sales Connect document name only. The WhatsApp STOP list (`core.wa_stop`, by number) is kept: it is an opt-out, not profile data. Once erased, always erased: database triggers refuse any later change that would give the row a contact, an active status or no `erased_at`, and any membership for it. `user.upsert`, `user.logout_all` and `user.unlock_login` for an erased personRef are rejected `erased` (never retried); a new login for the same human needs a new Partner User.
 
-**Note 02-12-2026 (security review M1, M2, L4; migration 077).** The erase now also clears the snapshots (name, last 4 digits, firms, note) of *every* deletion request the person ever made, not only the approved one; a rejected row's GroNext reason becomes the fixed text "Removed" (the table requires a reason on a rejected row). The full mobile no longer stays anywhere: `auth.erase_login_data(person, mobile, personRef)` deletes the number's `core.wa_keyword_seen` row and every `provisioning.quarantine` event of the person (by personRef or by number). The WhatsApp STOP is still kept as an opt-out, but no longer by number: it moves from `core.wa_stop` to `core.wa_stop_erased`, keyed by HMAC-SHA256 of the number with the database's own secret (`otp.secret`, readable by no service role). The worker's sender asks `core.wa_stopped(mobile)`, which checks both lists, so the same number given to a new Partner User stays opted out until it sends START (which lifts both). A request is never marked approved when the erase erased nobody and the person is not already a tombstone: the status job rolls back and alerts `account_deletion_status_not_applied`.
+**Note 02-12-2026 (security review M1, M2, L4; migration 077).** The erase now also clears the snapshots (name, last 4 digits, firms, note) of _every_ deletion request the person ever made, not only the approved one; a rejected row's GroNext reason becomes the fixed text "Removed" (the table requires a reason on a rejected row). The full mobile no longer stays anywhere: `auth.erase_login_data(person, mobile, personRef)` deletes the number's `core.wa_keyword_seen` row and every `provisioning.quarantine` event of the person (by personRef or by number). The WhatsApp STOP is still kept as an opt-out, but no longer by number: it moves from `core.wa_stop` to `core.wa_stop_erased`, keyed by HMAC-SHA256 of the number with the database's own secret (`otp.secret`, readable by no service role). The worker's sender asks `core.wa_stopped(mobile)`, which checks both lists, so the same number given to a new Partner User stays opted out until it sends START (which lifts both). A request is never marked approved when the erase erased nobody and the person is not already a tombstone: the status job rolls back and alerts `account_deletion_status_not_applied`.
 
 ## Ruling 505: cancel, and a request GroNext never received (02-12-2026)
 
@@ -3832,3 +3852,23 @@ question of Ruling 231; builds on the demo seed of Rulings 230 and 234.
 - **Why.** Reviewers cannot receive a WhatsApp code in India; the owner wants the door shut except
   while a review is running, and switchable without a deploy. Undo: unset the two env keys (off at
   once), or switch off in Sales Connect.
+
+## Ruling 526 (owner 03-12-2026): one GroNext contact number everywhere, set in Sales Connect
+
+Every call button in myGroNext dials ONE number, "Call GroNext": the login help (both web and app),
+the band, How to pay, the upgrade screen, the site footer, the Account and Team cards, the product
+buy box and "Ask the price". The number is set in Sales Connect and reaches the portal through the
+signed contact feed of Ruling 525 (`catalogue.contact_settings.contact_phone`); the API hands it out
+at `GET /v1/public/contact` (public, pre-login, `{ "phone": "+91..." | null }`, cacheable for 5
+minutes). The web reads it once per page load; the app also keeps the last number in the keychain
+for offline use. No number known: the call button is not shown (never a dead one).
+
+- **Removed:** `CONTACT.phone` and its release check, the two desk lines (`DeskKey`, `DESK_NAMES`,
+  `DESK_LINE_LABELS`, `DEV_DESK_LINES`, `TEAM_DESK_IT_PHONE`, `TEAM_DESK_CE_SDA_PHONE`), the team
+  card's per-category phone (`TeamCard.line`), `askPriceLine`, `helpCards` and `callDeskText`. A team
+  card is a person's name or "GroNext team" with a "Call GroNext" button.
+- **Wording:** partner-visible sentences say "Contact GroNext team" / "GroNext team", not "your
+  GroNext sales representative", "sales team", "salesperson" or "your GroNext team". The buttons
+  stay "Call GroNext".
+- **Why.** One number the owner can change in one place, no placeholder to ship by mistake.
+  Undo: set the number back in code (the old release check refused a placeholder).

@@ -17,8 +17,6 @@ import {
   partnerCountText,
   switchConfirmText,
   switchedText,
-  type Team,
-  type TeamCard,
 } from '../src/index.js';
 
 // Ruling 433 (review P2). Synthetic data only.

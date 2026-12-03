@@ -303,7 +303,7 @@ describe('catalogue: product list', () => {
     await open('#products?category=IT&group=laptops');
     for (const n of [1, 2, 3])
       expect(
-        (await screen.findByRole('link', { name: new RegExp(`Nimbus Book ${n} `) })).closest('li'),
+        (await screen.findByRole('link', { name: new RegExp(`^Nimbus Book ${n} `) })).closest('li'),
       ).toHaveTextContent('Price on request');
     expect(visible()).not.toMatch(/₹/);
     expect(screen.queryByRole('alert')).toBeNull();

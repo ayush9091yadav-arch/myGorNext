@@ -4,7 +4,6 @@ import {
   documentHeading,
   documentMeta,
   paymentStatus,
-  resolveTeam,
   shipmentHead,
   summaryRows,
   type InvoiceDelivery,

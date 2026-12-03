@@ -12,7 +12,7 @@ let seed: Seeder;
 let app: NestFastifyApplication;
 
 beforeAll(async () => {
-  await useIsolatedDatabase('public-contact');
+  await useIsolatedDatabase('public_contact');
   seed = await Seeder.open();
   app = await makeApp();
 });
@@ -50,7 +50,8 @@ describe('GET /v1/public/contact', () => {
 
   it('is public: no session needed, cacheable for 5 minutes, never sets a cookie', async () => {
     await store('+917926000000');
-    for (const headers of [{}, { cookie: `${SESSION_COOKIE}=not-a-session` }]) {
+    const variants: Record<string, string>[] = [{}, { cookie: `${SESSION_COOKIE}=not-a-session` }];
+    for (const headers of variants) {
       const res = await get(headers);
       expect(res.statusCode).toBe(200);
       expect(res.headers['cache-control']).toBe('public, max-age=300');

@@ -49,7 +49,11 @@ const subscribe = (f: () => void) => {
 
 export function useContactPhone(): string | null {
   useEffect(() => loadContactPhone(), []);
-  return useSyncExternalStore(subscribe, () => phone, () => null);
+  return useSyncExternalStore(
+    subscribe,
+    () => phone,
+    () => null,
+  );
 }
 
 /** The `tel:` link for the "Call GroNext" buttons, or null (render no button). */
