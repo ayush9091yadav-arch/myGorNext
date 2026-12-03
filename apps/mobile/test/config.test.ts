@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
 import type { ConfigContext } from 'expo/config';
 import createConfig, {
+  blockedPermissions,
   appBuildProblem,
   BADGE_PERMISSIONS,
   appReleaseProblem,
@@ -117,6 +118,17 @@ describe('app.config', () => {
     // No explicit list either, or it names VIBRATE (Expo's default list includes it).
     const asked = cfg.android?.permissions;
     if (asked !== undefined) expect(asked).toContain('android.permission.VIBRATE');
+  });
+
+  it('store builds remove SYSTEM_ALERT_WINDOW (draw over other apps); development keeps it for the dev menu', () => {
+    expect(blockedPermissions(false, true)).toContain('android.permission.SYSTEM_ALERT_WINDOW');
+    expect(blockedPermissions(true, true)).toContain('android.permission.SYSTEM_ALERT_WINDOW');
+    expect(blockedPermissions(false, false)).not.toContain(
+      'android.permission.SYSTEM_ALERT_WINDOW',
+    );
+    expect(cfg.android?.blockedPermissions ?? []).not.toContain(
+      'android.permission.SYSTEM_ALERT_WINDOW',
+    );
   });
 
   it('blocks the media permissions expo-screen-capture asks for (Ruling 220)', () => {
