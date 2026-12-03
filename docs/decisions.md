@@ -668,14 +668,14 @@ Numbered 345 and 346 because Rulings 337-344 are taken on other branches (342-34
 
 ### Plan 2 (login and sessions): done
 
-- OTP (8-digit, WhatsApp, made in the worker), Turnstile, the per-number, per-IP and per-network limits, the 24-hour number lock, 120 requests a minute per session, the device list, binding a session to its transport and to India, and clearing the cookie on a 401.
+- OTP (6-digit since Ruling 513, WhatsApp, made in the worker), Turnstile, the per-number, per-IP and per-network limits, the 24-hour number lock, 120 requests a minute per session, the device list, binding a session to its transport and to India, and clearing the cookie on a 401.
 - The app's token transport: bearer, no cookies, plus the CSRF header (Ruling 42).
 - A test that a real POST handler never runs when the CSRF check fails (`apps/api/test/security.test.ts`).
 - `destroyAllForPerson` is atomic (one Lua script).
 - Login reads the database and evicts the person-version cache; it never uses the 15-second negative cache.
 - Provisioning raises `auth.person.version` on access changes (Ruling 49).
 - Column-level grants for `portal_auth` (migration 002).
-- The login design is 8-digit WhatsApp (owner decision 10).
+- The login design is 6-digit WhatsApp (owner decision 10 said 8; Ruling 513 made it 6).
 
 - Carried minors from the final review: `__Host-sid` has no Max-Age, so it is a browser-session cookie while a phone session lasts 7 days idle on the server; this matches the spec and is a question for the owner (code M12). Evicted devices' sessions now also end through the guard's device check (code M11, closed by Ruling 72).
 
@@ -3758,6 +3758,10 @@ Owner decision: myGroNext never uses an Expo account or EAS (no EAS Build, Submi
 - **Why.** No third-party account to lose or be locked out of, no build or update traffic through a US cloud, no per-build cost, and the signing key never leaves the owner's offline machine. Cost: the owner builds iOS on a Mac and copies the upload folder to the server by hand. Undo: none planned; a hosted updater would be a new ruling.
 - **Owner's one-time actions** are in `docs/deploy/app-release.md` (OTA key pair offline, Android upload keystore and Play App Signing, Apple certificates via Xcode, the first copy of the upload folder to the server).
 - **Note 02-12-2026 (security review L2).** The channel is now bound in the signed bytes: the publisher writes `metadata.channel` into each manifest and `extra.channel` into each directive, and the server serves an update only when that signed channel equals the `expo-channel-name` asked for (otherwise "no update", 204, and a warning). A signed staging update copied under production is never served there; an update signed before the binding must be published again. A separate staging key pair is documented as an option in `docs/deploy/app-release.md`.
+
+## Ruling 513: the login code is 6 digits (owner 02-12-2026)
+
+Owner, 02-12-2026: "standardize to 6". The login code (WhatsApp OTP) goes from 8 digits to 6, everywhere: `OTP_LENGTH` in `@mygronext/shared` is 6 and the API, the worker's code generator, the web and app code boxes (3 + 3) and the copy all follow it; migration 075 moves the shape check in `auth.verify_otp` and `auth.set_otp_code` to `^\d{6}$`. Amends Rulings 10, 51 and the "8 digits" notes in the security design (the order-confirm code was already 6, Ruling 250). The limits stay as they are: 3 tries a code (`OTP_TRIES_PER_CODE`), 5 verifies a flow, the 24-hour number lock and the per-IP and per-network breakers, so guessing odds stay acceptable (a code has 1 million values, 3 tries a code). Codes issued as 8 digits before the deploy stop verifying (5-minute life). The Meta authentication template carries the code as a parameter, so its text needs no change. Undo: set `OTP_LENGTH` back and add a migration that restores the old regex.
 
 ## Ruling 514 (owner 26-11-2026): a trusted device keeps working outside India; new sign-in stays India-only
 

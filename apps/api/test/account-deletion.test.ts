@@ -130,7 +130,7 @@ beforeEach(async () => {
 describe('the code step (a fresh code, never only the session)', () => {
   it('no request without a code, with a wrong code, or with an old code', async () => {
     const w = await who('owner');
-    expect(code(await call('POST', '/v1/me/account-deletion', w.cred, { code: '12345678' }))).toBe(
+    expect(code(await call('POST', '/v1/me/account-deletion', w.cred, { code: '123456' }))).toBe(
       'deletion_code_expired',
     );
     const c = await codeFor(w);

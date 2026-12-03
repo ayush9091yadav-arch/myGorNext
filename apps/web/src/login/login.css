@@ -507,7 +507,7 @@
 .step-code form {
   margin-top: 4px;
 }
-/* ONE input (one-time-code autofill, paste, screen readers), drawn as 4 + 4 cells */
+/* ONE input (one-time-code autofill, paste, screen readers), drawn as 3 + 3 cells */
 .otp {
   position: relative;
   display: block;
@@ -571,7 +571,7 @@
     border-color 0.15s,
     box-shadow 0.15s;
 }
-.cells .c:nth-child(5) {
+.cells .c:nth-child(4) {
   margin-left: 12px;
 }
 .cells .c.filled {
@@ -811,7 +811,7 @@
   .cells {
     gap: 5px;
   }
-  .cells .c:nth-child(5) {
+  .cells .c:nth-child(4) {
     margin-left: 8px;
   }
 }

@@ -261,7 +261,7 @@ html.sim-notch{--sa-top:59px;--sa-bot:34px}
 .otp input:focus-visible{outline:none}
 .cells{display:flex;gap:6px}
 .cells .c{flex:1 1 0;min-width:0;display:grid;place-items:center;height:56px;border:1px solid var(--edge);border-radius:8px;background:#fff;font-size:24px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
-.cells .c:nth-child(5){margin-left:12px}
+.cells .c:nth-child(4){margin-left:12px}
 .cells .c.filled{border-color:#000}
 .otp:focus-within .c.cur{border-color:#000;box-shadow:0 0 0 2px #FECC00,0 0 0 3.5px #000}
 .otp:focus-within .c.cur:empty::after{content:"";width:2px;height:26px;background:#000;animation:blink 1s steps(1) infinite}
@@ -327,7 +327,7 @@ body:not([data-step=phone]) .legal,body:not([data-step=phone]) .help{display:non
   .step[data-step=phone] .lede{margin-bottom:16px}
   .help{font-size:12px}
   .cells{gap:5px}
-  .cells .c:nth-child(5){margin-left:8px}
+  .cells .c:nth-child(4){margin-left:8px}
 }
 @media (max-height:700px) and (max-width:899px){
   .page{grid-template-rows:minmax(240px,1fr) auto}
@@ -428,7 +428,7 @@ body:not([data-step=phone]) .legal,body:not([data-step=phone]) .help{display:non
   </section>
 
   <section class="step" data-step="code" aria-labelledby="t-code">
-    <h1 id="t-code" class="title" tabindex="-1">Enter the <span class="nw">8-digit</span> code</h1>
+    <h1 id="t-code" class="title" tabindex="-1">Enter the <span class="nw">6-digit</span> code</h1>
     <p class="lede sent">Sent on WhatsApp to <b id="sent-to">+91 98765 43210</b>.</p>
     <button type="button" class="link change" id="change">Change number</button>
     <form id="f-code" novalidate>
@@ -438,8 +438,8 @@ body:not([data-step=phone]) .legal,body:not([data-step=phone]) .help{display:non
       </div>
       <p class="msg" id="code-msg" role="alert"></p>
       <p class="trust" id="trust"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2.5l7.5 3v6c0 4.6-3.2 8.6-7.5 10-4.3-1.4-7.5-5.4-7.5-10v-6z" fill="currentColor"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>GroNext will never ask for this code on a call.</span></p>
-      <!-- when the clipboard holds 8 digits, "Paste 1234 5678" takes the Sign in button's place (same size, no jump) -->
-      <button type="button" class="btn primary chip" id="paste" hidden><span class="btn-label"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4.5V3.5h6v1M9 11h6M9 15h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Paste <span id="paste-val" class="nw">1234 5678</span></span></button>
+      <!-- when the clipboard holds 6 digits, "Paste 123 456" takes the Sign in button's place (same size, no jump) -->
+      <button type="button" class="btn primary chip" id="paste" hidden><span class="btn-label"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 4.5V3.5h6v1M9 11h6M9 15h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Paste <span id="paste-val" class="nw">123 456</span></span></button>
       <button class="btn primary" id="verify" type="submit" disabled><span class="btn-label">Sign in</span><span class="spin" aria-hidden="true"></span></button>
       <div class="meta"><button type="button" class="link" id="resend" disabled>Resend code in 0:59</button></div>
     </form>
@@ -483,7 +483,7 @@ if(q.get('ui')==='0')B.classList.add('no-ui');
 if(q.get('shot'))B.classList.add('shot');
 /* the bar shows the logo drawn for white; reuse the desktop logo instead of embedding it twice */
 $('#bar-logo').src=$('.logo-top').src;
-var DEMO_CODE='12345678',RESEND_S=59,VALID_S=300;
+var DEMO_CODE='123456',RESEND_S=59,VALID_S=300;
 var phone=$('#phone'),field=$('#phone-field'),go=$('#go'),pmsg=$('#phone-msg'),alertBox=$('#phone-alert'),
     paT=$('#pa-title'),paX=$('#pa-text'),ts=$('#ts'),otp=$('#otp'),cmsg=$('#code-msg'),verify=$('#verify'),
     resend=$('#resend'),sent=$('#sent-to'),codeIn=$('#code'),cells=$('#cells'),pasteBtn=$('#paste'),pasteVal=$('#paste-val'),
@@ -557,11 +557,11 @@ function submitPhone(e){
   },900);
 }
 
-/* ---- code step: ONE input (one-time-code autofill, paste, screen readers), drawn as 4+4 cells ---- */
+/* ---- code step: ONE input (one-time-code autofill, paste, screen readers), drawn as 3+3 cells ---- */
 function buildBoxes(){
-  for(var i=0;i<8;i++){var c=D.createElement('span');c.className='c';cells.appendChild(c);boxes.push(c)}
+  for(var i=0;i<6;i++){var c=D.createElement('span');c.className='c';cells.appendChild(c);boxes.push(c)}
   codeIn.addEventListener('input',function(){
-    var v=codeIn.value.replace(/\D/g,'').slice(0,8);
+    var v=codeIn.value.replace(/\D/g,'').slice(0,6);
     if(codeIn.value!==v)codeIn.value=v;
     paint();maybeVerify();
   });
@@ -570,17 +570,17 @@ function buildBoxes(){
 function code(){return codeIn.value}
 function paint(){
   var v=codeIn.value,n=v.length;
-  boxes.forEach(function(c,i){c.textContent=v[i]||'';c.classList.toggle('filled',!!v[i]);c.classList.toggle('cur',i===Math.min(n,7))});
-  verify.disabled=mode==='code'?n<8:false;
+  boxes.forEach(function(c,i){c.textContent=v[i]||'';c.classList.toggle('filled',!!v[i]);c.classList.toggle('cur',i===Math.min(n,5))});
+  verify.disabled=mode==='code'?n<6:false;
   if(n&&otp.classList.contains('bad')){otp.classList.remove('bad');if(mode==='code'){cmsg.textContent='';cmsg.className='msg'}}
 }
 function fill(t){
-  codeIn.value=String(t).replace(/\D/g,'').slice(0,8);
+  codeIn.value=String(t).replace(/\D/g,'').slice(0,6);
   pasteBtn.hidden=true;paint();codeIn.focus({preventScroll:true});maybeVerify();
 }
 function clearBoxes(){codeIn.value='';paint()}
 function setBoxes(dis){codeIn.disabled=dis;otp.classList.toggle('off',dis)}
-function maybeVerify(){if(code().length===8&&mode==='code')later(submitCode,160)}
+function maybeVerify(){if(code().length===6&&mode==='code')later(submitCode,160)}
 function startTimers(){
   resendT=RESEND_S;validT=VALID_S;clearInterval(tick);drawTimers();
   tick=setInterval(function(){
@@ -666,7 +666,7 @@ function buildSwitcher(){
   w.innerHTML='<div class="demo-list" id="demo-list" hidden></div><button type="button" aria-expanded="false" aria-controls="demo-list">Demo states</button>';
   var list=w.firstChild,btn=w.lastChild;
   STATES.forEach(function(s){var b=D.createElement('button');b.type='button';b.dataset.s=s[0];b.textContent=s[1];b.onclick=function(){demo(s[0])};list.appendChild(b)});
-  var p=D.createElement('p');p.textContent='Code 12345678 signs in. Try 99999 00000 (not registered), 99999 11111 (no internet), 99999 22222 (locked).';list.appendChild(p);
+  var p=D.createElement('p');p.textContent='Code 123456 signs in. Try 99999 00000 (not registered), 99999 11111 (no internet), 99999 22222 (locked).';list.appendChild(p);
   btn.onclick=function(){list.hidden=!list.hidden;btn.setAttribute('aria-expanded',String(!list.hidden))};
   B.appendChild(w);
 }
@@ -677,13 +677,13 @@ $('#f-phone').addEventListener('submit',submitPhone);
 $('#f-code').addEventListener('submit',submitCode);
 otp.addEventListener('click',function(){if(!codeIn.disabled)codeIn.focus()});
 resend.addEventListener('click',function(){if(!resend.disabled)startCode(true,'New code sent.')});
-/* when they come back from the chat app, offer the code if the clipboard holds 8 digits */
+/* when they come back from the chat app, offer the code if the clipboard holds 6 digits */
 function offerPaste(t){
-  clip=t;pasteVal.textContent=t.slice(0,4)+' '+t.slice(4);pasteBtn.hidden=false;
+  clip=t;pasteVal.textContent=t.slice(0,3)+' '+t.slice(3);pasteBtn.hidden=false;
   pasteBtn.setAttribute('aria-label','Paste code '+t.split('').join(' '));
 }
 function checkClipboard(){
-  if(B.dataset.step!=='code'||mode!=='code'||code().length===8)return;
+  if(B.dataset.step!=='code'||mode!=='code'||code().length===6)return;
   if(!navigator.clipboard||!navigator.clipboard.readText)return;
   navigator.clipboard.readText().then(function(t){t=(t||'').replace(/\D/g,'');if(t.length===8)offerPaste(t)},function(){});
 }

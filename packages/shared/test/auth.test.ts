@@ -30,7 +30,7 @@ const firmB = { id: '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c', name: 'Firm B' };
 describe('login contracts', () => {
   test('OTP constants', () => {
     expect([OTP_LENGTH, OTP_TTL_SECONDS, OTP_RESEND_SECONDS, OTP_TRIES_PER_CODE]).toEqual([
-      8, 300, 60, 3,
+      6, 300, 60, 3,
     ]);
   });
 
@@ -41,10 +41,10 @@ describe('login contracts', () => {
     expect(toE164('9825000000')).toBe('+919825000000');
   });
 
-  test('OtpCode is exactly 8 digits', () => {
+  test('OtpCode is exactly 6 digits', () => {
+    expect(OtpCode.safeParse('12345').success).toBe(false);
     expect(OtpCode.safeParse('1234567').success).toBe(false);
-    expect(OtpCode.safeParse('123456789').success).toBe(false);
-    expect(OtpCode.safeParse('12345678').success).toBe(true);
+    expect(OtpCode.safeParse('123456').success).toBe(true);
   });
 
   test('request and verify bodies are strict', () => {
@@ -53,17 +53,17 @@ describe('login contracts', () => {
     expect(OtpRequestBody.safeParse({ ...req, extra: 1 }).success).toBe(false);
     expect(OtpRequestBody.safeParse({ ...req, turnstileToken: '' }).success).toBe(false);
     expect(OtpRequestBody.safeParse({ ...req, client: 'desktop' }).success).toBe(false);
-    const ver = { mobile: '9825000000', code: '12345678', client: 'app' };
+    const ver = { mobile: '9825000000', code: '123456', client: 'app' };
     expect(OtpVerifyBody.safeParse(ver).success).toBe(true);
     expect(OtpVerifyBody.safeParse({ ...ver, flow: 'x' }).success).toBe(false);
   });
 
   test('code I4: responses tolerate a new server field or value; installed apps keep working', () => {
-    expect(OtpRequestResponse.parse({ resendAfterSeconds: 90, codeLength: 8, hint: 'x' })).toEqual({
+    expect(OtpRequestResponse.parse({ resendAfterSeconds: 90, codeLength: 6, hint: 'x' })).toEqual({
       resendAfterSeconds: 90,
-      codeLength: 8,
+      codeLength: 6,
     });
-    expect(OtpRequestResponse.safeParse({ resendAfterSeconds: 0, codeLength: 8 }).success).toBe(
+    expect(OtpRequestResponse.safeParse({ resendAfterSeconds: 0, codeLength: 6 }).success).toBe(
       false,
     );
     const me = {

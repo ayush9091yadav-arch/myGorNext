@@ -132,13 +132,13 @@ describe('after a failed complete (privacy or firm)', () => {
 });
 
 describe('the code step main button (code I1)', () => {
-  it('Sign in needs all 8 digits', () => {
-    expect(codeAction('code', 60, 7, false)).toEqual({
+  it('Sign in needs all 6 digits', () => {
+    expect(codeAction('code', 60, 5, false)).toEqual({
       label: 'Sign in',
       disabled: true,
       action: 'verify',
     });
-    expect(codeAction('code', 60, 8, false)).toEqual({
+    expect(codeAction('code', 60, 6, false)).toEqual({
       label: 'Sign in',
       disabled: false,
       action: 'verify',
