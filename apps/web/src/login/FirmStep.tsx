@@ -23,11 +23,11 @@ export function FirmStep({ firms, error, onPick }: Props) {
   return (
     <section className="step step-firm" aria-labelledby="t-firm">
       <h1 id="t-firm" className="title" tabIndex={-1}>
-        Choose a firm
+        Choose a store
       </h1>
-      <p className="lede">You can switch firms later from the menu.</p>
+      <p className="lede">You can switch stores later from the menu.</p>
       <fieldset className="firms">
-        <legend className="label">Your firms</legend>
+        <legend className="label">Your stores</legend>
         {firms.map((f) => (
           <label key={f.id} className="firm">
             <input

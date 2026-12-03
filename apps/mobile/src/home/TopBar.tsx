@@ -151,7 +151,7 @@ export const phoneShowsStrip = (v: Parameters<typeof phoneView>[0]): boolean =>
 export function FirmLine({ name, right }: { name: string; right?: ReactNode }) {
   return (
     <View style={[b.firmLine, right !== undefined && b.firmLineTall]}>
-      <Text style={b.firmText} numberOfLines={1} accessibilityLabel={`Firm: ${name}`}>
+      <Text style={b.firmText} numberOfLines={1} accessibilityLabel={`Store: ${name}`}>
         {name}
       </Text>
       {right}

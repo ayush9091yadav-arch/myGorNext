@@ -27,8 +27,8 @@ export function FirmStep({ firms, error, onPick }: Props) {
 
   return (
     <View>
-      <Title>Choose a firm</Title>
-      <Lede>Pick the firm to open in myGroNext.</Lede>
+      <Title>Choose a store</Title>
+      <Lede>Pick the store to open in myGroNext.</Lede>
       <View accessibilityRole="radiogroup" style={s.list}>
         {firms.map((f) => {
           const on = f.id === chosen;

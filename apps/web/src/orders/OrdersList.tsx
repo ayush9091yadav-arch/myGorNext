@@ -568,7 +568,7 @@ export function OrdersPage({ onFindDocument }: { onFindDocument: (n: string) => 
           {tab === 'buy_again' ? (
             again.length === 0 ? (
               <div className="mod ol-empty">
-                <p className="empty">Products your firm bought before show here.</p>
+                <p className="empty">Products your store bought before show here.</p>
                 <a className="btn primary" href="#shop">
                   <span className="btn-label">Go to Shop</span>
                 </a>
@@ -634,7 +634,7 @@ export function OrdersPage({ onFindDocument }: { onFindDocument: (n: string) => 
                   <div className="mod ol-empty">
                     <p className="empty">
                       {items.length === 0
-                        ? 'Your firm has not sent an order request in the last 6 months.'
+                        ? 'Your store has not sent an order request in the last 6 months.'
                         : search
                           ? 'No orders match your search in this period.'
                           : tab === 'not_confirmed'

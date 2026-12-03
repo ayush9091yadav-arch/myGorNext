@@ -287,7 +287,7 @@ export function heroSlides(
       {
         id: 'again',
         stage: 'again',
-        eyebrow: 'Your firm',
+        eyebrow: 'Your store',
         headline: 'Buy again',
         sub: `Last bought ${dmy(facts.lastBought)}`,
         cta: 'Buy again',

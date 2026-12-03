@@ -285,7 +285,7 @@ export function BuyAgainTab({ onProduct }: { onProduct: (id: string) => void }) 
   if (again.length === 0)
     return (
       <Band style={x.empty}>
-        <Text style={x.emptyText}>Products your firm bought before show here.</Text>
+        <Text style={x.emptyText}>Products your store bought before show here.</Text>
       </Band>
     );
   return (

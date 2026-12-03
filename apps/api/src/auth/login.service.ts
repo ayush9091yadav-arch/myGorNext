@@ -94,7 +94,7 @@ const expired = () =>
 const ticketMissing = () =>
   loginError(HttpStatus.UNAUTHORIZED, 'login_ticket_missing', 'Start the login again');
 const firmRequired = () =>
-  loginError(HttpStatus.BAD_REQUEST, 'firm_required', 'Choose one of your firms');
+  loginError(HttpStatus.BAD_REQUEST, 'firm_required', 'Choose one of your stores');
 const privacyRequired = () =>
   loginError(HttpStatus.BAD_REQUEST, 'privacy_required', 'Accept the current privacy notice');
 

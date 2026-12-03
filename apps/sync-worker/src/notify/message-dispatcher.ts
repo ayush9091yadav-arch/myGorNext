@@ -20,7 +20,7 @@ const BATCH = 20;
 /** Provisioning notice kinds (written by the provisioning receiver) and their wording. */
 export const NOTICE_LABELS = {
   user_added: 'New user added',
-  firm_added: 'Firm added to a user',
+  firm_added: 'Store added to a user',
   contact_change: 'Mobile or email change',
   unblock: 'Unblock',
   owner_change: 'Owner added or changed',
@@ -316,7 +316,7 @@ export class MessageDispatcher {
         text: r.self
           ? `New login to your ${BRAND.name} account: ${device}${where}, ${at} IST.\n` +
             `Not you? Call ${phone}.`
-          : `New login by ${person.name} to your firm's ${BRAND.name}: ${device}${where}, ${at} IST.\n` +
+          : `New login by ${person.name} to your store's ${BRAND.name}: ${device}${where}, ${at} IST.\n` +
             `Not expected? Call ${phone}.`,
       }),
     };
