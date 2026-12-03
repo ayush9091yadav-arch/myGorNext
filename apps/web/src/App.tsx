@@ -1,4 +1,5 @@
 import { PrivacyPolicyPage, isPrivacyPath } from './privacy/PrivacyPolicyPage';
+import { TermsPage, isTermsPath } from './terms/TermsPage';
 import {
   PublicDeleteAccountPage,
   isDeleteAccountPath,
@@ -33,6 +34,8 @@ export function App() {
   // The public privacy policy needs no session: nginx serves privacy.html at /privacy; any other
   // way the portal's index.html is reached on that path ("/privacy/") shows the same page.
   if (isPrivacyPath(window.location.pathname)) return <PrivacyPolicyPage />;
+  // The public terms of use (owner 03-12-2026), the same way: terms.html at /terms.
+  if (isTermsPath(window.location.pathname)) return <TermsPage />;
   // Ruling 507: the public delete-account page, the same way (nginx serves delete-account.html).
   if (isDeleteAccountPath(window.location.pathname)) return <PublicDeleteAccountPage />;
   return (

@@ -84,7 +84,7 @@ describe('privacy policy page', () => {
     expect(h2.slice(2)).toEqual(HEADINGS.map((t, i) => `${i + 1}. ${t}`));
     const date = screen.getByText(/Effective date:/).closest('p');
     expect(date).toHaveTextContent('Effective date: 26 November 2026');
-    expect(date).toHaveTextContent('Last updated: 26 November 2026');
+    expect(date).toHaveTextContent('Last updated: 3 December 2026');
     // Sub-headings inside "Information we collect".
     const h3 = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(h3).toEqual([
@@ -214,18 +214,14 @@ describe('privacy policy page', () => {
     const page = render(<PrivacyPolicyPage />);
     const marks = [...page.container.querySelectorAll('mark.pp-fill')].map((m) => m.textContent);
     for (const hole of [
-      '[Grievance Officer name]',
-      '[Grievance Officer e-mail]',
-      '[phone number, working days and hours]',
-      '[e-mail service provider]',
-      '[period after access ends]',
+      '[period for searches that found nothing]',
       '[audit log period]',
       '[off-site backup period]',
     ])
       expect(marks).toContain(hole);
     page.unmount();
-    const { container } = render(<p>{inline('Name: [[Grievance Officer name]] and **bold**')}</p>);
-    expect(container.querySelector('mark.pp-fill')).toHaveTextContent('[Grievance Officer name]');
+    const { container } = render(<p>{inline('Name: [[a name]] and **bold**')}</p>);
+    expect(container.querySelector('mark.pp-fill')).toHaveTextContent('[a name]');
     expect(container.querySelector('strong')).toHaveTextContent('bold');
   });
 
@@ -235,6 +231,31 @@ describe('privacy policy page', () => {
     expect(isPrivacyPath('/privacy.html')).toBe(true);
     expect(isPrivacyPath('/')).toBe(false);
     expect(isPrivacyPath('/privacy-x')).toBe(false);
+  });
+});
+
+describe('privacy policy: owner decisions of 03-12-2026', () => {
+  it('names the Grievance Officer and no service provider', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    const g = container.querySelector('#grievance-officer');
+    expect(g).toHaveTextContent('Name: Kashinath Tiwari');
+    expect(g).toHaveTextContent('kashinath.t@gronext.in');
+    expect(g).toHaveTextContent('93277 89151 (Monday to Friday, 11 am to 5 pm)');
+    const text = container.textContent ?? '';
+    expect(text).not.toMatch(/cloudflare|turnstile|amazon|\baws\b|\bexpo\b|\bmeta\b|\bses\b/i);
+    expect(container.querySelector('#retention')).toHaveTextContent(
+      'While you have a login, then up to 1 year',
+    );
+    expect(container.querySelector('#retention')).toHaveTextContent(
+      'As long as Indian tax and company law requires',
+    );
+  });
+
+  it('links to the Terms of use', () => {
+    const { container } = render(<PrivacyPolicyPage />);
+    expect(container.querySelector('#introduction a[href="/terms"]')).toHaveTextContent(
+      'Terms of use',
+    );
   });
 });
 

@@ -10,7 +10,7 @@ This notice explains what personal data **myGroNext** uses, why, how long we kee
 
 **Who is responsible for your data (the "Data Fiduciary"):**
 **GroNext Future Private Limited** (CIN U72200GJ2004PTC043759),
-Shed No. 31, 2nd Floor, Navjivan Industrial Society, Khatodara, Surat 395002, Gujarat, India.
+GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India.
 In this notice, "GroNext", "we" and "us" mean this company.
 
 ---
@@ -167,7 +167,7 @@ This notice is in English. You can ask for it in **Gujarati** or **Hindi** using
 
 **Kashinath Tiwari**, Privacy contact and Grievance Officer
 GroNext Future Private Limited (CIN U72200GJ2004PTC043759)
-Shed No. 31, 2nd Floor, Navjivan Industrial Society, Khatodara, Surat 395002, Gujarat, India
+GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India
 Email: kashinath.t@gronext.in
 Phone: 93277 89151 (Monday to Friday, 11 am to 5 pm)
 

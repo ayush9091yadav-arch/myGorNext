@@ -26,21 +26,42 @@ const COMPANY = 'GroNext Future Private Limited';
 const CIN = 'U72200GJ2004PTC043759';
 const ADDRESS =
   'GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India';
-const GRIEVANCE_EMAIL = '[[Grievance Officer e-mail]]';
+const GRIEVANCE_EMAIL = 'kashinath.t@gronext.in';
 const PRIVACY_REQUEST = '**You › Report a problem › Privacy request**';
 
 /** The one place the policy names legal forms of business (owner 26-11-2026). */
 export const BUSINESS_PARTNER_DEFINITION =
   '**Business Partner:** the dealer business (company, firm or proprietorship) that GroNext supplies and that holds a myGroNext account.';
 
-export const POLICY = {
+/** What a public legal page (privacy policy, terms of use) is made of: LegalPage shows it. */
+export interface LegalDoc {
+  pageTitle: string;
+  title: string;
+  /** Shown as "Effective date"; may hold a `[[placeholder]]`. */
+  effective: string;
+  lastUpdated: string;
+  company: string;
+  cin: string;
+  address: string;
+  /** Text above the summary box (the terms open with who the parties are). */
+  intro?: PolicyBlock[];
+  /** Heading of the summary box; "Summary" when not set. */
+  summaryTitle?: string;
+  summary: string[];
+  sections: PolicySection[];
+  /** A link to the sister page, shown in the footer. */
+  otherPage?: { href: string; label: string };
+}
+
+export const POLICY: LegalDoc = {
   pageTitle: 'Privacy Policy | myGroNext',
   title: 'myGroNext Privacy Policy',
   effective: '26 November 2026',
-  lastUpdated: '26 November 2026',
+  lastUpdated: '3 December 2026',
   company: COMPANY,
   cin: CIN,
   address: ADDRESS,
+  otherPage: { href: '/terms', label: 'Terms of use' },
   /** The "Summary" box at the top: five lines. */
   summary: [
     'We collect only what we need to run your account, take your orders and keep your account safe.',
@@ -65,6 +86,7 @@ export const POLICY = {
           ],
         },
         'This policy is published under the Information Technology Act, 2000 and the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011, and is written to meet the Digital Personal Data Protection Act, 2023 and the rules made under it. It is an electronic record and needs no physical or digital signature.',
+        'Your use of myGroNext is also covered by our [Terms of use](/terms).',
       ],
     },
     {
@@ -103,7 +125,7 @@ export const POLICY = {
           list: [
             '**Device and app details:** the type of device and browser you use (for example “Chrome on Windows”), the app version, and a record of each device you sign in from and choose to trust.',
             '**Sign-in and security records:** sign-in times, the one-time login codes we send you (stored only in a form that cannot be read back), failed attempts, and a log of important actions such as sign-ins from a new device, orders placed and documents downloaded. In the mobile app, if a screenshot is taken of a protected screen, we record which screen, the platform and the device.',
-            '**IP address and approximate city:** we use your IP address to protect your account and stop misuse. We also note the **approximate city of your connection**, as our network provider Cloudflare reports it from your IP address. This city is shown in your login alerts, so you can spot a sign-in that was not you, and is kept with a trusted device for up to 90 days. It is not your exact location and we do not use GPS.',
+            '**IP address and approximate city:** we use your IP address to protect your account and stop misuse. We also note the **approximate city of your connection**, as our website security and network provider reports it from your IP address. This city is shown in your login alerts, so you can spot a sign-in that was not you, and is kept with a trusted device for up to 90 days. It is not your exact location and we do not use GPS.',
             '**How you use myGroNext:** we record what you do in myGroNext, on our own servers: sign-ins, the searches you make and how many results they found, the products, categories, brands, offers, orders, documents and letters you open, changes to your cart and wish list, orders placed, downloads, notifications opened and problems reported. Each record carries your name, your Business Partner, the device record, web or app, and the time. These records never contain prices, amounts, stock, your location, your IP address or anything you type, other than search words. We also count, without any name, searches that found nothing, and record which prices each Business Partner viewed on each day (without naming the person).',
           ],
         },
@@ -150,7 +172,7 @@ export const POLICY = {
             ],
           ],
         },
-        'The sign-in page also runs Cloudflare Turnstile, a security check that tells people from automated programs; it is provided by Cloudflare under its own privacy policy. If you block cookies in your browser, you will not be able to sign in.',
+        'The sign-in page also runs a security check that tells people from automated programs, run by our website security provider under its own privacy policy. If you block cookies in your browser, you will not be able to sign in.',
       ],
     },
     {
@@ -177,36 +199,20 @@ export const POLICY = {
         },
         {
           caption: 'Service providers',
-          head: ['Service', 'Provider', 'What it receives'],
+          head: ['Service', 'What it receives'],
           rows: [
             [
-              'Network, security and sign-in check',
-              'Cloudflare',
+              'Website security and network, including the sign-in security check',
               'All traffic to myGroNext, including your IP address',
             ],
+            ['Messaging (WhatsApp)', 'Your mobile number and the message we send you'],
+            ['E-mail', 'Your e-mail address and the message we send you'],
             [
-              'WhatsApp messages',
-              'Meta (WhatsApp Business Platform)',
-              'Your mobile number and the message we send you',
+              'Secure data storage in India',
+              'The PDF copies of invoices and credit notes that we fetch for your account',
             ],
             [
-              'E-mail',
-              '[[e-mail service provider]]',
-              'Your e-mail address and the message we send you',
-            ],
-            [
-              'Invoice and credit note copies',
-              'Amazon Web Services (Mumbai, India)',
-              'Stores the PDF copies we fetch for your account',
-            ],
-            [
-              'Mobile app updates',
-              'Expo',
-              'Your IP address and app version when the app checks for an update',
-            ],
-            [
-              'App stores',
-              'Apple App Store, Google Play',
+              'App stores (Apple App Store, Google Play)',
               'Downloads of the app, under their own policies',
             ],
           ],
@@ -276,9 +282,10 @@ export const POLICY = {
               'Invoices, payments and outstanding shown in myGroNext',
               'While your Business Partner’s account is open; GroNext keeps its own accounting records as long as the law requires',
             ],
+            ['Your name, mobile, e-mail and role', 'While you have a login, then up to 1 year'],
             [
-              'Your name, mobile, e-mail and role',
-              'While you have a login, then [[period after access ends]]',
+              'Invoices, credit notes and payments (GroNext’s own financial records)',
+              'As long as Indian tax and company law requires',
             ],
             ['Records of setting up and changing logins', '[[period for login set-up records]]'],
             ['Security and audit log', '[[audit log period]]'],
@@ -347,10 +354,10 @@ export const POLICY = {
         'In line with the Information Technology Act, 2000, the rules made under it and the Digital Personal Data Protection Act, 2023, our Grievance Officer handles questions, requests and complaints about your personal data:',
         {
           list: [
-            'Name: [[Grievance Officer name]]',
+            'Name: Kashinath Tiwari',
             'Designation: Grievance Officer',
             `E-mail: ${GRIEVANCE_EMAIL}`,
-            'Phone: [[phone number, working days and hours]]',
+            'Phone: 93277 89151 (Monday to Friday, 11 am to 5 pm)',
             `Post: Grievance Officer, ${COMPANY}, ${ADDRESS}`,
           ],
         },

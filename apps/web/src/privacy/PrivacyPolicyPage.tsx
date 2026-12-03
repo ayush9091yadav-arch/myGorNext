@@ -1,6 +1,6 @@
 import { Fragment, useEffect, type ReactNode } from 'react';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
-import { POLICY, type PolicyBlock } from './content';
+import { POLICY, type LegalDoc, type PolicyBlock } from './content';
 import './privacy.css';
 
 /** The paths that show the public privacy policy ("/privacy", "/privacy/", "/privacy.html"). */
@@ -84,14 +84,14 @@ function Block({ block }: { block: PolicyBlock }) {
 }
 
 /**
- * The public myGroNext privacy policy (owner 26-11-2026), https://my.gronext.in/privacy: a plain
- * web page, readable without signing in, with no app shell (no tabs, no session, no API call).
- * The text is `POLICY` in content.ts, grounded in the data inventory of 26-11-2026.
+ * A public myGroNext legal page: a plain web page, readable without signing in, with no app shell
+ * (no tabs, no session, no API call). The privacy policy (/privacy) and the terms of use (/terms)
+ * both render through it, so they look and print alike.
  */
-export function PrivacyPolicyPage() {
+export function LegalPage({ doc }: { doc: LegalDoc }) {
   useEffect(() => {
-    document.title = POLICY.pageTitle;
-  }, []);
+    document.title = doc.pageTitle;
+  }, [doc.pageTitle]);
   return (
     <div className="pp">
       <header className="pp-top">
@@ -106,19 +106,22 @@ export function PrivacyPolicyPage() {
       </header>
       <main className="pp-main">
         <article className="pp-card" lang="en-IN">
-          <h1>{POLICY.title}</h1>
+          <h1>{doc.title}</h1>
           <p className="pp-date">
             <span>
-              Effective date: <strong>{POLICY.effective}</strong>
+              Effective date: <strong>{inline(doc.effective)}</strong>
             </span>
             <span>
-              Last updated: <strong>{POLICY.lastUpdated}</strong>
+              Last updated: <strong>{doc.lastUpdated}</strong>
             </span>
           </p>
+          {doc.intro?.map((b, i) => (
+            <Block key={i} block={b} />
+          ))}
           <aside className="pp-short" aria-labelledby="pp-short-h">
-            <h2 id="pp-short-h">Summary</h2>
+            <h2 id="pp-short-h">{doc.summaryTitle ?? 'Summary'}</h2>
             <ul>
-              {POLICY.summary.map((line) => (
+              {doc.summary.map((line) => (
                 <li key={line}>{inline(line)}</li>
               ))}
             </ul>
@@ -126,14 +129,14 @@ export function PrivacyPolicyPage() {
           <nav className="pp-toc" aria-label="On this page">
             <h2>On this page</h2>
             <ol>
-              {POLICY.sections.map((s) => (
+              {doc.sections.map((s) => (
                 <li key={s.id}>
                   <a href={`#${s.id}`}>{s.title}</a>
                 </li>
               ))}
             </ol>
           </nav>
-          {POLICY.sections.map((s, n) => (
+          {doc.sections.map((s, n) => (
             <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`}>
               <h2 id={`${s.id}-h`}>
                 <span className="pp-n">{n + 1}.</span> {s.title}
@@ -147,13 +150,27 @@ export function PrivacyPolicyPage() {
       </main>
       <footer className="pp-foot">
         <p>
-          &copy; {new Date().getFullYear()} {POLICY.company}. CIN {POLICY.cin}.
+          &copy; {new Date().getFullYear()} {doc.company}. CIN {doc.cin}.
         </p>
         <p>myGroNext is GroNext&apos;s ordering app for its Business Partners.</p>
         <p>
+          {doc.otherPage && (
+            <>
+              <a href={doc.otherPage.href}>{doc.otherPage.label}</a>
+              {' · '}
+            </>
+          )}
           <a href="/">Sign in to myGroNext</a>
         </p>
       </footer>
     </div>
   );
+}
+
+/**
+ * The public myGroNext privacy policy (owner 26-11-2026), https://my.gronext.in/privacy. The text
+ * is `POLICY` in content.ts, grounded in the data inventory of 26-11-2026.
+ */
+export function PrivacyPolicyPage() {
+  return <LegalPage doc={POLICY} />;
 }

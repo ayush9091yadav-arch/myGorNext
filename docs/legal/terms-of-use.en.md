@@ -6,7 +6,7 @@
 
 Version: `[[OWNER: version, e.g. 2026-12-v1]]` · Last updated: `[[OWNER: date]]`
 
-These terms are an agreement between **GroNext Future Private Limited** (CIN U72200GJ2004PTC043759), Shed No. 31, 2nd Floor, Navjivan Industrial Society, Khatodara, Surat 395002, Gujarat, India ("GroNext", "we", "us"), and:
+These terms are an agreement between **GroNext Future Private Limited** (CIN U72200GJ2004PTC043759), GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India ("GroNext", "we", "us"), and:
 
 - the **store** (the business: proprietorship, partnership, LLP or company) that buys from GroNext and has asked for myGroNext logins, and
 - each **person** who signs in to myGroNext for that store ("you").
@@ -118,7 +118,7 @@ You must not:
 For questions, problems or grievances about myGroNext:
 
 **Kashinath Tiwari**, GroNext Future Private Limited
-Shed No. 31, 2nd Floor, Navjivan Industrial Society, Khatodara, Surat 395002, Gujarat, India
+GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India
 Email: kashinath.t@gronext.in · Phone: 93277 89151 (Monday to Friday, 11 am to 5 pm)
 
 For orders, prices and payments, your GroNext salesperson remains your first contact. You can also use **Report a problem** in the app.
