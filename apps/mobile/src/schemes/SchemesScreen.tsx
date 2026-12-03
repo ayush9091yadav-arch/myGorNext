@@ -357,7 +357,7 @@ export function SchemeScreen({
               <Fact label="Rewards earned" value={String(p.blocksDone)} />
             )}
             <Fact
-              label="Valid"
+              label={v.status === 'ended' ? 'Ended' : 'Period'}
               value={`${v.validity}${v.daysLeft ? `, ${v.daysLeft}` : ''}`}
               urgent={v.urgent}
             />

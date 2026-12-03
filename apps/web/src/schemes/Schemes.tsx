@@ -259,7 +259,7 @@ export function SchemePage({ code }: { code: string }) {
                 </div>
               )}
               <div>
-                <dt>Valid</dt>
+                <dt>{v.status === 'ended' ? 'Ended' : 'Period'}</dt>
                 <dd>
                   {v.validity}
                   {v.daysLeft && (

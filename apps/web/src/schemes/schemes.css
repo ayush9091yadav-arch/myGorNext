@@ -310,3 +310,13 @@
     border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   }
 }
+@media (max-width: 767px) {
+  .sch-table {
+    font-size: 13px;
+  }
+  .sch-table th,
+  .sch-table td {
+    padding-right: 6px;
+    white-space: normal;
+  }
+}
