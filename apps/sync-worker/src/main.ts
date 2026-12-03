@@ -57,6 +57,8 @@ import { FixtureAffinitySource, HttpAffinitySource } from './affinity/source.js'
 import { AFFINITY_SYNC_EVERY_MS, AffinitySync } from './affinity/sync.js';
 import { FixtureAnnouncementsSource, HttpAnnouncementsSource } from './announcements/source.js';
 import { AnnouncementsSync } from './announcements/sync.js';
+import { FixtureContactSource, HttpContactSource } from './contact/source.js';
+import { ContactSync } from './contact/sync.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
 import { createLogger } from './logger.js';
@@ -530,6 +532,38 @@ async function main(): Promise<void> {
           job: 'announcements_sync',
           reason: err instanceof Error ? err.constructor.name : 'unknown',
         },
+        'job failed',
+      ),
+    );
+  }
+
+  // Contact feed (Ruling 525): every 5 minutes and once at start. The API trusts the reviewer
+  // switch for 30 minutes after a good run, so a failing feed turns the reviewer sign-in off.
+  const contactConfig = config.catalogue.contact;
+  if (
+    contactConfig !== undefined &&
+    !('fixtureDir' in contactConfig && !existsSync(join(contactConfig.fixtureDir, 'contact.json')))
+  ) {
+    const contactSync = new ContactSync({
+      pool: db,
+      source:
+        'url' in contactConfig
+          ? new HttpContactSource({
+              url: contactConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureContactSource(contactConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    let running: Promise<unknown> | null = null;
+    const runContactSync = (): Promise<unknown> =>
+      (running ??= contactSync.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('contact_sync', 5 * 60_000, runContactSync, log));
+    runContactSync().catch((err: unknown) =>
+      log.warn(
+        { job: 'contact_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
         'job failed',
       ),
     );

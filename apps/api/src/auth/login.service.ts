@@ -16,6 +16,7 @@ import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
 import { type FreshIdentity, IdentityRepo } from './identity.repo.js';
 import { type LoginTicket, LoginTicketStore } from './login-ticket.store.js';
 import { PersonVersionCache } from './person-version.cache.js';
+import { ReviewLogin } from './review-login.js';
 import {
   browserFamily,
   deviceLabel,
@@ -117,6 +118,7 @@ export class LoginService {
     @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(PersonVersionCache) private readonly cache: PersonVersionCache,
     @Inject(TURNSTILE) private readonly turnstile: TurnstileVerifier,
+    @Inject(ReviewLogin) private readonly review: ReviewLogin,
   ) {}
 
   /** India only, when the edge supplies a country (production always does). */
@@ -155,30 +157,38 @@ export class LoginService {
 
   /**
    * India check, then Turnstile, then request_otp. Every number, registered or not, gets the
-   * same outcome here; returns the new login-flow secret.
+   * same outcome here; returns the new login-flow secret. Ruling 525: for the store reviewer's
+   * number while its gate is open, no India check and no Turnstile, and nothing is sent; the
+   * same limits apply (request_review_otp runs request_otp).
    */
   async requestOtp(
     body: OtpRequestBody,
     deviceToken: string | undefined,
     ctx: LoginContext,
   ): Promise<string> {
-    this.assertRegion(ctx);
-    if (!(await this.turnstile.verify(body.turnstileToken, ctx.ip)))
-      throw loginError(HttpStatus.FORBIDDEN, 'turnstile_failed', 'The security check failed');
+    const mobile = toE164(body.mobile);
+    const review = await this.review.activeFor(mobile);
+    const failed = () =>
+      loginError(HttpStatus.FORBIDDEN, 'turnstile_failed', 'The security check failed');
+    if (!review) {
+      this.assertRegion(ctx);
+      if (!(await this.turnstile.verify(body.turnstileToken, ctx.ip))) throw failed();
+    }
     const flowSecret = randomBytes(32).toString('base64url');
     const { ipKey, netKey } = ipKeys(ctx.ip);
-    const r = await this.infra.authPool.query<{ outcome: string; retry_after_s: number | null }>(
-      'SELECT outcome, retry_after_s FROM auth.request_otp($1, $2, $3, $4, $5)',
-      [
-        toE164(body.mobile),
-        ipKey,
-        netKey,
-        sha256(flowSecret),
-        await this.deviceHashFor(deviceToken, body.client),
-      ],
-    );
-    const row = r.rows[0];
+    const deviceHash = await this.deviceHashFor(deviceToken, body.client);
+    const row = review
+      ? await this.review.request(mobile, ipKey, netKey, sha256(flowSecret), deviceHash)
+      : (
+          await this.infra.authPool.query<{ outcome: string; retry_after_s: number | null }>(
+            'SELECT outcome, retry_after_s FROM auth.request_otp($1, $2, $3, $4, $5)',
+            [mobile, ipKey, netKey, sha256(flowSecret), deviceHash],
+          )
+        ).rows[0];
     switch (row?.outcome) {
+      // Ruling 525: the gate shut between the check and the request; nothing was recorded.
+      case 'closed':
+        throw failed();
       case 'accepted':
         await this.tickets.recordFlow(flowSecret, body.client);
         return flowSecret;
@@ -200,7 +210,9 @@ export class LoginService {
     deviceToken: string | undefined,
     ctx: LoginContext,
   ): Promise<LoginResult> {
-    this.assertRegion(ctx);
+    const mobile = toE164(body.mobile);
+    const review = await this.review.activeFor(mobile);
+    if (!review) this.assertRegion(ctx);
     // No flow secret: no challenge can match, the same answer verify_otp would give.
     if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw expired();
     // Ruling 47: the secret must come back through the transport of the client that asked.
@@ -214,6 +226,9 @@ export class LoginService {
     );
     if (!tries.ok) throw rateLimited(tries.retryAfterSeconds);
     await this.ipBudget('verify', ctx);
+    // Ruling 525: the fixed code is set on this flow's challenge only when it matches the hash;
+    // verify_otp_login below then checks it (tries, locks) exactly as any code.
+    if (review) await this.review.armIfMatches(mobile, sha256(flowSecret), body.code);
     const deviceHash = await this.deviceHashFor(deviceToken, body.client);
     const r = await this.infra.authPool.query<{
       outcome: string;
@@ -224,7 +239,7 @@ export class LoginService {
     }>(
       `SELECT outcome, person_id, tries_left, device_id, retry_after_s
          FROM auth.verify_otp_login($1, $2, $3, $4)`,
-      [toE164(body.mobile), sha256(flowSecret), body.code, deviceHash],
+      [mobile, sha256(flowSecret), body.code, deviceHash],
     );
     const row = r.rows[0];
     switch (row?.outcome) {
@@ -251,7 +266,7 @@ export class LoginService {
     const fresh = await this.identity.loadFresh(personId);
     if (fresh === null || fresh.firms.length === 0) throw expired();
     // Security I1: the number changed between verify_otp and this read (014 covers the rest).
-    if (fresh.person.mobile !== toE164(body.mobile)) throw expired();
+    if (fresh.person.mobile !== mobile) throw expired();
     const ticket: LoginTicket = {
       personId,
       // The lane fixed when the code was requested, never the token sent now.
@@ -263,6 +278,7 @@ export class LoginService {
       city: ctx.city,
       label: deviceLabel(ctx.userAgent),
       version: fresh.person.version,
+      ...(review && { review: true as const }),
     };
     await this.tickets.put(flowSecret, ticket);
     return this.advance(flowSecret, fresh, undefined, false, deviceToken, ctx);
@@ -279,10 +295,11 @@ export class LoginService {
     deviceToken: string | undefined,
     ctx: LoginContext,
   ): Promise<LoginResult> {
-    this.assertRegion(ctx);
-    if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw ticketMissing();
-    const ticket = await this.tickets.peek(flowSecret);
-    if (ticket === null || ticket.client !== source) throw ticketMissing();
+    const wellFormed = flowSecret !== undefined && FLOW_FORMAT.test(flowSecret);
+    const ticket = wellFormed ? await this.tickets.peek(flowSecret) : null;
+    // Ruling 525: a reviewer's verified login may finish abroad while the gate is still open.
+    if (!(ticket?.review === true && (await this.review.open()))) this.assertRegion(ctx);
+    if (!wellFormed || ticket === null || ticket.client !== source) throw ticketMissing();
     await this.ipBudget('complete', ctx);
     const fresh = await this.identity.loadFresh(ticket.personId);
     // Security I1: a person changed since verify (new number, block, role) starts again.
@@ -375,12 +392,14 @@ export class LoginService {
         newToken = d.token;
         evicted = d.evicted;
         // Security I2: through the capped, sanitising function (014); no plain outbox INSERT.
-        await db.query('SELECT auth.queue_login_alert($1, $2, $3, $4)', [
-          ticket.personId,
-          ticket.label,
-          ticket.city,
-          new Date(this.clock.now()).toISOString(),
-        ]);
+        // Ruling 525: the store reviewer's new-device alert goes nowhere (nobody real to tell).
+        if (ticket.review !== true)
+          await db.query('SELECT auth.queue_login_alert($1, $2, $3, $4)', [
+            ticket.personId,
+            ticket.label,
+            ticket.city,
+            new Date(this.clock.now()).toISOString(),
+          ]);
         for (const old of evicted) {
           await this.audit(db, ticket.personId, firmId, 'device.evicted', { deviceId: old }, ctx);
           // Ruling 43: the 4th trusted device drops the least recently used one, with an alert.
@@ -399,6 +418,9 @@ export class LoginService {
         { deviceId },
         ctx,
       );
+      // Ruling 525: every store reviewer sign-in carries its own marker beside the normal event.
+      if (ticket.review === true)
+        await this.audit(db, ticket.personId, firmId, 'login.review', { deviceId }, ctx);
       await db.query('UPDATE auth.person SET last_login_at = now() WHERE id = $1', [
         ticket.personId,
       ]);
@@ -426,6 +448,7 @@ export class LoginService {
       uaFamily: ticket.uaFamily,
       country: ticket.country,
       transport: transportOf(ticket.client),
+      ...(ticket.review === true && { review: true as const }),
     });
     // Renew the trusted-device cookie only with the token that really is this device's.
     let renew: string | null = null;

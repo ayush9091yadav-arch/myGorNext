@@ -24,6 +24,8 @@ export const LoginTicket = z.strictObject({
    * ticket when it has changed, so a number change or block in between ends this login.
    */
   version: z.number().int(),
+  /** Ruling 525: the store reviewer's sign-in (the gate was open at verify). */
+  review: z.literal(true).optional(),
 });
 export type LoginTicket = z.infer<typeof LoginTicket>;
 

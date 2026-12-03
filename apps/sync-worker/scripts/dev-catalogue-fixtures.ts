@@ -769,6 +769,12 @@ export async function writeDevCatalogue(out: string, today: string): Promise<Fee
   await writeFile(join(out, 'feed.json'), `${JSON.stringify(feed, null, 1)}\n`);
   await writeFile(join(out, 'offers.json'), `${JSON.stringify(devOffers(today, feed), null, 1)}\n`);
   await writeFile(join(out, 'team.json'), `${JSON.stringify(devTeam(today), null, 1)}\n`);
+  // Ruling 525: the fake Sales Connect contact feed. The store reviewer switch is off; set
+  // "enabled": true and an "until" date here to try the reviewer sign-in locally.
+  await writeFile(
+    join(out, 'contact.json'),
+    `${JSON.stringify({ v: 1, phone: null, reviewLogin: { enabled: false, until: null } }, null, 1)}\n`,
+  );
   return feed;
 }
 

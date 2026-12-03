@@ -18,6 +18,7 @@ import type pg from 'pg';
 import type { Logger } from 'pino';
 import { loginError } from '../auth/login.service.js';
 import { ipKeys } from '../auth/request-context.js';
+import { ReviewLogin } from '../auth/review-login.js';
 import { fixedWindowHit } from '../auth/session-rate.js';
 import { type Transport } from '../auth/request-context.js';
 import { type Clock, CLOCK, Infra, LOGGER } from '../infra.js';
@@ -93,6 +94,7 @@ export class AccountDeletionService {
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) private readonly log: Logger,
+    @Inject(ReviewLogin) private readonly review: ReviewLogin,
   ) {}
 
   private async latest(personId: string, db: pg.Pool | pg.PoolClient = this.infra.authPool) {
@@ -165,12 +167,19 @@ export class AccountDeletionService {
     if (!gap.ok) throw this.limited(gap.retryAfterSeconds);
     const secret = randomBytes(32).toString('base64url');
     const { ipKey, netKey } = ipKeys(ip);
-    const r = await this.infra.authPool.query<{ outcome: string; retry_after_s: number | null }>(
-      'SELECT outcome, retry_after_s FROM auth.request_otp($1, $2, $3, $4, $5)',
-      [p.mobile, ipKey, netKey, sha256(secret), await this.deviceHash(personId, s.deviceId)],
-    );
-    const out = r.rows[0];
+    const deviceHash = await this.deviceHash(personId, s.deviceId);
+    // Ruling 525: the store reviewer (gate open) gets no WhatsApp; the fixed code confirms.
+    const out = (await this.review.activeFor(p.mobile))
+      ? await this.review.request(p.mobile, ipKey, netKey, sha256(secret), deviceHash)
+      : (
+          await this.infra.authPool.query<{ outcome: string; retry_after_s: number | null }>(
+            'SELECT outcome, retry_after_s FROM auth.request_otp($1, $2, $3, $4, $5)',
+            [p.mobile, ipKey, netKey, sha256(secret), deviceHash],
+          )
+        ).rows[0];
     switch (out?.outcome) {
+      case 'closed':
+        throw new DeletionError('deletion_unavailable', HttpStatus.UNPROCESSABLE_ENTITY);
       case 'accepted':
         await this.infra.redis.set(flowKey(personId), secret, 'EX', CODE_WINDOW_S);
         return { resendAfterSeconds: OTP_RESEND_SECONDS, codeLength: OTP_LENGTH };
@@ -226,6 +235,8 @@ export class AccountDeletionService {
       CODE_WINDOW_S,
     );
     if (!tries.ok) throw this.limited(tries.retryAfterSeconds);
+    if (await this.review.activeFor(p.mobile))
+      await this.review.armIfMatches(p.mobile, sha256(secret), code);
     const v = await this.infra.authPool.query<{
       outcome: string;
       person_id: string | null;

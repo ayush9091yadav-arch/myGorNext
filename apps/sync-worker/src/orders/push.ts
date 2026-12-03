@@ -17,6 +17,9 @@
  * - While an order of the last 14 days is refused, `order_push_refused` is raised once a day.
  *
  * Alerts and logs carry order ids, counts and reasons only: never a name, an amount or remarks.
+ *
+ * Ruling 525: an order of a demo firm (core.firm.demo, the store-review firm) is never sent: it is
+ * marked held (next_push_at = infinity, still `pending`) and the query below skips demo firms too.
  */
 import {
   OrderChangePush,
@@ -150,6 +153,16 @@ export class OrderPushJob {
     const out = { sent: 0, refused: 0, retry: 0, changesSent: 0, changesRefused: 0 };
     const failing: string[] = [];
 
+    // Ruling 525: hold the demo firm's orders for good; they never reach Sales Connect.
+    const held = await c.query(
+      `UPDATE dealer.order_request o SET next_push_at = 'infinity'
+         FROM core.firm f
+        WHERE f.id = o.firm_id AND f.demo AND o.push_state = 'pending'
+          AND o.next_push_at <> 'infinity'`,
+    );
+    if ((held.rowCount ?? 0) > 0)
+      this.deps.log.info({ job: 'order_push', demoHeld: held.rowCount }, 'demo orders held');
+
     const orders = await c.query<PendingOrder>(
       `SELECT o.id, o.firm_id, o.role, o.created_at, o.push_tries, o.confirmed_by_code,
               o.ship_to_address, o.partner_ref, o.remarks, o.total_incl_gst::text,
@@ -159,7 +172,7 @@ export class OrderPushJob {
          FROM dealer.order_request o
          JOIN core.firm f ON f.id = o.firm_id
          JOIN auth.person pe ON pe.id = o.person_id
-        WHERE o.push_state = 'pending' AND o.next_push_at <= $1
+        WHERE o.push_state = 'pending' AND o.next_push_at <= $1 AND NOT f.demo
         ORDER BY o.created_at, o.id
         LIMIT $2`,
       [now, BATCH],

@@ -22,6 +22,11 @@ export interface SessionData {
   country: string | null;
   /** How the sid travels; a sid is only accepted on its own transport. */
   transport: Transport;
+  /**
+   * Ruling 525: started by the store reviewer's sign-in. Lives only while the Sales Connect
+   * switch stays on (checked on every request); may be used from any country meanwhile.
+   */
+  review?: true;
   createdAt: number;
   lastSeenAt: number;
 }
@@ -119,6 +124,7 @@ const Stored = z.object({
     .regex(/^[A-Z]{2}$/)
     .nullable(),
   transport: z.enum(['cookie', 'bearer']),
+  review: z.literal(true).optional(),
   createdAt: z.number(),
   lastSeenAt: z.number(),
 });
