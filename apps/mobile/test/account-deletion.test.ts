@@ -162,7 +162,7 @@ describe('Delete my account on the phone (Ruling 501)', () => {
     expect(all(tree).some((e) => e.props['accessibilityRole'] === 'alert')).toBe(true);
   });
 
-  it('the code step asks for an 8-digit one-time code, digits only', () => {
+  it('the code step asks for a 6-digit one-time code, digits only', () => {
     const onCode = vi.fn();
     const tree = render(d.DeletionCode, {
       code: '',
@@ -178,10 +178,10 @@ describe('Delete my account on the phone (Ruling 501)', () => {
     expect(input?.props).toMatchObject({
       keyboardType: 'number-pad',
       textContentType: 'oneTimeCode',
-      maxLength: 8,
+      maxLength: 6,
     });
     (input?.props['onChangeText'] as (v: string) => void)('12ab 34-5678 9');
-    expect(onCode).toHaveBeenCalledWith('12345678');
+    expect(onCode).toHaveBeenCalledWith('123456');
     expect(textOf(tree)).toContain('code to your mobile number');
     expect(buttons(tree)).toContain('Delete my account');
     expect(buttons(tree).join('')).toContain('Send a new code in 30 s');

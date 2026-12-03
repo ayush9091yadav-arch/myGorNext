@@ -204,6 +204,9 @@ services:
       LETTER_READS_KEYS: ${LETTER_READS_KEYS:-}
       # Ruling 411: the announcement bar (SC-9), the catalogue feed's keys; empty = off.
       ANNOUNCEMENTS_FEED_URL: ${ANNOUNCEMENTS_FEED_URL:-}
+      # Ruling 525: the contact feed (contact number, store reviewer switch), the catalogue
+      # feed's keys; empty = off (the reviewer sign-in then stays off).
+      CONTACT_FEED_URL: ${CONTACT_FEED_URL:-}
       # Plan 9: "Report a problem" push to Sales Connect (SC-6), its own keys.
       ISSUE_PUSH: ${ISSUE_PUSH:-http}
       ISSUE_PUSH_URL: ${ISSUE_PUSH_URL:?set ISSUE_PUSH_URL}

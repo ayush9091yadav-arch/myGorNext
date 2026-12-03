@@ -1,5 +1,7 @@
 /**
- * App-store review demo (Ruling 230): one synthetic firm "Demo Partner" (C-REVIEW-0001), active,
+ * App-store review demo (Rulings 230, 525): one synthetic firm "Demo Partner" (C-REVIEW-0001),
+ * active and flagged demo (core.firm.demo: no prices, orders never pushed, left out of the SAP
+ * account sync),
  * one Owner on a dev test number (98765xxxxx; outside development a number GroNext holds, given with --mobile), and synthetic account data (ledger, open items,
  * documents with PDFs) built by the dev fixture builder and published through the normal account
  * sync, so it passes the reconciliation gate. Nothing in it is real. Idempotent: a re-run
@@ -10,9 +12,11 @@
  * C-REVIEW-nnnn (Ruling 234: a wrong DATABASE_URL_SYNC under NODE_ENV=development);
  * refuses any card code outside C-REVIEW-nnnn and any other mobile. Prints only
  * ok / refused lines, never a secret or an amount. Runs the built worker: `pnpm build` first.
- * DATABASE_URL_SYNC is read from the environment.
+ * DATABASE_URL_SYNC is read from the environment. Without --mobile, REVIEW_LOGIN_PHONE (the
+ * API's reviewer number, +91...) names the Owner when it is set. No privacy notice is accepted
+ * for the Owner (the reviewer sees it at sign-in).
  *
- *   node --env-file=.env scripts/review-demo-seed.ts [--mobile 9876500099] [--today YYYY-MM-DD]
+ *   pnpm --filter @mygronext/sync-worker review:seed [--mobile 9876500099] [--today YYYY-MM-DD]
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -54,12 +58,14 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: { mobile: { type: 'string' }, today: { type: 'string' } },
   });
-  const mobile = values.mobile ?? REVIEW_DEFAULT_MOBILE;
+  // Ruling 525: the API's reviewer number, when no --mobile is given.
+  const fromEnv = /^\+91(\d{10})$/.exec(process.env['REVIEW_LOGIN_PHONE'] ?? '')?.[1];
+  const mobile = values.mobile ?? fromEnv ?? REVIEW_DEFAULT_MOBILE;
   const problem = reviewDemoProblem(
     process.env,
     REVIEW_CARD_CODE,
     mobile,
-    values.mobile !== undefined,
+    values.mobile !== undefined || fromEnv !== undefined,
   );
   if (problem !== null) refuse(problem);
   const nodeEnv = process.env['NODE_ENV'] ?? '';
@@ -95,9 +101,9 @@ async function main(): Promise<void> {
     }
 
     const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO core.firm (card_code, name, group_key, active)
-       VALUES ($1, $2, $3, true)
-       ON CONFLICT (card_code) DO UPDATE SET name = EXCLUDED.name, active = true
+      `INSERT INTO core.firm (card_code, name, group_key, active, demo)
+       VALUES ($1, $2, $3, true, true)
+       ON CONFLICT (card_code) DO UPDATE SET name = EXCLUDED.name, active = true, demo = true
        RETURNING id`,
       [firm.cardCode, firm.name, firm.groupKey],
     );

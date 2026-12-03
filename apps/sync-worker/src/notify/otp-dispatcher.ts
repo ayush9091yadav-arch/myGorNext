@@ -1,11 +1,12 @@
 import { randomInt } from 'node:crypto';
+import { OTP_LENGTH } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import { SendFailed, type WhatsAppSender } from './whatsapp.js';
 
-/** An 8-digit login code from the CSPRNG, zero-padded. */
+/** An OTP_LENGTH-digit login code from the CSPRNG, zero-padded. */
 export function generateOtp(): string {
-  return String(randomInt(0, 100_000_000)).padStart(8, '0');
+  return String(randomInt(0, 10 ** OTP_LENGTH)).padStart(OTP_LENGTH, '0');
 }
 
 const BATCH = 20;

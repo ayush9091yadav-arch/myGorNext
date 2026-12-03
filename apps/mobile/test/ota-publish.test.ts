@@ -358,7 +358,7 @@ describe('publish: manifests, hashes, signatures, upload folder', () => {
         outDir: out,
         channel: 'production',
         runtimeVersion: RT,
-        group: first.group.replace(/./, '0'),
+        group: '0'.repeat(first.group.length), // never first's own (replace(/./,'0') was a no-op 1 in 16)
         percent: 50,
       }),
     ).toThrow(/no published update/);

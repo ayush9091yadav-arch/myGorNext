@@ -66,6 +66,10 @@ services:
       TURNSTILE_MODE: ${TURNSTILE_MODE:-cloudflare}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:?set TURNSTILE_SECRET}
       TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:?set TURNSTILE_HOSTNAMES}
+      # Ruling 525: the store reviewer's sign-in; both or neither (empty = off). It works only
+      # while the owner's switch in Sales Connect is on (docs/deploy/app-release.md).
+      REVIEW_LOGIN_PHONE: ${REVIEW_LOGIN_PHONE:-}
+      REVIEW_LOGIN_CODE_HASH: ${REVIEW_LOGIN_CODE_HASH:-}
       # Task 12c: login-slide pictures only from this origin (unset: no server slides).
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
       # Ruling 512: empty = the update routes answer 404; /srv/app-updates = the read-only mount above.

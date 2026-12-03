@@ -37,7 +37,7 @@ function sender(fetch: typeof globalThis.fetch) {
 describe('MetaCloudWhatsAppSender', () => {
   it('meta sender builds the authentication template with copy-code button', async () => {
     const f = fakeFetch(200);
-    await sender(f.fetch).sendAuthCode('+919876543210', '01234567');
+    await sender(f.fetch).sendAuthCode('+919876543210', '012345');
     expect(f.calls).toHaveLength(1);
     const call = f.calls[0];
     expect(call?.url).toBe('https://graph.facebook.com/v21.0/1234567890/messages');
@@ -55,12 +55,12 @@ describe('MetaCloudWhatsAppSender', () => {
         name: 'tpl_otp',
         language: { code: 'en' },
         components: [
-          { type: 'body', parameters: [{ type: 'text', text: '01234567' }] },
+          { type: 'body', parameters: [{ type: 'text', text: '012345' }] },
           {
             type: 'button',
             sub_type: 'url',
             index: '0',
-            parameters: [{ type: 'text', text: '01234567' }],
+            parameters: [{ type: 'text', text: '012345' }],
           },
         ],
       },
@@ -96,12 +96,12 @@ describe('MetaCloudWhatsAppSender', () => {
       '{"error":{"message":"bad param 01234567 for +919876543210 token test-access-token"}}';
     const f = fakeFetch(400, leaky);
     const err = await sender(f.fetch)
-      .sendAuthCode('+919876543210', '01234567')
+      .sendAuthCode('+919876543210', '012345')
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(SendFailed);
     const text = `${String(err)} ${JSON.stringify(err)} ${(err as Error).stack ?? ''}`;
     expect((err as SendFailed).status).toBe(400);
-    for (const secret of ['01234567', '9876543210', 'test-access-token', 'bad param'])
+    for (const secret of ['012345', '9876543210', 'test-access-token', 'bad param'])
       expect(text).not.toContain(secret);
   });
 
@@ -110,11 +110,11 @@ describe('MetaCloudWhatsAppSender', () => {
       throw new Error('connect ECONNREFUSED to=+919876543210 code=01234567');
     }) as typeof globalThis.fetch;
     const err = await sender(fetch)
-      .sendAuthCode('+919876543210', '01234567')
+      .sendAuthCode('+919876543210', '012345')
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(SendFailed);
     const text = `${String(err)} ${JSON.stringify(err)}`;
-    expect(text).not.toContain('01234567');
+    expect(text).not.toContain('012345');
     expect(text).not.toContain('9876543210');
   });
 });
@@ -122,10 +122,10 @@ describe('MetaCloudWhatsAppSender', () => {
 describe('fakes', () => {
   it('FakeWhatsAppSender records codes and templates in memory', async () => {
     const fake = new FakeWhatsAppSender();
-    await fake.sendAuthCode('+919876543210', '01234567');
+    await fake.sendAuthCode('+919876543210', '012345');
     await fake.sendTemplate('+919876543210', 'security_alert', ['a']);
     expect(fake.messages).toEqual([
-      { to: '+919876543210', kind: 'auth_code', code: '01234567' },
+      { to: '+919876543210', kind: 'auth_code', code: '012345' },
       { to: '+919876543210', kind: 'template', template: 'security_alert', params: ['a'] },
     ]);
     fake.failWith(new SendFailed(500));

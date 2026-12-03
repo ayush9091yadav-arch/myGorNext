@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACCOUNT_DELETION_STATE_TEXT,
+  OTP_LENGTH,
   ACCOUNT_DELETION_STATUS_LABELS,
   AccountDeletionCreate,
   AccountDeletionPush,
@@ -73,14 +74,18 @@ describe('"Delete my account" shapes (Ruling 501)', () => {
     ).toBe(false);
   });
 
+  it('the deletion code is exactly as long as the login code (OTP_LENGTH, 6)', () => {
+    const digits = (n: number) => '1'.repeat(n);
+    expect(AccountDeletionCreate.safeParse({ code: digits(OTP_LENGTH) }).success).toBe(true);
+    expect(AccountDeletionCreate.safeParse({ code: digits(OTP_LENGTH + 1) }).success).toBe(false);
+    expect(AccountDeletionCreate.safeParse({ code: digits(OTP_LENGTH - 1) }).success).toBe(false);
+    expect(AccountDeletionCreate.safeParse({ code: '12345678' }).success).toBe(false);
+  });
+
   it('the partner body is the code and an optional note, nothing else', () => {
-    expect(AccountDeletionCreate.safeParse({ code: '12345678' }).success).toBe(true);
-    expect(AccountDeletionCreate.safeParse({ code: '12345678', note: 'x' }).success).toBe(true);
-    for (const bad of [
-      { code: '1234567' },
-      { code: 'abcdefgh' },
-      { code: '12345678', personId: ID },
-    ])
+    expect(AccountDeletionCreate.safeParse({ code: '123456' }).success).toBe(true);
+    expect(AccountDeletionCreate.safeParse({ code: '123456', note: 'x' }).success).toBe(true);
+    for (const bad of [{ code: '1234567' }, { code: 'abcdefgh' }, { code: '123456', personId: ID }])
       expect(AccountDeletionCreate.safeParse(bad).success).toBe(false);
   });
 

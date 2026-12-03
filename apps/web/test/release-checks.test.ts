@@ -26,20 +26,15 @@ describe('turnstile site key at build time', () => {
 });
 
 describe('privacy notice at build time', () => {
-  const full = { version: 'v', en: 'e', gu: 'g', hi: 'h', dataContact: 'privacy@gronext.in' };
+  const full = { version: 'v', en: 'e', dataContact: 'privacy@gronext.in' };
 
   it('a release build refuses a notice without the named data contact', () => {
     expect(privacyProblem('production', { ...full, dataContact: '' })).toMatch(/dataContact/);
     expect(privacyProblem('production', { ...full, dataContact: '  ' })).toMatch(/dataContact/);
   });
 
-  it('a release build refuses a notice missing its Gujarati or Hindi text', () => {
-    expect(privacyProblem('production', { ...full, gu: '' })).toMatch(/gu/);
-    expect(privacyProblem('production', { ...full, hi: '' })).toMatch(/hi/);
-  });
-
   it('a complete notice passes; check and dev builds allow the placeholders', () => {
     expect(privacyProblem('production', full)).toBeNull();
-    expect(privacyProblem('check', { ...full, dataContact: '', gu: '' })).toBeNull();
+    expect(privacyProblem('check', { ...full, dataContact: '' })).toBeNull();
   });
 });

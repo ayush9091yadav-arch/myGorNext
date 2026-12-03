@@ -128,7 +128,7 @@ describe('#delete-account inside the signed-in area', () => {
   it('shows the explanation and the note; Continue sends a code, then the code confirms', async () => {
     const user = await open(me(), {
       'GET /me/account-deletion': [state(null)],
-      'POST /me/account-deletion/code': [ok({ resendAfterSeconds: 60, codeLength: 8 }, 202)],
+      'POST /me/account-deletion/code': [ok({ resendAfterSeconds: 60, codeLength: 6 }, 202)],
       'POST /me/account-deletion': [ok({ data: request({ handover: 'sending' }) }, 201)],
     });
     await screen.findByRole('heading', { name: 'Delete my account', level: 1 });
@@ -138,13 +138,13 @@ describe('#delete-account inside the signed-in area', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByLabelText('Code');
     expect(f.sent('POST', '/me/account-deletion/code')).toHaveLength(1);
-    // digits only, 8 at most
+    // digits only, 6 at most
     await user.type(screen.getByLabelText('Code'), '12ab3456789');
-    expect((screen.getByLabelText('Code') as HTMLInputElement).value).toBe('12345678');
+    expect((screen.getByLabelText('Code') as HTMLInputElement).value).toBe('123456');
     await user.click(screen.getByRole('button', { name: 'Delete my account' }));
     await screen.findByText('Requested');
     expect(bodies('POST', '/me/account-deletion')).toEqual([
-      { code: '12345678', note: 'Closing the shop' },
+      { code: '123456', note: 'Closing the shop' },
     ]);
     expect(visible()).toContain('AD-5C2A0A2C');
     expect(screen.getByRole('button', { name: 'Cancel this request' })).toBeTruthy();
@@ -153,12 +153,12 @@ describe('#delete-account inside the signed-in area', () => {
   it('a wrong code says so and keeps the code step', async () => {
     const user = await open(me(), {
       'GET /me/account-deletion': [state(null)],
-      'POST /me/account-deletion/code': [ok({ resendAfterSeconds: 60, codeLength: 8 }, 202)],
+      'POST /me/account-deletion/code': [ok({ resendAfterSeconds: 60, codeLength: 6 }, 202)],
       'POST /me/account-deletion': [apiError(422, 'deletion_code_wrong')],
     });
     await screen.findByRole('button', { name: 'Continue' });
     await user.click(screen.getByRole('button', { name: 'Continue' }));
-    await user.type(await screen.findByLabelText('Code'), '12345678');
+    await user.type(await screen.findByLabelText('Code'), '123456');
     await user.click(screen.getByRole('button', { name: 'Delete my account' }));
     expect((await screen.findByRole('alert')).textContent).toContain('That code is not right');
     expect(screen.getByLabelText('Code')).toBeTruthy();

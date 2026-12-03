@@ -334,6 +334,29 @@ describe('OrderPushJob', () => {
     expect(text).not.toContain('91500');
   });
 
+  it('Ruling 525: a demo firm order is never pushed: held for good, the rest go as usual', async () => {
+    await admin.query('UPDATE core.firm SET demo = true WHERE id = $1', [firmB]);
+    try {
+      const demo = await order(firmB, personB);
+      const real = await order();
+      expect(await pushJob().runOnce()).toMatchObject({ outcome: 'ok', sent: 1 });
+      expect(received).toHaveLength(1);
+      expect(JSON.parse(received[0]!.body.toString())).toMatchObject({ id: real });
+      expect(await row(demo)).toMatchObject({ push_state: 'pending', push_tries: 0 });
+      const heldForGood = await admin.query(
+        `SELECT 1 FROM dealer.order_request WHERE id = $1 AND next_push_at = 'infinity'`,
+        [demo],
+      );
+      expect(heldForGood.rowCount).toBe(1);
+      // Days later, still never sent.
+      await pushJob(new Date(NOW.getTime() + 30 * 86_400_000)).runOnce();
+      expect(received).toHaveLength(1);
+      expect(await notices(demo)).toEqual([]);
+    } finally {
+      await admin.query('UPDATE core.firm SET demo = false WHERE id = $1', [firmB]);
+    }
+  });
+
   it('409 (Sales Connect already has it) also counts as received', async () => {
     const id = await order();
     mode = 'dup';

@@ -534,6 +534,10 @@ describe('functions', () => {
     'auth.unlock_number': ['portal_sync'],
     'auth.queue_login_alert': ['portal_auth'],
     'auth.queue_abroad_alert': ['portal_auth'],
+    // Ruling 525: the store reviewer's sign-in gate (migration 079).
+    'auth.review_login_open': ['portal_auth'],
+    'auth.request_review_otp': ['portal_auth'],
+    'auth.arm_review_challenge': ['portal_auth'],
   };
 
   it('each OTP function is executable by exactly its role', async () => {

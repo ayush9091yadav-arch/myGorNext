@@ -297,6 +297,18 @@ describe('catalogue: product list', () => {
     expect(visible()).not.toMatch(/limit/i);
   });
 
+  it('Ruling 525: a firm without prices (the review demo) shows every card as price on request', async () => {
+    const ask = { price: { amountInclGst: null, from: null } };
+    f.api({ [`GET ${LAPTOPS}`]: [catList([card(1, ask), card(2, ask), card(3, ask)])] });
+    await open('#products?category=IT&group=laptops');
+    for (const n of [1, 2, 3])
+      expect(
+        (await screen.findByRole('link', { name: new RegExp(`Nimbus Book ${n} `) })).closest('li'),
+      ).toHaveTextContent('Price on request');
+    expect(visible()).not.toMatch(/₹/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('brand chips with counts filter the list and Show more pages on', async () => {
     const first = Array.from({ length: 25 }, (_, i) => card(i + 1));
     f.api({

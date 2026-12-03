@@ -6,18 +6,12 @@
 
 /**
  * The privacy notice (PRIVACY_NOTICE in @mygronext/shared, the one place it is configured).
- * TODO-owner: the named data contact and the Gujarati and Hindi texts. A release build refuses
+ * TODO-owner: the named data contact (the notice is English only). A release build refuses
  * the notice until they are there, so the portal never ships a notice nobody can write to.
  */
-export function privacyProblem(
-  mode: string,
-  notice: { gu: string; hi: string; dataContact: string },
-): string | null {
+export function privacyProblem(mode: string, notice: { dataContact: string }): string | null {
   if (mode !== 'production') return null;
   if (!notice.dataContact.trim())
     return 'PRIVACY_NOTICE.dataContact is empty; the owner must name the data contact (packages/shared/src/auth.ts).';
-  for (const k of ['gu', 'hi'] as const)
-    if (!notice[k].trim())
-      return `PRIVACY_NOTICE.${k} is empty; the ${k === 'gu' ? 'Gujarati' : 'Hindi'} text is needed (packages/shared/src/auth.ts).`;
   return null;
 }

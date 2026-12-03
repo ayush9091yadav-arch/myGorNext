@@ -13,13 +13,13 @@ import withLargeScreens from './plugins/large-screens.ts';
 
 /**
  * Task 14 Minor 1, mirroring the web's `build:release` guard: a build with the `production`
- * profile is refused while the privacy data contact is empty or the Gujarati or Hindi notice text
- * is missing. Other profiles (preview, development, local)
+ * profile is refused while the privacy data contact is empty (the notice is English only).
+ * Other profiles (preview, development, local)
  * allow them.
  */
 export function appReleaseProblem(
   profile: string | undefined,
-  notice: Pick<PrivacyNotice, 'gu' | 'hi' | 'dataContact'>,
+  notice: Pick<PrivacyNotice, 'dataContact'>,
 ): string | null {
   const mode = profile === 'production' ? 'production' : 'other';
   return privacyProblem(mode, notice);

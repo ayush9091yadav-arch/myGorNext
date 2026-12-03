@@ -15,6 +15,8 @@ import { LoginController } from './auth/login.controller.js';
 import { LoginService } from './auth/login.service.js';
 import { AbroadUse } from './auth/abroad-use.js';
 import { PersonVersionCache } from './auth/person-version.cache.js';
+import { ReviewLogin } from './auth/review-login.js';
+import { DemoFirms } from './scope/demo-firms.js';
 import { SessionRate } from './auth/session-rate.js';
 import { SessionGuard } from './auth/session.guard.js';
 import { SessionStore } from './auth/session.store.js';
@@ -80,6 +82,8 @@ export class AppModule {
         SessionRate,
         PersonVersionCache,
         AbroadUse,
+        ReviewLogin,
+        DemoFirms,
         DealerDb,
         IdentityRepo,
         LoginTicketStore,
@@ -98,6 +102,8 @@ export class AppModule {
         Infra,
         SessionStore,
         PersonVersionCache,
+        ReviewLogin,
+        DemoFirms,
         DealerDb,
         TURNSTILE,
         UsageEvents,

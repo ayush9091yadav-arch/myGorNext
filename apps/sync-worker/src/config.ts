@@ -227,6 +227,13 @@ const Env = z.object({
    */
   ANNOUNCEMENTS_FEED_URL: optionalText,
   /**
+   * Ruling 525: the Sales Connect contact feed (contact number, the store reviewer switch),
+   * signed with CATALOGUE_KEYS; https outside development/test. With CATALOGUE_SOURCE=http and
+   * no CONTACT_FEED_URL it is off (the reviewer sign-in then stays off). With
+   * CATALOGUE_SOURCE=fixture it is `<CATALOGUE_FIXTURE_DIR>/contact.json` when present.
+   */
+  CONTACT_FEED_URL: optionalText,
+  /**
    * "Report a problem" push to Sales Connect (plan 9): off (reports wait in the outbox), fake
    * (development/test: an in-memory receiver on `/dev/issues`) or http (SC-6, signed with its own
    * ISSUE_PUSH_KEYS). Production requires http.
@@ -506,6 +513,8 @@ export interface SyncConfig {
     letters?: { url: string; fileUrl: string } | { fixtureDir: string };
     /** SC-9 announcements (Ruling 411): every 5 minutes on its own; absent = off. */
     announcements?: { url: string } | { fixtureDir: string };
+    /** Ruling 525: the contact feed, every 5 minutes on its own; absent = off. */
+    contact?: { url: string } | { fixtureDir: string };
   };
   /** Letter read counts to Sales Connect (Ruling 401). */
   letterReads:
@@ -754,6 +763,22 @@ export function loadConfig(
         url = undefined;
       }
       const K = 'ANNOUNCEMENTS_FEED_URL';
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue(K, `${K} must be a URL`);
+      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
+      else if (url.username !== '' || url.password !== '')
+        issue(K, `${K} must not carry credentials`);
+    }
+    if (v.CONTACT_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.CONTACT_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      const K = 'CONTACT_FEED_URL';
       if (v.CATALOGUE_SOURCE !== 'http')
         issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
       else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
@@ -1308,6 +1333,11 @@ export function loadConfig(
         e.ANNOUNCEMENTS_FEED_URL !== undefined && {
           announcements: { url: e.ANNOUNCEMENTS_FEED_URL },
         }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        contact: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.CONTACT_FEED_URL !== undefined && { contact: { url: e.CONTACT_FEED_URL } }),
     },
     letterReads:
       e.LETTER_READS === 'http'

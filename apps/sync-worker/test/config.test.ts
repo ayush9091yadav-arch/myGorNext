@@ -182,7 +182,7 @@ describe('dev inbox', () => {
   async function inboxStatus(env: Record<string, string | undefined>): Promise<number> {
     const config = loadConfig(env);
     const fake = new FakeWhatsAppSender();
-    await fake.sendAuthCode('+919876543210', '01234567');
+    await fake.sendAuthCode('+919876543210', '012345');
     const app = buildHealthServer(checks, devInboxSource(config, fake));
     const res = await app.inject({ method: 'GET', url: '/dev/inbox' });
     await app.close();
@@ -203,14 +203,14 @@ describe('dev inbox', () => {
     const config = loadConfig({ ...fakes, NODE_ENV: 'development' });
     const fake = new FakeWhatsAppSender();
     for (let i = 0; i < 25; i++)
-      await fake.sendAuthCode('+919876543210', String(i).padStart(8, '0'));
+      await fake.sendAuthCode('+919876543210', String(i).padStart(6, '0'));
     const app = buildHealthServer(checks, devInboxSource(config, fake));
     const res = await app.inject({ method: 'GET', url: '/dev/inbox' });
     await app.close();
     const body = res.json<{ messages: { code: string }[] }>();
     expect(body.messages).toHaveLength(20);
-    expect(body.messages[0]?.code).toBe('00000005');
-    expect(body.messages[19]?.code).toBe('00000024');
+    expect(body.messages[0]?.code).toBe('000005');
+    expect(body.messages[19]?.code).toBe('000024');
   });
 });
 
@@ -482,6 +482,8 @@ describe('account sync config', () => {
       // Ruling 401: letters.json and letters/<sha256> in the same fixture folder
       letters: { fixtureDir: '/tmp/cat' },
       announcements: { fixtureDir: '/tmp/cat' },
+      // Ruling 525: contact.json (the fake Sales Connect contact feed)
+      contact: { fixtureDir: '/tmp/cat' },
     });
     expect(() => loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture' })).toThrow(
       /CATALOGUE_FIXTURE_DIR/,
@@ -640,6 +642,22 @@ describe('team feed config (plan 9)', () => {
     expect(() => loadConfig({ ...real, ANNOUNCEMENTS_FEED_URL: url })).toThrow(
       /ANNOUNCEMENTS_FEED_URL/,
     );
+  });
+
+  it('Ruling 525: the contact feed follows the catalogue source; https, optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.contact).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.contact_feed?v=1';
+    expect(loadConfig({ ...http, CONTACT_FEED_URL: url }).catalogue.contact).toEqual({ url });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, CONTACT_FEED_URL: bad }), bad).toThrow(/CONTACT_FEED_URL/);
+    expect(() => loadConfig({ ...real, CONTACT_FEED_URL: url })).toThrow(/CONTACT_FEED_URL/);
   });
 });
 

@@ -25,6 +25,7 @@ import {
 } from '../scope/permission.decorator.js';
 import { AbroadUse } from './abroad-use.js';
 import { PersonVersionCache } from './person-version.cache.js';
+import { ReviewLogin } from './review-login.js';
 import { browserFamily, country, type Transport, type UaFamily } from './request-context.js';
 import { type RateBucketName, SessionRate } from './session-rate.js';
 import { type SessionData, SessionStore } from './session.store.js';
@@ -68,6 +69,7 @@ export class SessionGuard implements CanActivate {
     @Inject(CONFIG) private readonly cfg: AppConfig,
     @Inject(LOGGER) private readonly log: Logger,
     @Inject(AbroadUse) private readonly abroad: AbroadUse,
+    @Inject(ReviewLogin) private readonly review: ReviewLogin,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -117,8 +119,15 @@ export class SessionGuard implements CanActivate {
     const { sid, transport } = cred;
     const s = await this.sessions.get(sid);
     if (s === null) throw unauthenticated();
-    const abroad = this.abroadCountry(req, s);
-    const reason = this.bindingBroken(req, s, transport, abroad !== null);
+    // Ruling 525: a store reviewer's session ends as soon as the switch is off (or the feed is
+    // stale); while it is on, the country is not checked (the reviewer is outside India).
+    const review = s.review === true;
+    if (review && !(await this.review.open())) {
+      await this.sessions.destroy(sid);
+      throw unauthenticated();
+    }
+    const abroad = review ? null : this.abroadCountry(req, s);
+    const reason = this.bindingBroken(req, s, transport, abroad !== null || review);
     if (reason !== null) {
       await this.sessions.destroy(sid);
       await this.alertBindingKilled(s, reason);

@@ -90,6 +90,7 @@ import {
   productOffers,
 } from './offers.repo.js';
 import { boughtTogether } from './bought-together.repo.js';
+import { DemoFirms } from '../scope/demo-firms.js';
 import { PriceLog } from './price-log.js';
 import {
   brandArtOverride,
@@ -242,6 +243,7 @@ export class CatalogueController {
     @Inject(LOGGER) private readonly log: Logger,
     @Inject(UsageEvents) private readonly usage: UsageEvents,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(DemoFirms) private readonly demo: DemoFirms,
   ) {}
 
   /** Home rails carry the price for price roles (Ruling 115, amends 112); tiles carry none. */
@@ -481,8 +483,10 @@ export class CatalogueController {
     const { r, page, extras, searchFix, store, relaxed } = await this.read(s, async (tx, r) => {
       // A price order is price information too: with the prices withheld as stale (decision
       // 110), a price sort is refused before any item is read.
-      if (priceSort && this.isStale(r)) throw priceSortUnavailable();
-      if (priceFilter && this.isStale(r)) throw priceFilterUnavailable();
+      // Ruling 525: a demo firm sees no prices, so no order or range by them either.
+      const noPrices = this.isStale(r) || (await this.demo.isDemo(s.firmId));
+      if (priceSort && noPrices) throw priceSortUnavailable();
+      if (priceFilter && noPrices) throw priceFilterUnavailable();
       const names = terms === null || exact ? null : await searchNames(tx);
       const planOf = (tokens: string[]) =>
         searchPlan(tokens, names ?? { groups: [], brands: [] }, exact);
@@ -597,9 +601,10 @@ export class CatalogueController {
         r,
         row,
         // review P1 point 39: the rate the firm was last billed at (price roles only)
-        gst: can(s.role, 'catalogue.price')
-          ? ((await itemGstRates(tx, s.firmId, [row.id])).get(row.id) ?? null)
-          : undefined,
+        gst:
+          can(s.role, 'catalogue.price') && !(await this.demo.isDemo(s.firmId))
+            ? ((await itemGstRates(tx, s.firmId, [row.id])).get(row.id) ?? null)
+            : undefined,
         offers: r.offersLive ? await productOffers(tx, row.id, r.today) : [],
         together,
         extras: await this.extras(tx, r, [row, ...together]),
@@ -782,7 +787,7 @@ export class CatalogueController {
       const pool = await similarPool(tx, id, r.today);
       // Security review 30-11: a role without prices ranks without them too, so the order
       // and the ±20% band cannot hint at relative prices.
-      const priced = can(s.role, 'catalogue.price');
+      const priced = can(s.role, 'catalogue.price') && !(await this.demo.isDemo(s.firmId));
       const price = (nlc: string) => (priced && Number(nlc) > 0 ? Number(nlc) : null);
       const ranked = rankSimilar(
         {
@@ -891,6 +896,11 @@ export class CatalogueController {
     if (!can(s.role, 'catalogue.price')) return { card: (row) => ({ ...head(row), ...tail(row) }) };
     if (this.isStale(r))
       return { card: (row) => ({ ...head(row), priceWithheld: 'stale', ...tail(row) }) };
+    // Ruling 525: the store-review demo firm sees every product as "price on request".
+    if (await this.demo.isDemo(s.firmId))
+      return {
+        card: (row) => ({ ...head(row), price: { amountInclGst: null, from: null }, ...tail(row) }),
+      };
 
     const onRequest = (row: CardRow) => Number(row.nlc) === 0;
     await this.logPrices(

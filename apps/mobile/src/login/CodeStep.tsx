@@ -41,7 +41,7 @@ interface Props {
 
 type Note = { text: string; kind: '' | 'bad' | 'good' };
 const NONE: Note = { text: '', kind: '' };
-/** The pause after the 8th digit before the code goes (design: 160 ms). */
+/** The pause after the 6th digit before the code goes (design: 160 ms). */
 const AUTO_SUBMIT_MS = 160;
 
 /** Seconds left of `total` since `from`, by the clock (an app in the background loses no time). */
@@ -49,8 +49,8 @@ const left = (from: number, total: number) =>
   Math.max(0, total - Math.floor((Date.now() - from) / 1000));
 
 /**
- * The 8-digit code: ONE field (iOS `oneTimeCode`, Android `sms-otp` autofill, paste) drawn as
- * 4 + 4 cells. The 8th digit submits; a wrong code shakes, says how many tries are left and
+ * The 6-digit code: ONE field (iOS `oneTimeCode`, Android `sms-otp` autofill, paste) drawn as
+ * 3 + 3 cells. The 6th digit submits; a wrong code shakes, says how many tries are left and
  * clears. One timer: "Resend code in 0:59", then "Resend code" and the "No code yet?" help.
  */
 export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked }: Props) {
@@ -143,7 +143,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
     [apply, mobile, onStep],
   );
 
-  // The 8th digit submits, once per code.
+  // The 6th digit submits, once per code.
   useEffect(() => {
     if (code.length !== OTP_LENGTH || mode !== 'code') {
       if (code.length < OTP_LENGTH) sentFor.current = '';
@@ -186,7 +186,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
     <View
       key={i}
       style={[
-        i === 4 && { marginLeft: narrow ? 8 : 12 },
+        i === OTP_LENGTH / 2 && { marginLeft: narrow ? 8 : 12 },
         s.cell,
         code[i] !== undefined && s.cellFilled,
         isCur(i) && s.cellCur,
@@ -204,7 +204,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
 
   return (
     <View>
-      <Title small>Enter the 8-digit code</Title>
+      <Title small>{`Enter the ${OTP_LENGTH}-digit code`}</Title>
       <Text
         style={[t.lede, s.sent]}
         // Design M3: "ending in 0", not "bullet bullet bullet bullet".
@@ -220,7 +220,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
         <Animated.View
           style={[s.otp, { gap: narrow ? 5 : 6, transform: [{ translateX: shakeX }] }]}
         >
-          {[0, 1, 2, 3, 4, 5, 6, 7].map(cell)}
+          {Array.from({ length: OTP_LENGTH }, (_, i) => i).map(cell)}
           {/* The one real field, over the cells: autofill, paste and screen readers use it. */}
           <TextInput
             ref={input}
@@ -241,7 +241,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
             maxLength={OTP_LENGTH + 8}
             caretHidden
             contextMenuHidden={false}
-            accessibilityLabel="8-digit code"
+            accessibilityLabel={`${OTP_LENGTH}-digit code`}
             accessibilityHint={NEVER_ASK_COPY}
             // Design M3: digit by digit, not as one large number.
             accessibilityValue={{

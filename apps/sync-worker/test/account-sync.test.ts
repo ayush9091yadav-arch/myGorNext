@@ -433,6 +433,20 @@ describe('AccountSync', () => {
     expect(withoutIds(JSON.stringify(await alerts()))).not.toMatch(/Test Traders|4132|C-T-B/);
   });
 
+  it('Ruling 525: a demo firm is left out of the nightly run (its data is seeded)', async () => {
+    const live = await firm();
+    const demo = await firm({ card: `C-REVIEW-${String(Date.now()).slice(-4)}` });
+    await sync.query('UPDATE core.firm SET demo = true WHERE id = $1', [demo.id]);
+    const source = new MemorySource();
+    for (const f of [live, demo]) source.data.set(f.card, rowsFor(f.card));
+    const res = await syncer(source).runAll();
+    expect(res.ok).toContain(live.id);
+    expect(res.ok).not.toContain(demo.id);
+    expect(source.calls.map((x) => x.card)).not.toContain(demo.card);
+    // The seed still syncs it on purpose, one firm at a time.
+    expect(await syncer(source).runFirm(demo.id)).toBe('ok');
+  });
+
   it('inactive and group 109 firms are never synced', async () => {
     const live = await firm();
     const off = await firm({ active: false });

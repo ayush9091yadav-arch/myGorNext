@@ -8,6 +8,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AbroadUse } from '../src/auth/abroad-use.js';
+import type { ReviewLogin } from '../src/auth/review-login.js';
 import { PersonVersionCache } from '../src/auth/person-version.cache.js';
 import { SessionRate } from '../src/auth/session-rate.js';
 import { SessionGuard } from '../src/auth/session.guard.js';
@@ -735,6 +736,7 @@ describe('SessionGuard credential check', () => {
       testConfig(),
       pino({ enabled: false }),
       never as AbroadUse,
+      never as ReviewLogin,
     );
     const req = {
       cookies: { [SESSION_COOKIE]: randomBytes(32).toString('base64url') },

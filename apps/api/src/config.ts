@@ -11,6 +11,7 @@ import {
   isProduction,
   redisUrlProblem,
 } from './prod-checks.js';
+import { parseReviewCodeHash } from './auth/review-code.js';
 
 const origins = z
   .string()
@@ -147,6 +148,13 @@ const Env = z.object({
   ORDER_MAX_VALUE_INR: rupees(1_000_000),
   /** Ruling 252: a firm's orders of one IST day may be worth at most this together. */
   ORDER_DAY_MAX_VALUE_INR: rupees(2_000_000),
+  /**
+   * Ruling 525 (owner 03-12-2026): the store reviewer's sign-in. Both or neither: the one
+   * number (E.164, +91) and the scrypt hash of its fixed code (`review-code:hash`; never the
+   * code). It works only while the owner's switch in Sales Connect is on (the contact feed).
+   */
+  REVIEW_LOGIN_PHONE: optionalText,
+  REVIEW_LOGIN_CODE_HASH: optionalText,
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
@@ -194,6 +202,11 @@ export interface AppConfig {
   minAppVersion: string;
   /** Ruling 512: the read-only folder of signed app updates; absent = the update routes answer 404. */
   appUpdatesDir?: string;
+  /**
+   * Ruling 525: the store reviewer's number and code hash; absent = the feature is off. Even
+   * when set, it works only while the Sales Connect switch is on (auth.review_login_open).
+   */
+  reviewLogin?: { phone: string; codeHash: string };
   /** Ruling 193: the Meta webhook; absent = the route answers 404. */
   whatsappWebhook?: { appSecret: string; verifyToken: string; phoneNumberId: string };
 }
@@ -277,6 +290,27 @@ export function loadConfig(
           message: 'NOTIFY_WA_PHONE_NUMBER_ID must be the digits of a phone number id',
         });
     }
+    // Ruling 525: both or neither; a half-set pair refuses to start (never a silent half-on).
+    const phone = v.REVIEW_LOGIN_PHONE;
+    const hash = v.REVIEW_LOGIN_CODE_HASH;
+    if ((phone === undefined) !== (hash === undefined))
+      ctx.addIssue({
+        code: 'custom',
+        path: [phone === undefined ? 'REVIEW_LOGIN_PHONE' : 'REVIEW_LOGIN_CODE_HASH'],
+        message: 'REVIEW_LOGIN_PHONE and REVIEW_LOGIN_CODE_HASH must be set together',
+      });
+    if (phone !== undefined && !/^\+91[6-9]\d{9}$/.test(phone))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REVIEW_LOGIN_PHONE'],
+        message: 'REVIEW_LOGIN_PHONE must be one Indian mobile in E.164 (+91 and 10 digits)',
+      });
+    if (hash !== undefined && parseReviewCodeHash(hash) === null)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REVIEW_LOGIN_CODE_HASH'],
+        message: 'REVIEW_LOGIN_CODE_HASH must be the output of `review-code:hash` (scrypt:...)',
+      });
     if (v.TURNSTILE_MODE === 'fake' && !devOrTest)
       ctx.addIssue({
         code: 'custom',
@@ -360,6 +394,10 @@ export function loadConfig(
     },
     minAppVersion: e.MIN_APP_VERSION,
     ...(e.APP_UPDATES_DIR !== undefined && { appUpdatesDir: e.APP_UPDATES_DIR }),
+    ...(e.REVIEW_LOGIN_PHONE !== undefined &&
+      e.REVIEW_LOGIN_CODE_HASH !== undefined && {
+        reviewLogin: { phone: e.REVIEW_LOGIN_PHONE, codeHash: e.REVIEW_LOGIN_CODE_HASH },
+      }),
     ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&
       e.WA_WEBHOOK_VERIFY_TOKEN !== undefined &&
       e.NOTIFY_WA_PHONE_NUMBER_ID !== undefined && {

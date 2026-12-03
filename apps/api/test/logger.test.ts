@@ -16,11 +16,11 @@ describe('logger', () => {
     const { lines, stream } = capture();
     createLogger(stream).info({
       req: { headers: { cookie: '__Host-sid=abc' } },
-      otp: '12345678',
+      otp: '123456',
       mobile: '+919876543210',
     });
     const out = lines.join('');
-    for (const secret of ['abc', '12345678', '9876543210']) expect(out).not.toContain(secret);
+    for (const secret of ['abc', '123456', '9876543210']) expect(out).not.toContain(secret);
     expect(out).toContain('******3210');
   });
 
