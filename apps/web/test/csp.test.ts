@@ -29,7 +29,7 @@ const csp = (conf: string) =>
 describe('web CSP (nginx template, Task 12c)', () => {
   it('img-src allows the slides CDN origin from config', () => {
     const d = csp(render({ SLIDES_CDN_ORIGIN: 'https://cdn.gronext.in' }));
-    expect(d).toContain("img-src 'self' https://cdn.gronext.in");
+    expect(d).toContain("img-src 'self' blob: data: https://cdn.gronext.in");
     // The rest of the policy is unchanged.
     expect(d).toContain("default-src 'self'");
     expect(d).toContain("script-src 'self' https://challenges.cloudflare.com");
@@ -39,9 +39,17 @@ describe('web CSP (nginx template, Task 12c)', () => {
     expect(d).toContain("form-action 'self'");
   });
 
+  it('img-src allows blob: (the Share card is shown from a blob: URL) and data: (inline CSS icons)', () => {
+    // 03-12-2026: without blob: the card in "Share with your customer" was a broken image on live.
+    for (const origin of ['', 'https://cdn.gronext.in']) {
+      const img = csp(render({ SLIDES_CDN_ORIGIN: origin }))?.find((x) => x.startsWith('img-src'));
+      expect(img?.split(/\s+/)).toEqual(expect.arrayContaining(["'self'", 'blob:', 'data:']));
+    }
+  });
+
   it('without a CDN origin, pictures load from the portal only, and nothing is left unfilled', () => {
     const conf = render({ SLIDES_CDN_ORIGIN: '' });
-    expect(csp(conf)).toContain("img-src 'self'");
+    expect(csp(conf)).toContain("img-src 'self' blob: data:");
     expect(conf).not.toContain('${');
   });
 
