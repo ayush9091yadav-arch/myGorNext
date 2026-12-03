@@ -7,6 +7,7 @@ import { Reflector } from '@nestjs/core';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { pino } from 'pino';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { AbroadUse } from '../src/auth/abroad-use.js';
 import { PersonVersionCache } from '../src/auth/person-version.cache.js';
 import { SessionRate } from '../src/auth/session-rate.js';
 import { SessionGuard } from '../src/auth/session.guard.js';
@@ -548,9 +549,17 @@ describe('sessions and revocation', () => {
         headers: { cookie, 'user-agent': CHROME_UA, ...(c ? { 'cf-ipcountry': c } : {}) },
       });
 
-    it('non-India country kills the session', async () => {
+    // Ruling 514: an India session on a trusted device continues abroad (trusted-abroad.test.ts);
+    // a session with no India record still dies there.
+    it('non-India country kills a session not started in India', async () => {
       const personId = await activePerson();
-      const s = await loginAs(geo, { personId, firmId: firmA, role: 'viewer', kind: 'pc' });
+      const s = await loginAs(geo, {
+        personId,
+        firmId: firmA,
+        role: 'viewer',
+        kind: 'pc',
+        country: null,
+      });
       expect((await geoGet(s, 'IN')).statusCode).toBe(200);
       const res = await geoGet(s, 'US');
       expect401(res);
@@ -725,6 +734,7 @@ describe('SessionGuard credential check', () => {
       never as Infra,
       testConfig(),
       pino({ enabled: false }),
+      never as AbroadUse,
     );
     const req = {
       cookies: { [SESSION_COOKIE]: randomBytes(32).toString('base64url') },

@@ -36,7 +36,7 @@ import type { AppConfig } from '../config.js';
 import { CONFIG, Infra, LOGGER } from '../infra.js';
 import { PushOfferService } from '../push/push-offer.service.js';
 import { PushRepo } from '../push/push.repo.js';
-import { RequirePermission } from '../scope/permission.decorator.js';
+import { IndiaOnly, RequirePermission } from '../scope/permission.decorator.js';
 
 const DeviceId = z.uuid();
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
@@ -227,8 +227,10 @@ export class MeController {
     }
   }
 
+  /** Ruling 514: silences a security warning, so not from abroad (403 region_blocked). */
   @Post('devices/:id/ack')
   @RequirePermission('self.manage')
+  @IndiaOnly()
   @HttpCode(204)
   async acknowledge(@CurrentSession() s: SessionData, @Param('id') id: string): Promise<void> {
     if (!DeviceId.safeParse(id).success) throw notFound();

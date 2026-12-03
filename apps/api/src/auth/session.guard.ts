@@ -17,11 +17,13 @@ import type { Logger } from 'pino';
 import type { AppConfig } from '../config.js';
 import { CONFIG, Infra, LOGGER } from '../infra.js';
 import {
+  INDIA_ONLY_KEY,
   PERMISSION_KEY,
   PREFETCH_KEY,
   PUBLIC_KEY,
   RATE_BUCKET_KEY,
 } from '../scope/permission.decorator.js';
+import { AbroadUse } from './abroad-use.js';
 import { PersonVersionCache } from './person-version.cache.js';
 import { browserFamily, country, type Transport, type UaFamily } from './request-context.js';
 import { type RateBucketName, SessionRate } from './session-rate.js';
@@ -30,13 +32,19 @@ import { type SessionData, SessionStore } from './session.store.js';
 declare module 'fastify' {
   interface FastifyRequest {
     session?: SessionData;
+    /** Ruling 514: the edge's country when a trusted device is used outside India. */
+    abroad?: string;
   }
 }
 
 /** Sent with every 401 the guard raises: the browser drops a dead or stolen sid at once. */
 export const CLEAR_SESSION_COOKIE = `${SESSION_COOKIE}=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Strict`;
 
-/** The only country a session may be used from (security design §4). */
+/**
+ * The country a session is started in and normally used from (security design §4). Ruling 514:
+ * a session started here on a trusted device may also be used abroad, with an audit event and a
+ * notice to the partner; @IndiaOnly routes stay closed to it there.
+ */
 const ALLOWED_COUNTRY = 'IN';
 const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
 
@@ -59,6 +67,7 @@ export class SessionGuard implements CanActivate {
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CONFIG) private readonly cfg: AppConfig,
     @Inject(LOGGER) private readonly log: Logger,
+    @Inject(AbroadUse) private readonly abroad: AbroadUse,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -89,6 +98,16 @@ export class SessionGuard implements CanActivate {
       req.session = undefined;
       throw new ForbiddenException({ code: 'forbidden', message: 'Forbidden' });
     }
+    if (
+      req.abroad !== undefined &&
+      this.reflector.getAllAndOverride<boolean>(INDIA_ONLY_KEY, targets) === true
+    ) {
+      req.session = undefined;
+      throw new ForbiddenException({
+        code: 'region_blocked',
+        message: 'This change can only be made from India',
+      });
+    }
     return true;
   }
 
@@ -98,7 +117,8 @@ export class SessionGuard implements CanActivate {
     const { sid, transport } = cred;
     const s = await this.sessions.get(sid);
     if (s === null) throw unauthenticated();
-    const reason = this.bindingBroken(req, s, transport);
+    const abroad = this.abroadCountry(req, s);
+    const reason = this.bindingBroken(req, s, transport, abroad !== null);
     if (reason !== null) {
       await this.sessions.destroy(sid);
       await this.alertBindingKilled(s, reason);
@@ -128,23 +148,46 @@ export class SessionGuard implements CanActivate {
       await this.sessions.destroy(sid);
       throw unauthenticated();
     }
+    if (abroad !== null) {
+      // Ruling 514: only a device still trusted (not removed, used within 90 days) goes abroad.
+      if (!(await this.abroad.deviceTrusted(s))) {
+        await this.sessions.destroy(sid);
+        await this.alertBindingKilled(s, 'country');
+        throw unauthenticated();
+      }
+      await this.abroad.record(s, abroad, String(req.id));
+      req.abroad = abroad;
+    }
     return s;
   }
 
   /**
+   * Ruling 514: the foreign country of a request that may continue a session abroad, else null.
+   * Only a session started in India (so on a device trusted there) qualifies; a missing or
+   * malformed country never does (fail closed, as before).
+   */
+  private abroadCountry(req: FastifyRequest, s: SessionData): string | null {
+    if (this.cfg.countryHeader === undefined || s.country !== ALLOWED_COUNTRY) return null;
+    const c = country(req, this.cfg.countryHeader);
+    return c !== null && c !== ALLOWED_COUNTRY ? c : null;
+  }
+
+  /**
    * Transport (a sid on the other transport has left its container: theft), browser family
-   * (bearer = app) and, when the edge supplies it, the country must hold.
+   * (bearer = app) and, when the edge supplies it, the country must hold. `abroad`: a trusted
+   * device's session from India used abroad (Ruling 514), checked after the access verdict.
    */
   private bindingBroken(
     req: FastifyRequest,
     s: SessionData,
     transport: Transport,
+    abroad: boolean,
   ): 'transport' | 'ua_family' | 'country' | null {
     if (s.transport !== transport) return 'transport';
     const family: UaFamily =
       transport === 'bearer' ? 'app' : browserFamily(req.headers['user-agent']);
     if (family !== s.uaFamily) return 'ua_family';
-    if (this.cfg.countryHeader !== undefined) {
+    if (this.cfg.countryHeader !== undefined && !abroad) {
       const c = country(req, this.cfg.countryHeader);
       if (c !== ALLOWED_COUNTRY || (s.country !== null && s.country !== c)) return 'country';
     }

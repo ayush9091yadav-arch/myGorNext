@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentRow, OpenItem, ProductCard, ProductsResponse } from '@mygronext/shared';
-import { shipmentHead } from '@mygronext/shared';
+import { NEW_LOGIN_ABROAD, shipmentHead } from '@mygronext/shared';
 import { flatten, rnMock } from './rn-shim';
 
 vi.mock('expo-notifications', async () => (await import('./rn-shim')).notificationsMock());
@@ -512,6 +512,11 @@ describe('new-login banner (Ruling 216)', () => {
     api.apiPost.mockRejectedValue(new client.ApiError('not_found', 404));
     expect(await nb.answerNewLogin('d1', 'me', reload)).toBe('');
     expect(reload).toHaveBeenCalledTimes(1);
+    // Ruling 514: abroad, "It was me" is refused; say where it can be done, keep the banner.
+    reload.mockClear();
+    api.apiPost.mockRejectedValue(new client.ApiError('region_blocked', 403));
+    expect(await nb.answerNewLogin('d1', 'me', reload)).toBe(NEW_LOGIN_ABROAD);
+    expect(reload).not.toHaveBeenCalled();
     expect(src('Home.tsx')).toMatch(
       /<NewLoginBanner device=\{me\.newDevice\} reload=\{reload\} \/>/,
     );

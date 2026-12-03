@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me } from '@mygronext/shared';
+import { NEW_LOGIN_ABROAD } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { PrivacyStep } from '../src/login/PrivacyStep';
@@ -505,6 +506,18 @@ describe('new-login banner', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: 'New login' })).toBeNull());
     expect(screen.queryByText('That did not go through. Try again.')).toBeNull();
     expect(sent('GET', '/me').length).toBeGreaterThan(1);
+  });
+
+  it('Ruling 514: "It was me" from abroad says to confirm from India; the banner stays', async () => {
+    const user = await signedIn(me({ newDevice: banner }));
+    api({
+      [`POST /me/devices/${NEW_DEVICE}/ack`]: [
+        { status: 403, body: { error: { code: 'region_blocked', message: 'x', requestId: 'r' } } },
+      ],
+    });
+    await user.click(screen.getByRole('button', { name: 'It was me' }));
+    await waitFor(() => expect(screen.getByText(NEW_LOGIN_ABROAD)).toBeInTheDocument());
+    expect(screen.getByRole('region', { name: 'New login' })).toBeInTheDocument();
   });
 
   it('no WhatsApp, stock or credit wording in the signed-in shell', async () => {

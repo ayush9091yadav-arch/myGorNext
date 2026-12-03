@@ -3762,3 +3762,29 @@ Owner decision: myGroNext never uses an Expo account or EAS (no EAS Build, Submi
 ## Ruling 513: the login code is 6 digits (owner 02-12-2026)
 
 Owner, 02-12-2026: "standardize to 6". The login code (WhatsApp OTP) goes from 8 digits to 6, everywhere: `OTP_LENGTH` in `@mygronext/shared` is 6 and the API, the worker's code generator, the web and app code boxes (3 + 3) and the copy all follow it; migration 075 moves the shape check in `auth.verify_otp` and `auth.set_otp_code` to `^\d{6}$`. Amends Rulings 10, 51 and the "8 digits" notes in the security design (the order-confirm code was already 6, Ruling 250). The limits stay as they are: 3 tries a code (`OTP_TRIES_PER_CODE`), 5 verifies a flow, the 24-hour number lock and the per-IP and per-network breakers, so guessing odds stay acceptable (a code has 1 million values, 3 tries a code). Codes issued as 8 digits before the deploy stop verifying (5-minute life). The Meta authentication template carries the code as a parameter, so its text needs no change. Undo: set `OTP_LENGTH` back and add a migration that restores the old regex.
+
+## Ruling 514 (owner 26-11-2026): a trusted device keeps working outside India; new sign-in stays India-only
+
+Owner ("middle path"): "keep it block for login but trusted device can access from outside". New
+sign-in stays India-only as today: OTP request, OTP verify and the privacy/firm step are refused with
+`region_blocked` when `cf-ipcountry` (`COUNTRY_HEADER`) is not IN, and a missing or unknown country
+counts as not India. Trusting a new device happens only at sign-in, so it is India-only too. A session
+started in India on a device that is still trusted (its `auth.trusted_device` row exists, was used
+within 90 days, and the person and the firm membership are still active) keeps working abroad, for
+web and app alike, and goes on in India when the partner is back. Any other session seen abroad (no
+India record, device removed or unused for 90 days), and any session with no country, is killed with
+a `session_binding_killed` alert as before. Each use abroad writes `audit.event` `session.abroad`
+(device id and country code only; once per device and country per hour, so a busy hour is one row)
+and queues "Your account was used from outside India (<code>) on <device>" to the person and the
+firm's Owners once per device per 24 hours, through the login-alert outbox (new
+`auth.queue_abroad_alert`, migration 078: stored device label, the same 10-per-person and
+500-overall daily caps; the WhatsApp `login_alert` template is reused with `Outside India (<code>)`
+in its place slot). Abroad, a trusted device may read, order, log out, log out everywhere and remove
+a device, but routes marked `@IndiaOnly` answer 403 `region_blocked` and keep the session: today
+only "It was me" on the new-login banner (`POST /me/devices/:id/ack`, which silences a security
+warning); the apps then say "You can confirm this from India. Not you? Log it out now." The account
+has no in-app mobile, e-mail or contact-person change (those come from Sales Connect provisioning),
+so there is nothing more to close; any such route added later, and passkey registration, must carry
+`@IndiaOnly`. Cloudflare must not block other countries for the whole site, only for the sign-in
+routes if at all. The privacy policy needs no change (it names no India-only rule, Ruling 444).
+Undo: revert the merge (migration 078 only adds a function).

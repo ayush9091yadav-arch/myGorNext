@@ -85,3 +85,9 @@ export function loginHint(code: string, retryAfterSeconds?: number): string {
       return 'Something went wrong on our side. Try again.';
   }
 }
+
+/**
+ * Ruling 514: a trusted device used outside India may not answer "It was me" to the new-login
+ * banner (the API says region_blocked); it may still log the new device out.
+ */
+export const NEW_LOGIN_ABROAD = 'You can confirm this from India. Not you? Log it out now.';

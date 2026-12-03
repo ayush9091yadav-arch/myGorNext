@@ -50,6 +50,10 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       `http://localhost:80`. Give the **tunnel token**.
 - [ ] **Turnstile** widget for `my.gronext.in`: give the **site key** (for the web build) and the
       **secret** (`TURNSTILE_SECRET`).
+- [ ] **No whole-site country block** (Ruling 514): a trusted device keeps working abroad, so a
+      Cloudflare geo rule, if any, covers only `/v1/auth/otp/*` and `/v1/auth/complete`. The API
+      checks `cf-ipcountry` (`COUNTRY_HEADER`) itself. Smoke test: a signed-in phone with
+      `cf-ipcountry` other than IN still opens Home; sign-in from there is refused.
 - [ ] Optional, later: the visitor location headers transform (`cf-ipcity`). `CITY_HEADER` stays
       empty until it is on (re-review R4).
 - [ ] **Edge rate limits** (WAF, then Rate limiting rules), as the security design promises
@@ -86,7 +90,9 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] **WhatsApp Business (Meta Cloud API)** on the dedicated OTP number, on a new WhatsApp Business
       account (Ruling 43). Give: phone number id, a permanent access token, the API version, and
       the four approved template names (authentication / `login_alert` / `provisioning_notice` /
-      `security_alert`) with their language.
+      `security_alert`) with their language. Ruling 514 reuses `login_alert` for "used from outside
+      India": its place parameter is then `Outside India (<country code>)`, so the template's
+      wording must read well with either a city or that text.
 - [ ] **SMTP** for alerts and the daily digest: `smtps://user:pass@host:465`, and `MAIL_FROM`.
 - [ ] **Alert recipients** (e-mail and/or E.164 mobiles), **digest recipients**, and the
       **back-office phone** (`BACKOFFICE_PHONE`).
