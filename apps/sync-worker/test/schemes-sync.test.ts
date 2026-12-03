@@ -89,7 +89,7 @@ const buyX = (code: string, o: Partial<FeedScheme> = {}): FeedScheme => ({
   letter_url: null,
   items: ['I-1', 'I-2'],
   slabs: [slab({ block_size: 6, free_qty: 1, free_item_code: 'I-1', free_item_name: 'TV 32' })],
-  limit: { scope: 'none', qty: null },
+  limit: { scope: 'none', qty: null, counts: 'units' },
   ...o,
 });
 const support = (code: string, o: Partial<FeedScheme> = {}): FeedScheme =>
@@ -177,7 +177,7 @@ describe('SchemesSync: storing', () => {
                 reward_text: '1 free TV or ₹12,000 CN',
               }),
             ],
-            limit: { scope: 'per_partner', qty: 3 },
+            limit: { scope: 'per_partner', qty: 3, counts: 'orders' },
           }),
         ],
         [
@@ -208,7 +208,7 @@ describe('SchemesSync: storing', () => {
       notices: 0,
     });
     const sc = await admin.query(
-      `SELECT code, title, kind, status, brand, category, terms, limit_scope, limit_qty,
+      `SELECT code, title, kind, status, brand, category, terms, limit_scope, limit_qty, limit_counts,
               to_char(valid_to, 'YYYY-MM-DD') AS valid_to FROM catalogue.scheme`,
     );
     expect(sc.rows).toEqual([
@@ -222,6 +222,7 @@ describe('SchemesSync: storing', () => {
         terms: ['Counts by order date', 'Returns are taken off'],
         limit_scope: 'per_partner',
         limit_qty: 3,
+        limit_counts: 'orders',
         valid_to: '2026-12-31',
       },
     ]);

@@ -71,6 +71,8 @@ export type FeedSchemeSlab = z.infer<typeof FeedSchemeSlab>;
 export const FeedSchemeLimit = z.strictObject({
   scope: z.enum(['none', 'per_partner', 'per_partner_product']),
   qty: nul(z.number().int().min(1).max(1_000_000)),
+  /** What `qty` counts (04-12): units, or orders. Old feeds omit it: units. */
+  counts: z.enum(['units', 'orders']).default('units'),
 });
 
 export const FeedScheme = z
@@ -93,7 +95,7 @@ export const FeedScheme = z
     ),
     items: z.array(z.string().min(1).max(64)).max(SCHEME_ITEMS_MAX),
     slabs: z.array(FeedSchemeSlab).max(50),
-    limit: FeedSchemeLimit.default({ scope: 'none', qty: null }),
+    limit: FeedSchemeLimit.default({ scope: 'none', qty: null, counts: 'units' }),
   })
   .superRefine((s, ctx) => {
     const bad = (message: string) => ctx.addIssue({ code: 'custom', message, path: ['slabs'] });
@@ -256,7 +258,11 @@ export interface SchemeSlabFacts {
 export interface SchemeFacts {
   kind: SchemeKind;
   slabs: readonly SchemeSlabFacts[];
-  limit: { scope: 'none' | 'per_partner' | 'per_partner_product'; qty: number | null };
+  limit: {
+    scope: 'none' | 'per_partner' | 'per_partner_product';
+    qty: number | null;
+    counts?: 'units' | 'orders';
+  };
 }
 
 export interface SchemeProgressFacts {
@@ -519,8 +525,10 @@ export const SchemeDetail = SchemeCard.extend({
   letterUrl: z.string().nullable(),
   limit: z.object({
     scope: z.enum(['none', 'per_partner', 'per_partner_product']),
-    /** The most free pieces / rewards one partner can earn; null: no number. */
+    /** The most one partner can earn (see `counts`); null: no number. */
     units: z.number().int().nullable(),
+    /** What that number counts: units or orders. Shown as information; Sales Connect applies it. */
+    counts: z.enum(['units', 'orders']),
   }),
   slabs: z.array(SchemeSlabView),
   lines: z.array(SchemeLedgerLine),

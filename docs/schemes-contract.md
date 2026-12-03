@@ -71,8 +71,9 @@ Field rules (beyond the types):
   returns after the period (positive; the partner nets the two); `on_hold_amount` is what Sales Connect holds. A free
   piece is goods, never in `earned_amount`.
 - `lines[].doc` is 1-64 characters of text; `units` is whole units, `effect` says the direction; at most 500 lines a row.
-- `limit.qty` counts orders or units depending on the Sales Connect scheme (its terms say which). myGroNext shows the
-  limit as given and **never** applies it to a count.
+- `limit` is `{scope, qty, counts}`; `counts` is `units` or `orders` (optional, default `units` for old feeds): what `qty`
+  counts. Sales Connect's engine applies the limit (its `next_gap_units`, blocks and rewards already reflect it), so
+  myGroNext shows it as given (`limit.counts` in the API) and **never** applies it to a count again.
 - Active and Paused schemes are sent whatever their dates; the Active / Ended tabs go by the dates. A Closed scheme is
   never sent. `progress` covers only eligible (firm, scheme) pairs of myGroNext firms; a firm with an eligible scheme and
   nothing bought has a row of zeros.

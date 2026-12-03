@@ -264,19 +264,21 @@ export class SchemesSync {
 
       await c.query(
         `INSERT INTO catalogue.scheme (code, title, kind, status, brand, category, valid_from,
-                                       valid_to, terms, letter_url, limit_scope, limit_qty)
+                                       valid_to, terms, letter_url, limit_scope, limit_qty,
+                                       limit_counts)
          SELECT v.code, v.title, v.kind, v.status, v.brand, v.category, v.valid_from, v.valid_to,
                 (SELECT coalesce(array_agg(x), '{}') FROM jsonb_array_elements_text(v.terms) x),
-                v.letter_url, v.limit_scope, v.limit_qty
+                v.letter_url, v.limit_scope, v.limit_qty, v.limit_counts
            FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-                       $7::date[], $8::date[], $9::jsonb[], $10::text[], $11::text[], $12::int[])
+                       $7::date[], $8::date[], $9::jsonb[], $10::text[], $11::text[], $12::int[], $13::text[])
                 AS v(code, title, kind, status, brand, category, valid_from, valid_to, terms,
-                     letter_url, limit_scope, limit_qty)
+                     letter_url, limit_scope, limit_qty, limit_counts)
          ON CONFLICT (code) DO UPDATE SET title = EXCLUDED.title, kind = EXCLUDED.kind,
            status = EXCLUDED.status, brand = EXCLUDED.brand, category = EXCLUDED.category,
            valid_from = EXCLUDED.valid_from, valid_to = EXCLUDED.valid_to,
            terms = EXCLUDED.terms, letter_url = EXCLUDED.letter_url,
-           limit_scope = EXCLUDED.limit_scope, limit_qty = EXCLUDED.limit_qty`,
+           limit_scope = EXCLUDED.limit_scope, limit_qty = EXCLUDED.limit_qty,
+           limit_counts = EXCLUDED.limit_counts`,
         [
           S.map((s) => s.code),
           S.map((s) => s.title),
@@ -290,6 +292,7 @@ export class SchemesSync {
           S.map((s) => s.letter_url),
           S.map((s) => s.limit.scope),
           S.map((s) => s.limit.qty),
+          S.map((s) => s.limit.counts),
         ],
       );
       // Gone from the feed: the scheme goes with its slabs, items, progress and ledger.

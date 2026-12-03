@@ -110,7 +110,12 @@ describe('usage events schema (migration 043, Ruling 398)', () => {
 
   it('auth sees nothing, owner no event but a search; sync (reporting) reads and deletes', async () => {
     expect(await code(auth.query('SELECT 1 FROM analytics.event'))).toBe('42501');
-    const o = await owner.query<{ n: number }>('SELECT count(*)::int AS n FROM analytics.event');
+    // Only this file's own firms: other test files (home-polish-schema) write and delete search
+    // events on the same database while this one runs, so a bare count races with them.
+    const o = await owner.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM analytics.event WHERE firm_id = ANY($1)',
+      [[firmA, firmB]],
+    );
     expect(o.rows[0]?.n).toBe(0); // FORCE RLS; the owner's one policy covers search events only
     const nonSearch = await owner.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM analytics.event WHERE kind <> 'search'`,

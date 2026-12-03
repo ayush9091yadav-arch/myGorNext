@@ -476,7 +476,7 @@ describe('GET /v1/schemes/:code', () => {
     expect(r.statusCode, r.body).toBe(200);
     const d = SchemeResponse.parse(r.json()).data;
     expect(d.terms).toEqual(['Counts by order date', 'Returns in the period are taken off']);
-    expect(d.limit).toEqual({ scope: 'per_partner', units: 3 });
+    expect(d.limit).toEqual({ scope: 'per_partner', units: 3, counts: 'units' });
     expect(d.slabs.map((s) => [s.label, s.reached])).toEqual([
       ['₹5,00,000 and above: ₹10,000 credit note', true],
       ['₹10,00,000 and above: ₹25,000 credit note', false],

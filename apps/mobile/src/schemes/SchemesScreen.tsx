@@ -371,6 +371,7 @@ export function SchemeScreen({
             {d.limit.scope !== 'none' && d.limit.units !== null && (
               <Text style={c.note}>
                 {SCHEME_WORDS.limit}: up to {d.limit.units}
+                {d.limit.counts === 'orders' ? ' orders' : ''}
                 {d.limit.scope === 'per_partner_product' ? ' per product' : ''}
               </Text>
             )}

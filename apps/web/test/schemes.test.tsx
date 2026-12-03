@@ -52,7 +52,7 @@ const detail = (code: string, o: Record<string, unknown> = {}) =>
       ...scheme(code),
       terms: ['Counts by order date', 'Returns in the period are taken off'],
       letterUrl: null,
-      limit: { scope: 'per_partner', units: 3 },
+      limit: { scope: 'per_partner', units: 3, counts: 'orders' },
       slabs: [
         {
           label: 'Buy 6, get 1 free',

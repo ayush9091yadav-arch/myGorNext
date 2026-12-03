@@ -811,7 +811,7 @@ export function devSchemes(today: string, feed: Feed): SchemesFeed {
     brand: null,
     category: null,
     letter_url: null,
-    limit: { scope: 'none' as const, qty: null },
+    limit: { scope: 'none' as const, qty: null, counts: 'units' as const },
   };
   const laptops = pool('AURELON', 'LAPTOP');
   const tvs = pool(null, 'LED-TV');
@@ -919,7 +919,7 @@ export function devSchemes(today: string, feed: Feed): SchemesFeed {
       valid_from: to(-45),
       valid_to: to(-5),
       terms,
-      limit: { scope: 'per_partner', qty: 2 },
+      limit: { scope: 'per_partner', qty: 2, counts: 'orders' },
       items: codes(washers),
       slabs: [
         slab({

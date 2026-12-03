@@ -116,7 +116,7 @@ const P = (o: Partial<Parameters<typeof schemeGoal>[1]> = {}) => ({
 describe('the schemes feed contract (v1)', () => {
   it('accepts the contract document exactly as written and fills the optional fields', () => {
     const f = SchemesFeed.parse(feedOf());
-    expect(f.schemes[0]?.limit).toEqual({ scope: 'none', qty: null });
+    expect(f.schemes[0]?.limit).toEqual({ scope: 'none', qty: null, counts: 'units' });
     const slimmer = feedOf();
     delete (slimmer.schemes[0] as Record<string, unknown>)['limit'];
     delete (slimmer.schemes[0] as Record<string, unknown>)['terms'];
@@ -145,6 +145,9 @@ describe('the schemes feed contract (v1)', () => {
     const one = (o: Record<string, unknown>) =>
       FeedScheme.safeParse({ ...feedOf().schemes[0], ...o });
     expect(one({ slabs: [] }).success).toBe(false);
+    expect(one({ limit: { scope: 'per_partner', qty: 3, counts: 'orders' } }).success).toBe(true);
+    expect(one({ limit: { scope: 'per_partner', qty: 3 } }).data?.limit.counts).toBe('units');
+    expect(one({ limit: { scope: 'per_partner', qty: 3, counts: 'days' } }).success).toBe(false);
     expect(one({ slabs: [rawSlab({ block_size: 5, cn_amount: 3000 })] }).success).toBe(true);
     expect(one({ slabs: [rawSlab({ block_size: 5 })] }).success).toBe(false);
     expect(one({ kind: 'price_support', slabs: [rawSlab({ support_per_unit: 0 })] }).success).toBe(

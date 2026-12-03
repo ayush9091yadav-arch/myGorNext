@@ -60,6 +60,7 @@ interface Row {
   letter_url: string | null;
   limit_scope: 'none' | 'per_partner' | 'per_partner_product';
   limit_qty: number | null;
+  limit_counts: 'units' | 'orders';
   units: number;
   value: number;
   current_slab: number | null;
@@ -94,7 +95,7 @@ const SELECT_ROWS = `
   SELECT s.id, s.code, s.title, s.kind, s.status, s.brand, s.category,
          to_char(s.valid_from, 'YYYY-MM-DD') AS valid_from,
          to_char(s.valid_to, 'YYYY-MM-DD') AS valid_to,
-         s.terms, s.letter_url, s.limit_scope, s.limit_qty,
+         s.terms, s.letter_url, s.limit_scope, s.limit_qty, s.limit_counts,
          p.id AS progress_id, p.units, p.value::float8 AS value, p.current_slab,
          p.next_gap_units, p.next_gap_value::float8 AS next_gap_value, p.blocks_done,
          p.blocks_waiting_choice, p.earned_amount::float8 AS earned_amount,
@@ -134,7 +135,7 @@ async function slabsOf(tx: DealerTx, ids: string[]): Promise<Map<string, SchemeS
 const factsOf = (r: Row, slabs: SchemeSlabFacts[]): SchemeFacts => ({
   kind: r.kind,
   slabs,
-  limit: { scope: r.limit_scope, qty: r.limit_qty },
+  limit: { scope: r.limit_scope, qty: r.limit_qty, counts: r.limit_counts },
 });
 
 const progressFactsOf = (r: Row): SchemeProgressFacts => ({
@@ -287,7 +288,7 @@ export async function schemeDetail(
     ...card,
     terms: row.terms,
     letterUrl: row.letter_url,
-    limit: { scope: row.limit_scope, units: row.limit_qty },
+    limit: { scope: row.limit_scope, units: row.limit_qty, counts: row.limit_counts },
     slabs,
     lines: lines.rows.map((l): SchemeLedgerLine => ({
       date: l.line_date,

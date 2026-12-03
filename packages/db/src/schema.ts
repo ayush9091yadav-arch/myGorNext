@@ -1214,6 +1214,7 @@ export const catalogueScheme = catalogue.table('scheme', {
   letterUrl: text('letter_url'),
   limitScope: text('limit_scope').notNull().default('none'),
   limitQty: integer('limit_qty'),
+  limitCounts: text('limit_counts').notNull().default('units'),
 });
 
 export const catalogueSchemeSlab = catalogue.table(
