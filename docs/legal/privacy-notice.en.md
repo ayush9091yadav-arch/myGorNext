@@ -19,13 +19,13 @@ In this notice, "GroNext", "we" and "us" mean this company.
 
 | What we collect | Why we use it | How long we keep it |
 |---|---|---|
-| Your **name, mobile number, email (if given), your store(s) and your role** (Owner, Accounts, Purchaser or Viewer). GroNext staff enter these when your store asks for a login. | To give you a login, show your store's account, and send you login codes and security alerts. | While you have access, then `[[OWNER/LAWYER: period after access ends — security design says 180 days; see note R1]]`. |
+| Your **name, mobile number, email (if given), your store(s) and your role** (Owner, Accounts, Purchaser or Viewer). GroNext staff enter these when your store asks for a login. | To give you a login, show your store's account, and send you login codes and security alerts. | While you have access, then up to 1 year. |
 | **Login codes** (6 digits, sent on WhatsApp). We store only a scrambled form (a keyed hash), never the code itself. | To check it is really you signing in. | 24 hours. |
 | **Sign-in records**: your mobile number, your IP address (or its network block), and the time of each code request. | To stop code guessing and abuse (limits per number and per network). | 24 hours. |
 | **Devices and sessions**: device type (for example "Chrome on Windows"), browser family, the city and country our network provider reports for your connection, and when the device was added and last used. | To keep you signed in, show your device list, let you log out a device, and warn you about logins from a new device. | Device records: 90 days after last use. Sessions: phone 7 days idle / 30 days at most; computer 2 hours idle / 12 hours at most. |
 | **Login alerts and account notices** we send you and your store's Owner. | To warn you (and your store's Owner) of a new login or an account change. | 30 days after they are sent. |
-| **Your store's account with GroNext**: outstanding and overdue amounts, last payment, ledger, invoices (IN), credit notes (CN), deliveries, and later orders. | To show your store's account, so you do not need to call us. | While your store uses myGroNext, then `[[OWNER/LAWYER: period after the store is deactivated — security design says 30 days; see note R1]]`. GroNext's own accounting records stay in our accounts system as tax law requires. |
-| **Your privacy choice**: which version of this notice you accepted, and when. | To prove what you agreed to. | `[[OWNER/LAWYER: e.g. as long as the account exists plus the period above]]`. |
+| **Your store's account with GroNext**: outstanding and overdue amounts, last payment, ledger, invoices (IN), credit notes (CN), deliveries, and later orders. | To show your store's account, so you do not need to call us. | While your store uses myGroNext, then up to 1 year. Invoices, credit notes, payments and other financial records are kept for as long as Indian tax and company law requires (GST and the Companies Act), even after your store stops using myGroNext. |
+| **Your privacy choice**: which version of this notice you accepted, and when. | To prove what you agreed to. | While you have access, then up to 1 year. |
 | **Security and audit logs**: who signed in, downloaded a document or had an account change, and when (IDs, not names). | To detect and investigate misuse, and as the law requires. | Security logs: 1 year. Audit log: 3 years `[[LAWYER: confirm]]`. |
 
 We **do not** collect Aadhaar, PAN copies, photos of you, your contacts, your location from your phone's GPS, or any data about your own customers. myGroNext never shows partners GroNext's stock or your store's credit limit.
@@ -111,8 +111,9 @@ See the table at the top. In short:
 - Login codes and sign-in records: **24 hours**.
 - Devices: **90 days** after last use.
 - Messages we sent: **30 days**.
-- Your profile: while you have access, then `[[OWNER/LAWYER: period]]`.
-- Your store's data in myGroNext: while the store uses myGroNext, then `[[OWNER/LAWYER: period]]`.
+- Your profile: while you have access, then up to **1 year**.
+- Your store's data in myGroNext: while the store uses myGroNext, then up to **1 year**.
+- Financial records (invoices, credit notes, payments, ledger): as long as Indian tax and company law requires. `[[LAWYER: confirm the period to state — GST 72 months from the annual return due date; Companies Act 8 years]]`
 - Security logs: **1 year**. Audit log: **3 years** `[[LAWYER: confirm]]`.
 - Encrypted backups keep a copy for up to **12 months** `[[OWNER: confirm backup rotation: 30 daily, 12 monthly]]`; we do not restore erased data from them except to recover from a disaster.
 
