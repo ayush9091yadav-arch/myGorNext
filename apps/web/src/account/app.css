@@ -3578,7 +3578,7 @@ h2[tabindex='-1']:focus {
   justify-items: center;
   align-content: start;
   gap: 2px;
-  padding: 26px 6px 0;
+  padding: 26px 2px 0;
   font-size: 13px;
   line-height: 18px;
   text-align: center;
@@ -3632,6 +3632,7 @@ h2[tabindex='-1']:focus {
 }
 .dd-stage-on {
   color: var(--ink-600);
+  white-space: nowrap;
 }
 .dd-stage.now .dd-stage-on {
   color: var(--ink-900);
