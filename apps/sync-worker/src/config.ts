@@ -234,6 +234,18 @@ const Env = z.object({
    */
   SCHEMES_FEED_URL: optionalText,
   /**
+   * docs/notify-settings-contract.md: the broadcasts feed ("Send notification"), signed with CATALOGUE_KEYS; https outside
+   * development/test. Absent with CATALOGUE_SOURCE=http: off. With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/broadcasts.json` when present.
+   */
+  BROADCASTS_FEED_URL: optionalText,
+  /**
+   * docs/notify-settings-contract.md: the notification settings feed ("myGroNext Settings"), signed with CATALOGUE_KEYS; https outside
+   * development/test. Absent with CATALOGUE_SOURCE=http: off. With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/settings.json` when present.
+   */
+  SETTINGS_FEED_URL: optionalText,
+  /**
    * Ruling 525: the Sales Connect contact feed (contact number, the store reviewer switch),
    * signed with CATALOGUE_KEYS; https outside development/test. With CATALOGUE_SOURCE=http and
    * no CONTACT_FEED_URL it is off (the reviewer sign-in then stays off). With
@@ -423,7 +435,13 @@ export function parseNotifyTemplates(text: string): Record<MessageKind, string> 
     .filter(Boolean)) {
     const [kind = '', name = '', ...rest] = part.split(':');
     // Plan 13 (Ruling 259): an in-app-only kind (order) has no message, so no template.
-    const k = NotificationKind.exclude(['order', 'issue', 'letter', 'scheme']).safeParse(kind);
+    const k = NotificationKind.exclude([
+      'order',
+      'issue',
+      'letter',
+      'scheme',
+      'broadcast',
+    ]).safeParse(kind);
     if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
       throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
     if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
@@ -522,6 +540,10 @@ export interface SyncConfig {
     announcements?: { url: string } | { fixtureDir: string };
     /** GroNext Schemes: every 15 minutes on its own; absent = off. */
     schemes?: { url: string } | { fixtureDir: string };
+    /** the broadcasts feed ("Send notification"): every 2 minutes on its own; absent = off. */
+    broadcasts?: { url: string } | { fixtureDir: string };
+    /** the notification settings feed ("myGroNext Settings"): every 5 minutes on its own; absent = off. */
+    settings?: { url: string } | { fixtureDir: string };
     /** Ruling 525: the contact feed, every 5 minutes on its own; absent = off. */
     contact?: { url: string } | { fixtureDir: string };
   };
@@ -788,6 +810,38 @@ export function loadConfig(
         url = undefined;
       }
       const K = 'SCHEMES_FEED_URL';
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue(K, `${K} must be a URL`);
+      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
+      else if (url.username !== '' || url.password !== '')
+        issue(K, `${K} must not carry credentials`);
+    }
+    if (v.SETTINGS_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.SETTINGS_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      const K = 'SETTINGS_FEED_URL';
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue(K, `${K} must be a URL`);
+      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
+      else if (url.username !== '' || url.password !== '')
+        issue(K, `${K} must not carry credentials`);
+    }
+    if (v.BROADCASTS_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.BROADCASTS_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      const K = 'BROADCASTS_FEED_URL';
       if (v.CATALOGUE_SOURCE !== 'http')
         issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
       else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
@@ -1363,6 +1417,16 @@ export function loadConfig(
       }),
       ...(e.CATALOGUE_SOURCE === 'http' &&
         e.SCHEMES_FEED_URL !== undefined && { schemes: { url: e.SCHEMES_FEED_URL } }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        settings: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.SETTINGS_FEED_URL !== undefined && { settings: { url: e.SETTINGS_FEED_URL } }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        broadcasts: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.BROADCASTS_FEED_URL !== undefined && { broadcasts: { url: e.BROADCASTS_FEED_URL } }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && {
         contact: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
       }),

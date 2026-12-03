@@ -57,6 +57,10 @@ import { FixtureAffinitySource, HttpAffinitySource } from './affinity/source.js'
 import { AFFINITY_SYNC_EVERY_MS, AffinitySync } from './affinity/sync.js';
 import { FixtureAnnouncementsSource, HttpAnnouncementsSource } from './announcements/source.js';
 import { AnnouncementsSync } from './announcements/sync.js';
+import { FixtureBroadcastsSource, HttpBroadcastsSource } from './broadcasts/source.js';
+import { BroadcastsSync } from './broadcasts/sync.js';
+import { FixtureSettingsSource, HttpSettingsSource } from './settings/source.js';
+import { SettingsSync } from './settings/sync.js';
 import { FixtureSchemesSource, HttpSchemesSource } from './schemes/source.js';
 import { SchemesSync } from './schemes/sync.js';
 import { FixtureContactSource, HttpContactSource } from './contact/source.js';
@@ -567,6 +571,76 @@ async function main(): Promise<void> {
     runSchemesSync().catch((err: unknown) =>
       log.warn(
         { job: 'schemes_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'job failed',
+      ),
+    );
+  }
+
+  // Settings feed (docs/notify-settings-contract.md): every 5 minutes and once at start. Absent
+  // SETTINGS_FEED_URL (or a fixture directory without settings.json): off.
+  const settingsConfig = config.catalogue.settings;
+  if (
+    settingsConfig !== undefined &&
+    !(
+      'fixtureDir' in settingsConfig &&
+      !existsSync(join(settingsConfig.fixtureDir, 'settings.json'))
+    )
+  ) {
+    const settingsSync = new SettingsSync({
+      pool: db,
+      source:
+        'url' in settingsConfig
+          ? new HttpSettingsSource({
+              url: settingsConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureSettingsSource(settingsConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    let runningSettings: Promise<unknown> | null = null;
+    const runSettingsSync = (): Promise<unknown> =>
+      (runningSettings ??= settingsSync.run().finally(() => {
+        runningSettings = null;
+      }));
+    jobs.push(every('settings_sync', 5 * 60_000, runSettingsSync, log));
+    runSettingsSync().catch((err: unknown) =>
+      log.warn(
+        { job: 'settings_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
+        'job failed',
+      ),
+    );
+  }
+
+  // Broadcasts feed (docs/notify-settings-contract.md): every 2 minutes and once at start. Absent
+  // BROADCASTS_FEED_URL (or a fixture directory without broadcasts.json): off.
+  const broadcastsConfig = config.catalogue.broadcasts;
+  if (
+    broadcastsConfig !== undefined &&
+    !(
+      'fixtureDir' in broadcastsConfig &&
+      !existsSync(join(broadcastsConfig.fixtureDir, 'broadcasts.json'))
+    )
+  ) {
+    const broadcastsSync = new BroadcastsSync({
+      pool: db,
+      source:
+        'url' in broadcastsConfig
+          ? new HttpBroadcastsSource({
+              url: broadcastsConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureBroadcastsSource(broadcastsConfig.fixtureDir, config.nodeEnv),
+      log,
+    });
+    let runningBroadcasts: Promise<unknown> | null = null;
+    const runBroadcastsSync = (): Promise<unknown> =>
+      (runningBroadcasts ??= broadcastsSync.run().finally(() => {
+        runningBroadcasts = null;
+      }));
+    jobs.push(every('broadcasts_sync', 2 * 60_000, runBroadcastsSync, log));
+    runBroadcastsSync().catch((err: unknown) =>
+      log.warn(
+        { job: 'broadcasts_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
         'job failed',
       ),
     );

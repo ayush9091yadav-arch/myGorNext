@@ -127,6 +127,14 @@ export const PUSH_HEARTBEAT_STALE_MINUTES = 5;
  */
 export function pushText(f: NotificationFields): { title: string; body: string } {
   switch (f.kind) {
+    case 'broadcast': {
+      // A push body is at most PUSH_BODY_MAX; the in-app text (up to 180) is cut with an ellipsis.
+      const t = notificationText(f);
+      return {
+        title: t.title,
+        body: t.body.length > PUSH_BODY_MAX ? `${t.body.slice(0, PUSH_BODY_MAX - 1)}…` : t.body,
+      };
+    }
     case 'offer':
       return notificationText({ ...f, name: null });
     case 'launch':
@@ -184,6 +192,7 @@ export const PUSH_CHANNELS: readonly {
   { id: 'offers', name: 'Brand offers', importance: 'default' },
   { id: 'launches', name: 'New launches', importance: 'default' },
   { id: 'schemes', name: 'Schemes', importance: 'high' },
+  { id: 'announcements', name: 'Announcements', importance: 'high' },
 ];
 /** Ruling 459: the single channel of Rulings 323-328, deleted by the app. */
 export const LEGACY_PUSH_CHANNEL = 'alerts';
@@ -195,6 +204,9 @@ export function pushTextProblem(f: NotificationFields): string | null {
   if (f.kind === 'order') {
     if (!ORDER_REF.test(f.orderRef ?? '')) return 'reference';
     if (f.orderState == null || !ORDER_NOTICE_STATES.includes(f.orderState)) return 'state';
+  } else if (f.kind === 'broadcast') {
+    if ((f.name ?? '').trim() === '' || (f.body ?? '').trim() === '') return 'name';
+    if (f.broadcastType == null) return 'event';
   } else if (f.kind === 'scheme') {
     // Schemes: a fixed title per event and the scheme's partner title (checked by the worker).
     if (f.schemeEvent == null || !SCHEME_NOTICE_EVENTS.includes(f.schemeEvent)) return 'event';

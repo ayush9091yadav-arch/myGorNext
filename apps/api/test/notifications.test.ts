@@ -528,16 +528,20 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
         groups[role] = NotifyPrefsResponse.parse(res.json()).data.categories;
       }
       expect(groups).toEqual({
-        owner: ['documents', 'payments', 'offers', 'launches', 'orders'],
+        owner: ['documents', 'payments', 'offers', 'launches', 'orders', 'schemes'],
         accounts: ['documents', 'payments', 'offers', 'launches'],
-        purchaser: ['documents', 'offers', 'launches', 'orders'],
+        purchaser: ['documents', 'offers', 'launches', 'orders', 'schemes'],
         viewer: ['documents', 'offers', 'launches'],
       });
       const owner = creds.owner!;
+      // owner 04-12-2026: a person who never saved settings has every group on
       expect(NotifyPrefsResponse.parse((await send('GET', owner)).json()).data.on).toEqual([
         'documents',
         'payments',
+        'offers',
+        'launches',
         'orders',
+        'schemes',
       ]);
       expect((await send('PUT', owner, { on: ['documents'], quiet: null })).statusCode).toBe(200);
       // Push no longer offered: message alerts on keep the settings, without Order updates.

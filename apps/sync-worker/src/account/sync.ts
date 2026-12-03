@@ -94,6 +94,11 @@ const PURGE_ORDER = [
   'dealer.letter_firm',
   // Ruling 411: a person's × on the announcement bar goes with the account too.
   'dealer.announcement_dismissal',
+  // Schemes: the firm's progress, its ledger and the pop-ups its people saw go with the account
+  // (the feed brings the progress back when the firm is active again).
+  'dealer.scheme_line',
+  'dealer.scheme_progress',
+  'dealer.scheme_seen',
   // Ruling 406: the person's recent views and searches go with the cart.
   'dealer.recent_view',
   'dealer.search_history',

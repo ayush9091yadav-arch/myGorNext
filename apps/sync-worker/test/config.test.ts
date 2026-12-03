@@ -482,6 +482,8 @@ describe('account sync config', () => {
       // Ruling 401: letters.json and letters/<sha256> in the same fixture folder
       letters: { fixtureDir: '/tmp/cat' },
       announcements: { fixtureDir: '/tmp/cat' },
+      // GroNext Schemes: schemes.json in the same fixture folder
+      schemes: { fixtureDir: '/tmp/cat' },
       // Ruling 525: contact.json (the fake Sales Connect contact feed)
       contact: { fixtureDir: '/tmp/cat' },
     });
@@ -642,6 +644,24 @@ describe('team feed config (plan 9)', () => {
     expect(() => loadConfig({ ...real, ANNOUNCEMENTS_FEED_URL: url })).toThrow(
       /ANNOUNCEMENTS_FEED_URL/,
     );
+  });
+
+  it('GroNext Schemes: the schemes feed follows the catalogue source; https, optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.schemes).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.schemes_feed';
+    expect(loadConfig({ ...http, SCHEMES_FEED_URL: url }).catalogue.schemes).toEqual({
+      url,
+    });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, SCHEMES_FEED_URL: bad }), bad).toThrow(/SCHEMES_FEED_URL/);
+    expect(() => loadConfig({ ...real, SCHEMES_FEED_URL: url })).toThrow(/SCHEMES_FEED_URL/);
   });
 
   it('Ruling 525: the contact feed follows the catalogue source; https, optional', () => {

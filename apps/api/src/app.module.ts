@@ -8,6 +8,7 @@ import { AnnouncementsController } from './announcements/announcements.controlle
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { SchemesModule } from './schemes/schemes.module.js';
 import { TeamModule } from './team/team.module.js';
 import { IdentityRepo } from './auth/identity.repo.js';
 import { LoginTicketStore } from './auth/login-ticket.store.js';
@@ -59,6 +60,7 @@ export class AppModule {
         NotificationsModule,
         OrdersModule,
         PushModule,
+        SchemesModule,
         TeamModule,
         ...(imports ?? []),
       ],

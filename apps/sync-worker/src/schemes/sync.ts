@@ -517,7 +517,7 @@ export class SchemesSync {
         out.push({ ...base, event: 'confirmed', key: `scheme:${s.code}:confirmed` });
       if (live && schemeDaysLeft(s.valid_to, today) <= SCHEME_ENDING_DAYS) {
         const g = schemeGoal(sc, progressFacts(p));
-        if (!g.limitReached && ((g.gapUnits ?? 0) > 0 || (g.gapValue ?? 0) > 0))
+        if ((g.gapUnits ?? 0) > 0 || (g.gapValue ?? 0) > 0)
           out.push({ ...base, event: 'ending', key: `scheme:${s.code}:ending` });
       }
     }

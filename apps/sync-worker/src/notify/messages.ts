@@ -1,7 +1,6 @@
 import {
   CATEGORY_OF,
   DEFAULT_ON,
-  DEFAULT_QUIET,
   MARKETING_CATEGORIES,
   MARKETING_WEEKLY_CAP,
   MESSAGE_EXPIRY_HOURS,
@@ -17,6 +16,11 @@ import {
   type OrderNoticeState,
   type PushPlatform,
   type QuietHours,
+  type SchemeNoticeEvent,
+  type BroadcastType,
+  DEFAULT_TYPE_SETTING,
+  type NotifyTypeSetting,
+  noticeSettingKey,
   type Role,
   emailCopy,
   inQuietHours,
@@ -91,7 +95,9 @@ function prefsOf(row: {
   has_pref: boolean;
   push_amounts?: boolean | null;
 }): Prefs {
-  if (!row.has_pref) return { on: DEFAULT_ON, quiet: DEFAULT_QUIET, amounts: false };
+  if (!row.has_pref)
+    // owner 04-12-2026: no quiet hours unless GroNext's settings (or the person) set them
+    return { on: DEFAULT_ON, quiet: null, amounts: false };
   return {
     amounts: row.push_amounts === true,
     on: (row.enabled ?? []) as NotifyCategory[],
@@ -107,6 +113,17 @@ const PREF_COLUMNS = `pr.enabled, pr.quiet_from, pr.quiet_to, (pr.person_id IS N
 
 type Channel = 'whatsapp' | 'email' | 'push';
 
+/**
+ * GroNext's settings (catalogue.notify_settings, the last good copy of the settings feed): per type
+ * push / in-app / amounts, and the global quiet hours. Once a copy exists it decides the PUSH
+ * channel (the person's own settings no longer gate a push); with none, the defaults apply:
+ * every group on, amounts off, no quiet hours (and a person's saved settings still count).
+ */
+interface Settings {
+  types: Record<string, NotifyTypeSetting>;
+  quiet: QuietHours | null;
+}
+
 interface DueRow {
   id: string;
   notification_id: string;
@@ -119,6 +136,9 @@ interface DueRow {
   kind: NotificationKind;
   order_id: string | null;
   order_state: OrderNoticeState | null;
+  scheme_event: SchemeNoticeEvent | null;
+  broadcast_type: BroadcastType | null;
+  body: string | null;
   doc_code: string | null;
   doc_number: string | null;
   doc_date: string | null;
@@ -149,6 +169,9 @@ function fieldsOf(r: DueRow): NotificationFields {
     name: r.name,
     orderRef: r.order_id !== null ? orderRef(r.order_id) : null,
     orderState: r.order_state,
+    schemeEvent: r.scheme_event,
+    broadcastType: r.broadcast_type,
+    body: r.body,
   };
 }
 
@@ -191,6 +214,24 @@ export class NotificationMessages {
     }
   }
 
+  /** The last good settings copy, or null when GroNext's settings never synced. */
+  private async settings(): Promise<Settings | null> {
+    const r = await this.deps.pool.query<{
+      types: Record<string, NotifyTypeSetting>;
+      quiet_from: number | null;
+      quiet_to: number | null;
+    }>('SELECT types, quiet_from, quiet_to FROM catalogue.notify_settings WHERE id');
+    const row = r.rows[0];
+    if (row === undefined) return null;
+    return {
+      types: row.types,
+      quiet:
+        row.quiet_from === null || row.quiet_to === null
+          ? null
+          : { from: hhmm(row.quiet_from), to: hhmm(row.quiet_to) },
+    };
+  }
+
   private channels(): Channel[] {
     return [
       ...(this.deps.sender ? (['whatsapp'] as const) : []),
@@ -221,13 +262,16 @@ export class NotificationMessages {
     const now = this.now();
     const expiry = new Date(now.getTime() - MESSAGE_EXPIRY_HOURS * 3600_000);
     const channels = this.channels();
+    const st = await this.settings();
     const { rows: notes } = await pool.query<{
       id: string;
       firm_id: string;
       kind: NotificationKind;
       created_at: Date;
+      scheme_event: SchemeNoticeEvent | null;
+      broadcast_type: BroadcastType | null;
     }>(
-      `SELECT id, firm_id, kind, created_at FROM dealer.notification
+      `SELECT id, firm_id, kind, created_at, scheme_event, broadcast_type FROM dealer.notification
         WHERE NOT fanned_out ORDER BY created_at, id LIMIT $1`,
       [FAN_BATCH],
     );
@@ -261,9 +305,19 @@ export class NotificationMessages {
             [n.firm_id, this.platforms(), now, PUSH_DEVICE_IDLE_DAYS],
           );
           const marketing = MARKETING_CATEGORIES.includes(category);
+          const key = noticeSettingKey({
+            kind: n.kind,
+            schemeEvent: n.scheme_event,
+            broadcastType: n.broadcast_type,
+          });
+          const pushAllowed = st === null || (st.types[key ?? ''] ?? DEFAULT_TYPE_SETTING).push;
           for (const p of people) {
-            if (!prefsOf(p).on.includes(category)) continue;
+            const optedIn = prefsOf(p).on.includes(category);
             for (const ch of channels) {
+              // GroNext's settings decide push once they exist; the person's own still decide
+              // the message channels (consent) and push while no settings ever synced.
+              if (ch === 'push' ? st === null && !optedIn : !optedIn) continue;
+              if (ch === 'push' && !pushAllowed) continue;
               // Plan 13 (Ruling 259, amended by 316): an order notice pushes, never a message.
               if (!this.kinds(p.role, ch).includes(n.kind)) continue;
               if (ch === 'email' && p.email === null) continue;
@@ -298,9 +352,10 @@ export class NotificationMessages {
   async sendDue(): Promise<number> {
     const { pool } = this.deps;
     const now = this.now();
+    const st = await this.settings();
     const { rows } = await pool.query<DueRow>(
       `SELECT q.id, q.notification_id, q.firm_id, q.person_id, q.channel, q.marketing, q.tries,
-              q.delivered, n.order_id, n.order_state,
+              q.delivered, n.order_id, n.order_state, n.scheme_event, n.broadcast_type, n.body,
               n.kind, n.doc_code, n.doc_number, to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date,
               n.brand, n.name, n.created_at AS note_at,
               p.mobile, p.email, (p.id IS NOT NULL) AS person_active, m.role,
@@ -318,7 +373,7 @@ export class NotificationMessages {
       [now, SEND_BATCH],
     );
     let sent = 0;
-    for (const r of rows) if (await this.one(r, now)) sent++;
+    for (const r of rows) if (await this.one(r, now, st)) sent++;
     return sent;
   }
 
@@ -333,13 +388,13 @@ export class NotificationMessages {
     );
   }
 
-  private async one(r: DueRow, now: Date): Promise<boolean> {
+  private async one(r: DueRow, now: Date, st: Settings | null): Promise<boolean> {
     const expiry = r.note_at.getTime() + MESSAGE_EXPIRY_HOURS * 3600_000;
     if (now.getTime() >= expiry) {
       await this.finish(r.id, 'expired', 'expired');
       return false;
     }
-    if (r.channel === 'push') return this.onePush(r, now, expiry);
+    if (r.channel === 'push') return this.onePush(r, now, expiry, st);
     const { sender, mailer } = this.deps;
     const send: { sender: NotifySender; to: string } | { mailer: Mailer; to: string } | null =
       r.channel === 'whatsapp'
@@ -353,7 +408,7 @@ export class NotificationMessages {
       await this.finish(r.id, 'skipped', 'channel_off');
       return false;
     }
-    const prefs = await this.allowed(r);
+    const prefs = await this.allowed(r, null);
     if (prefs === null) return false;
     const kind = MESSAGE_KINDS.find((k) => k === r.kind);
     if (kind === undefined) {
@@ -390,7 +445,7 @@ export class NotificationMessages {
   }
 
   /** The role, the group and the settings, checked again at send; null when it ended here. */
-  private async allowed(r: DueRow): Promise<Prefs | null> {
+  private async allowed(r: DueRow, st: Settings | null): Promise<Prefs | null> {
     if (!r.person_active || r.role === null || !this.kinds(r.role, r.channel).includes(r.kind)) {
       await this.finish(r.id, 'skipped', 'no_access');
       return null;
@@ -400,6 +455,20 @@ export class NotificationMessages {
     if (category === null) {
       await this.finish(r.id, 'skipped', 'no_access');
       return null;
+    }
+    if (r.channel === 'push' && st !== null) {
+      // GroNext's settings decide the push: the type's row, the global quiet hours, the amounts.
+      const key = noticeSettingKey({
+        kind: r.kind,
+        schemeEvent: r.scheme_event,
+        broadcastType: r.broadcast_type,
+      });
+      const t = st.types[key ?? ''] ?? DEFAULT_TYPE_SETTING;
+      if (!t.push) {
+        await this.finish(r.id, 'skipped', 'type_off');
+        return null;
+      }
+      return { on: DEFAULT_ON, quiet: st.quiet, amounts: t.show_amounts };
     }
     if (!prefs.on.includes(category)) {
       await this.finish(r.id, 'skipped', 'opted_out');
@@ -477,13 +546,18 @@ export class NotificationMessages {
    * had it yet. `delivered` is written after each OK, so a retry sends only to the devices that
    * failed; a dead token deletes its subscription. Logs carry subscription ids, never a token.
    */
-  private async onePush(r: DueRow, now: Date, expiry: number): Promise<boolean> {
+  private async onePush(
+    r: DueRow,
+    now: Date,
+    expiry: number,
+    st: Settings | null,
+  ): Promise<boolean> {
     const platforms = this.platforms();
     if (platforms.length === 0) {
       await this.finish(r.id, 'skipped', 'channel_off');
       return false;
     }
-    const prefs = await this.allowed(r);
+    const prefs = await this.allowed(r, st);
     if (prefs === null) return false;
     if (!(await this.timely(r, prefs, now))) return false;
     const day = await this.deps.pool.query<{ n: number }>(

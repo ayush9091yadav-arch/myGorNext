@@ -33,6 +33,10 @@ export const PURGED_TABLES = [
   'dealer.letter_firm',
   // Ruling 411: a person's × on the announcement bar.
   'dealer.announcement_dismissal',
+  // Schemes: progress, ledger and pop-up records go with the account.
+  'dealer.scheme_line',
+  'dealer.scheme_progress',
+  'dealer.scheme_seen',
   // Ruling 406: the person's recent views and searches go with the cart.
   'dealer.recent_view',
   'dealer.search_history',
@@ -201,6 +205,28 @@ export async function fillFirm(
      INSERT INTO dealer.announcement_dismissal (announcement_id, firm_id, person_id)
      SELECT a.id, $1::uuid, $2 FROM a`,
     [firmId, person],
+  );
+  // Schemes: a progress row with a ledger line, and a pop-up record (the API's table).
+  const sc = await admin.query<{ id: string }>(
+    `INSERT INTO catalogue.scheme (code, title, kind, status, valid_from, valid_to)
+     VALUES ('PURGE-' || substr(md5($1::text), 1, 12), 'Purge scheme', 'price_support', 'active',
+             current_date, current_date) RETURNING id`,
+    [firmId],
+  );
+  const sp = await admin.query<{ id: string }>(
+    `INSERT INTO dealer.scheme_progress (firm_id, scheme_id, updated_at) VALUES ($1, $2, now())
+     RETURNING id`,
+    [firmId, sc.rows[0]!.id],
+  );
+  await admin.query(
+    `INSERT INTO dealer.scheme_line (progress_id, firm_id, ord, line_date, doc, units, effect)
+     VALUES ($1, $2, 0, current_date, 'IN 1', 1, 'counted')`,
+    [sp.rows[0]!.id, firmId],
+  );
+  await admin.query(
+    `INSERT INTO dealer.scheme_seen (firm_id, person_id, scheme_code, kind)
+     SELECT $1, $2, code, 'intro' FROM catalogue.scheme WHERE id = $3`,
+    [firmId, person, sc.rows[0]!.id],
   );
   // Ruling 406: a recent view and a search (the API's tables, so written as admin).
   await admin.query(

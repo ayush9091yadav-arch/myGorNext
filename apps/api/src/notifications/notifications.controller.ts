@@ -1,6 +1,10 @@
 import {
+  APP_VERSION_HEADER,
+  NEW_NOTIFICATION_KINDS,
+  NEW_NOTIFY_CATEGORIES,
+  NOTICE_IN_APP_ON_SQL,
+  clientReadsNewNotifications,
   DEFAULT_ON,
-  DEFAULT_QUIET,
   NOTIFY_COUNT_CAP,
   NOTIFY_LIST_DAYS,
   NOTIFY_LIST_MAX,
@@ -20,6 +24,10 @@ import {
   notificationText,
   type IssueNoticeEvent,
   type OrderNoticeState,
+  type SchemeNoticeEvent,
+  type BroadcastType,
+  type Role,
+  can,
   orderRef,
 } from '@mygronext/shared';
 import {
@@ -32,7 +40,9 @@ import {
   NotFoundException,
   Post,
   Put,
+  Req,
 } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
@@ -42,6 +52,10 @@ import { type Clock, CLOCK, CONFIG, LOGGER } from '../infra.js';
 import { PushOfferService } from '../push/push-offer.service.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
+
+/** True for a client that can read the newer notification kinds (the web, or an app >= 1.0.2). */
+const modern = (req: FastifyRequest): boolean =>
+  clientReadsNewNotifications(req.headers[APP_VERSION_HEADER]);
 
 const OFFERS_STALE_MS = 24 * 60 * 60 * 1000;
 
@@ -60,6 +74,12 @@ interface Row {
   order_id: string | null;
   order_state: OrderNoticeState | null;
   issue_event: IssueNoticeEvent | null;
+  ref: string | null;
+  scheme_event: SchemeNoticeEvent | null;
+  body: string | null;
+  opens: 'home' | 'product' | 'brand' | 'scheme' | 'letter' | null;
+  broadcast_type: BroadcastType | null;
+  brand_slug: string | null;
   letter_id: string | null;
 }
 
@@ -76,9 +96,13 @@ const VISIBLE = `
   LEFT JOIN dealer.notification_read r ON r.notification_id = n.id AND r.person_id = $2
   LEFT JOIN dealer.document d ON d.id = n.doc_id
   LEFT JOIN catalogue.offer o ON n.kind = 'offer' AND o.code = n.ref
-  LEFT JOIN catalogue.item i ON n.kind = 'launch' AND i.code = n.ref
-  LEFT JOIN catalogue.letter lt ON n.kind = 'letter' AND lt.code = n.ref AND lt.ready
+  LEFT JOIN catalogue.item i ON (n.kind = 'launch' OR (n.kind = 'broadcast' AND n.opens = 'product'))
+       AND i.code = n.ref
+  LEFT JOIN catalogue.brand bb ON n.kind = 'broadcast' AND n.opens = 'brand' AND bb.code = n.ref
+  LEFT JOIN catalogue.letter lt ON (n.kind = 'letter' OR (n.kind = 'broadcast' AND n.opens = 'letter'))
+       AND lt.code = n.ref AND lt.ready
  WHERE n.firm_id = $1 AND n.kind = ANY($3::text[])
+          AND ${NOTICE_IN_APP_ON_SQL}
    AND n.created_at >= $5::timestamptz - make_interval(days => ${NOTIFY_LIST_DAYS})
    AND CASE n.kind
          WHEN 'receipt' THEN EXISTS (
@@ -92,15 +116,25 @@ const VISIBLE = `
          WHEN 'order' THEN n.order_id IS NOT NULL
          WHEN 'issue' THEN n.issue_id IS NOT NULL
          WHEN 'letter' THEN lt.id IS NOT NULL
+         WHEN 'broadcast' THEN true
+         WHEN 'scheme' THEN EXISTS (
+           SELECT 1 FROM catalogue.scheme sc
+             JOIN dealer.scheme_progress sp ON sp.scheme_id = sc.id AND sp.firm_id = n.firm_id
+            WHERE sc.code = n.ref AND sc.valid_to >= $4::date)
+           AND EXISTS (SELECT 1 FROM catalogue.scheme_sync_state ss WHERE ss.id AND ss.synced_at > $6)
          ELSE d.id IS NOT NULL AND NOT d.cancelled
        END`;
 
 /** The parameters of VISIBLE ($1-$6) for this session at `now`. */
-function visibleParams(s: SessionData, cfg: AppConfig, now: Date): unknown[] {
+function visibleParams(s: SessionData, cfg: AppConfig, now: Date, modern = true): unknown[] {
   return [
     s.firmId,
     s.personId,
-    kindsFor(s.role, { deliveries: cfg.features.deliveries, ordering: cfg.features.ordering }),
+    // An installed app that cannot read the newer kinds never gets them (strict parsing).
+    kindsFor(s.role, {
+      deliveries: cfg.features.deliveries,
+      ordering: cfg.features.ordering,
+    }).filter((k) => modern || !(NEW_NOTIFICATION_KINDS as readonly string[]).includes(k)),
     istToday(now),
     now,
     new Date(now.getTime() - OFFERS_STALE_MS),
@@ -126,7 +160,7 @@ export async function visibleNotificationKinds(
   return new Map(r.rows.map((x) => [x.id, x.kind]));
 }
 
-function linkOf(r: Row): NotificationLink {
+function linkOf(r: Row, role: Role): NotificationLink {
   switch (r.kind) {
     case 'invoice':
     case 'credit_note':
@@ -146,10 +180,23 @@ function linkOf(r: Row): NotificationLink {
       return { page: 'order', id: r.order_id ?? '' };
     case 'letter':
       return { page: 'letter', id: r.letter_id ?? '' };
+    case 'scheme':
+      return { page: 'scheme', code: r.ref ?? '' };
+    case 'broadcast': {
+      // Where a tap opens; a target that is gone, or a page this role may not open, is Home.
+      if (r.opens === 'product' && r.item_id !== null) return { page: 'product', id: r.item_id };
+      if (r.opens === 'brand' && r.brand_slug !== null)
+        return { page: 'brand', slug: r.brand_slug };
+      if (r.opens === 'scheme' && r.ref !== null && can(role, 'catalogue.price'))
+        return { page: 'scheme', code: r.ref };
+      if (r.opens === 'letter' && r.letter_id !== null && can(role, 'letters.view'))
+        return { page: 'letter', id: r.letter_id };
+      return { page: 'home' };
+    }
   }
 }
 
-function toItem(r: Row): Notification {
+function toItem(r: Row, role: Role): Notification {
   const t = notificationText({
     kind: r.kind,
     docCode: r.doc_code,
@@ -160,6 +207,9 @@ function toItem(r: Row): Notification {
     orderRef: r.order_id === null ? null : orderRef(r.order_id),
     orderState: r.order_state,
     issueEvent: r.issue_event,
+    schemeEvent: r.scheme_event,
+    body: r.body,
+    broadcastType: r.broadcast_type,
   });
   return {
     id: r.id,
@@ -168,7 +218,7 @@ function toItem(r: Row): Notification {
     body: t.body,
     at: r.created_at.toISOString(),
     read: r.read,
-    link: linkOf(r),
+    link: linkOf(r, role),
   };
 }
 
@@ -192,8 +242,8 @@ export class NotificationsController {
     @Inject(PushOfferService) private readonly push: PushOfferService,
   ) {}
 
-  private params(s: SessionData): unknown[] {
-    return visibleParams(s, this.cfg, new Date(this.clock.now()));
+  private params(s: SessionData, req: FastifyRequest): unknown[] {
+    return visibleParams(s, this.cfg, new Date(this.clock.now()), modern(req));
   }
 
   private async unread(tx: DealerTx, p: unknown[]): Promise<number> {
@@ -207,8 +257,11 @@ export class NotificationsController {
 
   @Get()
   @RequirePermission('notifications.view')
-  async list(@CurrentSession() s: SessionData): Promise<NotificationsResponse> {
-    const p = this.params(s);
+  async list(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+  ): Promise<NotificationsResponse> {
+    const p = this.params(s, req);
     const out = await this.db.run(
       s,
       async (tx) => {
@@ -216,7 +269,8 @@ export class NotificationsController {
           `SELECT n.id, n.kind, n.doc_code, n.doc_number,
                   to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date, n.brand, n.name, n.created_at,
                   (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id, lt.id AS letter_id,
-                  n.order_id, n.order_state, n.issue_event
+                  n.order_id, n.order_state, n.issue_event, n.ref, n.scheme_event, n.body, n.opens,
+                  n.broadcast_type, bb.slug AS brand_slug
            ${VISIBLE}
            ORDER BY n.created_at DESC, n.id LIMIT ${NOTIFY_LIST_MAX}`,
           p,
@@ -226,15 +280,18 @@ export class NotificationsController {
       { snapshot: true },
     );
     return NotificationsResponse.parse({
-      data: { items: out.rows.map(toItem), unread: out.unread },
+      data: { items: out.rows.map((x) => toItem(x, s.role)), unread: out.unread },
       asOf: new Date(this.clock.now()).toISOString(),
     });
   }
 
   @Get('count')
   @RequirePermission('notifications.view')
-  async count(@CurrentSession() s: SessionData): Promise<NotificationCountResponse> {
-    const p = this.params(s);
+  async count(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+  ): Promise<NotificationCountResponse> {
+    const p = this.params(s, req);
     const unread = await this.db.run(s, (tx) => this.unread(tx, p), { snapshot: true });
     return NotificationCountResponse.parse({ data: { unread } });
   }
@@ -246,12 +303,13 @@ export class NotificationsController {
   async read(
     @CurrentSession() s: SessionData,
     @Body() raw: unknown,
+    @Req() req: FastifyRequest,
   ): Promise<NotificationCountResponse> {
     const body = NotificationReadRequest.safeParse(raw);
     if (!body.success)
       throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
     const ids = 'ids' in body.data ? body.data.ids : null;
-    const p = this.params(s);
+    const p = this.params(s, req);
     const unread = await this.db.run(s, async (tx) => {
       await tx.query(
         `INSERT INTO dealer.notification_read (notification_id, firm_id, person_id)
@@ -266,12 +324,12 @@ export class NotificationsController {
   }
 
   /** The groups shown now: Order updates only while push is offered (Ruling 316). */
-  private categories(s: SessionData, push: boolean): NotifyCategory[] {
+  private categories(s: SessionData, push: boolean, modern: boolean): NotifyCategory[] {
     return categoriesFor(
       s.role,
       { deliveries: this.cfg.features.deliveries, ordering: this.cfg.features.ordering },
       { messages: this.cfg.features.messages, push },
-    );
+    ).filter((c) => modern || !(NEW_NOTIFY_CATEGORIES as readonly string[]).includes(c));
   }
 
   /**
@@ -287,9 +345,12 @@ export class NotificationsController {
 
   @Get('prefs')
   @RequirePermission('notifications.view')
-  async prefs(@CurrentSession() s: SessionData): Promise<NotifyPrefsResponse> {
+  async prefs(
+    @CurrentSession() s: SessionData,
+    @Req() req: FastifyRequest,
+  ): Promise<NotifyPrefsResponse> {
     const push = await this.alertsOn();
-    const allowed = this.categories(s, push);
+    const allowed = this.categories(s, push, modern(req));
     const row = await this.db.run(s, async (tx) => {
       const r = await tx.query<{
         enabled: string[];
@@ -306,7 +367,7 @@ export class NotificationsController {
     const on = (row?.enabled ?? DEFAULT_ON) as NotifyCategory[];
     const quiet =
       row === null
-        ? DEFAULT_QUIET
+        ? null
         : row.quiet_from === null || row.quiet_to === null
           ? null
           : { from: hhmm(row.quiet_from), to: hhmm(row.quiet_to) };
@@ -330,9 +391,10 @@ export class NotificationsController {
   async savePrefs(
     @CurrentSession() s: SessionData,
     @Body() raw: unknown,
+    @Req() req: FastifyRequest,
   ): Promise<NotifyPrefsResponse> {
     const push = await this.alertsOn();
-    const allowed = this.categories(s, push);
+    const allowed = this.categories(s, push, modern(req));
     const body = NotifyPrefs.safeParse(raw);
     if (!body.success || body.data.on.some((c) => !allowed.includes(c)))
       throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });

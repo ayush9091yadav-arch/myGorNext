@@ -129,6 +129,16 @@ const RULING_411: Readonly<Record<string, Cell>> = {
   'POST /v1/announcements/:id/dismiss': ALL,
 };
 
+/** GroNext Schemes: the price roles (the figures are money). */
+const SCHEMES: Readonly<Record<string, Cell>> = {
+  'GET /v1/schemes': PRICE,
+  'GET /v1/schemes/popups': PRICE,
+  'POST /v1/schemes/popups/:id/seen': PRICE,
+  'POST /v1/schemes/cart-hint': PRICE,
+  'GET /v1/schemes/for-item/:code': PRICE,
+  'GET /v1/schemes/:code': PRICE,
+};
+
 /** Ruling 418 (owner 23-11-2026): brand stores, every role (cards carry a price only for price roles). */
 const RULING_418: Readonly<Record<string, Cell>> = {
   'GET /v1/catalogue/brands/:slug': ALL,
@@ -245,6 +255,7 @@ describe('access matrix (Ruling 266)', () => {
         ...ORDER_HELP,
         ...ACCOUNT_DELETION,
         ...RULING_418,
+        ...SCHEMES,
         ...RULING_423,
         ...RULING_432,
         ...RULING_406,
@@ -327,6 +338,13 @@ describe('access matrix (Ruling 266)', () => {
 
   it('the plan 13 routes are for owner and purchaser only', async () => {
     for (const [route, want] of Object.entries(PLAN_13)) {
+      expect(want, route).toEqual(PRICE);
+      expect(await observe(route), route).toEqual(want);
+    }
+  });
+
+  it('GroNext Schemes: the schemes routes are for owner and purchaser only', async () => {
+    for (const [route, want] of Object.entries(SCHEMES)) {
       expect(want, route).toEqual(PRICE);
       expect(await observe(route), route).toEqual(want);
     }

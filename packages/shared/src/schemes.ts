@@ -99,11 +99,12 @@ export const FeedScheme = z
     const bad = (message: string) => ctx.addIssue({ code: 'custom', message, path: ['slabs'] });
     if (s.valid_to < s.valid_from)
       ctx.addIssue({ code: 'custom', message: 'valid_to before valid_from', path: ['valid_to'] });
+    // 04-12: a Buy X get Y may pay CN only (no free piece): block_size and a free_qty or cn_amount.
     if (
       s.kind === 'buy_x_get_y' &&
-      !s.slabs.some((x) => x.block_size !== null && x.free_qty !== null)
+      !s.slabs.some((x) => x.block_size !== null && (x.free_qty !== null || x.cn_amount !== null))
     )
-      bad('buy_x_get_y needs a slab with block_size and free_qty');
+      bad('buy_x_get_y needs a slab with block_size and a free_qty or cn_amount');
     if (s.kind === 'price_support' && !s.slabs.some((x) => (x.support_per_unit ?? 0) > 0))
       bad('price_support needs a slab with support_per_unit');
     if (
@@ -284,6 +285,8 @@ export function slabReward(kind: SchemeKind, s: SchemeSlabFacts): string {
 export function slabLabel(kind: SchemeKind, s: SchemeSlabFacts): string {
   if (kind === 'buy_x_get_y' && s.blockSize !== null && s.freeQty !== null)
     return `Buy ${s.blockSize}, get ${s.freeQty} free`;
+  if (kind === 'buy_x_get_y' && s.blockSize !== null && s.cnAmount !== null)
+    return `Buy ${s.blockSize}, earn ${schemeRupees(s.cnAmount)} CN`;
   const from =
     s.fromQty !== null
       ? `${s.fromQty}${s.toQty !== null ? `-${s.toQty}` : '+'} units`
@@ -304,8 +307,10 @@ export function schemeHeadline(sc: SchemeFacts): string {
       : supportText(best);
   }
   if (sc.kind === 'buy_x_get_y') {
-    const s = slabs.find((x) => x.blockSize !== null && x.freeQty !== null);
-    return s === undefined ? 'Buy and get free' : slabLabel(sc.kind, s);
+    const s = slabs.find(
+      (x) => x.blockSize !== null && (x.freeQty !== null || x.cnAmount !== null),
+    );
+    return s === undefined ? 'Buy and get a reward' : slabLabel(sc.kind, s);
   }
   const top = slabs[slabs.length - 1];
   return top === undefined ? 'Target scheme' : `Reach the target: ${slabReward(sc.kind, top)}`;
@@ -324,8 +329,6 @@ export interface SchemeGoal {
   earnsNow: string | null;
   /** Free pieces/blocks (buy_x_get_y) the cart completes. */
   blocksFromCart: number;
-  /** The scheme's limit is used up. */
-  limitReached: boolean;
 }
 
 const clamp01 = (x: number) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
@@ -347,16 +350,20 @@ export function schemeGoal(
     text: null,
     earnsNow: null,
     blocksFromCart: 0,
-    limitReached: false,
   };
   if (sc.kind === 'buy_x_get_y') {
-    const s = sc.slabs.find((x) => x.blockSize !== null && x.freeQty !== null);
-    if (s === undefined || s.blockSize === null || s.freeQty === null) return none;
+    const s = sc.slabs.find(
+      (x) => x.blockSize !== null && (x.freeQty !== null || x.cnAmount !== null),
+    );
+    if (s === undefined || s.blockSize === null) return none;
     const B = s.blockSize;
-    const F = s.freeQty;
-    const maxBlocks = sc.limit.scope === 'per_partner' ? sc.limit.qty : null;
-    if (maxBlocks !== null && p.blocksDone >= maxBlocks)
-      return { ...none, fraction: 1, text: 'Scheme limit reached', limitReached: true };
+    // What a block gives: free pieces, or (a CN-only scheme) a credit note. The scheme's limit is
+    // never applied here: Sales Connect's limit counts orders or units (changes note 9), so only
+    // the scheme's own terms say it.
+    const give = (n: number) =>
+      s.freeQty !== null
+        ? `${n * s.freeQty} free${s.freeItemName !== null ? ` ${s.freeItemName}` : ''}`
+        : `${schemeRupees(n * (s.cnAmount ?? 0))} CN`;
     const gap = p.nextGapUnits !== null && p.nextGapUnits > 0 ? p.nextGapUnits : B - (p.units % B);
     let blocks = 0;
     let after = gap;
@@ -364,29 +371,15 @@ export function schemeGoal(
       blocks = 1 + Math.floor((cart.units - gap) / B);
       after = B - ((cart.units - gap) % B);
     } else after = gap - cart.units;
-    let capped = false;
-    if (maxBlocks !== null && p.blocksDone + blocks > maxBlocks) {
-      blocks = maxBlocks - p.blocksDone;
-      capped = true;
-    }
-    const name = s.freeItemName !== null ? ` ${s.freeItemName}` : '';
-    const free = (n: number) => `${n * F} free${name}`;
-    const earns = blocks > 0 ? `Your cart earns ${free(blocks)}` : null;
-    const next = `Add ${after} more for ${F} free`;
-    const text =
-      blocks === 0
-        ? next
-        : capped || (maxBlocks !== null && p.blocksDone + blocks >= maxBlocks)
-          ? `${earns}`
-          : `${earns}. ${next}`;
+    const earns = blocks > 0 ? `Your cart earns ${give(blocks)}` : null;
+    const next = `Add ${after} more for ${s.freeQty !== null ? `${s.freeQty} free` : `${schemeRupees(s.cnAmount ?? 0)} CN`}`;
     return {
-      gapUnits: capped ? null : after,
+      gapUnits: after,
       gapValue: null,
-      fraction: capped ? 1 : clamp01((B - after) / B),
-      text,
+      fraction: clamp01((B - after) / B),
+      text: earns === null ? next : `${earns}. ${next}`,
       earnsNow: earns,
       blocksFromCart: blocks,
-      limitReached: capped,
     };
   }
 
@@ -435,7 +428,6 @@ export function schemeGoal(
     text: `${earns !== null ? `${earns}. ` : ''}${more}: ${give}`,
     earnsNow: earns,
     blocksFromCart: 0,
-    limitReached: false,
   };
 }
 
@@ -446,12 +438,12 @@ const Money = z.number();
 export const SchemeSlabView = z.object({
   label: z.string(),
   reward: z.string(),
-  fromQty: z.number().int().nullable(),
-  toQty: z.number().int().nullable(),
+  fromUnits: z.number().int().nullable(),
+  toUnits: z.number().int().nullable(),
   fromValue: Money.nullable(),
   supportPerUnit: Money.nullable(),
   blockSize: z.number().int().nullable(),
-  freeQty: z.number().int().nullable(),
+  freeUnits: z.number().int().nullable(),
   freeItemName: z.string().nullable(),
   /** The feed's own text, e.g. `1 free 32" TV or ₹12,000 CN`. */
   rewardText: z.string().nullable(),
@@ -527,7 +519,8 @@ export const SchemeDetail = SchemeCard.extend({
   letterUrl: z.string().nullable(),
   limit: z.object({
     scope: z.enum(['none', 'per_partner', 'per_partner_product']),
-    qty: z.number().int().nullable(),
+    /** The most free pieces / rewards one partner can earn; null: no number. */
+    units: z.number().int().nullable(),
   }),
   slabs: z.array(SchemeSlabView),
   lines: z.array(SchemeLedgerLine),
