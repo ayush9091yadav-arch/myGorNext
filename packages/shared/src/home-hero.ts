@@ -367,7 +367,31 @@ export interface HeroCardInput {
     count: number;
     first: { id: string | null; name: string; photo: { id: string } | null };
   } | null;
+  /**
+   * Owner 03-12 ("add all cards"): the five cards always show, each in a plain empty state when
+   * its read is loaded and has nothing. A part that is null (not loaded, or the role may not read
+   * it) still shows no card. Without it the row is as before (only cards with data).
+   */
+  showEmpty?: boolean;
 }
+
+export type HeroCardKey = 'buyAgain' | 'due' | 'orders' | 'deliveries' | 'wish';
+
+/** The plain line of an empty card (never an order call-to-action, a promise or a day to come). */
+export const HERO_EMPTY_NOTE: Record<HeroCardKey, string> = {
+  buyAgain: 'Models you buy show here',
+  due: 'Nothing due this week',
+  orders: 'No orders awaiting approval',
+  deliveries: 'Nothing awaiting delivery',
+  wish: 'Products you save show here',
+};
+const HERO_TITLE: Record<HeroCardKey, string> = {
+  buyAgain: 'Buy again',
+  due: 'Outstanding due',
+  orders: 'Your orders',
+  deliveries: 'Deliveries',
+  wish: 'Wish List',
+};
 
 export type HeroCard =
   | {
@@ -386,6 +410,8 @@ export type HeroCard =
       grid: ProductCard[] | null;
     }
   | { key: 'due'; title: 'Outstanding due'; dueThisWeek: string; overdue: string }
+  /** A card whose read has nothing yet: its title, one plain line, no figure, no button. */
+  | { key: 'empty'; of: HeroCardKey; title: string; note: string }
   | {
       key: 'orders';
       title: 'Your orders';
@@ -419,8 +445,17 @@ const rupees = (v: bigint): string => {
  * approval), Deliveries (invoices of the last 30 days not yet delivered), Wish List (the first
  * wished product). "Offers for you" is gone: its place is kept for "Your schemes" later.
  */
+/** A key unique within one row: the four empty cards share `key: 'empty'`, so each is named by what it stands for. */
+export function heroCardKey(c: HeroCard): string {
+  return c.key === 'empty' ? `empty-${c.of}` : c.key;
+}
+
 export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
+  const empty = (of: HeroCardKey): void => {
+    if (d.showEmpty === true)
+      out.push({ key: 'empty', of, title: HERO_TITLE[of], note: HERO_EMPTY_NOTE[of] });
+  };
   const again = d.boughtBefore?.find((p) => p.photo !== null) ?? d.boughtBefore?.[0];
   // Ruling 433 (point 76): four real photos, else the one product as before
   // Ruling 433 (point 79): never a weak photo in the grid
@@ -432,6 +467,7 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
       product: again,
       grid: four.length === 4 ? four : null,
     });
+  else if (d.boughtBefore) empty('buyAgain');
   if (d.outstanding) {
     const overdue = paise(d.outstanding.overdue);
     const week =
@@ -444,6 +480,7 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
         dueThisWeek: rupees(week),
         overdue: rupees(overdue > 0n ? overdue : 0n),
       });
+    else empty('due');
   }
   if (d.ordersWaiting !== null && d.ordersWaiting > 0)
     out.push({
@@ -452,6 +489,7 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
       waiting: d.ordersWaiting,
       photos: (d.ordersPhotos ?? []).slice(0, 3).map((p) => ({ id: p.id })),
     });
+  else if (d.ordersWaiting !== null) empty('orders');
   if (d.invoices) {
     let awaiting = 0;
     let n = 0;
@@ -466,8 +504,10 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
     }
     if (awaiting > 0)
       out.push({ key: 'deliveries', title: 'Deliveries', awaiting, out: n, lastDispatched: last });
+    else empty('deliveries');
   }
   if (d.wish && d.wish.count > 0) out.push({ key: 'wish', title: 'Wish List', ...d.wish });
+  else if (d.wish) empty('wish');
   return out;
 }
 

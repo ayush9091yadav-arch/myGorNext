@@ -625,7 +625,9 @@
     align-items: stretch;
   }
   .hh-card a {
-    min-height: 0;
+    /* the row must reach the banner's overlap (540 - 240): an all-empty row (a new store) is
+       otherwise shorter, the banner overlaps the next module and hides "Shop by category" */
+    min-height: 240px;
     padding: 20px;
     /* owner 28-11 ("no rounded corners, looking very sharp"): rounded as every other card */
     border-radius: 12px;

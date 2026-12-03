@@ -7,6 +7,7 @@ import {
   HomeBanner,
   HomeHero,
   gridLabel,
+  heroCardKey,
   heroCards,
   MAX_HOME_BANNERS,
   parseBannerTarget,
@@ -313,6 +314,53 @@ describe('hero cards (each only with data)', () => {
   });
 });
 
+describe('heroCards with showEmpty (owner 03-12: all five cards)', () => {
+  it('shows the five cards in order, each in its empty state, when every read is loaded and empty', () => {
+    const c = heroCards({
+      invoices: [],
+      boughtBefore: [],
+      outstanding: { overdue: '0.00', dueIn7: '0.00' },
+      ordersWaiting: 0,
+      wish: { count: 0, first: { id: null, name: '', photo: null } },
+      showEmpty: true,
+    });
+    expect(c.map((x) => (x.key === 'empty' ? x.of : x.key))).toEqual([
+      'buyAgain',
+      'due',
+      'orders',
+      'deliveries',
+      'wish',
+    ]);
+    // never an order call-to-action in an empty card
+    for (const x of c) expect(JSON.stringify(x)).not.toMatch(/place|order now|add to cart/i);
+  });
+
+  it('a part that is not loaded or not allowed (null) still shows no card', () => {
+    expect(
+      heroCards({
+        invoices: null,
+        boughtBefore: null,
+        outstanding: null,
+        ordersWaiting: null,
+        wish: null,
+        showEmpty: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it('a real card replaces its empty one', () => {
+    const c = heroCards({
+      invoices: [],
+      boughtBefore: [card({ id: U2 })],
+      outstanding: { overdue: '5.00', dueIn7: '0.00' },
+      ordersWaiting: 2,
+      wish: { count: 1, first: { id: U1, name: 'Fan', photo: null } },
+      showEmpty: true,
+    });
+    expect(c.map((x) => x.key)).toEqual(['buyAgain', 'due', 'orders', 'empty', 'wish']);
+  });
+});
+
 describe('gridLabel (Ruling 433, point 76)', () => {
   it('brand and model in a narrow cell, else the name', () => {
     expect(gridLabel({ name: 'Laptop Nimbus 15', brand: 'Nimbus', model: ' N15-A ' })).toBe(
@@ -367,5 +415,22 @@ describe('shortcuts', () => {
         'Brands',
         'Customer offers',
       ]);
+  });
+});
+
+describe('heroCardKey', () => {
+  it('gives every card of a row a different key, also when all four are empty', () => {
+    const cards = heroCards({
+      invoices: [],
+      showEmpty: true,
+      boughtBefore: [],
+      outstanding: { overdue: '0.00', dueIn7: '0.00' },
+      ordersWaiting: 0,
+      ordersPhotos: [],
+      wish: { count: 0, first: { id: null, name: '', photo: null } },
+    } as never);
+    expect(cards.length).toBeGreaterThanOrEqual(4);
+    const keys = cards.map(heroCardKey);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

@@ -134,6 +134,7 @@ export function HomeHero({
   );
   const cards = heroCards({
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
+    showEmpty: true,
     boughtBefore: d?.boughtBefore ?? null,
     // review P0 point 51: Outstanding's own rule (gross by group, credits on their own line)
     outstanding:
@@ -144,7 +145,9 @@ export function HomeHero({
     ordersPhotos: newestWaiting?.photos ?? [],
     wish:
       firstWish === undefined
-        ? null
+        ? wish === undefined
+          ? null
+          : { count: 0, first: { id: null, name: '', photo: null } }
         : {
             count: wish?.length ?? 0,
             first: {
@@ -185,6 +188,11 @@ export function HomeHero({
   };
   const openCard = (c: HeroCard) => {
     switch (c.key) {
+      case 'empty':
+        if (c.of === 'orders') return orders?.();
+        if (c.of === 'deliveries') return go('documents');
+        if (c.of === 'buyAgain') return shop?.({ name: 'bought' });
+        return go(c.of === 'due' ? 'outstanding' : 'wishlist');
       case 'buyAgain':
         return shop?.({ name: 'product', id: c.product.id });
       case 'deliveries':

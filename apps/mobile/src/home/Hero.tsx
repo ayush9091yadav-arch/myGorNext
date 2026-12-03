@@ -25,6 +25,7 @@ import {
   formatInr,
   HERO_STAGES,
   heroArtSrc,
+  heroCardKey,
   heroLayout,
   heroLongHeadline,
   nextBanner,
@@ -654,10 +655,41 @@ export function HeroCardsView({
   const win = useWindow();
   const inset = useRightInset();
   if (cards.length === 0) return null;
+  // nothing with a photo in the row (a new store): shorter cards, all one height (the row stretches)
+  const compact = cards.every(
+    (c) => c.key === 'empty' || c.key === 'due' || c.key === 'deliveries',
+  );
   // Ruling 466: on a wide window the cards share the content width (a phone keeps CARD_W).
-  // Ruling 481: on the open Duo they also take the right column's width (it holds only the clock
-  // and camera at the top), so the row ends 12 pt from the screen edge like it starts.
-  const cardW = win.wide ? heroCardWidth(win.width + inset, cards.length, CARD_W) : undefined;
+  // Ruling 481 kept: the row runs on under the Duo's right column, but the cards are sized to the width
+  // the screen really has, so the last card is never cut at the edge (03-12 review).
+  const fit = win.wide ? heroCardWidth(win.width, cards.length, CARD_W) : undefined;
+  // A wide window with up to six cards: the cards share the row's real width (flex), whatever rail
+  // or inset the screen holds, so the last one is never cut at the edge. Otherwise a swipe row.
+  const share = fit !== undefined && cards.length <= 6;
+  const items = cards.map((c) => (
+    <Pressable
+      key={heroCardKey(c)}
+      accessibilityRole="link"
+      accessibilityLabel={cardLabel(c)}
+      onPress={() => onOpen(c)}
+      style={[
+        s.card,
+        share ? s.cardShare : fit !== undefined && { width: fit },
+        compact && s.cardCompact,
+      ]}
+    >
+      <Text style={s.cardTitle} numberOfLines={2}>
+        {c.title}
+      </Text>
+      <HeroCardBody c={c} />
+    </Pressable>
+  ));
+  if (share)
+    return (
+      <View style={s.cardsShare} accessibilityLabel="For you">
+        {items}
+      </View>
+    );
   return (
     <ScrollView
       horizontal
@@ -666,20 +698,7 @@ export function HeroCardsView({
       contentContainerStyle={s.cards}
       accessibilityLabel="For you"
     >
-      {cards.map((c) => (
-        <Pressable
-          key={c.key}
-          accessibilityRole="link"
-          accessibilityLabel={cardLabel(c)}
-          onPress={() => onOpen(c)}
-          style={cardW === undefined ? s.card : [s.card, { width: cardW }]}
-        >
-          <Text style={s.cardTitle} numberOfLines={2}>
-            {c.title}
-          </Text>
-          <HeroCardBody c={c} />
-        </Pressable>
-      ))}
+      {items}
     </ScrollView>
   );
 }
@@ -687,6 +706,8 @@ export function HeroCardsView({
 /** The words a screen reader says for a card. */
 export function cardLabel(c: HeroCard): string {
   switch (c.key) {
+    case 'empty':
+      return `${c.title}: ${c.note}`;
     case 'buyAgain':
       return `${c.title}: ${c.product.name}`;
     case 'deliveries':
@@ -701,13 +722,23 @@ export function cardLabel(c: HeroCard): string {
 }
 
 /** A big figure (28 pt) with its teal caption under it, as Amazon's Delivery Summary. */
-function Fig({ big, note, second }: { big: string; note: string; second?: boolean }) {
+function Fig({
+  big,
+  note,
+  second,
+  bad,
+}: {
+  big: string;
+  note: string;
+  second?: boolean;
+  bad?: boolean;
+}) {
   return (
     <View style={second ? s.figSecond : undefined}>
       <Text style={s.big} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
         {big}
       </Text>
-      <Text style={s.figNote} numberOfLines={2}>
+      <Text style={bad ? [s.figNote, s.figBad] : s.figNote} numberOfLines={2}>
         {note}
       </Text>
     </View>
@@ -716,6 +747,8 @@ function Fig({ big, note, second }: { big: string; note: string; second?: boolea
 
 function HeroCardBody({ c }: { c: HeroCard }) {
   switch (c.key) {
+    case 'empty':
+      return <Text style={s.figNoteSmall}>{c.note}</Text>;
     case 'buyAgain':
       // owner 27-11 (Amazon): one large photo, not the 2 x 2 grid
       return <CardProduct p={c.product} />;
@@ -735,7 +768,7 @@ function HeroCardBody({ c }: { c: HeroCard }) {
       const soon = Number(c.dueThisWeek) - Number(c.overdue);
       return (
         <View style={s.figs}>
-          {c.overdue !== '0.00' && <Fig big={compactInr(c.overdue)} note="Overdue" />}
+          {c.overdue !== '0.00' && <Fig bad big={compactInr(c.overdue)} note="Overdue" />}
           {soon > 0.004 && (
             <Fig
               second={c.overdue !== '0.00'}
@@ -872,6 +905,9 @@ export const s = StyleSheet.create({
     backgroundColor: t.cardBg,
     ...lift,
   },
+  cardCompact: { minHeight: 132 },
+  cardsShare: { flexDirection: 'row', gap: 10, paddingHorizontal: 12, paddingBottom: 12 },
+  cardShare: { flex: 1, width: undefined, minWidth: 0 },
   cardTitle: {
     fontFamily: fontFamily.bold,
     fontSize: 17,
@@ -892,6 +928,7 @@ export const s = StyleSheet.create({
   figSecond: { marginTop: 10 },
   big: { fontFamily: fontFamily.regular, fontSize: 28, lineHeight: 34, color: t.btnText },
   figNote: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 18, color: az.link },
+  figBad: { color: t.red700 },
   figNoteSmall: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
   red: { color: t.red700 },
 });
