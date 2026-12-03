@@ -10,7 +10,7 @@ This notice explains what personal data **myGroNext** uses, why, how long we kee
 
 **Who is responsible for your data (the "Data Fiduciary"):**
 **GroNext Future Private Limited** (CIN U72200GJ2004PTC043759),
-Shed No. 31, 2nd Floor, Navjivan Industrial Society, Khatodara, Surat 395002, Gujarat, India.
+GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India.
 In this notice, "GroNext", "we" and "us" mean this company.
 
 ---
@@ -40,7 +40,7 @@ Most of the data in myGroNext is about **your store**, not about you. Data about
 
 ## 2. What we collect and where it comes from
 
-**From GroNext staff, when your store asks for a login.** Our team enters your name, mobile number, email (if you give one), the store(s) you work for and your role in our internal sales system (Sales Connect). Two different GroNext staff members must approve it. We do not let anyone sign themselves up.
+**From GroNext staff, when your store asks for a login.** Our team enters your name, mobile number, email (if you give one), the store(s) you work for and your role in our internal sales system (Sales Connect). GroNext's Credit Head must approve it. We do not let anyone sign themselves up.
 
 **From you, when you sign in.**
 - The mobile number you type.
@@ -50,8 +50,8 @@ Most of the data in myGroNext is about **your store**, not about you. Data about
 **From your device and connection, when you use myGroNext.**
 - Your IP address. We use it for sign-in limits and we keep it for 24 hours only (as an address or a network block).
 - Your device type and browser family (for example "Chrome on Windows" or "myGroNext app").
-- The city and country our network provider, Cloudflare, reports for your connection. We do not use your phone's GPS.
-- A security check result from Cloudflare Turnstile, which checks that a person, not a robot, is asking for a code.
+- The city and country our network provider reports for your connection. We do not use your phone's GPS.
+- A security check result that confirms a person, not a robot, is asking for a code.
 - A random sign-in key stored in your browser (a cookie) or in the app's secure storage. We keep only a scrambled form of it on our side.
 
 **From GroNext's own records.** Your store's account data comes from GroNext's accounting system (SAP) and our internal sales system (Sales Connect / Xcelerate). We only read this data; myGroNext never changes it.
@@ -88,12 +88,12 @@ Most of the data in myGroNext is about **your store**, not about you. Data about
 
 We share data only with service providers that work for us under a contract (our "Data Processors"), and only what they need:
 
-| Provider | What they do for us | What they get | Where the data may be processed |
-|---|---|---|---|
-| **Meta Platforms (WhatsApp Business Platform, Cloud API)** | Delivers login codes, login alerts and account notices on WhatsApp | Your mobile number and the message text (codes, device type, city, time, store or name in alerts) | Meta's servers, which may be **outside India** |
-| **Cloudflare** | Protects and connects the website and app to our server (web firewall, secure tunnel), and runs the Turnstile robot check | Your IP address, device and browser details, and all traffic between you and myGroNext, which passes through Cloudflare encrypted to Cloudflare | Cloudflare's network, which may be **outside India** |
-| **Email provider** `[[OWNER: name of the SMTP provider]]` | Sends email copies of alerts, if your email is on record | Your email address and the message | `[[OWNER: country / region]]` |
-| **Amazon Web Services (S3 and CloudFront, Mumbai region)** | Stores pictures used in the portal (for example the login pictures, later product pictures), and invoice and credit-note PDFs before we copy them to our own server | Pictures; invoice and credit-note PDFs (which carry your store's name, GSTIN and address) | India (Mumbai). CloudFront delivers pictures from its worldwide network. |
+| Type of provider | What they do for us | What they get |
+|---|---|---|
+| **Messaging (WhatsApp)** | Delivers login codes, login alerts and account notices on WhatsApp | Your mobile number and the message |
+| **Email** | Sends email copies of alerts and account notices, if your email is on record | Your email address, name and the message |
+| **Website security and network** | Protects the website and app from attacks and runs the robot check at sign-in | Your IP address, device and browser details, and the traffic between you and myGroNext |
+| **Secure data storage in India** | Keeps pictures, invoice and credit-note copies, and encrypted copies of our data | Pictures, documents (which carry your store's name, GSTIN and address) and encrypted data |
 
 App updates come from our own server, not a third party. Apple and Google run the app stores. When you install the app, they process your data under their own privacy terms, not ours.
 
@@ -103,7 +103,7 @@ We may also share data when a law, court or government authority requires it.
 
 myGroNext's database runs on **GroNext's own server, on our premises in India**. Encrypted copies are also kept in a secure data centre in India, so the service can keep running and your data is safe if our office server fails.
 
-Some of our providers (Meta, Cloudflare, and possibly the email provider) may process data **outside India**, as listed above. Indian law allows this unless the Government restricts transfer to a particular country; we will follow any such restriction (section 16 of the DPDP Act and rule 15 of the DPDP Rules).
+Some of our providers (for example messaging and website security) may process data **outside India**. Indian law allows this unless the Government restricts transfer to a particular country; we will follow any such restriction (section 16 of the DPDP Act and rule 15 of the DPDP Rules).
 
 ## 7. How long we keep it
 
@@ -114,8 +114,8 @@ See the table at the top. In short:
 - Your profile: while you have access, then up to **1 year**.
 - Your store's data in myGroNext: while the store uses myGroNext, then up to **1 year**.
 - Financial records (invoices, credit notes, payments, ledger): as long as Indian tax and company law requires. `[[LAWYER: confirm the period to state — GST 72 months from the annual return due date; Companies Act 8 years]]`
-- Security logs: **1 year**. Audit log: **3 years** `[[LAWYER: confirm]]`.
-- Encrypted backups keep a copy for up to **12 months** `[[OWNER: confirm backup rotation: 30 daily, 12 monthly]]`; we do not restore erased data from them except to recover from a disaster.
+- Security logs: **1 year**. Audit log: **3 years**.
+- Encrypted backups keep a copy for up to **12 months**; we do not restore erased data from them except to recover from a disaster.
 
 The law asks us to keep personal data and logs of processing for at least one year (rule 8(3) of the DPDP Rules), so some records may be kept for a year even after you ask us to erase them. `[[LAWYER: confirm how rule 8(3) interacts with the shorter periods above]]`
 
@@ -161,13 +161,13 @@ myGroNext is not for anyone under 18. See section 1.
 
 ## 12. Languages
 
-This notice is in English. You can ask for it in **Gujarati** or **Hindi** using the contact below `[[OWNER: or link the translated pages here once ready]]`. The short notice shown at sign-in is available in English, Gujarati and Hindi.
+This notice is in English. You can ask for it in **Gujarati** or **Hindi** using the contact below.
 
 ## 13. Contact person for privacy questions and grievances
 
 **Kashinath Tiwari**, Privacy contact and Grievance Officer
 GroNext Future Private Limited (CIN U72200GJ2004PTC043759)
-Shed No. 31, 2nd Floor, Navjivan Industrial Society, Khatodara, Surat 395002, Gujarat, India
+GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India
 Email: kashinath.t@gronext.in
 Phone: 93277 89151 (Monday to Friday, 11 am to 5 pm)
 
@@ -175,11 +175,13 @@ Phone: 93277 89151 (Monday to Friday, 11 am to 5 pm)
 
 If we change this notice in a way that matters, we will show the new version when you next sign in and ask you to agree again. The version and date are at the top.
 
-Related: Terms of use `[[OWNER: link]]`.
+Related: Terms of use, https://my.gronext.in/terms
 
 ---
 
 ## Notes for reviewers (remove before publishing)
+
+**Providers are not named in the public notice (owner 03-12-2026).** The names are in `docs/legal/service-providers-internal.md` for the lawyer and for the Apple / Google privacy forms.
 
 **Law relied on, as verified on 19-11-2026 from the official texts:**
 - Digital Personal Data Protection Act, 2023 (No. 22 of 2023) — MeitY copy: https://www.meity.gov.in/static/uploads/2024/02/Digital-Personal-Data-Protection-Act-2023.pdf

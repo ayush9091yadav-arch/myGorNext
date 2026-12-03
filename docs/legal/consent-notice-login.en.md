@@ -1,6 +1,6 @@
 > **Draft for legal review — not legal advice.**
 >
-> This is the short text for the privacy step at first sign-in ("Before you start", `PrivacyStep.tsx` on web and app). It is meant to replace `PRIVACY_NOTICE.en` in `packages/shared/src/auth.ts` after the owner and a lawyer approve it. Paragraphs are separated by a blank line, as the components split on `\n\n`. Keep it under about 180 words so it fits a phone screen with little scrolling. Gujarati and Hindi versions of this same text are still needed (`PRIVACY_NOTICE.gu`, `.hi`).
+> This is the short text for the privacy step at first sign-in ("Before you start", `PrivacyStep.tsx` on web and app). It is meant to replace `PRIVACY_NOTICE.en` in `packages/shared/src/auth.ts` after the owner and a lawyer approve it. Paragraphs are separated by a blank line, as the components split on `\n\n`. Keep it under about 180 words so it fits a phone screen with little scrolling.
 >
 > Placeholders: `[[OWNER: ...]]`.
 
@@ -16,7 +16,7 @@
 
 GroNext Future Private Limited ("GroNext") uses your name, mobile number, email (if given), your store and role, your device type, IP address and approximate city, and your login records. We use them to sign you in, protect your account, and show your store's account with GroNext (outstanding, ledger, invoices, credit notes, deliveries).
 
-Login codes and security alerts come on WhatsApp (and email, if on record). Your store's Owner is told about new-device logins. Our providers Meta (WhatsApp) and Cloudflare may process data outside India.
+Login codes and security alerts come on WhatsApp (and email, if on record). Your store's Owner is told about new-device logins. Some of our service providers may process data outside India.
 
 We keep login codes for 24 hours, devices for 90 days after last use, and your details while you have access, then for a limited time.
 
@@ -24,7 +24,6 @@ You can see, correct or erase your data, nominate someone, withdraw consent (thi
 
 Full notice: https://my.gronext.in/privacy
 Privacy contact: Kashinath Tiwari, kashinath.t@gronext.in, 93277 89151
-Also in ગુજરાતી and हिन्दी.
 
 **Button:** I agree
 
