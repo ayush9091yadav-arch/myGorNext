@@ -412,8 +412,15 @@ function BannerSlide({
   );
 }
 
+/** Where a card opens. */
 function cardHref(c: HeroCard): string {
   switch (c.key) {
+    case 'empty':
+      if (c.of === 'orders') return '#orders';
+      if (c.of === 'deliveries') return '#documents';
+      if (c.of === 'buyAgain') return '#bought';
+      if (c.of === 'due') return '#outstanding';
+      return '#wishlist';
     case 'buyAgain':
       return productHash(c.product.id);
     case 'deliveries':
@@ -429,6 +436,8 @@ function cardHref(c: HeroCard): string {
 
 function CardBody({ c }: { c: HeroCard }): ReactNode {
   switch (c.key) {
+    case 'empty':
+      return <span className="hh-note hh-empty">{c.note}</span>;
     case 'buyAgain':
       // Ruling 433 (point 76): the firm's last four billed models, each with a one-line label
       if (c.grid !== null)
@@ -603,6 +612,7 @@ export function HomeHero() {
   );
   const cards = heroCards({
     invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
+    showEmpty: true,
     boughtBefore: d?.boughtBefore ?? null,
     // review P0 point 51: Outstanding's own rule (gross by group, credits on their own line)
     outstanding:
@@ -613,7 +623,9 @@ export function HomeHero() {
     ordersPhotos: newestWaiting?.photos ?? [],
     wish:
       firstWish === undefined
-        ? null
+        ? wish === undefined
+          ? null
+          : { count: 0, first: { id: null, name: '', photo: null } }
         : {
             count: wish?.length ?? 0,
             first: {

@@ -687,6 +687,8 @@ export function HeroCardsView({
 /** The words a screen reader says for a card. */
 export function cardLabel(c: HeroCard): string {
   switch (c.key) {
+    case 'empty':
+      return `${c.title}: ${c.note}`;
     case 'buyAgain':
       return `${c.title}: ${c.product.name}`;
     case 'deliveries':
@@ -716,6 +718,8 @@ function Fig({ big, note, second }: { big: string; note: string; second?: boolea
 
 function HeroCardBody({ c }: { c: HeroCard }) {
   switch (c.key) {
+    case 'empty':
+      return <Text style={s.figNoteSmall}>{c.note}</Text>;
     case 'buyAgain':
       // owner 27-11 (Amazon): one large photo, not the 2 x 2 grid
       return <CardProduct p={c.product} />;
