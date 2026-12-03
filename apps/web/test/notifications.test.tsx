@@ -7,7 +7,7 @@ import { App } from '../src/App';
 import { BELL_POLL_MS } from '../src/account/Notifications';
 import type { WebPushProvider } from '../src/push/provider';
 import { setPushProvider } from '../src/push/push';
-import { FIRM_A, FIRM_B, apiError, fakeApi, held, me, ok } from './helpers/fake-api';
+import { FIRM_A, FIRM_B, fakeApi, held, me, ok } from './helpers/fake-api';
 
 // Notifications (plan 10, Rulings 188-195). Every firm, number and name is synthetic.
 

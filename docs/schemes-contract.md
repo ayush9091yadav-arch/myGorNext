@@ -111,3 +111,18 @@ Field rules (beyond the types):
 None on the first (baseline) run, except `ending`. Pushes follow the notification settings
 (`docs/notify-settings-contract.md`). The partner API is documented in
 `reports/2026-12-04-mygronext-schemes-api.md`.
+
+## Screens (web and app, 04-12-2026)
+
+- Where: Home card "Schemes for you" (top 3), You > Schemes (Active / Ended), scheme page (`#scheme/<code>` on the
+  web), a line under the price on a product page, a banner over "Proceed to order" in the cart. No fifth tab. Owner and
+  Purchaser only (`catalogue.price`); other roles never call the Schemes API.
+- `GET /v1/schemes/for-item/:code` also takes a product id (a uuid): the product page knows the product's id, not the
+  item code. An unknown id gives an empty list.
+- Usage events: `scheme_view` (the scheme page shown; subject = the scheme code) and `scheme_progress_view` (the list
+  shown; no subject) are client events; `scheme_join` stays reserved. The API records a `scheme_view` only for a store
+  with a progress row.
+- One pop-up per app open (a module flag on the web and the app); on the app the notification explainer comes first and
+  a scheme pop-up never follows it in the same open.
+- The app's JavaScript is version 1.0.2 over the installed 1.0.1 binary: `runtimeVersion` is pinned to `1.0.1`
+  (`NATIVE_RUNTIME_VERSION` in `apps/mobile/app.config.ts`), and `scripts/ota-publish.ts` uses that runtime for the update.
