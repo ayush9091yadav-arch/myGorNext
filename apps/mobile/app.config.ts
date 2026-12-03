@@ -297,11 +297,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       icon: './assets/brand/icon.png',
       // Ruling 227: an OTA only reaches builds of the same app version (same native modules).
       runtimeVersion: { policy: 'appVersion' },
-      // Ruling 462: iPad is supported (a window of 600 pt or more gets the wide layouts, Ruling
-      // 460). iPhones stay portrait; an iPad turns every way. No library: Info.plist only.
+      // Owner 03-12-2026: the first store release is iPhone only (no iPad listing, so no iPad
+      // screenshots or iPad review). An iPad runs the iPhone app. The wide layouts (Ruling 460)
+      // still serve the iPhone Duo and Android tablets; set this back to true to list iPad (Ruling 462).
       ios: {
         bundleIdentifier: 'in.gronext.my',
-        supportsTablet: true,
+        supportsTablet: false,
         ...(b.iosBuildNumber !== undefined ? { buildNumber: b.iosBuildNumber } : {}),
         infoPlist: {
           UISupportedInterfaceOrientations: [...IPHONE_ORIENTATIONS],
