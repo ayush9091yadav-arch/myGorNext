@@ -41,7 +41,7 @@ Nothing here can ship until the owner has the company Apple and Google developer
 | `preview`     | `staging`     | internal testers: release APK, ad-hoc iOS | `staging`    | `API_BASE_URL` (https, required) | `OTA_UPDATES_URL` required       |
 | `production`  | `production`  | store                                     | `production` | `API_BASE_URL` (https, required) | `OTA_UPDATES_URL` required       |
 
-`runtimeVersion` is the app version: an OTA only reaches builds of the same version. Any change to native modules, permissions or the app config needs a new store build and a version raise (`version` in `app.config.ts`).
+`runtimeVersion` is the native runtime of the installed store build, pinned as `NATIVE_RUNTIME_VERSION` in `app.config.ts` (now `1.0.1`): an OTA only reaches builds with that runtime. A JavaScript-only update raises `version` alone (1.0.2 ships over the air to the 1.0.1 build, so the `rollout` / `rollback` / `list` commands below take the runtime `1.0.1`, not the app version). Any change to native modules, permissions or the native app config needs a new store build: raise `version` and set `NATIVE_RUNTIME_VERSION` to it.
 
 Build settings (environment of the build, never committed):
 

@@ -170,6 +170,36 @@ describe('installed 1.0.1 apps keep working (strict parsing)', () => {
     }
   });
 
+  it('"mark all read" from a 1.0.1 app answers in the frozen shape and leaves the notices it cannot see unread', async () => {
+    const headers = {
+      cookie: owner.cred,
+      'user-agent': CHROME_UA,
+      'x-portal-csrf': '1',
+      origin: ORIGIN,
+      'x-app-version': '1.0.1',
+    };
+    const r = await app.inject({
+      method: 'POST',
+      url: '/v1/notifications/read',
+      headers,
+      payload: { all: true },
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(OldCount.parse(r.json()).data.unread).toBe(0);
+    expect(OldCount.parse((await get('/v1/notifications/count', '1.0.1')).json()).data.unread).toBe(
+      0,
+    );
+    // the scheme and broadcast notices were never shown to that app: still unread on the web / 1.0.2
+    expect(NewCount.parse((await get('/v1/notifications/count')).json()).data.unread).toBe(2);
+    const list = NewList.parse((await get('/v1/notifications', '1.0.2')).json()).data.items;
+    expect(
+      list
+        .filter((i) => !i.read)
+        .map((i) => i.kind)
+        .sort(),
+    ).toEqual(['broadcast', 'scheme']);
+  });
+
   it('answers that 1.0.1 reads and that this release did not touch keep their shape: roles and permissions', () => {
     expect(Permission.options).toEqual([
       'credit.view',
