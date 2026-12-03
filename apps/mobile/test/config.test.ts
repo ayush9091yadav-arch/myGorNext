@@ -57,8 +57,8 @@ describe('app.config', () => {
     expect(cfg.android?.package).toBe('in.gronext.my');
   });
 
-  it('supports iPad: phones stay upright, an iPad turns every way, Android stays resizable (Ruling 462)', () => {
-    expect(cfg.ios?.supportsTablet).toBe(true);
+  it('iPhone only for the first store release (owner 03-12-2026); orientations kept for a later iPad listing', () => {
+    expect(cfg.ios?.supportsTablet).toBe(false);
     expect(cfg.orientation).toBe('portrait');
     expect(cfg.ios?.infoPlist?.['UISupportedInterfaceOrientations']).toEqual([
       ...IPHONE_ORIENTATIONS,
