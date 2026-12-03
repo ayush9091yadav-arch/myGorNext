@@ -306,10 +306,19 @@ describe('catalogue schema (migration 019)', () => {
         WHERE table_schema IN ('catalogue', 'dealer')`,
     );
     expect(r.rows.some((c) => c.table_schema === 'catalogue')).toBe(true);
-    const bad = r.rows.filter((c) =>
-      /credit_?limit|credit_?line|available|stock|on_?hand|open_?box|warehouse|qty|quantity/i.test(
-        c.column_name,
-      ),
+    // The schemes' own thresholds (migration 080: from_qty, to_qty, free_qty, limit_qty) are not stock.
+    const SCHEME_THRESHOLDS = new Set([
+      'catalogue.scheme_slab.from_qty',
+      'catalogue.scheme_slab.to_qty',
+      'catalogue.scheme_slab.free_qty',
+      'catalogue.scheme.limit_qty',
+    ]);
+    const bad = r.rows.filter(
+      (c) =>
+        !SCHEME_THRESHOLDS.has(`${c.table_schema}.${c.table_name}.${c.column_name}`) &&
+        /credit_?limit|credit_?line|available|stock|on_?hand|open_?box|warehouse|qty|quantity/i.test(
+          c.column_name,
+        ),
     );
     expect(bad).toEqual([]);
   });

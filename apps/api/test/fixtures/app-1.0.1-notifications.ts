@@ -4,7 +4,6 @@
 import { z } from 'zod';
 
 const withAsOf = <T extends z.ZodTypeAny>(s: T) => z.object({ data: s, asOf: z.iso.datetime() });
-const NOTIFY_LIST_MAX = 50;
 const NOTIFY_COUNT_CAP = 99;
 
 export const NotificationKind = z.enum([

@@ -20,7 +20,6 @@ const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 const PRICE: Role[] = ['owner', 'purchaser'];
 const DAY = 86_400_000;
 let clock = Date.parse('2026-12-03T06:00:00.000Z'); // 11:30 IST
-const today = () => istToday(new Date(clock));
 const day = (n: number) => istToday(new Date(clock + n * DAY));
 const tag = `SCHA${Date.now().toString(36)}`;
 const code = (s: string) => `${tag}-${s}`;

@@ -400,8 +400,9 @@ describe('GET /v1/notifications/prefs', () => {
       expect((await m.prefs(a)).on).toEqual(['payments']);
       // Another person (another firm) keeps the defaults.
       expect(await m.prefs(b)).toEqual({
-        on: ['documents', 'payments'],
-        quiet: { from: '21:00', to: '09:00' },
+        // owner 04-12-2026: every group on and no quiet hours until the person saves settings
+        on: ['documents', 'payments', 'offers', 'launches'],
+        quiet: null,
         categories: ['documents', 'payments', 'offers', 'launches'],
       });
       const me = await m.on.inject({
@@ -431,7 +432,11 @@ describe('GET /v1/notifications/prefs', () => {
         purchaser: ['documents', 'offers', 'launches'],
         viewer: ['documents', 'offers', 'launches'],
       });
-      expect((await m.prefs(await m.login('viewer'))).on).toEqual(['documents']);
+      expect((await m.prefs(await m.login('viewer'))).on).toEqual([
+        'documents',
+        'offers',
+        'launches',
+      ]);
     } finally {
       await m.on.close();
     }
@@ -451,7 +456,7 @@ describe('PUT /v1/notifications/prefs', () => {
       expect((await m.send('PUT', a, { on: [], quiet: null, firmId: firmB })).statusCode).toBe(400);
       await m.send('PUT', a, { on: [], quiet: null });
       expect(await m.prefs(a)).toMatchObject({ on: [], quiet: null });
-      expect((await m.prefs(a2)).on).toEqual(['documents', 'payments']);
+      expect((await m.prefs(a2)).on).toEqual(['documents', 'payments', 'offers', 'launches']);
     } finally {
       await m.on.close();
     }
@@ -528,10 +533,18 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
         groups[role] = NotifyPrefsResponse.parse(res.json()).data.categories;
       }
       expect(groups).toEqual({
-        owner: ['documents', 'payments', 'offers', 'launches', 'orders', 'schemes'],
-        accounts: ['documents', 'payments', 'offers', 'launches'],
-        purchaser: ['documents', 'offers', 'launches', 'orders', 'schemes'],
-        viewer: ['documents', 'offers', 'launches'],
+        owner: [
+          'documents',
+          'payments',
+          'offers',
+          'launches',
+          'orders',
+          'schemes',
+          'announcements',
+        ],
+        accounts: ['documents', 'payments', 'offers', 'launches', 'announcements'],
+        purchaser: ['documents', 'offers', 'launches', 'orders', 'schemes', 'announcements'],
+        viewer: ['documents', 'offers', 'launches', 'announcements'],
       });
       const owner = creds.owner!;
       // owner 04-12-2026: a person who never saved settings has every group on
@@ -542,6 +555,7 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
         'launches',
         'orders',
         'schemes',
+        'announcements',
       ]);
       expect((await send('PUT', owner, { on: ['documents'], quiet: null })).statusCode).toBe(200);
       // Push no longer offered: message alerts on keep the settings, without Order updates.
@@ -576,7 +590,13 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
           'SELECT enabled FROM dealer.notify_pref WHERE person_id = $1',
           [p],
         );
-        expect(saved.rows[0]?.enabled).toEqual(['payments', 'deliveries', 'orders']);
+        expect(saved.rows[0]?.enabled).toEqual([
+          'payments',
+          'deliveries',
+          'orders',
+          'schemes',
+          'announcements',
+        ]);
       } finally {
         await msgs.close();
       }

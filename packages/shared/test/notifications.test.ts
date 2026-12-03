@@ -39,9 +39,9 @@ const ON = { deliveries: true };
 
 describe('order notices (plan 13, Ruling 259)', () => {
   it('order is in-app and push only (no message), for owner and purchaser, and only while ordering is on', () => {
-    expect(IN_APP_ONLY_KINDS).toEqual(['order', 'issue', 'letter', 'scheme']);
-    expect(PUSH_ONLY_KINDS).toEqual(['order', 'scheme']);
-    expect(PUSH_ONLY_CATEGORIES).toEqual(['orders', 'schemes']);
+    expect(IN_APP_ONLY_KINDS).toEqual(['order', 'issue', 'letter', 'scheme', 'broadcast']);
+    expect(PUSH_ONLY_KINDS).toEqual(['order', 'scheme', 'broadcast']);
+    expect(PUSH_ONLY_CATEGORIES).toEqual(['orders', 'schemes', 'announcements']);
     expect(CATEGORY_OF.order).toBe('orders');
     expect(NOTIFY_CATEGORY_LABELS.orders).toBe('Order updates');
     expect(MESSAGE_KINDS).not.toContain('order');
@@ -103,11 +103,18 @@ describe('notification kinds and roles (Ruling 188)', () => {
       'launch',
       'letter',
       'scheme',
+      'broadcast',
     ]);
     expect(kindsFor('accounts', OFF)).toContain('receipt');
     expect(kindsFor('accounts', OFF)).not.toContain('letter');
     expect(kindsFor('purchaser', OFF)).not.toContain('receipt');
-    expect(kindsFor('viewer', OFF)).toEqual(['invoice', 'credit_note', 'offer', 'launch']);
+    expect(kindsFor('viewer', OFF)).toEqual([
+      'invoice',
+      'credit_note',
+      'offer',
+      'launch',
+      'broadcast',
+    ]);
     expect(kindsFor('viewer', ON)).toEqual(expect.arrayContaining(['dispatched', 'delivered']));
     for (const r of ROLES)
       for (const k of kindsFor(r, ON)) expect(can(r, NOTIFICATION_PERMISSION[k])).toBe(true);
@@ -153,12 +160,15 @@ describe('push groups (plan 15, Rulings 316, 317)', () => {
       'launches',
       'orders',
       'schemes',
+      'announcements',
     ]);
+    // the Announcements group (broadcasts) is every role's, while push is offered
     expect(categoriesFor('accounts', ORD, both)).toEqual([
       'documents',
       'payments',
       'offers',
       'launches',
+      'announcements',
     ]);
   });
 

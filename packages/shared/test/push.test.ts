@@ -368,6 +368,7 @@ describe('Ruling 457: amounts in a push', () => {
 describe('Ruling 459: Android channels per group', () => {
   it('one channel per group, the right importance, and every pushing kind has one', () => {
     expect(PUSH_CHANNELS.map((c) => c.id).sort()).toEqual([
+      'announcements',
       'deliveries',
       'documents',
       'launches',
@@ -385,6 +386,7 @@ describe('Ruling 459: Android channels per group', () => {
       offers: 'default',
       launches: 'default',
       schemes: 'high',
+      announcements: 'high',
     });
     for (const k of [
       'invoice',
@@ -396,6 +398,7 @@ describe('Ruling 459: Android channels per group', () => {
       'delivered',
       'order',
       'scheme',
+      'broadcast',
     ] as const)
       expect(PUSH_CHANNELS.some((c) => c.id === CATEGORY_OF[k])).toBe(true);
   });

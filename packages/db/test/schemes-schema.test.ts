@@ -254,6 +254,7 @@ describe('schemes schema (migration 080)', () => {
       schema.catalogueSchemeSlab,
       schema.catalogueSchemeItem,
       schema.catalogueSchemeSyncState,
+      schema.catalogueNotifySettings,
       schema.schemeProgress,
       schema.schemeLine,
       schema.schemeSeen,
