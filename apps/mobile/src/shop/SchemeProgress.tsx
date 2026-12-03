@@ -17,19 +17,21 @@ export function SchemeProgress({
 }) {
   const s = schemeProgressOf(scheme);
   if (!s) return null;
-  const pct = Math.round(s.progress * 100);
+  const pct = s.progress === null ? null : Math.round(s.progress * 100);
   const body = (
     <>
       <View style={x.text}>
         <Text style={x.title}>{s.title}</Text>
-        <View
-          style={x.bar}
-          accessibilityRole="progressbar"
-          accessibilityLabel={s.title}
-          accessibilityValue={{ min: 0, max: 100, now: pct }}
-        >
-          <View style={[x.fill, { width: `${pct}%` }]} />
-        </View>
+        {pct !== null && (
+          <View
+            style={x.bar}
+            accessibilityRole="progressbar"
+            accessibilityLabel={s.title}
+            accessibilityValue={{ min: 0, max: 100, now: pct }}
+          >
+            <View style={[x.fill, { width: `${pct}%` }]} />
+          </View>
+        )}
         {s.sub ? <Text style={x.sub}>{s.sub}</Text> : null}
       </View>
       {onOpen && <Icon name="chevron" size={20} />}

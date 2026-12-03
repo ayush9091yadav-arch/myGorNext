@@ -10,21 +10,23 @@ import './scheme-progress.css';
 export function SchemeProgress({ scheme }: { scheme: Progress | null | undefined }) {
   const s = schemeProgressOf(scheme);
   if (!s) return null;
-  const pct = Math.round(s.progress * 100);
+  const pct = s.progress === null ? null : Math.round(s.progress * 100);
   const body = (
     <>
       <span className="sp-text">
         <span className="sp-title">{s.title}</span>
-        <span
-          className="sp-bar"
-          role="progressbar"
-          aria-label={s.title}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={pct}
-        >
-          <span className="sp-fill" style={{ width: `${pct}%` }} />
-        </span>
+        {pct !== null && (
+          <span
+            className="sp-bar"
+            role="progressbar"
+            aria-label={s.title}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+          >
+            <span className="sp-fill" style={{ width: `${pct}%` }} />
+          </span>
+        )}
         {s.sub && <span className="sp-sub">{s.sub}</span>}
       </span>
       {s.href && <Icon name="chevron" size={20} />}

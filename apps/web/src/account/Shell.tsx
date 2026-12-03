@@ -5,6 +5,7 @@ import {
   brandFromHash,
   brandHash,
   can,
+  maySeeSchemes,
   searchHint,
   showsFirmStrip,
   SWITCH_FAILED,
@@ -37,6 +38,7 @@ import { NotificationBell, Notifications } from './Notifications';
 import { Outstanding } from './Outstanding';
 import { DeleteAccount } from './DeleteAccount';
 import { Report } from './Report';
+import { SchemePage, SchemePopupHost, SchemesPage } from '../schemes/Schemes';
 import { Deliveries } from './Deliveries';
 import { orderingOf } from '../orders/cart';
 import { NoticeMessage } from '../push/push';
@@ -73,6 +75,9 @@ type SubPage =
   // Ruling 401: Letters (under Home; Owner and Purchaser).
   | 'letters'
   | 'letter'
+  // Schemes (owner 04-12-2026): the list under You, and one scheme.
+  | 'schemes'
+  | 'scheme'
   // Plan 13: the cart and the order pages.
   | 'cart'
   | 'checkout'
@@ -138,6 +143,10 @@ function routeFromHash(role: Role, f: Features): Route {
   // App shortcuts (owner 23-11-2026): Search is Home with the band search focused.
   if (h === 'search') return { page: 'home', arg: 'search' };
   if (h === 'wishlist') return { page: 'wishlist', arg: '' };
+  // Schemes: owner and purchaser only (the figures are money); another role opens Home.
+  if (h === 'schemes') return maySeeSchemes(role) ? { page: 'schemes', arg: '' } : HOME;
+  const scheme = /^scheme\/([A-Za-z0-9._-]{1,40})$/.exec(h);
+  if (scheme?.[1]) return maySeeSchemes(role) ? { page: 'scheme', arg: scheme[1] } : HOME;
   if (h === 'report') return { page: 'report', arg: '' };
   if (h === 'delete-account') return { page: 'delete-account', arg: '' };
   // Plan 10 (Ruling 195): the notification centre, under Home.
@@ -218,7 +227,12 @@ const tabOf = (p: Route['page']): Page =>
     ? 'shop'
     : p === 'order' || p === 'ordered'
       ? 'orders'
-      : p === 'report' || p === 'delete-account' || p === 'deliveries' || p === 'wishlist'
+      : p === 'report' ||
+          p === 'delete-account' ||
+          p === 'deliveries' ||
+          p === 'wishlist' ||
+          p === 'schemes' ||
+          p === 'scheme'
         ? 'account'
         : p === 'notifications' || p === 'letters' || p === 'letter'
           ? 'home'
@@ -375,8 +389,6 @@ export function Shell() {
   useEffect(() => {
     if (window.location.hash === '#devices')
       document.getElementById('devices')?.scrollIntoView?.({ block: 'start' });
-    else if (window.location.hash === '#message-settings')
-      document.getElementById('message-settings')?.scrollIntoView?.({ block: 'start' });
     else window.scrollTo?.({ top: 0 });
   }, [route]);
 
@@ -828,6 +840,10 @@ export function Shell() {
                 openId={openNotice}
                 onOpened={() => setOpenNotice(null)}
               />
+            ) : page === 'schemes' ? (
+              <SchemesPage />
+            ) : page === 'scheme' ? (
+              <SchemePage key={route.arg} code={route.arg} />
             ) : page === 'deliveries' ? (
               <Deliveries />
             ) : page === 'wishlist' ? (
@@ -854,6 +870,7 @@ export function Shell() {
           </div>
         </main>
         {orders.place && <AddedSheet />}
+        <SchemePopupHost key={`pop-${me.firm.id}`} />
         <SiteFooter />
         {picking && (
           <FirmSheet

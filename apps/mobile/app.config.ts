@@ -25,6 +25,13 @@ export function appReleaseProblem(
   return privacyProblem(mode, notice);
 }
 
+/**
+ * The native runtime the over-the-air updates are made for: the installed store build's version
+ * (1.0.1). An update only reaches builds with this exact runtime, so 1.0.2's JavaScript is
+ * delivered to 1.0.1 phones without a new binary. Never raise it without a native build.
+ */
+export const NATIVE_RUNTIME_VERSION = '1.0.1';
+
 /** The development OTA certificate committed in certs/ (CN "myGroNext dev OTA"). */
 export const DEV_CERTIFICATE = './certs/ota-certificate.pem';
 
@@ -290,17 +297,22 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // App shortcuts (owner 23-11-2026): the quick actions open mygronext://<id> (plugins/app-shortcuts.ts).
       scheme: APP_SCHEME,
       // The app's version: sent as X-App-Version on every request and checked by the API against
-      // MIN_APP_VERSION (Ruling 225). Raise it for every store build. 0.2.0: the first build that
-      // can carry push (plan 15); infra/rehearsal/smoke.mjs reads this line.
-      version: '0.2.0',
+      // MIN_APP_VERSION (Ruling 225). Raise it for every store build. 1.0.2 (owner 04-12-2026) is
+      // the JavaScript-only update (Schemes, notification links) over the 1.0.1 store build: it
+      // ships over the air, so the NATIVE runtime below stays 1.0.1. infra/rehearsal/smoke.mjs
+      // reads this line.
+      version: '1.0.2',
       orientation: 'portrait',
       userInterfaceStyle: 'light',
       // myGroNext logo option A (21-11-2026): the 1024 icon; Android's adaptive foreground keeps
       // the mark inside the safe zone on the brand black. The launch screen shows this icon until
       // the expo-splash-screen plugin is added (assets/brand/splash-icon.png is ready for it).
       icon: './assets/brand/icon.png',
-      // Ruling 227: an OTA only reaches builds of the same app version (same native modules).
-      runtimeVersion: { policy: 'appVersion' },
+      // Ruling 227: an OTA only reaches builds of the same native runtime (same native modules).
+      // Owner 04-12-2026: 1.0.2 is a JavaScript-only update for the installed 1.0.1 binary, so the
+      // runtime is pinned to the binary's (1.0.1), not to `version`. Change it only for a new
+      // native build (then to that build's version).
+      runtimeVersion: NATIVE_RUNTIME_VERSION,
       // Owner 03-12-2026: the first store release is iPhone only (no iPad listing, so no iPad
       // screenshots or iPad review). An iPad runs the iPhone app. The wide layouts (Ruling 460)
       // still serve the iPhone Duo and Android tablets; set this back to true to list iPad (Ruling 462).

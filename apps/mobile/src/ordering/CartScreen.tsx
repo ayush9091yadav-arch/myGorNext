@@ -1,4 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
+import { CartSchemeBanner } from '../schemes/Hints';
 import { Pressable, Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EdgeScroll, Band } from '../ui/Bleed';
@@ -296,6 +297,8 @@ export interface CartViewProps {
   onShare?: (line: CartLine) => void;
   /** Ruling 511: the subtotal card on the lines' 16 pt gutter (a Fold's width), not 8. */
   wideCart?: boolean;
+  /** Schemes (owner 04-12-2026): the scheme banner over "Proceed to order" (absent: none). */
+  schemeHint?: ReactNode;
 }
 
 /**
@@ -323,6 +326,7 @@ export function cartBlocks({
   onProduct,
   onSeeMore,
   onShare,
+  schemeHint,
 }: CartViewProps): { blocks: ReactElement[]; sticky: number | null } {
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
@@ -381,6 +385,7 @@ export function cartBlocks({
             <Text style={c.inclGst}>incl. GST</Text>
             {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
             {gst && <GstRows split={gst} />}
+            {schemeHint}
             <View style={c.cta}>
               <Btn
                 label="Proceed to order"
@@ -476,6 +481,7 @@ export function CartScreen({
   onShop,
   onProduct,
   onList,
+  onScheme,
 }: {
   /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
   backLabel?: string;
@@ -487,6 +493,8 @@ export function CartScreen({
   onProduct?: (productId: string) => void;
   /** Owner 27-11: "See more like this" opens the product's item group (absent: none). */
   onList?: (q: ListQuery) => void;
+  /** Schemes: the banner opens its scheme (absent: the banner is not a link). */
+  onScheme?: (code: string) => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
   const contentW = useContentWidth();
@@ -574,6 +582,12 @@ export function CartScreen({
           onOrders,
           onShop,
           gst,
+          schemeHint: (
+            <CartSchemeBanner
+              signature={`${cart.units}:${cart.totalInclGst}:${cart.lines.map((l) => l.id).join(',')}`}
+              onOpen={onScheme}
+            />
+          ),
           onProduct,
           onSeeMore: onList ? (id) => void seeMore(id) : undefined,
           onShare: (l) =>

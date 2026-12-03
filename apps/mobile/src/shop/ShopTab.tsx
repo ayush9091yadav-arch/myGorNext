@@ -81,6 +81,7 @@ export function ShopTab({
   findDocument,
   openLetter,
   openLetters,
+  openScheme,
   firmName = '',
   firmCity = null,
   firmPhone = '',
@@ -105,6 +106,8 @@ export function ShopTab({
   /** Ruling 418: a brand store's letters (a letter, or the list on the brand). */
   openLetter?: (id: string) => void;
   openLetters?: (brandCode: string) => void;
+  /** Schemes (owner 04-12-2026): the product page's scheme line opens the scheme. */
+  openScheme?: (code: string) => void;
   /** Ruling 445: the server's `features.bundles` (the Bundles filter shows only when true). */
   bundles?: boolean;
 }) {
@@ -120,6 +123,7 @@ export function ShopTab({
               backLabel: backLabel(stack[i - 1], i === 1 ? from : 'shop', outsideLabel),
               openLetter,
               openLetters,
+              scheme: openScheme,
               findDocument,
             };
             // Ruling 388: opened from Home, Back from the first screen goes to Home, never to the

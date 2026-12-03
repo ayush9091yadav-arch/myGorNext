@@ -68,7 +68,6 @@ const gs = await import('../src/account/GroNextSlides');
 const nb = await import('../src/account/NewLoginBanner');
 const ac = await import('../src/account/AccountScreen');
 const rs = await import('../src/account/ReportScreen');
-const ms = await import('../src/account/MessageSettings');
 const ui = await import('../src/account/ui');
 const uq = await import('../src/account/useAccountQuery');
 const ss = await import('../src/shop/ShopScreens');
@@ -615,30 +614,6 @@ describe('small parity fixes (Ruling 218)', () => {
 
   it('the offers help card asks "Questions on an offer?"', () => {
     expect(src('shop/OffersScreens.tsx')).toMatch(/<HelpCard lead="Questions on an offer\?" \/>/);
-  });
-
-  it('quiet hours: start and end typed as HH:MM, checked before saving', () => {
-    expect(ms.maskHhmm('2')).toBe('2');
-    expect(ms.maskHhmm('2130')).toBe('21:30');
-    expect(ms.maskHhmm('21:305')).toBe('21:30');
-    expect(ms.quietProblem(false, '', '')).toBe('');
-    expect(ms.quietProblem(true, '21:00', '09:00')).toBe('');
-    expect(ms.quietProblem(true, '21:00', '21:00')).toBe(
-      'Quiet hours need a start and an end that are not the same.',
-    );
-    expect(ms.quietProblem(true, '25:00', '09:00')).toBe(
-      'Enter the times as HH:MM, from 00:00 to 23:59.',
-    );
-    const onFrom = vi.fn();
-    const tree = render(ms.QuietTimes, { from: '21:00', to: '09:00', onFrom, onTo: vi.fn() });
-    const inputs = all(tree).filter((e) => e.type === 'TextInput');
-    expect(inputs.map((x) => [x.props['value'], x.props['keyboardType']])).toEqual([
-      ['21:00', 'number-pad'],
-      ['09:00', 'number-pad'],
-    ]);
-    (inputs[0]?.props['onChangeText'] as (v: string) => void)('2200');
-    expect(onFrom).toHaveBeenCalledWith('2200');
-    expect(src('account/MessageSettings.tsx')).toMatch(/quiet: quietOn \? \{ from, to \} : null/);
   });
 });
 

@@ -35,6 +35,9 @@ export function protectedScreenFor(
     case 'account':
     case 'wishlist':
       return tab;
+    // Schemes (owner 04-12-2026): earned amounts are money; kept under the You page's name.
+    case 'schemes':
+      return 'account';
     // Ruling 401: Letters are not blocked: a dealer may keep and pass on a brand's letter (the
     // page itself offers Share), and a letter carries no account figure.
     case 'letters':

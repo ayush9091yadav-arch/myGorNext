@@ -16,11 +16,14 @@ import { BackRow } from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
 import { HelpCard, Sheet, istParts } from './ui';
-import { MessageSettings } from './MessageSettings';
+import { PushOffLine } from '../push/PushSwitch';
 import { useAccountQuery } from './useAccountQuery';
 import { queryCache } from '../offline/cache';
 import { recordUsage } from '../usage';
 import { SkeletonListRows } from '../ui/Skeleton';
+
+/** Stable props for the line (its effect keys on them). */
+const PUSH_ON = { push: true } as const;
 
 /** As on the web (Ruling 195): asked on open and every 60 seconds while the app is in front. */
 export const BELL_POLL_MS = 60_000;
@@ -160,7 +163,6 @@ export function noticeToOpen(
 
 export function NotificationsScreen({
   firmName,
-  messages,
   push = false,
   openId = null,
   onOpened,
@@ -169,7 +171,6 @@ export function NotificationsScreen({
   onUnread,
 }: {
   firmName: string;
-  messages: boolean;
   /** Plan 15: push is offered on this phone (features.push). */
   push?: boolean;
   /** A tapped push: opened once the list has loaded, as a row tap does. */
@@ -259,7 +260,8 @@ export function NotificationsScreen({
           </View>
         )}
       </Sheet>
-      {(messages || push) && <MessageSettings messages={messages} push={push} />}
+      {/* owner 04-12-2026: no settings for partners; only this line, while the phone says no */}
+      {push && <PushOffLine features={PUSH_ON} />}
       <View style={n.pad}>
         <HelpCard />
       </View>

@@ -7,8 +7,8 @@
 export interface SchemeProgress {
   /** "Buy 4 more for 1 free". */
   title: string;
-  /** How far along, 0 to 1. */
-  progress: number;
+  /** How far along, 0 to 1; null: no bar (a flat price support has nothing to chase). */
+  progress: number | null;
   /** "6 of 10 bought this month". */
   sub?: string | null;
   /** Where the › goes (the scheme's page); none: no link. */
@@ -21,6 +21,11 @@ export const progressRatio = (p: number): number =>
 
 /** A scheme progress worth showing: a title and a real figure; else null (nothing renders). */
 export function schemeProgressOf(s: SchemeProgress | null | undefined): SchemeProgress | null {
-  if (!s || s.title.trim() === '' || !Number.isFinite(s.progress)) return null;
-  return { ...s, title: s.title.trim(), progress: progressRatio(s.progress) };
+  if (!s || s.title.trim() === '') return null;
+  if (s.progress !== null && !Number.isFinite(s.progress)) return null;
+  return {
+    ...s,
+    title: s.title.trim(),
+    progress: s.progress === null ? null : progressRatio(s.progress),
+  };
 }

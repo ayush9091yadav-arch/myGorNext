@@ -762,7 +762,7 @@ describe('ordering words', () => {
     for (const [f, src] of files) {
       expect(words(src), f).not.toMatch(BANNED_ORDER_WORDS);
       expect(words(src), f).not.toMatch(
-        /pay now|payment terms|cash discount|\bcd\b|scheme|coming soon|buy now|order now|whatsapp:/i,
+        /pay now|payment terms|cash discount|\bcd\b|coming soon|buy now|order now|whatsapp:/i,
       );
     }
   });

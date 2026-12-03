@@ -1,0 +1,391 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createElement, type ReactElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  NEW_NOTIFICATIONS_MIN_APP_VERSION,
+  appVersionBelow,
+  type SchemeCard,
+  type SchemePopup,
+} from '@mygronext/shared';
+import { rnMock } from './rn-shim';
+
+// GroNext Schemes on the phone (owner 04-12-2026). Every code and figure is synthetic.
+
+// Some Expo modules read React Native's dev flag when they load.
+vi.hoisted(() => {
+  (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+});
+
+vi.mock('react-native', () => ({
+  ...rnMock(),
+  ScrollView: 'ScrollView',
+  Modal: 'Modal',
+  TextInput: 'TextInput',
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
+}));
+vi.mock('react-native-svg', () => ({
+  default: 'Svg',
+  Path: 'Path',
+  Rect: 'Rect',
+  Circle: 'Circle',
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
+}));
+
+// The PDF control is tested in pdf.test.ts; here it is a plain host element.
+vi.mock('../src/account/PdfButton', () => ({ PdfButton: 'PdfButton' }));
+
+const store = vi.hoisted(() => ({ map: new Map<string, string>() }));
+vi.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'W',
+  getItemAsync: async (k: string) => store.map.get(k) ?? null,
+  setItemAsync: async (k: string, v: string) => void store.map.set(k, v),
+  deleteItemAsync: async (k: string) => void store.map.delete(k),
+}));
+const native = vi.hoisted(() => ({
+  status: { granted: false, status: 'undetermined', canAskAgain: true },
+  calls: [] as string[],
+}));
+vi.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
+  setNotificationHandler: () => undefined,
+  getPermissionsAsync: async () => native.status,
+  requestPermissionsAsync: async () => {
+    native.calls.push('request');
+    return (native.status = { granted: true, status: 'granted', canAskAgain: true });
+  },
+  setNotificationChannelAsync: async () => null,
+  deleteNotificationChannelAsync: async () => undefined,
+  setBadgeCountAsync: async () => true,
+  getDevicePushTokenAsync: async () => ({ type: 'ios', data: 'AB'.repeat(32) }),
+  addNotificationResponseReceivedListener: () => ({ remove: () => undefined }),
+  addNotificationReceivedListener: () => ({ remove: () => undefined }),
+  getLastNotificationResponseAsync: async () => null,
+}));
+vi.mock('expo-constants', () => ({
+  default: {
+    expoConfig: { version: '1.0.2', extra: { apiBaseUrl: 'https://my.gronext.in', push: true } },
+  },
+}));
+
+const sc = await import('../src/schemes/SchemesScreen');
+const prompts = await import('../src/prompts/AppOpenPrompts');
+const push = await import('../src/push/push');
+
+interface El {
+  type: unknown;
+  props: Record<string, unknown> & { children?: unknown };
+}
+function expand(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(expand);
+  if (!node || typeof node !== 'object' || !('props' in node)) return node;
+  const el = node as El;
+  if (typeof el.type === 'function') return expand((el.type as (p: object) => unknown)(el.props));
+  return { ...el, props: { ...el.props, children: expand(el.props.children) } };
+}
+function all(node: unknown, out: El[] = []): El[] {
+  if (Array.isArray(node)) node.forEach((n) => all(n, out));
+  else if (node && typeof node === 'object' && 'props' in node) {
+    out.push(node as El);
+    all((node as El).props.children, out);
+  }
+  return out;
+}
+const textOf = (n: unknown): string =>
+  Array.isArray(n)
+    ? n.map(textOf).join('')
+    : typeof n === 'string' || typeof n === 'number'
+      ? String(n)
+      : n && typeof n === 'object' && 'props' in n
+        ? textOf((n as El).props.children)
+        : '';
+const render = (c: unknown, props: object): unknown =>
+  expand(createElement(c as never, props as never) as ReactElement);
+const src = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+
+const card = (o: Partial<SchemeCard> = {}): SchemeCard => ({
+  code: 'SCH-A',
+  title: 'LED TV: buy 6, get 1 free',
+  kind: 'buy_x_get_y',
+  status: 'active',
+  brand: null,
+  category: 'CE',
+  validFrom: '2026-11-19',
+  validTo: '2026-12-19',
+  daysLeft: 15,
+  headline: 'Buy 6, get 1 free',
+  progress: {
+    units: 14,
+    value: 812000,
+    blocksDone: 2,
+    blocksWaitingChoice: 1,
+    currentSlab: 1,
+    fraction: 0.3333,
+    nextGapUnits: 4,
+    nextGapValue: null,
+    gapText: 'Add 4 more for 1 free',
+    earnedAmount: 12000,
+    onHoldAmount: 0,
+    adjustedAmount: 0,
+    rewardChoice: null,
+    rewardText: 'Reward: to be confirmed by GroNext team',
+    settled: false,
+    updatedAt: '2026-12-04T06:00:00.000Z',
+  },
+  ...o,
+});
+
+describe('a scheme card', () => {
+  it('carries the title, the bar, the next step, earned, the reward status and the days left', () => {
+    const onOpen = vi.fn();
+    const tree = render(sc.SchemeCardRow, { card: card(), onOpen });
+    const text = textOf(tree);
+    for (const w of [
+      'LED TV: buy 6, get 1 free',
+      'Buy 6, get 1 free',
+      'Add 4 more for 1 free',
+      'Earned ₹12,000',
+      'Reward: to be confirmed by GroNext team',
+      'Valid till 19-12-2026',
+      '15 days left',
+    ])
+      expect(text).toContain(w);
+    const bar = all(tree).find((e) => e.props['accessibilityRole'] === 'progressbar');
+    expect(bar?.props['accessibilityValue']).toEqual({ min: 0, max: 100, now: 33 });
+    const row = all(tree).find((e) => e.type === 'Pressable');
+    (row?.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenCalledWith('SCH-A');
+    expect(text).not.toMatch(/\bnlc\b|\bstock\b|credit limit|\bfirm\b|portal/i);
+  });
+
+  it('price support has no bar and reads "Special support ₹1,000 / unit"; a paused one shows a pill', () => {
+    const base = card();
+    const sup = render(sc.SchemeCardRow, {
+      card: card({
+        kind: 'price_support',
+        headline: 'Special support ₹1,000 / unit',
+        progress: {
+          ...base.progress,
+          fraction: null,
+          gapText: null,
+          rewardText: null,
+          earnedAmount: 0,
+        },
+      }),
+      onOpen: vi.fn(),
+    });
+    expect(textOf(sup)).toContain('Special support ₹1,000 / unit');
+    expect(all(sup).some((e) => e.props['accessibilityRole'] === 'progressbar')).toBe(false);
+    const paused = render(sc.SchemeCardRow, { card: card({ status: 'paused' }), onOpen: vi.fn() });
+    expect(textOf(paused)).toContain('Paused');
+    expect(all(paused).some((e) => e.props['accessibilityRole'] === 'progressbar')).toBe(false);
+  });
+
+  it('the tracking lines name every effect, with units and money', () => {
+    const line = (o: object) => ({
+      date: '2026-12-02',
+      doc: 'IN 20088',
+      units: 3,
+      amount: null,
+      ...o,
+    });
+    const t1 = render(sc.LedgerRow, {
+      line: line({ effect: 'counted', effectLabel: 'Counted' }),
+      first: true,
+    });
+    expect(textOf(t1)).toBe('IN 2008802-12-2026Counted+3 units');
+    const t2 = render(sc.LedgerRow, {
+      line: line({
+        doc: 'CN 77',
+        units: 0,
+        amount: 4000,
+        effect: 'adjusted',
+        effectLabel: 'Adjusted for return',
+      }),
+      first: false,
+    });
+    expect(textOf(t2)).toContain('Adjusted for return');
+    expect(textOf(t2)).toContain('₹4,000');
+    const acc = all(t2).find((e) => e.props['accessible'] === true);
+    expect(acc?.props['accessibilityLabel']).toBe('02-12-2026, CN 77, Adjusted for return, ₹4,000');
+  });
+
+  it('Home: nothing without schemes or for a role that may not see them; three at most otherwise', () => {
+    // hooks keep HomeSchemes a leaf here; the rules are checked on its source and the shared helper
+    const code = src('schemes/SchemesScreen.tsx');
+    expect(code).toMatch(
+      /useAccountQuery\(may \? '\/schemes\?tab=active' : null, SchemesResponse\)/,
+    );
+    expect(code).toMatch(/if \(!may \|\| cards\.length === 0\) return null;/);
+    expect(code).toMatch(/homeSchemes\(q\.data\.schemes\)/);
+  });
+});
+
+describe('where Schemes sit (no fifth tab)', () => {
+  it('the page is under You, opened from the You tile, the Home card, a chip, the cart, a notice and a pop-up', () => {
+    const home = src('Home.tsx');
+    expect(home).toMatch(/setPage\('schemes'\);\s+setTab\('account'\);/);
+    expect(home).toMatch(/scheme=\{pages\.includes\('schemes'\) \? openScheme : undefined\}/);
+    expect(home).toMatch(/openScheme=\{pages\.includes\('schemes'\) \? openScheme : undefined\}/);
+    expect(home).toMatch(/onScheme=\{pages\.includes\('schemes'\) \? openScheme : undefined\}/);
+    expect(home).toMatch(/<AppOpenPrompts me=\{me\} onScheme=\{openScheme\} \/>/);
+    expect(src('account/model.ts')).toMatch(/tabsFor/);
+    const tabs = readFileSync(join(import.meta.dirname, '../src/account/model.ts'), 'utf8');
+    expect(tabs).toMatch(/\['home', 'shop', 'cart', 'account'\]/);
+  });
+
+  it('a notice of kind scheme or broadcast opens Home, a product, a brand store, a scheme or a letter', () => {
+    const home = src('Home.tsx');
+    expect(home).toMatch(/noticeDestination\(l, \{/);
+    expect(home).toMatch(/if \(d\.to === 'scheme'\) openScheme\(d\.code\);/);
+    expect(home).toMatch(/openShop\(\{ name: 'brand', slug: d\.slug \}\)/);
+    expect(home).toMatch(/else if \(l\.page === 'letter'\) openLetter\(l\.id\);/);
+    // a tapped push opens its notice by id, so the same list link decides where it goes
+    expect(home).toMatch(/setOpenNotice\(act === 'open' \? d\.n : null\);/);
+  });
+
+  it('the cart and the product page carry the scheme line from the Schemes API', () => {
+    expect(src('ordering/CartScreen.tsx')).toMatch(/<CartSchemeBanner/);
+    expect(src('shop/ProductScreen.tsx')).toMatch(/<ProductSchemes id=\{p\.id\} role=\{role\}/);
+    const hints = src('schemes/Hints.tsx');
+    expect(hints).toMatch(/'\/schemes\/cart-hint', \{\}/);
+    expect(hints).toMatch(/`\/schemes\/for-item\/\$\{id\}`/);
+  });
+});
+
+describe('the pop-up (once per app open)', () => {
+  const pop: SchemePopup = {
+    id: 'SCH-A~m1',
+    kind: 'milestone',
+    schemeCode: 'SCH-A',
+    schemeTitle: 'LED TV',
+    title: 'Reward reached',
+    body: 'LED TV. Reward: to be confirmed by GroNext team.',
+    link: { page: 'scheme', code: 'SCH-A' },
+  };
+
+  it('the sheet has See scheme and Not now', () => {
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    const tree = render(prompts.SchemePopupView, { popup: pop, onOpen, onClose });
+    expect(textOf(tree)).toContain('Reward reached');
+    const btns = all(tree).filter((e) => e.props['accessibilityRole'] === 'button');
+    expect(btns.map((b) => textOf(b))).toEqual(['See scheme', 'Not now']);
+    (btns[0]?.props['onPress'] as () => void)();
+    (btns[1]?.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('asked once per open: the module gate is claimed before any call; dismissing marks it seen; the button opens the scheme', () => {
+    const code = src('prompts/AppOpenPrompts.tsx');
+    expect(code).toMatch(/const gate = createPopupGate\(\);/);
+    expect(code).toMatch(/if \(!gate\.claim\(\)\) return;/);
+    expect(code).toMatch(/popupSeenPath\(p\.id\)/);
+    expect(code).toMatch(/onScheme\(popup\.link\.code\)/);
+    // a firm switch remounts Home but the gate is module state, so it is never asked again
+    expect(code.indexOf('gate.claim()')).toBeLessThan(code.indexOf("'/schemes/popups'"));
+    expect(typeof prompts.resetPromptGate).toBe('function');
+  });
+});
+
+describe('notification permission: asked once, on the first open (owner 04-12-2026)', () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    store.map.clear();
+    native.status = { granted: false, status: 'undetermined', canAskAgain: true };
+    native.calls = [];
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) => {
+      const method = init.method ?? 'GET';
+      void url;
+      return new Response(
+        JSON.stringify({ data: { on: method === 'PUT', mode: 'live', vapidPublicKey: null } }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  it('due on the first open: push offered, never shown, not registered, the system not asked yet', async () => {
+    expect(await push.pushAskDue({ push: true })).toBe(true);
+  });
+
+  it('never due where push is not offered (no call at all), once the phone says no, or when already on', async () => {
+    expect(await push.pushAskDue({ push: false })).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    native.status = { granted: false, status: 'denied', canAskAgain: false };
+    expect(await push.pushAskDue({ push: true })).toBe(false);
+    native.status = { granted: true, status: 'granted', canAskAgain: true };
+    expect(await push.pushAskDue({ push: true })).toBe(false);
+  });
+
+  it('once the explainer was shown it is never due again, even if the phone was never asked', async () => {
+    expect(await push.pushAskDue({ push: true })).toBe(true);
+    await push.markPushAsked();
+    expect(store.map.get('pask')).toBe('1');
+    expect(await push.pushAskDue({ push: true })).toBe(false);
+  });
+
+  it('Allow asks the system and registers the device with the existing turnOn', async () => {
+    expect(await push.turnOn()).toBe('on');
+    expect(native.calls).toContain('request');
+    const put = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === 'PUT',
+    );
+    expect(put).toBeDefined();
+    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({
+      platform: 'ios',
+      token: 'ab'.repeat(32),
+    });
+  });
+
+  it('the explainer is one screen with Allow notifications and Not now; Allow calls back once', () => {
+    const onAllow = vi.fn();
+    const onLater = vi.fn();
+    const tree = render(prompts.PushAskView, { busy: false, onAllow, onLater });
+    expect(textOf(tree)).toContain('Stay up to date');
+    expect(textOf(tree)).toContain(
+      'Get a notice when your invoice, payment or delivery is updated',
+    );
+    const btns = all(tree).filter((e) => e.props['accessibilityRole'] === 'button');
+    expect(btns.map((b) => textOf(b))).toEqual(['Allow notifications', 'Not now']);
+    (btns[0]?.props['onPress'] as () => void)();
+    (btns[1]?.props['onPress'] as () => void)();
+    expect(onAllow).toHaveBeenCalledTimes(1);
+    expect(onLater).toHaveBeenCalledTimes(1);
+    expect(
+      all(render(prompts.PushAskView, { busy: true, onAllow, onLater })).find(
+        (e) => e.props['accessibilityRole'] === 'button',
+      )?.props['disabled'],
+    ).toBe(true);
+  });
+
+  it('the explainer takes the open: the scheme pop-up is not asked in the same open', () => {
+    const code = src('prompts/AppOpenPrompts.tsx');
+    expect(code).toMatch(/promptPlan\(\{ pushAskDue: due, maySchemes: may \}\)/);
+    expect(code).toMatch(/await markPushAsked\(\);\s+if \(live\) setAsk\(true\);/);
+    // the push is a flag in the keychain file only: no new storage, no new native module
+    expect(src('auth/token-store.ts')).toMatch(/PUSH_ASKED = 'pask'/);
+  });
+});
+
+describe('the app version for the over-the-air update (owner 04-12-2026)', () => {
+  it('1.0.2 is the version, so the API serves the new notification kinds; the native runtime stays 1.0.1', () => {
+    const cfgSrc = readFileSync(join(import.meta.dirname, '../app.config.ts'), 'utf8');
+    const version = /^\s*version: '(\d+\.\d+\.\d+)',$/m.exec(cfgSrc)?.[1] ?? '';
+    expect(version).toBe('1.0.2');
+    expect(appVersionBelow(version, NEW_NOTIFICATIONS_MIN_APP_VERSION)).toBe(false);
+    expect(cfgSrc).toMatch(/runtimeVersion: NATIVE_RUNTIME_VERSION,/);
+    expect(cfgSrc).toMatch(/NATIVE_RUNTIME_VERSION = '1\.0\.1'/);
+    // no new native module: expo-notifications (already in 1.0.1) is the only push library
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    expect(Object.keys(pkg.dependencies)).toContain('expo-notifications');
+    expect(src('api/client.ts')).toMatch(/Constants\.expoConfig\?\.version/);
+    expect(src('api/client.ts')).toMatch(/\[APP_VERSION_HEADER\]: APP_VERSION/);
+  });
+});

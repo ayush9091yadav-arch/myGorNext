@@ -14,6 +14,8 @@ const SESSION = 'sid';
 const DEVICE = 'tdid';
 const OFFLINE_KEY = 'ock';
 const CONTACT = 'gronext-contact';
+/** The notification explainer was shown on this phone (owner 04-12-2026): never shown again. */
+const PUSH_ASKED = 'pask';
 
 async function read(key: string): Promise<string | null> {
   try {
@@ -43,5 +45,8 @@ export const tokenStore = {
   getContactPhone: (): Promise<string | null> => read(CONTACT),
   setContactPhone: (p: string): Promise<void> => SecureStore.setItemAsync(CONTACT, p, OPTS),
   clearContactPhone: (): Promise<void> => SecureStore.deleteItemAsync(CONTACT, OPTS),
+  /** Whether the notification explainer was ever shown on this phone (a flag, not partner data). */
+  getPushAsked: async (): Promise<boolean> => (await read(PUSH_ASKED)) === '1',
+  setPushAsked: (): Promise<void> => SecureStore.setItemAsync(PUSH_ASKED, '1', OPTS),
   clearOfflineKey: (): Promise<void> => SecureStore.deleteItemAsync(OFFLINE_KEY, OPTS),
 };

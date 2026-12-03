@@ -83,3 +83,4 @@ export * from './nav-look.js';
 export * from './login-showcase.js';
 export * from './account-deletion.js';
 export * from './contact-feed.js';
+export * from './scheme-ui.js';

@@ -43,6 +43,7 @@ import {
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Scheme not found' });
 const CODE = /^[A-Za-z0-9._-]{1,40}$/;
 const ItemCode = z.string().min(1).max(64);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Read {
   /** The schemes' as-of (the last good run), or now before the first one. */
@@ -143,10 +144,18 @@ export class SchemesController {
     @Param('code') code: string,
   ): Promise<SchemesForItemResponse> {
     if (!ItemCode.safeParse(code).success) throw notFound();
-    const { r, schemes } = await this.read(s, async (tx, r) => ({
-      r,
-      schemes: r.live ? await schemesForItem(tx, code, r.today) : [],
-    }));
+    // The product page knows the product's id, not its code: a uuid is read as the product id.
+    const { r, schemes } = await this.read(s, async (tx, r) => {
+      let item = code;
+      if (UUID.test(code)) {
+        const row = await tx.query<{ code: string }>(
+          `SELECT code FROM catalogue.item WHERE id = $1::uuid`,
+          [code],
+        );
+        item = row.rows[0]?.code ?? '';
+      }
+      return { r, schemes: r.live && item !== '' ? await schemesForItem(tx, item, r.today) : [] };
+    });
     return SchemesForItemResponse.parse({ data: { schemes }, asOf: r.asOf.toISOString() });
   }
 

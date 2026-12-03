@@ -533,6 +533,28 @@ describe('GET /v1/schemes/for-item/:code', () => {
     expect((await call('GET', '/v1/schemes/for-item/LAP-1', null)).statusCode).toBe(401);
   });
 
+  it('the product page asks by the product id: a uuid is read as the product, an unknown one gives nothing', async () => {
+    const w = await who('owner', firmA);
+    await scheme({ code: code('ID') });
+    await progress(firmA, code('ID'), { units: 8, gapUnits: 4 });
+    const item = await seed.admin.query<{ id: string }>(
+      `SELECT id::text AS id FROM catalogue.item WHERE code = 'LAP-1'`,
+    );
+    const byId = await call('GET', `/v1/schemes/for-item/${item.rows[0]!.id}`, w.cred);
+    const byCode = await call('GET', '/v1/schemes/for-item/LAP-1', w.cred);
+    expect(byId.statusCode).toBe(200);
+    expect(SchemesForItemResponse.parse(byId.json()).data.schemes).toEqual(
+      SchemesForItemResponse.parse(byCode.json()).data.schemes,
+    );
+    expect(SchemesForItemResponse.parse(byId.json()).data.schemes.length).toBeGreaterThan(0);
+    const gone = await call(
+      'GET',
+      '/v1/schemes/for-item/00000000-0000-4000-8000-000000000000',
+      w.cred,
+    );
+    expect(SchemesForItemResponse.parse(gone.json()).data.schemes).toEqual([]);
+  });
+
   it("two-dealer leak: the product chip lists only the session firm's live schemes for the product", async () => {
     const a = await who('owner', firmA);
     const b = await who('owner', firmB);

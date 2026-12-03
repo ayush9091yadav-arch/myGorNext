@@ -38,6 +38,7 @@ import {
 import { useMe } from '../session';
 import { UnitsStepper } from './AddToCart';
 import { GstRows, useGstSplit } from './gst';
+import { CartSchemeBanner } from '../schemes/Schemes';
 import {
   deleteSaved,
   loadCart,
@@ -339,6 +340,9 @@ function CartTotal({ cart }: { cart: Cart }) {
         </p>
         <p className="ct-sum-gst">incl. GST</p>
         {split && <GstRows split={split} />}
+        <CartSchemeBanner
+          signature={`${cart.units}:${cart.totalInclGst}:${cart.lines.map((l) => l.id).join(',')}`}
+        />
         {!cart.ready && (
           <p className="sum-warn">Some products cannot be sent as they are. See the notes.</p>
         )}

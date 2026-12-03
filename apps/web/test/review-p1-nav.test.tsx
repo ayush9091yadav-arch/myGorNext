@@ -103,7 +103,7 @@ describe('review P1 point 59: the You rows', () => {
       // owner 27-11: each row also carries a short line under its label (shown on a computer)
       .map((a) => [a.querySelector('.you-label')?.firstChild?.textContent, a.getAttribute('href')]);
 
-  it('owner 28-11: Your orders, Invoices & returns, Wish List, Letters, Message settings, Devices, Report a problem (no Deliveries row)', async () => {
+  it('owner 28-11: Your orders, Invoices & returns, Wish List, Letters, Schemes, Devices, Report a problem (no Deliveries row, no Message settings)', async () => {
     await open('#account', me({ features: ORDERING }));
     await screen.findByRole('heading', { level: 1, name: /Hello/ });
     expect(rows()).toEqual([
@@ -111,7 +111,8 @@ describe('review P1 point 59: the You rows', () => {
       ['Invoices & returns', '#documents'],
       ['Wish List', '#wishlist'],
       ['Letters', '#letters'],
-      ['Message settings', '#message-settings'],
+      // owner 04-12-2026: Schemes for owner and purchaser; no message settings for partners
+      ['Schemes', '#schemes'],
       ['Devices', '#devices'],
       ['Report a problem', '#report'],
     ]);
@@ -151,10 +152,10 @@ describe('review P1 point 59: the You rows', () => {
     expect(band()).not.toHaveTextContent('Log out');
   });
 
-  it('#message-settings opens the notifications page at the settings', async () => {
+  it('an old #message-settings link still opens the notifications page (there are no settings any more)', async () => {
     await open('#message-settings', me({ features: ORDERING }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Notifications' })).toBeTruthy();
-    expect(document.getElementById('message-settings')).not.toBeNull();
+    expect(document.getElementById('message-settings')).toBeNull();
   });
 });
 

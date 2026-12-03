@@ -1,6 +1,7 @@
 import { type PushPlatform, PushStateResponse } from '@mygronext/shared';
 import { Platform } from 'react-native';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api/client';
+import { tokenStore } from '../auth/token-store';
 import { fakeProvider } from './fake-provider';
 import { type AppPushProvider, realProvider } from './provider';
 
@@ -75,6 +76,34 @@ export async function syncPush(): Promise<void> {
     await apiPost(`${PATH}/sync`, body, PushStateResponse);
   } catch {
     // Best effort: the next sign-in tries again.
+  }
+}
+
+/**
+ * Owner 04-12-2026: the first open on a phone asks once: a one-screen explainer, then the
+ * system's "Allow notifications?". Due only when push is offered and this build can do it, the
+ * explainer was never shown on this phone, this phone is not registered and the system has not
+ * been asked yet (an answer, either way, is never asked again). Never throws.
+ */
+export async function pushAskDue(features: { push: boolean }): Promise<boolean> {
+  if (!features.push || !real.capable()) return false;
+  try {
+    if (await tokenStore.getPushAsked()) return false;
+    const s = (await apiGet(PATH, PushStateResponse)).data;
+    if (s.on) return false;
+    const p = providerFor(s.mode);
+    return p.capable() && (await p.permission()) === 'undetermined';
+  } catch {
+    return false;
+  }
+}
+
+/** The explainer is on screen: it is never shown again on this phone (even if the app is closed). */
+export async function markPushAsked(): Promise<void> {
+  try {
+    await tokenStore.setPushAsked();
+  } catch {
+    // best effort: worst case the explainer shows once more
   }
 }
 

@@ -58,6 +58,7 @@ import { ShareCardSheet } from './ShareCardSheet';
 import { AboutView, DeskLine, FamilyPicker, Highlights } from './ProductParts';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { ProductSchemes } from '../schemes/Hints';
 import { fontFamily, lift, t } from '../theme';
 import { BrandLogo, hasLogo } from './BrandLogo';
 import { PageBadges } from './Badges';
@@ -330,10 +331,13 @@ export function ProductView({
   onToggleAbout,
   together,
   onReport,
+  onScheme,
 }: {
   p: Product;
   role: Role;
   onOpen: (r: ShopRoute) => void;
+  /** Schemes (owner 04-12-2026): a scheme line under the price opens its scheme. */
+  onScheme?: (code: string) => void;
   /** Review P0 point 37: whether the customer-offers row is open. */
   offersOpen?: boolean;
   onToggleOffers?: () => void;
@@ -412,6 +416,7 @@ export function ProductView({
       <View style={p_.buyCard}>
         <PriceBlock p={p} priced={mayPrice(role)} />
         {add !== undefined && priceView(p)?.kind === 'price' && add}
+        {onScheme && <ProductSchemes id={p.id} role={role} onOpen={onScheme} />}
         {deskLine}
       </View>
       {/* owner 27-11 (Amazon, phone order): the family's buttons, then Top highlights */}
@@ -715,6 +720,7 @@ export function ProductScreen({
                   <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
                 }
                 deskLine={<DeskLine />}
+                onScheme={nav.scheme}
                 onReport={() => setReporting(true)}
                 together={
                   <BoughtTogether
