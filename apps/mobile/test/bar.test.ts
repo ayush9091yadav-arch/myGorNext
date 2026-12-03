@@ -23,6 +23,18 @@ describe('white bar', () => {
     expect(style['paddingRight']).toBe(8 + 8);
   });
 
+  it('no number known: no Help link (never a dead button)', () => {
+    globalThis.__testContactPhone = null;
+    try {
+      const els = walk(tree());
+      expect(
+        els.find((e) => e.props['accessibilityLabel'] === 'Help, call GroNext'),
+      ).toBeUndefined();
+    } finally {
+      globalThis.__testContactPhone = undefined;
+    }
+  });
+
   it('has a 44pt back button with the given label and a Help call link', () => {
     const els = walk(tree());
     const back = els.find((e) => e.props['accessibilityLabel'] === 'Back');
@@ -32,7 +44,7 @@ describe('white bar', () => {
     expect(s['minHeight']).toBeGreaterThanOrEqual(44);
     const help = els.find((e) => e.props['accessibilityLabel'] === 'Help, call GroNext');
     (help?.props['onPress'] as () => void)();
-    expect(Linking.openURL).toHaveBeenCalledWith('tel:+910000000000');
+    expect(Linking.openURL).toHaveBeenCalledWith('tel:+917926000000');
   });
 
   it('shows the myGroNext lockup (logo option A)', () => {

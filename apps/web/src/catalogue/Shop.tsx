@@ -86,7 +86,7 @@ export function Shop({ code }: { code?: string }) {
           )}
         </ul>
       )}
-      {open && <HelpCard lead="Need details?" text="Call your GroNext team" />}
+      {open && <HelpCard lead="Need details?" text="Call GroNext" />}
       <CatalogueAsOf asOf={q.asOf} />
     </section>
   );

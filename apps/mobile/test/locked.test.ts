@@ -51,7 +51,7 @@ describe('wait screens (Rulings 57, 391)', () => {
     expect(s).toContain('LOGIN_WAIT_COPY[wait.kind]');
     expect(s).toMatch(/retryCountdown\(left\)/);
     expect(s).toMatch(/setInterval\(\(\) => setNow\(Date\.now\(\)\), 1000\)/);
-    expect(s).toMatch(/Linking\.openURL\(callUrl\(\)\)/);
+    expect(s).toMatch(/Linking\.openURL\(callUrl\)/);
     expect(s).toContain('label={CALL_GRONEXT_LABEL}');
     expect(s).toContain('label="Use another number"');
     expect(s).toContain('label="Try again"');

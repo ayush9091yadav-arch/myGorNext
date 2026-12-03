@@ -1,9 +1,9 @@
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { callUrl } from '@mygronext/shared';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { fontFamily, ink, TARGET } from '../theme';
 import { BackIcon } from './icons';
+import { useCallUrl } from '../contact';
 
 interface Props {
   /** The back button's spoken label ("Change number" or "Back"); no button when absent. */
@@ -17,6 +17,7 @@ interface Props {
  * chevron, 30pt logo, and "Help" that calls GroNext. Stateless, so it reads the insets only.
  */
 export function Bar({ back, onBack }: Props) {
+  const callUrl = useCallUrl();
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -52,14 +53,16 @@ export function Bar({ back, onBack }: Props) {
         resizeMode="contain"
       />
       <View style={styles.grow} />
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="Help, call GroNext"
-        onPress={() => void Linking.openURL(callUrl())}
-        style={styles.help}
-      >
-        <Text style={styles.helpText}>Help</Text>
-      </Pressable>
+      {callUrl && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Help, call GroNext"
+          onPress={() => void Linking.openURL(callUrl)}
+          style={styles.help}
+        >
+          <Text style={styles.helpText}>Help</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

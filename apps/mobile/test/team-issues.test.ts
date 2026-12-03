@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { DEV_DESK_LINES, resolveTeam, type Issue } from '@mygronext/shared';
+import { resolveTeam, type Issue } from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 
-// Your GroNext team and Report a problem on the phone (plan 9, rulings 139-150). Synthetic data.
+// GroNext team and Report a problem on the phone (plan 9, rulings 139-150). Synthetic data.
 
 vi.mock('react-native', () => ({
   ...rnMock(),
@@ -69,27 +69,25 @@ const render = (c: unknown, props: object): unknown =>
 const links = (tree: unknown) => all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
 const press = (e: El | undefined) => (e?.props['onPress'] as () => void)();
 
-const NAMED = resolveTeam(
-  {
-    territory: 'Sample West',
-    buys: ['IT', 'CE'],
-    salesPerson: 'Asha Sample',
-    owners: { IT: 'Ravi Sample', CE: null, SDA: null },
-  },
-  DEV_DESK_LINES,
-);
-const DESK_TELS = [`tel:${DEV_DESK_LINES.it}`, `tel:${DEV_DESK_LINES.ce_sda}`];
+const NAMED = resolveTeam({
+  territory: 'Sample West',
+  buys: ['IT', 'CE'],
+  salesPerson: 'Asha Sample',
+  owners: { IT: 'Ravi Sample', CE: null, SDA: null },
+});
+const TEL = 'tel:+917926000000';
 
 describe('team sheet (Home)', () => {
-  it('names per category, the territory, desk lines only, tap to call', () => {
+  it('names per category, the territory, one Call GroNext button each', () => {
     const onReport = vi.fn();
     const tree = render(team.TeamSheetView, { team: NAMED, onReport });
     const text = textOf(tree);
-    expect(text).toContain('Your GroNext team');
+    expect(text).toContain('GroNext team');
     expect(text).toContain('Territory: Sample West');
-    expect(text).toContain('Ravi SampleIT line +91 00000 00101');
-    expect(text).toContain('Asha SampleCE & SDA line +91 00000 00102');
-    expect(text).toContain('GroNext CE & SDA deskCE & SDA line +91 00000 00102');
+    expect(text).toContain('Ravi Sample');
+    expect(text).toContain('Asha Sample');
+    expect(text).toContain('GroNext team');
+    expect(text).not.toMatch(/IT line|CE & SDA line|desk/);
     expect(text).not.toMatch(/whatsapp|dealer|coming soon|not assigned/i);
 
     const open = vi.mocked(Linking.openURL);
@@ -98,12 +96,8 @@ describe('team sheet (Home)', () => {
       String(e.props['accessibilityLabel']).startsWith('Call'),
     ))
       press(l);
-    expect(open.mock.calls.map((c) => c[0])).toEqual([
-      `tel:${DEV_DESK_LINES.it}`,
-      `tel:${DEV_DESK_LINES.ce_sda}`,
-      `tel:${DEV_DESK_LINES.ce_sda}`,
-    ]);
-    for (const [url] of open.mock.calls) expect(DESK_TELS).toContain(url);
+    // one button per card, every one calls the one GroNext number
+    expect(open.mock.calls.map((c) => c[0])).toEqual([TEL, TEL, TEL]);
 
     press(links(tree).find((e) => textOf(e) === 'Report a problem'));
     expect(onReport).toHaveBeenCalledOnce();
@@ -111,41 +105,43 @@ describe('team sheet (Home)', () => {
 
   it('Ruling 511: the You page hides the link (its list has Report a problem)', () => {
     const text = textOf(render(team.TeamSheetView, { onReport: vi.fn(), showReport: false }));
-    expect(text).toContain('Your GroNext team');
+    expect(text).toContain('GroNext team');
     expect(text).not.toContain('Report a problem');
   });
 
-  it('desks only: two cards, no territory', () => {
-    const text = textOf(
-      render(team.TeamSheetView, { team: resolveTeam(null, DEV_DESK_LINES), onReport: vi.fn() }),
-    );
-    expect(text).toContain('GroNext IT desk');
-    expect(text).toContain('GroNext CE & SDA desk');
+  it('no number known: no Call GroNext button on a card', () => {
+    globalThis.__testContactPhone = null;
+    try {
+      const tree = render(team.TeamSheetView, { team: NAMED, onReport: vi.fn() });
+      expect(
+        links(tree).filter((e) => String(e.props['accessibilityLabel']).startsWith('Call')),
+      ).toEqual([]);
+    } finally {
+      globalThis.__testContactPhone = undefined;
+    }
+  });
+
+  it('GroNext team only: cards named GroNext team, no territory', () => {
+    const text = textOf(render(team.TeamSheetView, { team: resolveTeam(null), onReport: vi.fn() }));
+    expect(text).toContain('GroNext team');
     expect(text).not.toContain('Territory');
   });
 
   it('before the team read answers: the general help card, and still Report a problem', () => {
     const text = textOf(render(team.TeamSheetView, { onReport: vi.fn() }));
-    expect(text).toContain('Need help? Call your GroNext team');
+    expect(text).toContain('Need help? Call GroNext');
     expect(text).toContain('Report a problem');
   });
 });
 
 describe('category card (product and offer screens)', () => {
-  it("that category's card with its desk line; no card means the help card", () => {
-    const tree = render(team.CategoryTeamView, {
-      card: NAMED.byCategory.IT,
-      lead: 'Need details?',
-    });
-    expect(textOf(tree)).toContain('Need details? Call Ravi Sample');
-    expect(textOf(tree)).toContain('IT line +91 00000 00101');
+  it('a category card is the one Call GroNext card', () => {
+    const tree = render(team.CategoryTeam, { category: 'IT', lead: 'Need details?' });
+    expect(textOf(tree)).toBe('Need details? Call GroNext');
     const open = vi.mocked(Linking.openURL);
     open.mockClear();
     press(links(tree)[0]);
-    expect(open).toHaveBeenCalledWith(`tel:${DEV_DESK_LINES.it}`);
-    expect(textOf(render(team.CategoryTeamView, { lead: 'Need details?' }))).toBe(
-      'Need details? Call your GroNext team',
-    );
+    expect(open).toHaveBeenCalledWith(TEL);
   });
 
   it('the product and offer screens use it by category', () => {

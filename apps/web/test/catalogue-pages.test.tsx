@@ -287,7 +287,7 @@ describe('catalogue: product list', () => {
     await open('#products?category=IT&group=laptops');
     // Ruling 386: a few results are wide rows; the price sits in the row's buy box.
     expect(
-      (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li'),
+      (await screen.findByRole('link', { name: /^Nimbus Book 1 / })).closest('li'),
     ).toHaveTextContent('Price on request');
     expect(screen.getByRole('link', { name: /Nimbus Book 3 / }).closest('li')).toHaveTextContent(
       'Prices are being updated',
@@ -379,7 +379,7 @@ describe('catalogue: product list', () => {
     expect(await screen.findByText('Price order cannot be shown right now')).toBeInTheDocument();
     expect(window.location.hash).toBe('#products?category=IT&group=laptops');
     expect(
-      (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li'),
+      (await screen.findByRole('link', { name: /^Nimbus Book 1 / })).closest('li'),
     ).toHaveTextContent('Prices are being updated');
     const sort = screen.getByRole('combobox', { name: 'Sort by' });
     expect(
@@ -424,7 +424,7 @@ describe('catalogue: product list', () => {
     await open('#products?category=IT&group=laptops');
     // Ruling 386: a single result is a wide row; its photo link repeats the name link, so it is
     // hidden from screen readers and the photo carries no alt of its own.
-    const row = (await screen.findByRole('link', { name: /Nimbus Book 1 / })).closest('li')!;
+    const row = (await screen.findByRole('link', { name: /^Nimbus Book 1 / })).closest('li')!;
     const img = row.querySelector('img')!;
     fireEvent.error(img);
     expect(row.querySelector('img')).toBeNull();
@@ -434,7 +434,7 @@ describe('catalogue: product list', () => {
   it('a price sort typed into the address by a viewer is not sent', async () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([plainCard(1)])] });
     await open('#products?category=IT&group=laptops&sort=price_desc&firm=x', as('viewer'));
-    expect(await screen.findByRole('link', { name: /Nimbus Book 1 / })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Nimbus Book 1 / })).toBeInTheDocument();
     expect(f.sent('GET', LAPTOPS)).toHaveLength(1);
   });
 
@@ -477,7 +477,7 @@ describe('catalogue: product page', () => {
     );
     expect(screen.getAllByRole('button', { name: /Photo \d of 2/ }).length).toBeGreaterThan(0);
 
-    const help = screen.getByRole('link', { name: /Need details\? Call your GroNext team/ });
+    const help = screen.getByRole('link', { name: /Need details\? Call GroNext/ });
     expect(help.getAttribute('href')).toMatch(/^tel:/);
     expect(screen.getByRole('link', { name: /Laptops/ })).toHaveAttribute(
       'href',

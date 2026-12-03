@@ -19,8 +19,6 @@ const base = {
   TURNSTILE_HOSTNAMES: 'my.gronext.in',
   TRUST_PROXY_HEADER: 'cf-connecting-ip',
   COUNTRY_HEADER: 'cf-ipcountry',
-  TEAM_DESK_IT_PHONE: '+917900000001',
-  TEAM_DESK_CE_SDA_PHONE: '+917900000002',
 };
 const load = (PORTAL_ORIGINS: string, NODE_ENV?: string) =>
   loadConfig({ ...base, PORTAL_ORIGINS, NODE_ENV });
@@ -72,8 +70,6 @@ describe('loadConfig login settings', () => {
     TURNSTILE_MODE: 'cloudflare',
     TURNSTILE_SECRET: 'x'.repeat(35),
     TURNSTILE_HOSTNAMES: 'my.gronext.in',
-    TEAM_DESK_IT_PHONE: '+917900000001',
-    TEAM_DESK_CE_SDA_PHONE: '+917900000002',
   };
 
   it('config refuses deliveries in the read-only pilot', () => {
@@ -184,25 +180,6 @@ describe('loadConfig login settings', () => {
     expect(() => loadConfig({ ...open, ...hook, NOTIFY_WA_PHONE_NUMBER_ID: '+91 123' })).toThrow(
       /digits of a phone number id/,
     );
-  });
-
-  it('team desk lines: required and real in production, synthetic by default elsewhere', () => {
-    expect(loadConfig(prod).team.desks).toEqual({ it: '+917900000001', ce_sda: '+917900000002' });
-    for (const key of ['TEAM_DESK_IT_PHONE', 'TEAM_DESK_CE_SDA_PHONE']) {
-      expect(() => loadConfig({ ...prod, [key]: undefined })).toThrow(
-        new RegExp(`${key} is required in production`),
-      );
-      expect(() => loadConfig({ ...prod, [key]: '+910000000101' })).toThrow(/synthetic/);
-      expect(() => loadConfig({ ...prod, [key]: '079 1234 5678' })).toThrow(/E.164/);
-    }
-    const dev = loadConfig({
-      ...base,
-      PORTAL_ORIGINS: 'https://my.gronext.in',
-      NODE_ENV: 'test',
-      TEAM_DESK_IT_PHONE: undefined,
-      TEAM_DESK_CE_SDA_PHONE: undefined,
-    });
-    expect(dev.team.desks).toEqual({ it: '+910000000101', ce_sda: '+910000000102' });
   });
 
   it('a complete production config loads', () => {
@@ -360,8 +337,8 @@ describe('loadConfig production checks (plan 5a, Rulings 153-156)', () => {
     'NODE_ENV %s gets the production checks (security M7)',
     (NODE_ENV) => {
       expect(() => loadConfig({ ...prod, NODE_ENV, TURNSTILE_MODE: 'fake' })).toThrow(/fake/);
-      expect(() => loadConfig({ ...prod, NODE_ENV, TEAM_DESK_IT_PHONE: undefined })).toThrow(
-        /TEAM_DESK_IT_PHONE is required in production/,
+      expect(() => loadConfig({ ...prod, NODE_ENV, COUNTRY_HEADER: undefined })).toThrow(
+        /COUNTRY_HEADER is required in production/,
       );
       expect(() =>
         loadConfig({ ...prod, NODE_ENV, DATABASE_URL_API: 'postgres://portal_api:x@h/d' }),
@@ -467,12 +444,12 @@ describe('configProblems (check-config)', () => {
     const secret = 'z'.repeat(30);
     const problems = configProblems({
       ...prod,
-      TEAM_DESK_IT_PHONE: undefined,
+      COUNTRY_HEADER: undefined,
       DATABASE_URL_AUTH: `postgres://portal_auth:${secret}@h/m`,
     });
     expect(problems).toEqual([
       'DATABASE_URL_AUTH: sslmode=verify-full is required in production',
-      'TEAM_DESK_IT_PHONE is required in production',
+      'COUNTRY_HEADER is required in production',
     ]);
     expect(problems.join('\n')).not.toContain(secret);
   });

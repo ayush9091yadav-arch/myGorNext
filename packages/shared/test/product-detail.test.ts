@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
   FAMILY_VALUES_SHOWN,
-  callDeskText,
   colourOf,
   familyKey,
   colourTail,
@@ -226,9 +225,5 @@ describe('name parts', () => {
     expect(colourOf('Laptop (Ryzen 5/8Gb/Grey Green)')).toBe('Grey Green');
     expect(colourOf('Laptop (Ryzen 5/8Gb/Island KBD)')).toBeNull();
     expect(colourOf('Fridge 190L Silver')).toBeNull();
-  });
-  test('call line', () => {
-    expect(callDeskText('IT')).toBe('Call GroNext IT desk');
-    expect(callDeskText('SDA')).toBe('Call GroNext CE & SDA desk');
   });
 });

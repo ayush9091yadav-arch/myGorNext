@@ -224,18 +224,18 @@ export const ORDER_NOTICE_STATES: readonly OrderNoticeState[] = [
 ];
 
 const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: string }>> = {
-  received: { title: 'received by GroNext', body: 'Your salesperson will confirm it.' },
+  received: { title: 'received by GroNext', body: 'GroNext team will confirm it.' },
   part_approved: {
     title: 'partially approved',
     body: "Some approvals are done. We'll update you soon.",
   },
   approved: { title: 'approved', body: 'GroNext approved your order request.' },
   confirmed: { title: 'confirmed', body: 'Your order is confirmed. Billing comes next.' },
-  on_hold: { title: 'on hold', body: 'Your GroNext team will call you about it.' },
+  on_hold: { title: 'on hold', body: 'GroNext team will call you about it.' },
   part_billed: { title: 'billed in part', body: 'Part of it is billed. See it in Orders.' },
   billed: { title: 'billed', body: 'See it in Orders and Documents.' },
   cancelled: { title: 'cancelled', body: 'See it in Orders.' },
-  declined: { title: 'declined by GroNext', body: 'Your GroNext team will call you.' },
+  declined: { title: 'declined by GroNext', body: 'GroNext team will call you.' },
   ready_for_pickup: {
     title: 'ready for pickup',
     body: 'Collect it at the branch on the day you chose.',

@@ -21,7 +21,7 @@ import {
   accessoryGroups,
   brandRule,
   brandSlugOf,
-  callDeskText,
+  callUrl,
   can,
   FAMILY_VALUES_SHOWN,
   familyDims,
@@ -44,7 +44,8 @@ import {
 import { formatDmy } from '../account/format';
 import { Icon, type IconName } from '../account/icons';
 import { Report } from '../account/Report';
-import { CategoryTeamCard, useTeam } from '../account/Team';
+import { CategoryTeamCard } from '../account/Team';
+import { useContactPhone } from '../contact';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
@@ -323,7 +324,7 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
     body = (
       <>
         <p className="pp-ask">Price on request</p>
-        <AskPrice name={p.name} category={p.category} className="pp-ask-btn" />
+        <AskPrice name={p.name} className="pp-ask-btn" />
       </>
     );
   } else if (p.priceWithheld) {
@@ -559,19 +560,16 @@ function AboutItem({ points }: { points: readonly string[] }) {
   );
 }
 
-/** Owner 27-11: the buy box's small "Call GroNext IT desk" line (the category's desk phone). */
-function CallDesk({ category }: { category: Product['category'] }) {
-  const q = useTeam();
-  const card =
-    q.state === 'ok' && (category === 'IT' || category === 'CE' || category === 'SDA')
-      ? q.data?.byCategory[category]
-      : undefined;
-  if (!card) return null;
+/** Owner 27-11, amended 03-12: the buy box's small "Call GroNext" line with the one number. */
+function CallDesk() {
+  const phone = useContactPhone();
+  const href = callUrl(phone);
+  if (!href || !phone) return null;
   return (
-    <a className="pp-call" href={`tel:${card.line.phone}`}>
+    <a className="pp-call" href={href}>
       <Icon name="phone" size={16} />
       <span>
-        {callDeskText(category)} <span className="pp-call-no">{formatPhone(card.line.phone)}</span>
+        Call GroNext <span className="pp-call-no">{formatPhone(phone)}</span>
       </span>
     </a>
   );
@@ -612,7 +610,7 @@ function ServiceRow({ warranty }: { warranty: string | null }) {
     { icon: 'truck', text: 'Delivered by GroNext' },
     { icon: 'invoice', text: 'GST invoice' },
     { icon: 'check', text: w ? `Warranty ${w}` : 'Brand warranty' },
-    { icon: 'repeat', text: 'Service help via your sales team' },
+    { icon: 'repeat', text: 'Service help via GroNext team' },
   ];
   return (
     <ul className="pp-svc" aria-label="With this product">
@@ -785,7 +783,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           />
           {/* Ruling 400: every role may keep a Wish List. */}
           <WishButton productId={p.id} name={p.name} />
-          <CallDesk category={p.category} />
+          <CallDesk />
         </div>
         <div className="pp-mid">
           <FamilyPicker p={p} />

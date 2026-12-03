@@ -45,6 +45,7 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/notifications': ALL,
   'GET /v1/notifications/count': ALL,
   'GET /v1/notifications/prefs': ALL,
+  'GET /v1/public/contact': 'public',
   'GET /v1/public/login-slides': 'public',
   'GET /v1/public/whatsapp': 'public',
   'GET /v1/ready': 'public',

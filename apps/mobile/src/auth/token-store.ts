@@ -13,6 +13,7 @@ const OPTS: SecureStore.SecureStoreOptions = {
 const SESSION = 'sid';
 const DEVICE = 'tdid';
 const OFFLINE_KEY = 'ock';
+const CONTACT = 'gronext-contact';
 
 async function read(key: string): Promise<string | null> {
   try {
@@ -38,5 +39,9 @@ export const tokenStore = {
   /** The offline copies' AES key, hex (Ruling 396). */
   getOfflineKey: (): Promise<string | null> => read(OFFLINE_KEY),
   setOfflineKey: (hex: string): Promise<void> => SecureStore.setItemAsync(OFFLINE_KEY, hex, OPTS),
+  /** GroNext's one public contact number, remembered for offline (owner 03-12-2026). Not secret. */
+  getContactPhone: (): Promise<string | null> => read(CONTACT),
+  setContactPhone: (p: string): Promise<void> => SecureStore.setItemAsync(CONTACT, p, OPTS),
+  clearContactPhone: (): Promise<void> => SecureStore.deleteItemAsync(CONTACT, OPTS),
   clearOfflineKey: (): Promise<void> => SecureStore.deleteItemAsync(OFFLINE_KEY, OPTS),
 };

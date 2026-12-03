@@ -508,7 +508,7 @@ describe('home modules', () => {
   it('the help card calls, and nothing offers ordering, paying or stock', async () => {
     await openAs('owner');
     await screen.findByRole('region', { name: 'Oldest open bills' });
-    const help = screen.getByRole('complementary', { name: 'Your GroNext team' });
+    const help = screen.getByRole('complementary', { name: 'GroNext team' });
     expect(
       within(help)
         .getByRole('link', { name: /Need help\?/ })

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { allBrands, brandHash, callUrl, ProductsResponse, YOU_LABEL } from '@mygronext/shared';
+import { allBrands, brandHash, ProductsResponse, YOU_LABEL } from '@mygronext/shared';
 import logoDark from '../assets/brand/mygronext-lockup-dark.svg';
 import { productsPath, useCatalogueHome, useCatalogueQuery } from '../catalogue/useCatalogue';
+import { useCallHref } from '../contact';
 
 /** A computer's width (768 px up): the strip's links and the footer exist only there. */
 export function useWide(): boolean {
@@ -77,6 +78,7 @@ export function SiteFooter() {
   return useWide() ? <SiteFooterIn /> : null;
 }
 function SiteFooterIn() {
+  const callHref = useCallHref();
   const home = useCatalogueHome();
   const brands = useTopBrands(10);
   const cats = home.state === 'ok' && home.data ? home.data.categories : [];
@@ -148,9 +150,11 @@ function SiteFooterIn() {
         <nav aria-label="Help">
           <h2>Let us help you</h2>
           <ul>
-            <li>
-              <a href={callUrl()}>Call GroNext</a>
-            </li>
+            {callHref && (
+              <li>
+                <a href={callHref}>Call GroNext</a>
+              </li>
+            )}
             <li>
               <a href="#report">Report a problem</a>
             </li>

@@ -45,7 +45,7 @@ import { GstRows, useGstSplit, type GstSplit } from './gst';
 /** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
 const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
   not_listed: 'No longer offered by GroNext. Remove it to go on.',
-  price_on_request: 'Price on request. Call your GroNext team for this product.',
+  price_on_request: 'Price on request. Contact GroNext team for this product.',
   price_held: 'Prices are being updated. Try again in a while.',
 };
 
@@ -189,7 +189,7 @@ export function CartLineView({
 /** A saved line's note (never a stock word). */
 const SAVED_PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
   not_listed: 'No longer offered by GroNext.',
-  price_on_request: 'Price on request. Call your GroNext team for this product.',
+  price_on_request: 'Price on request. Contact GroNext team for this product.',
   price_held: 'Prices are being updated. Try again in a while.',
 };
 
@@ -398,7 +398,7 @@ export function cartBlocks({
             )}
             {!cart.ready && (
               <Text style={o.error}>
-                Some lines cannot be sent. Remove them or call your GroNext team.
+                Some lines cannot be sent. Remove them or contact GroNext team.
               </Text>
             )}
           </View>

@@ -42,6 +42,8 @@ describe('route coverage gate', () => {
       // Ruling 512: our own signed app updates; read-only files, no partner data.
       'GET /v1/public/app-updates/assets/:hash',
       'GET /v1/public/app-updates/manifest',
+      // Owner 03-12-2026: GroNext's one contact number; read-only, no partner data.
+      'GET /v1/public/contact',
       // Task 12c (Ruling 46): GroNext's own login pictures and alt text; no partner data.
       'GET /v1/public/login-slides',
       // Ruling 193: Meta's STOP webhook; 404 unless set, the POST checked by its signature.

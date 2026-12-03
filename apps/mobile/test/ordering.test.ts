@@ -415,7 +415,7 @@ describe('cart (Rulings 242-246)', () => {
       onOrders: vi.fn(),
     });
     const said = textOf(bad);
-    expect(said).toContain('Price on request. Call your GroNext team for this product.');
+    expect(said).toContain('Price on request. Contact GroNext team for this product.');
     expect(said).toContain('The price changed from ₹52,990 since you added it.');
     const proceed = byText(bad, 'Proceed to order');
     expect((proceed?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
@@ -727,7 +727,7 @@ describe('orders (Rulings 254-258)', () => {
         expect(said).toContain('Partially approved');
         expect(said).toContain("Some approvals are done. We'll update you soon.");
       }
-      if (state === 'declined') expect(said).toContain('Your GroNext team will call you');
+      if (state === 'declined') expect(said).toContain('GroNext team will call you');
       expect(said).not.toMatch(/credit|price check|category approval|pending|approver|reason/i);
       expect(said).not.toMatch(BANNED_ORDER_WORDS);
       const list = render(os.OrdersView, { items: [{ ...summary, state }], onOpen: vi.fn() });
@@ -855,7 +855,7 @@ describe('help with this order (Ruling 405)', () => {
     expect(said).toContain('GroNext replied');
     expect(said).toContain('A replacement goes out today.');
     expect(said).toContain('2 photos');
-    expect(said).toContain('Not received by GroNext. Please call your GroNext team.');
+    expect(said).toContain('Not received by GroNext. Please contact GroNext team.');
     expect(byText(tree, 'Ask about something else')).toBeDefined();
     expect(
       render(oh.OrderHelpView, { issues: [], canAsk: false, sentRef: null, onAsk: vi.fn() }),
@@ -1130,7 +1130,7 @@ describe('review P1: the phone checkout (points 39, 45, 48, P0 leftovers a and b
     const said = textOf(tree);
     const next = said.indexOf(rs.NEXT_STEP_TEXT);
     expect(rs.NEXT_STEP_TEXT).toBe(
-      'Your salesperson confirms the order. You will see each step in Orders.',
+      'GroNext team confirms the order. You will see each step in Orders.',
     );
     expect(next).toBeGreaterThan(-1);
     expect(next).toBeLessThan(said.indexOf('Send order request'));

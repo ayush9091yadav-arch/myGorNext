@@ -7,8 +7,6 @@ import type { Role } from '@mygronext/shared';
 
 // Fixed clock 2026-11-22 11:30 IST. Every firm, person, name and number is synthetic.
 const NOW = Date.parse('2026-11-22T06:00:00.000Z');
-const DESK_IT = '+910000000101';
-const DESK_CE = '+910000000102';
 const ROLES: Role[] = ['owner', 'accounts', 'purchaser', 'viewer'];
 
 let app: NestFastifyApplication;
@@ -106,10 +104,10 @@ describe('GET /v1/team', () => {
     const bodyA = TeamResponse.parse(ra.json());
     expect(bodyA.asOf).toBe('2026-11-22T05:45:00.000Z');
     expect(bodyA.data.territory).toBe('Ahmedabad West');
-    expect(bodyA.data.home.map((c) => [c.categories, c.name, c.line])).toEqual([
-      [['IT'], 'Meera Shah', { label: 'IT line', phone: DESK_IT }],
-      [['CE'], 'Ravi Patel', { label: 'CE & SDA line', phone: DESK_CE }],
-      [['SDA'], 'GroNext CE & SDA desk', { label: 'CE & SDA line', phone: DESK_CE }],
+    expect(bodyA.data.home.map((c) => [c.categories, c.name])).toEqual([
+      [['IT'], 'Meera Shah'],
+      [['CE'], 'Ravi Patel'],
+      [['SDA'], 'GroNext team'],
     ]);
     const textA = ra.body;
     expect(textA).not.toMatch(/Arjun|Surat/);
@@ -118,7 +116,7 @@ describe('GET /v1/team', () => {
     expect(bodyB.data.territory).toBe('Surat');
     expect(rb.body).not.toMatch(/Meera|Ravi|Ahmedabad/);
     expect(bodyB.data.byCategory.SDA.name).toBe('Arjun Rao');
-    expect(bodyB.data.byCategory.IT.name).toBe('GroNext IT desk');
+    expect(bodyB.data.byCategory.IT.name).toBe('GroNext team');
     // a client-supplied firm id is ignored
     for (const q of [`?firmId=${firmB}`, `?firm=${firmB}`])
       expect((await call('GET', `/v1/team${q}`, a.cred)).body).toBe(textA);
@@ -142,13 +140,13 @@ describe('GET /v1/team', () => {
     expect(none.statusCode).toBe(401);
   });
 
-  it('a firm with no contact, or a contact over 24 hours old, gets the desks only', async () => {
+  it('a firm with no contact, or a contact over 24 hours old, gets "GroNext team" cards only', async () => {
     const fresh = await seed.firm();
     const p = await who('viewer', [fresh]);
     const r = TeamResponse.parse((await call('GET', '/v1/team', p.cred)).json());
     expect(r.data.home.map((c) => [c.name, c.named])).toEqual([
-      ['GroNext IT desk', false],
-      ['GroNext CE & SDA desk', false],
+      ['GroNext team', false],
+      ['GroNext team', false],
     ]);
     expect(r.asOf).toBe(new Date(NOW).toISOString());
     await contact(fresh, {
@@ -161,7 +159,7 @@ describe('GET /v1/team', () => {
     expect(stale.body).not.toMatch(/Old Name/);
   });
 
-  it("review P1 point 17: a contact that is the dealer's own firm reads as the desk", async () => {
+  it("review P1 point 17: a contact that is the dealer's own firm reads as GroNext team", async () => {
     const firm = await seed.firm();
     await seed.account(firm, {
       syncedAt: '2026-11-22T05:45:00.000Z',
@@ -174,19 +172,17 @@ describe('GET /v1/team', () => {
     });
     const p = await who('viewer', [firm]);
     const r = TeamResponse.parse((await call('GET', '/v1/team', p.cred)).json());
-    expect(r.data.byCategory.IT).toMatchObject({ name: 'GroNext IT desk', named: false });
+    expect(r.data.byCategory.IT).toMatchObject({ name: 'GroNext team', named: false });
     expect(r.data.byCategory.CE).toMatchObject({ name: 'Synthetic Sales Person', named: true });
-    expect(r.data.byCategory.SDA).toMatchObject({ name: 'GroNext CE & SDA desk', named: false });
+    expect(r.data.byCategory.SDA).toMatchObject({ name: 'GroNext team', named: false });
     expect(JSON.stringify(r.data)).not.toMatch(/Synthetic Traders/);
   });
 
-  it('never a personal number: every phone is a configured desk line', async () => {
+  it('no phone number at all: a card names a person or GroNext team; calls go to the one GroNext number', async () => {
     const p = await who('owner', [firmA]);
     const body = (await call('GET', '/v1/team', p.cred)).body;
-    const phones = body.match(/\+\d{10,15}/g) ?? [];
-    expect(phones.length).toBeGreaterThan(0);
-    for (const n of phones) expect([DESK_IT, DESK_CE]).toContain(n);
-    expect(body).not.toMatch(/whatsapp|wa\.me|mobile/i);
+    expect(body.match(/\+\d{10,15}/g) ?? []).toEqual([]);
+    expect(body).not.toMatch(/whatsapp|wa\.me|mobile|"line"/i);
   });
 });
 

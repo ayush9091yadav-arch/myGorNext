@@ -197,33 +197,27 @@ describe('no EAS (Ruling 512)', () => {
 /** Task 14 Minor 1: the app's release guard, mirroring the web's build:release guard. */
 describe('release guard (production profile)', () => {
   const full = { version: 'v', en: 'e', gu: 'g', hi: 'h', dataContact: 'privacy@gronext.in' };
-  const realPhone = '+917926000000';
 
-  it('a production build refuses the placeholder help number', () => {
-    expect(appReleaseProblem('production', '+910000000000', full)).toMatch(/placeholder/);
-    expect(appReleaseProblem('production', realPhone, full)).toBeNull();
+  it('a production build needs no help number in the app (it comes from Sales Connect)', () => {
+    expect(appReleaseProblem('production', full)).toBeNull();
   });
 
   it('a production build refuses an empty data contact and missing gu or hi texts', () => {
-    expect(appReleaseProblem('production', realPhone, { ...full, dataContact: ' ' })).toMatch(
-      /dataContact/,
-    );
-    expect(appReleaseProblem('production', realPhone, { ...full, gu: '' })).toMatch(/Gujarati/);
-    expect(appReleaseProblem('production', realPhone, { ...full, hi: '' })).toMatch(/Hindi/);
+    expect(appReleaseProblem('production', { ...full, dataContact: ' ' })).toMatch(/dataContact/);
+    expect(appReleaseProblem('production', { ...full, gu: '' })).toMatch(/Gujarati/);
+    expect(appReleaseProblem('production', { ...full, hi: '' })).toMatch(/Hindi/);
   });
 
-  it('preview, development and local runs allow the placeholders', () => {
+  it('preview, development and local runs allow the missing notice values', () => {
     for (const profile of ['preview', 'development', undefined])
-      expect(
-        appReleaseProblem(profile, '+910000000000', { ...full, gu: '', dataContact: '' }),
-      ).toBeNull();
+      expect(appReleaseProblem(profile, { ...full, gu: '', dataContact: '' })).toBeNull();
   });
 
-  it('app.config stops a production build while the shipped values are placeholders', () => {
+  it('app.config stops a production build while the notice values are missing', () => {
     const before = process.env['APP_ENV'];
     try {
       process.env['APP_ENV'] = 'production';
-      expect(() => createConfig(ctx)).toThrow(/release build refused: .*placeholder/);
+      expect(() => createConfig(ctx)).toThrow(/release build refused: .*(Gujarati|Hindi|dataContact)/);
       process.env['APP_ENV'] = 'development';
       expect(() => createConfig(ctx)).not.toThrow();
     } finally {

@@ -26,5 +26,5 @@ export function turnstileKeyProblem(mode: string, key: string | undefined): stri
   return null;
 }
 
-/** The help number and privacy notice checks live in @mygronext/shared (the app uses them too). */
-export { contactProblem, privacyProblem } from '@mygronext/shared';
+/** The privacy notice check lives in @mygronext/shared (the app uses it too). */
+export { privacyProblem } from '@mygronext/shared';

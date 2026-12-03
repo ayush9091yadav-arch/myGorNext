@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import {
-  DEV_DESK_LINES,
   dayMonthLong,
   documentHeading,
   documentMeta,
-  helpCards,
   paymentStatus,
   resolveTeam,
   shipmentHead,
@@ -87,9 +85,7 @@ describe('document look (owner 27-11)', () => {
       tone: 'overdue',
       text: 'Overdue by 6 days',
     });
-    expect(paymentStatus({ tone: 'overdue', text: 'Overdue 1 day' }).text).toBe(
-      'Overdue by 1 day',
-    );
+    expect(paymentStatus({ tone: 'overdue', text: 'Overdue 1 day' }).text).toBe('Overdue by 1 day');
     expect(paymentStatus({ tone: 'overdue', text: 'Overdue 18 days' }).text).toBe(
       'Overdue by 18 days',
     );
@@ -113,16 +109,5 @@ describe('document look (owner 27-11)', () => {
     });
     expect(rows.map((r) => r.label)).toEqual(['Taxable value', 'CGST', 'SGST', 'Grand total']);
     expect(rows.at(-1)?.strong).toBe(true);
-  });
-
-  test('the desks to call match the items; every desk when none is known', () => {
-    const team = resolveTeam(null, DEV_DESK_LINES);
-    const names = (cats: Parameters<typeof helpCards>[1]) =>
-      helpCards(team.home, cats).map((c) => c.categories.join('+'));
-    expect(names(['IT'])).toEqual(['IT']);
-    expect(names(['CE', null])).toEqual(['CE+SDA']);
-    expect(names(['IT', 'SDA'])).toEqual(['IT', 'CE+SDA']);
-    expect(names([])).toEqual(['IT', 'CE+SDA']);
-    expect(names(['OTHER', undefined])).toEqual(['IT', 'CE+SDA']);
   });
 });

@@ -3,8 +3,6 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 import {
   BRAND,
-  CONTACT,
-  contactProblem,
   PRIVACY_NOTICE,
   privacyProblem,
   type PrivacyNotice,
@@ -15,17 +13,16 @@ import withLargeScreens from './plugins/large-screens.ts';
 
 /**
  * Task 14 Minor 1, mirroring the web's `build:release` guard: a build with the `production`
- * profile is refused while the help number is the placeholder, the privacy data contact is empty
- * or the Gujarati or Hindi notice text is missing. Other profiles (preview, development, local)
+ * profile is refused while the privacy data contact is empty or the Gujarati or Hindi notice text
+ * is missing. Other profiles (preview, development, local)
  * allow them.
  */
 export function appReleaseProblem(
   profile: string | undefined,
-  phone: string,
   notice: Pick<PrivacyNotice, 'gu' | 'hi' | 'dataContact'>,
 ): string | null {
   const mode = profile === 'production' ? 'production' : 'other';
-  return contactProblem(mode, phone) ?? privacyProblem(mode, notice);
+  return privacyProblem(mode, notice);
 }
 
 /** The development OTA certificate committed in certs/ (CN "myGroNext dev OTA"). */
@@ -278,7 +275,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const b = buildEnv(process.env);
   const store = b.profile === 'preview' || b.profile === 'production';
   const channel = channelOf(b.profile);
-  const problem = appReleaseProblem(b.profile, CONTACT.phone, PRIVACY_NOTICE) ?? appBuildProblem(b);
+  const problem = appReleaseProblem(b.profile, PRIVACY_NOTICE) ?? appBuildProblem(b);
   if (problem !== null) throw new Error(`release build refused: ${problem}`);
   // App shortcuts (owner 23-11-2026): the long-press quick actions, written at `expo prebuild`.
   return withAppShortcuts(

@@ -88,7 +88,7 @@ export function PublicDeleteAccountPage() {
 
           <h2>Cannot sign in?</h2>
           <p>
-            Ask your GroNext salesperson to raise it for you. More on how myGroNext treats your data
+            Ask GroNext team to raise it for you. More on how myGroNext treats your data
             is in the <a href="/privacy">privacy policy</a>.
           </p>
         </article>

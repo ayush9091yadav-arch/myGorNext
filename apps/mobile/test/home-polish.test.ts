@@ -723,7 +723,7 @@ describe('Buy again (Ruling 406)', () => {
     // a request's note is not a cart note
     const req = render(os.OrderView, {
       ...base,
-      note: { ok: true, text: 'Your request is with your salesperson.' },
+      note: { ok: true, text: 'Your request is with GroNext team.' },
     });
     expect(byText(req, 'Go to cart')).toBeUndefined();
     const screen = src('ordering/OrdersScreen.tsx');

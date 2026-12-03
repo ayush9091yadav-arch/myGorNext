@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEV_DESK_LINES,
   ISSUE_TEXT_MAX,
   ISSUE_TYPE_LABELS,
   IssueCreate,
@@ -25,7 +24,6 @@ import {
   type TeamFacts,
 } from '../src/index.js';
 
-const DESKS = { it: '+910000000101', ce_sda: '+910000000102' };
 const facts = (over: Partial<TeamFacts> = {}): TeamFacts => ({
   territory: null,
   buys: [],
@@ -36,25 +34,22 @@ const facts = (over: Partial<TeamFacts> = {}): TeamFacts => ({
 
 describe('resolveTeam (rulings 139-140)', () => {
   it('no facts: desk-only cards for IT and for CE & SDA, never empty', () => {
-    const t = resolveTeam(null, DESKS);
+    const t = resolveTeam(null);
     expect(t.territory).toBeNull();
     expect(t.home).toEqual([
       {
         categories: ['IT'],
-        name: 'GroNext IT desk',
+        name: 'GroNext team',
         named: false,
-        line: { label: 'IT line', phone: DESKS.it },
       },
       {
         categories: ['CE', 'SDA'],
-        name: 'GroNext CE & SDA desk',
+        name: 'GroNext team',
         named: false,
-        line: { label: 'CE & SDA line', phone: DESKS.ce_sda },
       },
     ]);
-    expect(t.byCategory.IT.name).toBe('GroNext IT desk');
-    expect(t.byCategory.CE.name).toBe('GroNext CE & SDA desk');
-    expect(t.byCategory.SDA.line.phone).toBe(DESKS.ce_sda);
+    expect(t.byCategory.IT.name).toBe('GroNext team');
+    expect(t.byCategory.CE.name).toBe('GroNext team');
   });
 
   it('territory owner wins over the salesperson, per category', () => {
@@ -65,28 +60,25 @@ describe('resolveTeam (rulings 139-140)', () => {
         salesPerson: 'Ravi Patel',
         owners: { IT: 'Meera Shah', CE: null, SDA: 'Arjun Rao' },
       }),
-      DESKS,
     );
     expect(t.territory).toBe('Ahmedabad West');
     expect(t.byCategory.IT).toMatchObject({ name: 'Meera Shah', named: true });
-    expect(t.byCategory.IT.line).toEqual({ label: 'IT line', phone: DESKS.it });
-    // CE has no territory owner: the salesperson, with the CE & SDA line
+    // CE has no territory owner: the salesperson
     expect(t.byCategory.CE).toMatchObject({ name: 'Ravi Patel', named: true });
-    expect(t.byCategory.CE.line).toEqual({ label: 'CE & SDA line', phone: DESKS.ce_sda });
     // SDA is not bought: desk only, even though the map names an owner
-    expect(t.byCategory.SDA).toMatchObject({ name: 'GroNext CE & SDA desk', named: false });
+    expect(t.byCategory.SDA).toMatchObject({ name: 'GroNext team', named: false });
     expect(t.home.map((c) => [c.categories, c.name])).toEqual([
       [['IT'], 'Meera Shah'],
       [['CE'], 'Ravi Patel'],
-      [['SDA'], 'GroNext CE & SDA desk'],
+      [['SDA'], 'GroNext team'],
     ]);
   });
 
   it('the salesperson covers every bought category when there is no map; CE and SDA merge', () => {
-    const t = resolveTeam(facts({ buys: ['CE', 'SDA', 'IT'], salesPerson: 'Ravi Patel' }), DESKS);
-    expect(t.home.map((c) => [c.categories, c.name, c.line.label])).toEqual([
-      [['IT'], 'Ravi Patel', 'IT line'],
-      [['CE', 'SDA'], 'Ravi Patel', 'CE & SDA line'],
+    const t = resolveTeam(facts({ buys: ['CE', 'SDA', 'IT'], salesPerson: 'Ravi Patel' }));
+    expect(t.home.map((c) => [c.categories, c.name])).toEqual([
+      [['IT'], 'Ravi Patel'],
+      [['CE', 'SDA'], 'Ravi Patel'],
     ]);
   });
 
@@ -105,11 +97,10 @@ describe('resolveTeam (rulings 139-140)', () => {
         owners: { IT: own, CE: own, SDA: own },
         firmName: 'Sunrise Traders (Navsari)',
       }),
-      DESKS,
     );
     expect(t.home.map((c) => [c.name, c.named])).toEqual([
-      ['GroNext IT desk', false],
-      ['GroNext CE & SDA desk', false],
+      ['GroNext team', false],
+      ['GroNext team', false],
     ]);
     // an owner who is the firm falls back to the real salesperson
     const u = resolveTeam(
@@ -119,7 +110,6 @@ describe('resolveTeam (rulings 139-140)', () => {
         owners: { IT: own, CE: null, SDA: null },
         firmName: own,
       }),
-      DESKS,
     );
     expect(u.byCategory.IT).toMatchObject({ name: 'Sample Salesperson', named: true });
   });
@@ -158,11 +148,10 @@ describe('resolveTeam (rulings 139-140)', () => {
           SDA: owners.SDA?.name ?? null,
         },
       }),
-      DESKS,
     );
-    expect(t.home.map((c) => [c.categories, c.name, c.line.label])).toEqual([
-      [['IT'], 'Ravi Patel', 'IT line'],
-      [['CE', 'SDA'], 'Kiran Rao', 'CE & SDA line'],
+    expect(t.home.map((c) => [c.categories, c.name])).toEqual([
+      [['IT'], 'Ravi Patel'],
+      [['CE', 'SDA'], 'Kiran Rao'],
     ]);
     expect(t.byCategory.CE.name).toBe('Kiran Rao');
     expect(t.byCategory.SDA.name).toBe('Kiran Rao');
@@ -173,7 +162,6 @@ describe('resolveTeam (rulings 139-140)', () => {
         salesPerson: 'Ravi Patel',
         owners: { IT: 'Ravi Patel', CE: 'Kiran Rao', SDA: 'Arjun Rao' },
       }),
-      DESKS,
     );
     expect(three.home.map((c) => [c.categories, c.name])).toEqual([
       [['IT'], 'Ravi Patel'],
@@ -188,13 +176,12 @@ describe('resolveTeam (rulings 139-140)', () => {
         salesPerson: 'Ravi Patel',
         owners: { IT: 'Ravi Patel', CE: null, SDA: null },
       }),
-      DESKS,
     );
     expect(gap.byCategory.CE.name).toBe('Ravi Patel');
   });
 
   it('a firm that buys nothing named gets the desks', () => {
-    const t = resolveTeam(facts({ buys: ['IT'] }), DESKS);
+    const t = resolveTeam(facts({ buys: ['IT'] }));
     expect(t.home.every((c) => !c.named)).toBe(true);
     expect(t.home).toHaveLength(2);
   });
@@ -202,21 +189,13 @@ describe('resolveTeam (rulings 139-140)', () => {
   it('every card has a desk phone and never a personal number', () => {
     const t = resolveTeam(
       facts({ buys: ['IT', 'CE', 'SDA'], salesPerson: 'Ravi Patel', owners: null }),
-      DESKS,
     );
-    for (const c of [...t.home, ...Object.values(t.byCategory)])
-      expect([DESKS.it, DESKS.ce_sda]).toContain(c.line.phone);
     expect(TeamResponse.parse({ data: t, asOf: '2026-11-22T06:00:00.000Z' }).data).toEqual(t);
   });
 
-  it('a desk phone reads in groups', () => {
+  it('a phone reads in groups', () => {
     expect(formatPhone('+910000000101')).toBe('+91 00000 00101');
     expect(formatPhone('+4420123456')).toBe('+4420123456');
-  });
-
-  it('dev desk lines are synthetic +9100 numbers', () => {
-    expect(DEV_DESK_LINES.it).toMatch(/^\+9100\d{8}$/);
-    expect(DEV_DESK_LINES.ce_sda).toMatch(/^\+9100\d{8}$/);
   });
 });
 
@@ -335,7 +314,7 @@ describe('issues', () => {
     expect(issueFormProblem('other', '  short   ')).toMatch(/at least 10 characters/);
     expect(issueFormProblem('other', 'x'.repeat(1001))).toBe('Keep it under 1,000 characters.');
     expect(issueFormProblem('delivery', 'Late by two days')).toBeNull();
-    expect(issueSendErrorText('issue_limit')).toMatch(/call your GroNext team/);
+    expect(issueSendErrorText('issue_limit')).toMatch(/contact GroNext team/);
     expect(issueSendErrorText('network')).toMatch(/connection/);
     expect(issueSendErrorText(undefined)).toBe('Not sent. Please try again in a minute.');
   });

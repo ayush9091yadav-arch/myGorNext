@@ -118,7 +118,7 @@ export function ResultRowView({
         )
       )}
       {addable && priceView(p)?.kind === 'price' && <QuickAdd productId={p.id} name={p.name} />}
-      {onRequest(p) && <AskPrice name={p.name} category={p.category} />}
+      {onRequest(p) && <AskPrice name={p.name} />}
     </View>
   );
 }

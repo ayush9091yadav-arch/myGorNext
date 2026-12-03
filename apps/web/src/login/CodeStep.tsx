@@ -13,10 +13,10 @@ import {
   wrongCodeMessage,
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
-import { callUrl } from './contact';
 import { AlertIcon, CallIcon, PasteIcon, ShieldIcon } from './icons';
 import { hintFor, waitFor } from './messages';
 import { getTurnstileToken } from './turnstile';
+import { useCallHref } from '../contact';
 
 interface Props {
   mobile: string;
@@ -33,7 +33,7 @@ let msgN = 0;
 const say = (text: string, kind: Msg['kind']): Msg => ({ text, kind, n: ++msgN });
 const EXPIRED = 'This code has expired. Send a new code to continue.';
 /** Spoken once when the resend timer ends (design I5). */
-const NO_CODE_YET = 'No code yet? You can resend the code or call our sales team.';
+const NO_CODE_YET = 'No code yet? You can resend the code or contact GroNext team.';
 const secondsLeft = (total: number, since: number, now: number) =>
   Math.max(0, total - Math.floor((now - since) / 1000));
 /** `0:23`. */
@@ -51,6 +51,7 @@ const coarsePointer = () =>
  * says how many tries are left, clears and refocuses.
  */
 export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
+  const callHref = useCallHref();
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'code' | 'new'>('code');
   const [msg, setMsg] = useState<Msg>(NONE);
@@ -353,14 +354,16 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
               <div>
                 <strong>No code yet?</strong>
                 <span>
-                  This number may not be registered with GroNext. Call our sales team to get access.
+                  This number may not be registered with GroNext. Contact GroNext team to get access.
                 </span>
               </div>
             </div>
-            <a className="btn act" href={callUrl()}>
-              <CallIcon />
-              Call sales team
-            </a>
+            {callHref && (
+              <a className="btn act" href={callHref}>
+                <CallIcon />
+                Call GroNext
+              </a>
+            )}
           </>
         )}
       </form>

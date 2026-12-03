@@ -7,8 +7,8 @@ import {
   retryCountdown,
   secondsLeft,
 } from '@mygronext/shared';
-import { callUrl } from './contact';
 import { CallIcon, LockIcon } from './icons';
+import { useCallHref } from '../contact';
 
 interface Props {
   wait: LoginWait;
@@ -26,6 +26,7 @@ interface Props {
  * be used meanwhile.
  */
 export function LockedStep({ wait, until, onOther, onRetry }: Props) {
+  const callHref = useCallHref();
   const [now, setNow] = useState(() => Date.now());
   const left = secondsLeft(until, now);
   const over = left === 0;
@@ -49,10 +50,12 @@ export function LockedStep({ wait, until, onOther, onRetry }: Props) {
       <p className="countdown" aria-live="polite">
         {retryCountdown(left)}
       </p>
-      <a className="btn act wide" href={callUrl()}>
-        <CallIcon />
-        {CALL_GRONEXT_LABEL}
-      </a>
+      {callHref && (
+        <a className="btn act wide" href={callHref}>
+          <CallIcon />
+          {CALL_GRONEXT_LABEL}
+        </a>
+      )}
       <div className="meta">
         {over ? (
           <button type="button" className="link" onClick={onRetry}>

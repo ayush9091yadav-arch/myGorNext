@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import {
   AGEING_KEYS,
   AGEING_LABEL,
-  callUrl,
   shortInr,
   wholeInr,
   toPaise,
@@ -11,6 +10,7 @@ import {
   type DocType,
   type Role,
 } from '@mygronext/shared';
+import { useCallHref } from '../contact';
 import { formatDrCr, formatInr } from './format';
 import { Icon, type IconName } from './icons';
 
@@ -122,13 +122,15 @@ export function AgeingBar({ ageing, href }: { ageing: Ageing; href?: string }) {
 /** C16: the last thing on a page before the tab bar. A call, never WhatsApp. */
 export function HelpCard({
   lead = 'Need help?',
-  text = 'Call your GroNext team',
+  text = 'Call GroNext',
 }: {
   lead?: string;
   text?: string;
 }) {
+  const callHref = useCallHref();
+  if (!callHref) return null;
   return (
-    <a className="help-card" href={callUrl()}>
+    <a className="help-card" href={callHref}>
       <span className="help-ic" aria-hidden="true">
         <Icon name="phone" size={22} />
       </span>

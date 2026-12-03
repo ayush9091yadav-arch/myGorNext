@@ -4,7 +4,6 @@ import { Band } from '../ui/Bleed';
 import {
   AGEING_KEYS,
   AGEING_LABEL,
-  callUrl,
   formatDmy,
   formatDrCr,
   shortInr,
@@ -17,6 +16,7 @@ import { fontFamily, home, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
+import { useCallUrl } from '../contact';
 
 /**
  * A white sheet (t.cardBg) on the grey-white page, parted by a t.cardGap band (Ruling 410,
@@ -229,16 +229,18 @@ export function BigAmount({ value }: { value: string }) {
 /** C16: a call, never WhatsApp. */
 export function HelpCard({
   lead = 'Need help?',
-  text = 'Call your GroNext team',
+  text = 'Call GroNext',
 }: {
   lead?: string;
   text?: string;
 }) {
+  const callUrl = useCallUrl();
+  if (!callUrl) return null;
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={`${lead} ${text}`}
-      onPress={() => void Linking.openURL(callUrl())}
+      onPress={() => void Linking.openURL(callUrl)}
       style={s.help}
     >
       <View style={s.helpIc}>

@@ -29,6 +29,7 @@ import type { AppConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { HomeController } from './home/home.controller.js';
 import { MeController } from './me/me.controller.js';
+import { ContactController } from './public/contact.controller.js';
 import { SlidesController } from './public/slides.controller.js';
 import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from './infra.js';
 import { DealerDb } from './scope/dealer-db.service.js';
@@ -67,6 +68,7 @@ export class AppModule {
         HomeController,
         LoginController,
         MeController,
+        ContactController,
         SlidesController,
       ],
       providers: [

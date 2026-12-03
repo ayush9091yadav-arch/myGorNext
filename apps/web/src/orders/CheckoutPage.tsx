@@ -37,7 +37,7 @@ export const justSent = new Map<string, OrderDetail>();
 
 /** Review P1 point 48: said above "Send order request" (web and phone). */
 export const NEXT_STEP_TEXT =
-  'Your salesperson confirms the order. You will see each step in Orders.';
+  'GroNext team confirms the order. You will see each step in Orders.';
 
 const codeOf = (err: unknown) => (err instanceof ApiError ? err.code : undefined);
 const unitsWord = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`;
@@ -539,7 +539,7 @@ export function CheckoutPage() {
                     ) : addresses.length === 0 ? (
                       <p className="co-text">
                         Your Business Partner account has no delivery address with GroNext yet. Call
-                        your GroNext team to add one, or choose I&apos;ll collect.
+                        GroNext team to add one, or choose I&apos;ll collect.
                       </p>
                     ) : (
                       <AddressPick
@@ -676,7 +676,7 @@ export function CheckoutPage() {
           </div>
         </aside>
       </div>
-      <HelpCard lead="Questions about this order?" text="Call your GroNext team" />
+      <HelpCard lead="Questions about this order?" text="Call GroNext" />
     </section>
   );
 }

@@ -209,7 +209,7 @@ describe('#delete-account inside the signed-in area', () => {
       'GET /me/account-deletion': [state(request({ handover: 'not_received' }), true)],
     });
     await screen.findByText('Not received');
-    expect(visible()).toContain('Not received by GroNext. Please call your salesperson.');
+    expect(visible()).toContain('Not received by GroNext. Please contact GroNext team.');
     expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
   });
 

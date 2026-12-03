@@ -178,7 +178,7 @@ export function WishlistPage() {
           </button>
         </div>
       )}
-      <HelpCard lead="Need a product that is not here?" text="Call your GroNext team" />
+      <HelpCard lead="Need a product that is not here?" text="Call GroNext" />
     </section>
   );
 }

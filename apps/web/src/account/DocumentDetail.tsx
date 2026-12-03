@@ -11,8 +11,6 @@ import {
   DocumentDetailResponse,
   documentHeading,
   documentMeta,
-  formatPhone,
-  helpCards,
   istToday,
   lineFacts,
   mergePicks,
@@ -21,21 +19,18 @@ import {
   OutstandingResponse,
   paymentFacts,
   paymentStatus,
-  productPath,
-  ProductResponse,
   reportPrefill,
   shipmentHead,
   shipToTitle,
   SimilarResponse,
   summaryRows,
-  TeamResponse,
-  teamCardLabel,
   type DocumentLine,
   type DocumentRow,
   type InvoiceDelivery,
   type RelatedDocument,
   modelText,
 } from '@mygronext/shared';
+import { useCallHref } from '../contact';
 import { ApiError } from '../api/client';
 import { ProductCarousel } from '../catalogue/Carousel';
 import { listHash, photoSrc, useCatalogueQuery } from '../catalogue/useCatalogue';
@@ -373,19 +368,6 @@ function DocMenu({
 }
 
 /**
- * The categories of the document's items, from the catalogue (the first three products): which
- * GroNext desk to call. Empty while loading, for items not in the catalogue, or when `on` is off.
- */
-function useLineCategories(lines: readonly DocumentLine[], on: boolean) {
-  const ids = [...new Set(lines.map((l) => l.productId).filter((x): x is string => !!x))];
-  const path = (i: number) => (on && ids[i] ? productPath(ids[i]) : null);
-  const a = useCatalogueQuery(path(0), ProductResponse);
-  const b = useCatalogueQuery(path(1), ProductResponse);
-  const c = useCatalogueQuery(path(2), ProductResponse);
-  return [a, b, c].map((q) => (q.state === 'ok' ? q.data?.category : undefined));
-}
-
-/**
  * The bands under the page (owner 27-11: "no empty grey screen"): Buy it again (the firm's past
  * purchases), Related to items in this document (the catalogue's similar products to its lines)
  * and New launches. Catalogue cards only: the final price incl. GST for price roles, nothing more.
@@ -486,11 +468,10 @@ export function DocumentDetail({
     can(me.role, 'credit.view') ? '/account/outstanding' : null,
     OutstandingResponse,
   );
-  const team = useAccountQuery(can(me.role, 'team.view') ? '/team' : null, TeamResponse);
+  const callHref = useCallHref();
   const d = q.state === 'ok' ? q.data : undefined;
   const doc = d?.document ?? current;
   const lines = d?.lines ?? [];
-  const cats = useLineCategories(lines, mayShop);
   const delivery = doc.code === 'IN' && !doc.cancelled ? doc.delivery : null;
   const today = istToday(new Date());
   const title = useRef<HTMLHeadingElement>(null);
@@ -520,7 +501,6 @@ export function DocumentDetail({
   const mayBuy = ordering.place && invoice && !doc.cancelled;
   const buyable = mayBuy && lines.some((l) => l.productId !== null);
   const mayReport = can(me.role, 'issues.report');
-  const cards = helpCards(team.state === 'ok' ? (team.data?.home ?? []) : [], cats);
   const pdf = mayPdf && doc.pdf;
   const head = delivery ? shipmentHead(doc.date, delivery) : null;
   const totals = d?.totals ? summaryRows(d.totals) : [];
@@ -598,7 +578,7 @@ export function DocumentDetail({
           </button>
         </div>
       )}
-      {(mayReport || cards.length > 0) && (
+      {(mayReport || callHref !== null) && (
         <div className="dd-help">
           <h2 className="dd-help-h">Need help?</h2>
           <ul className="dd-help-list">
@@ -611,22 +591,15 @@ export function DocumentDetail({
                 </button>
               </li>
             )}
-            {cards.map((c) => (
-              <li key={c.name + c.line.phone}>
-                <a
-                  className="dd-help-row"
-                  href={`tel:${c.line.phone}`}
-                  aria-label={`Call ${c.name}, ${teamCardLabel(c)}, ${formatPhone(c.line.phone)}`}
-                >
+            {callHref !== null && (
+              <li>
+                <a className="dd-help-row" href={callHref}>
                   <Icon name="phone" size={20} />
-                  <span>
-                    {`Call ${c.name}`}
-                    <small>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</small>
-                  </span>
+                  <span>Call GroNext</span>
                   <Icon name="chevron" size={14} className="dd-help-go" />
                 </a>
               </li>
-            ))}
+            )}
           </ul>
         </div>
       )}

@@ -12,6 +12,7 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
   'POST /v1/auth/otp/request': { public: true },
   'POST /v1/auth/otp/verify': { public: true },
   'POST /v1/auth/complete': { public: true },
+  'GET /v1/public/contact': { public: true },
   'GET /v1/public/login-slides': { public: true },
   // Ruling 193: Meta's webhook (404 unless set; the POST is checked by its signature).
   'GET /v1/public/whatsapp': { public: true },

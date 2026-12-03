@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { HowToPay } from '../src/account/HowToPay';
 import { clearAccountCache } from '../src/account/useAccountQuery';
-import { DEV_DESK_LINES } from '@mygronext/shared';
 import { card, catList, me, ok, type Reply } from './helpers/fake-api';
+import { seedContactPhone } from '../src/contact';
 
 // Review P2 (Ruling 433): the review's P2 points and the Switch firm redesign. Synthetic data only.
 
@@ -80,40 +80,25 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
   });
 });
 
-const desk = (cats: string[], phone: string, name: string) => ({
-  categories: cats,
-  name,
-  named: false,
-  line: { label: cats[0] === 'IT' ? 'IT line' : 'CE & SDA line', phone },
-});
-const IT_DESK = desk(['IT'], DEV_DESK_LINES.it, 'GroNext IT desk');
-const CE_DESK = desk(['CE', 'SDA'], DEV_DESK_LINES.ce_sda, 'GroNext CE & SDA desk');
-const teamReply = (home = [IT_DESK, CE_DESK]) =>
-  ok({
-    data: { territory: null, home, byCategory: { IT: IT_DESK, CE: CE_DESK, SDA: CE_DESK } },
-    asOf: '2026-11-20T05:45:00.000Z',
-  });
 const ASK = { price: { amountInclGst: null, from: null } };
 
 describe('point 30: "Ask the price" on a Price on request card', () => {
-  it("calls the category's team line; a priced card has none", async () => {
+  it('calls GroNext on the one number; a priced card has none', async () => {
     await open('#products?category=SDA', me(), [
       [/^GET \/catalogue\/products\?/, catList([card(1, { ...ASK, category: 'SDA' }), card(2)])],
-      [/^GET \/team$/, teamReply()],
     ]);
     const ask = await screen.findByRole('link', { name: /^Ask the price of Nimbus Book 1/ });
-    expect(ask).toHaveAttribute('href', `tel:${DEV_DESK_LINES.ce_sda}`);
+    expect(ask).toHaveAttribute('href', 'tel:+917926000000');
     expect(ask).toHaveTextContent('Ask the price');
     expect(screen.getAllByRole('link', { name: /^Ask the price/ })).toHaveLength(1);
   });
 
-  it('no team line for the category and no single firm line: no button', async () => {
+  it('no number known: no button', async () => {
+    seedContactPhone(null);
     await open('#products?q=nimbus', me(), [
       [/^GET \/catalogue\/products\?/, catList([card(1, { ...ASK, category: 'OTHER' })])],
-      [/^GET \/team$/, teamReply()],
     ]);
     await screen.findAllByText('Price on request');
-    await waitFor(() => expect(calls.some((c) => c.key === 'GET /team')).toBe(true));
     expect(screen.queryByRole('link', { name: /^Ask the price/ })).toBeNull();
   });
 });

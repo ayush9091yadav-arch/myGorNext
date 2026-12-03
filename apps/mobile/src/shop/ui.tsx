@@ -433,7 +433,7 @@ export function ProductTile({
         )}
         <CardPrice p={p} />
         {/* Ruling 433 (review point 30): "Price on request" has a next step */}
-        {onRequest(p) && <AskPrice name={p.name} category={p.category} />}
+        {onRequest(p) && <AskPrice name={p.name} />}
       </View>
     </Pressable>
   );
@@ -502,7 +502,7 @@ export function ProductRow({
       {/* Ruling 433 (review point 30) */}
       {onRequest(p) && (
         <View style={u.rowAdd}>
-          <AskPrice name={p.name} category={p.category} />
+          <AskPrice name={p.name} />
         </View>
       )}
     </View>

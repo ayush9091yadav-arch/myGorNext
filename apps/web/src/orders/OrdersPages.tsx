@@ -61,9 +61,9 @@ const TONE: Readonly<Record<OrderTone, string>> = {
 };
 
 const REQUEST_STATE: Readonly<Record<ChangeRequestState, string>> = {
-  sent: 'Sent to your salesperson',
+  sent: 'Sent to GroNext team',
   done: 'Done',
-  declined: 'Your salesperson could not make it. Your GroNext team will call you.',
+  declined: 'GroNext team could not make it. GroNext team will call you.',
 };
 
 const when = (iso: string) => {
@@ -204,7 +204,7 @@ function RequestForm({ order, onDone }: { order: OrderDetail; onDone: (o: OrderD
     <section className="mod od-req" aria-labelledby={`${ids}-h`}>
       <SectionHeader id={`${ids}-h`} title="Need a change?" />
       <p className="co-text">
-        Until it is billed you can ask your salesperson to cancel or change this order.
+        Until it is billed you can ask GroNext team to cancel or change this order.
       </p>
       {type === null ? (
         <div className="od-req-acts">
@@ -254,7 +254,7 @@ function RequestForm({ order, onDone }: { order: OrderDetail; onDone: (o: OrderD
         )}
         {sent && (
           <p className="msg good" role="status">
-            Sent to your salesperson. They will call you if anything is unclear.
+            Sent to GroNext team. They will call you if anything is unclear.
           </p>
         )}
       </div>
@@ -474,7 +474,7 @@ export function OrderPage({
       {o.canRequest && place && <RequestForm order={o} onDone={setFresh} />}
       {/* Ruling 405: help with an order GroNext received (Owner and Purchaser, like the order). */}
       <OrderHelp orderId={o.id} canAsk={o.state !== 'not_sent'} />
-      <HelpCard lead="Questions about this order?" text="Call your GroNext team" />
+      <HelpCard lead="Questions about this order?" text="Call GroNext" />
     </article>
   );
 }
@@ -512,7 +512,7 @@ export function OrderSentPage({ id }: { id: string }) {
       <section className="mod" aria-labelledby="h-next">
         <SectionHeader id="h-next" title="What happens next" />
         <ol className="done-next">
-          <li>Your salesperson checks it, confirms the price and terms and approves it.</li>
+          <li>GroNext team checks it, confirms the price and terms and approves it.</li>
           <li>GroNext bills it. The invoice shows in Documents.</li>
           {o.pickup && (
             <li>

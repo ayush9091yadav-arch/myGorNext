@@ -169,8 +169,6 @@ TRUST_PROXY_HEADER=cf-connecting-ip
 COUNTRY_HEADER=cf-ipcountry
 TURNSTILE_SECRET=0x$(openssl rand -hex 16)
 TURNSTILE_HOSTNAMES=my.gronext.in
-TEAM_DESK_IT_PHONE=+917900000101
-TEAM_DESK_CE_SDA_PHONE=+917900000102
 ENV
 }
 refused() { # <image> <expected message> <env lines...>
@@ -190,8 +188,6 @@ mapfile -t e < <(with "TURNSTILE_SECRET=1x0000000000000000000000000000000AA"); r
 mapfile -t e < <(with "DATABASE_URL_API=postgres://portal_api:$PORTAL_API_PASSWORD@db/mygronext?sslmode=require"); refused "mygronext-api:$tag" "sslmode=verify-full is required" "${e[@]}"
 mapfile -t e < <(with "DATABASE_URL_AUTH=$(u portal_auth dev_auth_pw 'sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt')"); refused "mygronext-api:$tag" "a development password" "${e[@]}"
 mapfile -t e < <(with "DATABASE_URL_API=$(u portal_auth "$PORTAL_AUTH_PASSWORD" 'sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt')"); refused "mygronext-api:$tag" "the user must be portal_api" "${e[@]}"
-mapfile -t e < <(without TEAM_DESK_IT_PHONE); refused "mygronext-api:$tag" "TEAM_DESK_IT_PHONE is required in production" "${e[@]}"
-mapfile -t e < <(with "TEAM_DESK_CE_SDA_PHONE=+910000000102"); refused "mygronext-api:$tag" "synthetic number" "${e[@]}"
 mapfile -t e < <(printf '%s\n' "${good[@]}" | grep -v '^NODE_ENV='; echo NODE_ENV=staging; echo TURNSTILE_MODE=fake); refused "mygronext-api:$tag" "fake Turnstile verifier" "${e[@]}"
 mapfile -t e < <(with "REDIS_URL=redis://redis:6379"); refused "mygronext-api:$tag" "REDIS_URL: the password is empty" "${e[@]}"
 mapfile -t e < <(with "NOTIFY_MESSAGES_ENABLED=true"); refused "mygronext-api:$tag" "NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true" "${e[@]}"

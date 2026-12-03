@@ -1,7 +1,4 @@
 import {
-  DEV_DESK_LINES,
-  type DeskLines,
-  E164,
   type OrderLimits,
   parseAppVersion,
 } from '@mygronext/shared';
@@ -93,13 +90,6 @@ const Env = z.object({
     z.enum(['true', 'false']).default('false'),
   ),
   /**
-   * The team card's desk lines (ruling 139), E.164: the IT line and the CE & SDA line. Never a
-   * personal mobile. Required (and not synthetic) in production; unset elsewhere: the synthetic
-   * DEV_DESK_LINES.
-   */
-  TEAM_DESK_IT_PHONE: optionalText,
-  TEAM_DESK_CE_SDA_PHONE: optionalText,
-  /**
    * Ruling 190: the message alert settings (`/v1/notifications/prefs`, `features.messages`). Off
    * by default; refused while PILOT_READ_ONLY is true (the pilot sends no message alerts).
    */
@@ -188,8 +178,6 @@ export interface AppConfig {
   cityHeader?: string;
   turnstile: { mode: 'cloudflare' | 'fake'; secret?: string; hostnames: string[] };
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
-  /** The team card's desk lines (ruling 139). */
-  team: { desks: DeskLines };
   /**
    * Ruling 92: deliveries are shown only when true (allowed in the read-only pilot since Ruling
    * 345). Ruling 190: the message alert settings likewise (still refused in the pilot).
@@ -325,20 +313,6 @@ export function loadConfig(
           });
     }
     // The Cloudflare verifier cannot work without these, in any environment: fail at start-up.
-    for (const key of ['TEAM_DESK_IT_PHONE', 'TEAM_DESK_CE_SDA_PHONE'] as const) {
-      const phone = v[key];
-      if (phone === undefined) {
-        if (prod)
-          ctx.addIssue({
-            code: 'custom',
-            path: [key],
-            message: `${key} is required in production`,
-          });
-      } else if (!E164.test(phone))
-        ctx.addIssue({ code: 'custom', path: [key], message: `${key} must be E.164 (+91...)` });
-      else if (prod && phone.startsWith('+9100'))
-        ctx.addIssue({ code: 'custom', path: [key], message: `${key} is a synthetic number` });
-    }
     if (v.TURNSTILE_MODE === 'cloudflare') {
       if (v.TURNSTILE_SECRET === undefined)
         ctx.addIssue({
@@ -395,12 +369,6 @@ export function loadConfig(
           phoneNumberId: e.NOTIFY_WA_PHONE_NUMBER_ID,
         },
       }),
-    team: {
-      desks: {
-        it: e.TEAM_DESK_IT_PHONE ?? DEV_DESK_LINES.it,
-        ce_sda: e.TEAM_DESK_CE_SDA_PHONE ?? DEV_DESK_LINES.ce_sda,
-      },
-    },
   };
 }
 

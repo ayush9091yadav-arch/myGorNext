@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DEV_DESK_LINES, resolveTeam, type Role } from '@mygronext/shared';
+import { resolveTeam, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import {
@@ -87,7 +87,7 @@ const detail = (r = row()) =>
     },
     asOf: FRESH,
   });
-const team = () => ok({ data: resolveTeam(null, DEV_DESK_LINES), asOf: FRESH });
+const team = () => ok({ data: resolveTeam(null), asOf: FRESH });
 
 let f: ReturnType<typeof fakeApi>;
 beforeEach(() => {
@@ -210,7 +210,7 @@ describe('document detail like Amazon Order Details (owner 27-11)', () => {
       [`GET /catalogue/products/${PID(1)}`]: [catProduct({ category: 'CE' })],
     });
     const pills = screen.getByRole('complementary', { name: 'Actions' });
-    await within(pills).findByRole('link', { name: /Call GroNext CE & SDA desk/ });
+    await within(pills).findByRole('link', { name: /^Call GroNext$/ });
     expect(
       within(pills)
         .getAllByRole('button')

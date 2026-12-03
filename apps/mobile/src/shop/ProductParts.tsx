@@ -3,7 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   ABOUT_SHOWN,
   ProductsResponse,
-  callDeskText,
+  callUrl,
   familyDims,
   familyQuery,
   formatPhone,
@@ -13,11 +13,10 @@ import {
   topHighlights,
   type FamilyDim,
   type Product,
-  type TeamCard,
 } from '@mygronext/shared';
-import { useTeam } from '../account/Team';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { useContactPhone } from '../contact';
 import { fontFamily, t } from '../theme';
 
 /**
@@ -188,33 +187,28 @@ export function AboutView({
   );
 }
 
-/** The buy box's "Call GroNext IT desk" line (the category's desk phone). */
-export function DeskLineView({ card, category }: { card?: TeamCard; category: string }) {
-  if (!card) return null;
-  const text = callDeskText(category);
+/** The buy box's "Call GroNext" line with the one number. Pure: the caller gives the number. */
+export function DeskLineView({ phone }: { phone: string | null }) {
+  const url = callUrl(phone);
+  if (!url || !phone) return null;
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`${text} ${formatPhone(card.line.phone)}`}
-      onPress={() => void Linking.openURL(`tel:${card.line.phone}`)}
+      accessibilityLabel={`Call GroNext ${formatPhone(phone)}`}
+      onPress={() => void Linking.openURL(url)}
       hitSlop={6}
       style={f.call}
     >
       <Icon name="phone" size={16} color={t.link} />
       <Text style={f.callText}>
-        {text} <Text style={f.callNo}>{formatPhone(card.line.phone)}</Text>
+        Call GroNext <Text style={f.callNo}>{formatPhone(phone)}</Text>
       </Text>
     </Pressable>
   );
 }
 
-export function DeskLine({ category }: { category: Product['category'] }) {
-  const q = useTeam();
-  const card =
-    q.state === 'ok' && (category === 'IT' || category === 'CE' || category === 'SDA')
-      ? q.data?.byCategory[category]
-      : undefined;
-  return <DeskLineView card={card} category={category} />;
+export function DeskLine() {
+  return <DeskLineView phone={useContactPhone()} />;
 }
 
 const f = StyleSheet.create({

@@ -868,9 +868,9 @@ describe('delivery on the invoice and document detail (Rulings 345, 346)', () =>
     expect(onOpen).toHaveBeenCalledWith(rel);
     expect(render(dd.RelatedList, { related: [], onOpen })).toBeNull();
     const onReport = vi.fn();
-    const help = render(dd.DocActions, { title: 'Invoice', onReport, cards: [] });
+    const help = render(dd.DocActions, { title: 'Invoice', onReport, callUrl: null });
     press(byText(help, 'Report a problem with this invoice'));
     expect(onReport).toHaveBeenCalled();
-    expect(render(dd.DocActions, { title: 'Invoice', cards: [] })).toBeNull();
+    expect(render(dd.DocActions, { title: 'Invoice', callUrl: null })).toBeNull();
   });
 });

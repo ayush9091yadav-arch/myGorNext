@@ -10,7 +10,6 @@ import {
 import { ApiError, apiPost } from '../api/client';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { CodeStep } from './CodeStep';
-import { callUrl } from './contact';
 import { DoneStep } from './DoneStep';
 import { FirmStep } from './FirmStep';
 import { BackIcon } from './icons';
@@ -20,6 +19,7 @@ import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
 import { ShowcaseMore, ShowcaseTop } from './Showcase';
 import './login.css';
+import { useCallHref } from '../contact';
 
 export interface LoginDone {
   firm: FirmChoice;
@@ -56,6 +56,7 @@ function useReducedMotion(): boolean {
  * stored in the browser by this page.
  */
 export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
+  const callHref = useCallHref();
   const [state, setState] = useState<State>({ step: 'phone' });
   const [mobile, setMobile] = useState('');
   const [accepted, setAccepted] = useState<string | undefined>();
@@ -186,9 +187,11 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
           // computer's window (logo over the left column, Help at the right).
           <div className="top">
             <img className="top-logo" src={logo} alt="myGroNext" width={148} height={26} />
-            <a className="help-link" href={callUrl()}>
-              Help
-            </a>
+            {callHref && (
+              <a className="help-link" href={callHref}>
+                Help
+              </a>
+            )}
           </div>
         )}
         {onPhone && <ShowcaseTop />}
@@ -206,9 +209,11 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
                 </button>
               )}
               <img className="bar-logo" src={logo} alt="myGroNext" width={148} height={26} />
-              <a className="help-link" href={callUrl()}>
-                Help
-              </a>
+              {callHref && (
+                <a className="help-link" href={callHref}>
+                  Help
+                </a>
+              )}
             </header>
           )}
           <div className="inner">
@@ -233,7 +238,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
                     .
                   </p>
                   <p className="help">
-                    <strong>New to myGroNext?</strong> Contact your GroNext sales representative to
+                    <strong>New to myGroNext?</strong> Contact GroNext team to
                     get your login.
                   </p>
                 </>
@@ -259,7 +264,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
             <nav aria-label="Footer">
               {/* The public privacy policy page (owner 26-11-2026), a plain page at /privacy. */}
               <a href="/privacy">Privacy policy</a>
-              <a href={callUrl()}>Help</a>
+              {callHref && <a href={callHref}>Help</a>}
             </nav>
             <p>&copy; {year} GroNext Future Private Limited</p>
           </footer>

@@ -231,7 +231,7 @@ describe('prices (decision 102, Ruling 114)', () => {
 describe('offers (decisions 120, 124, Ruling 128)', () => {
   const full: Offer = {
     ...offer(),
-    note: 'Ask your GroNext team for the details.',
+    note: 'Ask GroNext team for the details.',
     productCount: 3,
     lines: [
       {

@@ -96,8 +96,8 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] **SMTP** for alerts and the daily digest: `smtps://user:pass@host:465`, and `MAIL_FROM`.
 - [ ] **Alert recipients** (e-mail and/or E.164 mobiles), **digest recipients**, and the
       **back-office phone** (`BACKOFFICE_PHONE`).
-- [ ] **Desk lines** for the team card (Ruling 139): the real **IT desk** and **CE & SDA desk**
-      numbers (`TEAM_DESK_IT_PHONE`, `TEAM_DESK_CE_SDA_PHONE`). Never a personal mobile.
+- [ ] **GroNext contact number**: set in Sales Connect (it reaches myGroNext through the signed contact
+      feed; nothing to configure here). Until one is set the apps show no call button.
 - [ ] **SAP read login**: confirm it is `db_datareader` only (never `sa`). Give the host, company
       database, login and password.
 - [ ] **SC keys exchange** with Sales Connect, one key per direction, 32 random bytes each, made

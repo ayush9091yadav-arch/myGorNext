@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DEV_DESK_LINES, resolveTeam, type Me, type Role } from '@mygronext/shared';
+import { resolveTeam, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
+import { seedContactPhone } from '../src/contact';
 import {
   FIRM_A,
   FIRM_B,
@@ -17,7 +18,7 @@ import {
   ok,
 } from './helpers/fake-api';
 
-// Your GroNext team and Report a problem (plan 9, rulings 139-150). Every name, number and
+// GroNext team and Report a problem (plan 9, rulings 139-150). Every name, number and
 // report here is synthetic.
 
 const NOW = new Date('2026-11-20T06:00:00.000Z'); // 11:30 IST
@@ -40,18 +41,15 @@ const as = (role: Role): Me => me({ role, firms: [{ ...FIRM_A, role }] });
 
 const named = () =>
   ok({
-    data: resolveTeam(
-      {
-        territory: 'Sample West',
-        buys: ['IT', 'CE'],
-        salesPerson: 'Asha Sample',
-        owners: { IT: 'Ravi Sample', CE: null, SDA: null },
-      },
-      DEV_DESK_LINES,
-    ),
+    data: resolveTeam({
+      territory: 'Sample West',
+      buys: ['IT', 'CE'],
+      salesPerson: 'Asha Sample',
+      owners: { IT: 'Ravi Sample', CE: null, SDA: null },
+    }),
     asOf: AS_OF,
   });
-const desks = () => ok({ data: resolveTeam(null, DEV_DESK_LINES), asOf: AS_OF });
+const desks = () => ok({ data: resolveTeam(null), asOf: AS_OF });
 
 const ISSUE = (n: number, over: Record<string, unknown> = {}) => ({
   id: `3d000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
@@ -73,14 +71,13 @@ async function open(hash: string, m: Me = me()) {
   return userEvent.setup();
 }
 
-const team = () => screen.getByRole('complementary', { name: 'Your GroNext team' });
+const team = () => screen.getByRole('complementary', { name: 'GroNext team' });
 const telLinks = () =>
   [...document.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href'));
-const DESK_TELS = [`tel:${DEV_DESK_LINES.it}`, `tel:${DEV_DESK_LINES.ce_sda}`];
-const GENERAL_TEL = 'tel:+910000000000';
+const TEL = 'tel:+917926000000';
 
 describe('team card on Home', () => {
-  it('names per category, the territory, desk lines only, and Report a problem', async () => {
+  it('names per category, the territory, one Call GroNext button each, and Report a problem', async () => {
     f.api({ 'GET /team': [named()] });
     await open('');
     await screen.findByText('Ravi Sample');
@@ -88,28 +85,24 @@ describe('team card on Home', () => {
     expect(t.getByText('Territory: Sample West')).toBeInTheDocument();
     const rows = t.getAllByRole('listitem').map((li) => li.textContent);
     expect(rows).toEqual([
-      expect.stringMatching(/^ITRavi SampleIT line \+91 00000 00101Call$/),
-      expect.stringMatching(/^CEAsha SampleCE & SDA line \+91 00000 00102Call$/),
-      expect.stringMatching(/^SDAGroNext CE & SDA deskCE & SDA line \+91 00000 00102Call$/),
+      expect.stringMatching(/^ITRavi SampleCall GroNext$/),
+      expect.stringMatching(/^CEAsha SampleCall GroNext$/),
+      expect.stringMatching(/^SDAGroNext teamCall GroNext$/),
     ]);
-    expect(t.getByRole('link', { name: 'Call Ravi Sample, IT line' })).toHaveAttribute(
-      'href',
-      `tel:${DEV_DESK_LINES.it}`,
-    );
+    expect(t.getByRole('link', { name: 'Call GroNext about IT' })).toHaveAttribute('href', TEL);
     expect(t.getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', '#report');
-    // every number on the card is a desk line: never a personal mobile, never WhatsApp
+    // every number on the card is the one GroNext number: never a personal mobile, never WhatsApp
     for (const a of team().querySelectorAll('a[href^="tel:"]'))
-      expect(DESK_TELS).toContain(a.getAttribute('href'));
+      expect(a.getAttribute('href')).toBe(TEL);
     expect(team().textContent).not.toMatch(/whatsapp|dealer|coming soon|not assigned/i);
     expect(document.querySelector('a[href*="wa.me"], a[href*="whatsapp"]')).toBeNull();
   });
 
-  it('desks only: IT, then one CE & SDA card; never empty', async () => {
+  it('GroNext team only: IT, then one CE & SDA card; never empty', async () => {
     f.api({ 'GET /team': [desks()] });
     await open('');
-    await screen.findByText('GroNext IT desk');
+    await screen.findAllByText('GroNext team');
     const t = within(team());
-    expect(t.getByText('GroNext CE & SDA desk')).toBeInTheDocument();
     expect(t.getAllByRole('listitem')).toHaveLength(2);
     expect(t.queryByText(/Territory/)).toBeNull();
   });
@@ -118,14 +111,11 @@ describe('team card on Home', () => {
     const h = held(desks());
     f.api({ 'GET /team': [h.reply] });
     await open('');
-    await screen.findByRole('complementary', { name: 'Your GroNext team' });
+    await screen.findByRole('complementary', { name: 'GroNext team' });
     await waitFor(() => expect(f.sent('GET', '/account/summary').length).toBeGreaterThan(0));
-    expect(within(team()).getByRole('link', { name: /Need help\?/ })).toHaveAttribute(
-      'href',
-      GENERAL_TEL,
-    );
+    expect(within(team()).getByRole('link', { name: /Need help\?/ })).toHaveAttribute('href', TEL);
     h.release();
-    expect(await screen.findByText('GroNext IT desk')).toBeInTheDocument();
+    expect((await screen.findAllByText('GroNext team')).length).toBeGreaterThan(0);
     cleanup();
     f.api({ 'GET /team': [apiError(500, 'internal')] });
     await open('');
@@ -168,47 +158,41 @@ describe('team card on Home', () => {
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     expect(screen.queryByText('Ravi Sample')).toBeNull();
     b.release();
-    expect(await screen.findByText('GroNext IT desk')).toBeInTheDocument();
+    expect((await screen.findAllByText('GroNext team')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Ravi Sample')).toBeNull();
   });
 });
 
-describe('team card on product and offer pages', () => {
+describe('help card on product and offer pages', () => {
   const PRODUCT = '7b000000-0000-4000-8000-000000000001';
 
-  it("a product shows its category's card with the desk line", async () => {
-    f.api({ [`GET /catalogue/products/${PRODUCT}`]: [catProduct()], 'GET /team': [named()] });
+  it('a product shows Need details? Call GroNext, the one number (no card per category)', async () => {
+    f.api({ [`GET /catalogue/products/${PRODUCT}`]: [catProduct()] });
     await open(`#product/${PRODUCT}`);
     // The first product page of this file: two reads, and slow when every suite runs at once.
     const link = await screen.findByRole(
       'link',
-      { name: /Need details\? Call Ravi Sample/ },
+      { name: /Need details\? Call GroNext/ },
       { timeout: 5000 },
     );
-    expect(link).toHaveAttribute('href', `tel:${DEV_DESK_LINES.it}`);
-    expect(link).toHaveTextContent('IT line +91 00000 00101');
+    expect(link).toHaveAttribute('href', TEL);
   });
 
-  it('a product in Other keeps the general help card', async () => {
-    f.api({
-      [`GET /catalogue/products/${PRODUCT}`]: [catProduct({ category: 'OTHER' })],
-      'GET /team': [named()],
-    });
-    await open(`#product/${PRODUCT}`);
-    const link = await screen.findByRole('link', { name: /Need details\? Call your GroNext team/ });
-    expect(link).toHaveAttribute('href', GENERAL_TEL);
-  });
-
-  it("an offer shows its category's card (SDA not bought: the desk)", async () => {
-    f.api({
-      [`GET /catalogue/offers/${OID(1)}`]: [catOffer({ category: 'SDA' })],
-      'GET /team': [named()],
-    });
+  it('an offer shows Questions on this offer? Call GroNext', async () => {
+    f.api({ [`GET /catalogue/offers/${OID(1)}`]: [catOffer({ category: 'SDA' })] });
     await open(`#offer/${OID(1)}`);
     const link = await screen.findByRole('link', {
-      name: /Questions on this offer\? Call GroNext CE & SDA desk/,
+      name: /Questions on this offer\? Call GroNext/,
     });
-    expect(link).toHaveAttribute('href', `tel:${DEV_DESK_LINES.ce_sda}`);
+    expect(link).toHaveAttribute('href', TEL);
+  });
+
+  it('no number known: no Call GroNext link and no Ask the price button', async () => {
+    seedContactPhone(null);
+    f.api({ [`GET /catalogue/products/${PRODUCT}`]: [catProduct()] });
+    await open(`#product/${PRODUCT}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull();
   });
 });
 
@@ -303,7 +287,7 @@ describe('Report a problem', () => {
     await user.type(screen.getByLabelText('What happened?'), ' by two days');
     await user.click(screen.getByRole('button', { name: 'Send report' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You have sent as many reports as we can take for now. Please call your GroNext team.',
+      'You have sent as many reports as we can take for now. Please contact GroNext team.',
     );
   });
 
@@ -314,8 +298,8 @@ describe('Report a problem', () => {
       expect(await screen.findByRole('button', { name: 'Send report' })).toBeInTheDocument();
       const text = document.body.textContent ?? '';
       expect(text).not.toMatch(/dealer|whatsapp|coming soon|pay now|credit limit|scheme/i);
-      // the only numbers to call are the configured lines
-      for (const href of telLinks()) expect([...DESK_TELS, GENERAL_TEL]).toContain(href);
+      // the only number to call is GroNext's one number
+      for (const href of telLinks()) expect(href).toBe(TEL);
       cleanup();
     }
   });
