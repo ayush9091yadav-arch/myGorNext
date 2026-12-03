@@ -11,7 +11,6 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import {
-  callUrl,
   codeDigitsFromPaste,
   formatResendTimer,
   type LoginWait,
@@ -28,6 +27,7 @@ import { codeAction, EXPIRED_COPY, resendFailure, verifyFailure, type CodeOutcom
 import { shake } from './motion';
 import type { TurnstileHandle } from './TurnstileToken';
 import { Alert, Button, LinkButton, Msg, t, Title } from './ui';
+import { useCallUrl } from '../contact';
 
 interface Props {
   mobile: string;
@@ -54,6 +54,7 @@ const left = (from: number, total: number) =>
  * clears. One timer: "Resend code in 0:59", then "Resend code" and the "No code yet?" help.
  */
 export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked }: Props) {
+  const callUrl = useCallUrl();
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'code' | 'new'>('code');
   const [note, setNote] = useState<Note>(NONE);
@@ -288,14 +289,16 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
         <>
           <Alert
             title="No code yet?"
-            text="This number may not be registered with GroNext. Call our sales team to get access."
+            text="This number may not be registered with GroNext. Contact GroNext team to get access."
           />
-          <Button
-            kind="act"
-            label="Call sales team"
-            icon={<CallIcon />}
-            onPress={() => void Linking.openURL(callUrl())}
-          />
+          {callUrl && (
+            <Button
+              kind="act"
+              label="Call GroNext"
+              icon={<CallIcon />}
+              onPress={() => void Linking.openURL(callUrl)}
+            />
+          )}
         </>
       )}
     </View>

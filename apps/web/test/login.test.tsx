@@ -127,7 +127,7 @@ function visibleText(el: Element | null): string {
   return copy.textContent ?? '';
 }
 const EXPIRED = 'This code has expired. Send a new code to continue.';
-const NO_CODE_YET = 'No code yet? You can resend the code or call our sales team.';
+const NO_CODE_YET = 'No code yet? You can resend the code or contact GroNext team.';
 /** The one polite region that speaks when the resend timer ends (design I5). */
 const timerNews = () => document.querySelector('.step-code .timer-news');
 
@@ -247,7 +247,7 @@ describe('phone step', () => {
     );
     expect(screen.getByRole('link', { name: 'Call GroNext' })).toHaveAttribute(
       'href',
-      'tel:+910000000000',
+      'tel:+917926000000',
     );
     await act(async () => vi.advanceTimersByTime(60_000));
     expect(line()).toBe('Try again in 11 min');
@@ -529,9 +529,9 @@ describe('code step', () => {
     // The code did not come: help for a number that may not be registered (anti-enumeration:
     // the portal never says whether a number is registered).
     expect(screen.getByText(/may not be registered with GroNext/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Call sales team' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Call GroNext' })).toHaveAttribute(
       'href',
-      'tel:+910000000000',
+      'tel:+917926000000',
     );
   });
 
@@ -702,7 +702,7 @@ describe('layout and motion', () => {
     expect(screen.getByText('Enter your registered mobile number.')).toBeInTheDocument();
     // The logo row: the myGroNext lockup and Help, a call link.
     expect(document.querySelector('.top .top-logo')).toHaveAttribute('alt', 'myGroNext');
-    expect(document.querySelector('.top .help-link')).toHaveAttribute('href', 'tel:+910000000000');
+    expect(document.querySelector('.top .help-link')).toHaveAttribute('href', 'tel:+917926000000');
   });
 
   it('no WhatsApp buttons, links or icons; Help is a plain call link', async () => {
@@ -718,12 +718,12 @@ describe('layout and motion', () => {
     check();
     const helps = screen.getAllByRole('link', { name: 'Help', hidden: true });
     expect(helps).toHaveLength(2);
-    for (const help of helps) expect(help).toHaveAttribute('href', 'tel:+910000000000');
+    for (const help of helps) expect(help).toHaveAttribute('href', 'tel:+917926000000');
     cleanup();
     await toCodeStep();
     check();
     // Later steps: the white bar has its own Help, and no showcase.
-    expect(document.querySelector('.bar a[href="tel:+910000000000"]')).toHaveTextContent('Help');
+    expect(document.querySelector('.bar a[href="tel:+917926000000"]')).toHaveTextContent('Help');
     expect(document.querySelector('.show-top')).toBeNull();
     expect(document.querySelector('.show-more')).toBeNull();
   });

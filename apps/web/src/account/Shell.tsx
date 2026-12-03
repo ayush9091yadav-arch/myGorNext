@@ -4,7 +4,6 @@ import {
   SwitchFirmResponse,
   brandFromHash,
   brandHash,
-  callUrl,
   can,
   searchHint,
   showsFirmStrip,
@@ -53,6 +52,7 @@ import { FirmLine, FirmSheet, FirmSwitchContext, FirmToast, showFirmToast } from
 import { SiteFooter, StripLinks } from './SiteChrome';
 import './app.css';
 import './amazon-v2.css';
+import { useCallHref } from '../contact';
 
 /** The tabs. */
 export type Page = 'home' | 'shop' | 'orders' | 'outstanding' | 'documents' | 'account';
@@ -286,6 +286,7 @@ const searchEntry = () =>
   (window.history.state as { searchOpen?: boolean } | null)?.searchOpen === true;
 
 export function Shell() {
+  const callHref = useCallHref();
   const me = useMe();
   const { reload } = useSession();
   const orders = orderingOf(me);
@@ -685,10 +686,12 @@ export function Shell() {
               </a>
             )}
             {orders.place && <CartButton key={`cart-${me.firm.id}`} current={page === 'cart'} />}
-            <a className="band-call" href={callUrl()}>
-              <Icon name="phone" size={22} />
-              <span className="band-call-text">Call GroNext</span>
-            </a>
+            {callHref && (
+              <a className="band-call" href={callHref}>
+                <Icon name="phone" size={22} />
+                <span className="band-call-text">Call GroNext</span>
+              </a>
+            )}
             <div className="acct-menu" ref={menuRef}>
               <button
                 type="button"
@@ -736,12 +739,14 @@ export function Shell() {
                       </button>
                     </li>
                   )}
-                  <li>
-                    <a href={callUrl()}>
-                      <Icon name="phone" size={20} />
-                      Call GroNext
-                    </a>
-                  </li>
+                  {callHref && (
+                    <li>
+                      <a href={callHref}>
+                        <Icon name="phone" size={20} />
+                        Call GroNext
+                      </a>
+                    </li>
+                  )}
                   {/* Owner 28-11: Log out here, as Amazon's Sign Out (no row on the You page) */}
                   <li className="menu-out">
                     <button

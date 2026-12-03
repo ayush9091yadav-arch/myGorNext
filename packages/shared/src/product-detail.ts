@@ -293,7 +293,3 @@ export function topHighlights(p: Pick<Product, 'name' | 'specs'>): string[] {
 
 /** "About this item" shows this many points, then "See more". */
 export const ABOUT_SHOWN = 5;
-
-/** The buy box's call line: "Call GroNext IT desk" / "Call GroNext CE & SDA desk". */
-export const callDeskText = (category: string): string =>
-  category === 'IT' ? 'Call GroNext IT desk' : 'Call GroNext CE & SDA desk';

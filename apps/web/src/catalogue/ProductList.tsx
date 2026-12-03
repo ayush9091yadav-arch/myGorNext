@@ -485,7 +485,7 @@ export function ProductList({
         />
       )}
 
-      {data && <HelpCard lead="Need details?" text="Call your GroNext team" />}
+      {data && <HelpCard lead="Need details?" text="Call GroNext" />}
       <CatalogueAsOf asOf={q.asOf} />
     </section>
   );

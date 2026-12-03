@@ -4,7 +4,7 @@ import { plainTextProblem, type TextProblem } from './offers.js';
 import { Role } from './roles.js';
 
 /**
- * Your GroNext team and "Report a problem" (plan 9, rulings 139-150; wire rules in
+ * GroNext team and "Report a problem" (plan 9, rulings 139-150; wire rules in
  * docs/team-issues-contract.md).
  *
  * Two halves, as the catalogue: the SC-6 team feed Sales Connect sends to the sync worker
@@ -17,21 +17,8 @@ export const TeamCategory = z.enum(['IT', 'CE', 'SDA']);
 export type TeamCategory = z.infer<typeof TeamCategory>;
 const CATEGORIES = TeamCategory.options;
 
-/** The two desk lines (ruling 139): IT has its own; CE and SDA share one. */
-export type DeskKey = 'it' | 'ce_sda';
-export const deskOf = (c: TeamCategory): DeskKey => (c === 'IT' ? 'it' : 'ce_sda');
-export const DESK_NAMES: Readonly<Record<DeskKey, string>> = {
-  it: 'GroNext IT desk',
-  ce_sda: 'GroNext CE & SDA desk',
-};
-export const DESK_LINE_LABELS: Readonly<Record<DeskKey, string>> = {
-  it: 'IT line',
-  ce_sda: 'CE & SDA line',
-};
-/** The desk phones (E.164), from the API's configuration, never from the UI (ruling 139). */
-export type DeskLines = Readonly<Record<DeskKey, string>>;
-/** Synthetic desk lines for development and tests (unassigned +9100 numbers). */
-export const DEV_DESK_LINES: DeskLines = { it: '+910000000101', ce_sda: '+910000000102' };
+/** The name of a card with no person behind it (owner 03-12-2026: one GroNext team, one number). */
+export const GRONEXT_TEAM = 'GroNext team';
 export const E164 = /^\+[1-9]\d{9,14}$/;
 
 // ---------------------------------------------------------------- SC-6 team feed
@@ -146,12 +133,10 @@ export function isFirmName(person: string, firm: string | null | undefined): boo
 export const TeamCard = z.strictObject({
   /** The categories this card is for (a CE & SDA card may cover both). */
   categories: z.array(TeamCategory).min(1).max(2),
-  /** The salesperson's display name, or the desk's name. */
+  /** The salesperson's display name, or "GroNext team". */
   name: z.string().min(1).max(80),
-  /** True for a person, false for a desk. */
+  /** True for a person, false for the GroNext team. */
   named: z.boolean(),
-  /** Always a desk line: never a personal mobile (ruling 139). */
-  line: z.strictObject({ label: z.string().min(1).max(40), phone: z.string().regex(E164) }),
 });
 export type TeamCard = z.infer<typeof TeamCard>;
 
@@ -170,14 +155,11 @@ export type TeamResponse = z.infer<typeof TeamResponse>;
 /**
  * The fallback order (ruling 140): territory + category owner (when the map exists) ->
  * the firm's salesperson -> the category's desk. A named card only for a category the partner
- * buys; any other category gets the desk. Every card carries its category's desk line. `facts`
- * is null when the portal holds nothing (fresh) for the firm: desks only, never an empty card.
+ * buys; any other category gets "GroNext team". A card carries no phone: every call goes to the one
+ * GroNext number (contact.ts). `facts` is null when the portal holds nothing (fresh) for the store:
+ * "GroNext team" cards only, never an empty card.
  */
-export function resolveTeam(facts: TeamFacts | null, desks: DeskLines): Team {
-  const line = (c: TeamCategory) => ({
-    label: DESK_LINE_LABELS[deskOf(c)],
-    phone: desks[deskOf(c)],
-  });
+export function resolveTeam(facts: TeamFacts | null): Team {
   const person = (c: TeamCategory): string | null => {
     if (facts === null || !facts.buys.includes(c)) return null;
     const real = (n: string | null | undefined) => (n && !isFirmName(n, facts.firmName) ? n : null);
@@ -186,8 +168,8 @@ export function resolveTeam(facts: TeamFacts | null, desks: DeskLines): Team {
   const card = (c: TeamCategory): TeamCard => {
     const name = person(c);
     return name === null
-      ? { categories: [c], name: DESK_NAMES[deskOf(c)], named: false, line: line(c) }
-      : { categories: [c], name, named: true, line: line(c) };
+      ? { categories: [c], name: GRONEXT_TEAM, named: false }
+      : { categories: [c], name, named: true };
   };
   const byCategory = { IT: card('IT'), CE: card('CE'), SDA: card('SDA') };
 
@@ -291,7 +273,7 @@ export function issueSendErrorText(code: string | undefined): string {
   if (code === 'issue_text_too_long')
     return `Keep it under ${ISSUE_TEXT_MAX.toLocaleString('en-IN')} characters.`;
   if (code === 'issue_limit')
-    return 'You have sent as many reports as we can take for now. Please call your GroNext team.';
+    return 'You have sent as many reports as we can take for now. Please contact GroNext team.';
   if (code === 'network') return 'Not sent: check your connection and try again.';
   return 'Not sent. Please try again in a minute.';
 }
@@ -357,24 +339,3 @@ export const IssuePushAck = z.strictObject({
   name: z.string().min(1).max(64),
 });
 export type IssuePushAck = z.infer<typeof IssuePushAck>;
-
-/**
- * Ruling 433 (review point 30): the line "Ask the price" calls for a "Price on request" product:
- * its category's card (IT, CE or SDA: that category's desk line, ruling 139); for any other
- * category (or an older API without one) the firm's one GroNext line when all of its team cards
- * share one number. Else null: no button (a number is never made up).
- */
-export function askPriceLine(
-  team: Team | undefined,
-  category: string | undefined,
-): { name: string; label: string; phone: string } | null {
-  if (!team) return null;
-  const own = TeamCategory.safeParse(category);
-  const card = own.success ? team.byCategory[own.data] : undefined;
-  if (card) return { name: card.name, label: card.line.label, phone: card.line.phone };
-  const phones = new Set(team.home.map((c) => c.line.phone));
-  const one = team.home[0];
-  return phones.size === 1 && one
-    ? { name: one.name, label: one.line.label, phone: one.line.phone }
-    : null;
-}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { callUrl, payToLines, type PayTo } from '@mygronext/shared';
+import { payToLines, type PayTo } from '@mygronext/shared';
 import { Icon } from './icons';
+import { useCallHref } from '../contact';
 
 /**
  * Ruling 433 (review point 55): "How to pay" on Outstanding: the firm's virtual account and / or
@@ -54,6 +55,7 @@ export function HowToPay({ payTo }: { payTo: PayTo | null | undefined }) {
  * never through a gateway, with GroNext's details from the team. No account number is made up.
  */
 export function HowToPayGeneral({ payTo }: { payTo: PayTo | null | undefined }) {
+  const callHref = useCallHref();
   if (payToLines(payTo).length > 0) return null;
   return (
     <section className="card how-to-pay htp-general" aria-labelledby="h-how-pay-g">
@@ -74,11 +76,13 @@ export function HowToPayGeneral({ payTo }: { payTo: PayTo | null | undefined }) 
           </span>
         </li>
       </ul>
-      <p className="htp-lead">For GroNext&apos;s account or UPI details, call your GroNext team.</p>
-      <a className="btn act htp-call" href={callUrl()}>
-        <Icon name="phone" size={18} />
-        Call GroNext
-      </a>
+      <p className="htp-lead">For GroNext&apos;s account or UPI details, contact GroNext team.</p>
+      {callHref && (
+        <a className="btn act htp-call" href={callHref}>
+          <Icon name="phone" size={18} />
+          Call GroNext
+        </a>
+      )}
     </section>
   );
 }

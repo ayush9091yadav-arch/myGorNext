@@ -14,7 +14,6 @@ import {
   SimilarResponse,
   branchText,
   brandSlugOf,
-  callUrl,
   can,
   filterOrders,
   mergePicks,
@@ -53,6 +52,7 @@ import { StateChip, orderHash } from './OrdersPages';
 import './orders.css';
 import './orders-v2.css';
 import './orders-list.css';
+import { useCallHref } from '../contact';
 
 const day = (iso: string) => istParts(iso).date;
 const unitsText = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`;
@@ -151,6 +151,7 @@ function InvoiceMenu({
  * and the action stack on the right. Phone: one row that opens the order, Buy again under it.
  */
 function OrderRow({ o, onFindDocument }: { o: OrderSummary; onFindDocument: (n: string) => void }) {
+  const callHref = useCallHref();
   const me = useMe();
   // the order's own read (cached for its page): where it goes, its invoices and line numbers
   const dq = useAccountQuery(`/orders/${encodeURIComponent(o.id)}`, OrderResponse);
@@ -332,9 +333,11 @@ function OrderRow({ o, onFindDocument }: { o: OrderSummary; onFindDocument: (n: 
                   : 'View invoice'}
               </button>
             )}
-            <a className="btn act ol-act" href={callUrl()}>
-              Call your GroNext team
-            </a>
+            {callHref && (
+              <a className="btn act ol-act" href={callHref}>
+                Call GroNext
+              </a>
+            )}
             {inv.err && (
               <p className="msg bad ol-err" role="alert">
                 {inv.err}

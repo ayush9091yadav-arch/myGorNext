@@ -3,9 +3,8 @@ import { resolve } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { PRIVACY_NOTICE } from '@mygronext/shared';
-import { CONTACT } from './src/login/contact';
 import { devTls } from './dev-server';
-import { contactProblem, privacyProblem, turnstileKeyProblem } from './release-checks';
+import { privacyProblem, turnstileKeyProblem } from './release-checks';
 
 // The API listens on PORT (default 3000) and serves everything under /v1.
 const apiTarget = process.env['API_PROXY_TARGET'] ?? 'http://localhost:3000';
@@ -18,7 +17,6 @@ function releaseGuard(mode: string, key: string | undefined): Plugin {
     buildStart() {
       const problem =
         turnstileKeyProblem(mode, key) ??
-        contactProblem(mode, CONTACT.phone) ??
         privacyProblem(mode, PRIVACY_NOTICE);
       if (problem) this.error(problem);
     },

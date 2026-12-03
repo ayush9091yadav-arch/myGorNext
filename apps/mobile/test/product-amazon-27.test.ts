@@ -1,6 +1,6 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { DEV_DESK_LINES, resolveTeam, type Product, type ProductCard } from '@mygronext/shared';
+import type { Product, ProductCard } from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -193,11 +193,11 @@ describe('app product page as Amazon (owner 27-11)', () => {
     );
   });
 
-  it('the desk line calls the category desk', () => {
-    const card0 = resolveTeam(null, DEV_DESK_LINES).byCategory.IT;
-    const tree = render(parts.DeskLineView, { card: card0, category: 'IT' });
-    expect(textOf(tree)).toContain('Call GroNext IT desk');
-    expect(render(parts.DeskLineView, { card: undefined, category: 'IT' })).toBeNull();
+  it('the buy box line calls GroNext on the one number; no number, no line', () => {
+    const tree = render(parts.DeskLineView, { phone: '+917926000000' });
+    expect(textOf(tree)).toContain('Call GroNext');
+    expect(textOf(tree)).toContain('+91 79260 00000');
+    expect(render(parts.DeskLineView, { phone: null })).toBeNull();
   });
 
   it('recently viewed: never the product itself; fewer than 2: no row', () => {

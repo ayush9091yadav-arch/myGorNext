@@ -133,7 +133,7 @@ export class IssuesController {
       throw new HttpException(
         {
           code: 'issue_limit',
-          message: 'You have sent several reports already. Please call your GroNext team.',
+          message: 'You have sent several reports already. Please contact GroNext team.',
         },
         HttpStatus.TOO_MANY_REQUESTS,
       );

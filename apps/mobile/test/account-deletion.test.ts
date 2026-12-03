@@ -231,7 +231,7 @@ describe('Delete my account on the phone (Ruling 501)', () => {
     expect(buttons(approved)).toEqual([]);
     expect(buttons(status(request({ status: 'cancelled' })))).toContain('Ask again');
     const lost = status(request({ handover: 'not_received' }));
-    expect(textOf(lost)).toContain('Not received by GroNext. Please call your salesperson.');
+    expect(textOf(lost)).toContain('Not received by GroNext. Please contact GroNext team.');
     expect(buttons(lost)).toContain('Ask again');
     expect(buttons(lost)).not.toContain('Cancel this request');
   });

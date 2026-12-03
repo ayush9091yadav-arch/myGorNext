@@ -357,7 +357,7 @@ export function DeleteAccount() {
         />
       )}
 
-      <HelpCard lead="Rather talk to us?" text="Call your GroNext team" />
+      <HelpCard lead="Rather talk to us?" text="Call GroNext" />
     </section>
   );
 }

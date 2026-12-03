@@ -410,7 +410,7 @@ export function ProductCard({
         priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
       />
       {/* Ruling 433 (review point 30): "Price on request" has a next step */}
-      {onRequest(p.price, p.priceWithheld) && <AskPrice name={p.name} category={p.category} />}
+      {onRequest(p.price, p.priceWithheld) && <AskPrice name={p.name} />}
     </li>
   );
 }

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEV_DESK_LINES,
   FIRM_SEARCH_MIN,
   Me,
   ROLE_LABEL,
@@ -11,7 +10,6 @@ import {
   SWITCHING,
   SWITCH_TOAST_MS,
   UNKNOWN_DEVICE,
-  askPriceLine,
   deviceName,
   firmLineLabel,
   firmMatches,
@@ -19,44 +17,9 @@ import {
   partnerCountText,
   switchConfirmText,
   switchedText,
-  type Team,
-  type TeamCard,
 } from '../src/index.js';
 
 // Ruling 433 (review P2). Synthetic data only.
-
-const desk = (cats: TeamCard['categories'], phone: string): TeamCard => ({
-  categories: cats,
-  name: cats[0] === 'IT' ? 'GroNext IT desk' : 'GroNext CE & SDA desk',
-  named: false,
-  line: { label: cats[0] === 'IT' ? 'IT line' : 'CE & SDA line', phone },
-});
-const it_ = desk(['IT'], DEV_DESK_LINES.it);
-const ce = desk(['CE', 'SDA'], DEV_DESK_LINES.ce_sda);
-const team = (home: TeamCard[]): Team => ({
-  territory: null,
-  home,
-  byCategory: { IT: it_, CE: ce, SDA: ce },
-});
-
-describe('askPriceLine (review point 30)', () => {
-  it("calls the product's category line", () => {
-    expect(askPriceLine(team([it_, ce]), 'IT')?.phone).toBe(DEV_DESK_LINES.it);
-    expect(askPriceLine(team([it_, ce]), 'SDA')?.phone).toBe(DEV_DESK_LINES.ce_sda);
-    expect(askPriceLine(team([it_, ce]), 'CE')?.label).toBe('CE & SDA line');
-  });
-
-  it("other categories: the firm's one line only when every card shares it, else none", () => {
-    expect(askPriceLine(team([it_, ce]), 'OTHER')).toBeNull();
-    expect(askPriceLine(team([it_, ce]), undefined)).toBeNull();
-    const one = desk(['IT'], DEV_DESK_LINES.it);
-    expect(askPriceLine(team([one]), 'OTHER')?.phone).toBe(DEV_DESK_LINES.it);
-  });
-
-  it('no team read: no line (never a made-up number)', () => {
-    expect(askPriceLine(undefined, 'IT')).toBeNull();
-  });
-});
 
 describe('deviceName (review point 61)', () => {
   const at = '2026-11-24T12:07:00.000Z'; // 17:37 IST
@@ -91,7 +54,16 @@ describe('Switch firm (Ruling 433, point 81)', () => {
   ];
 
   it('"Ordering for:" on every page (owner 27-11), "Showing:" only with ordering off', () => {
-    for (const p of ['home', 'cart', 'checkout', 'orders', 'order', 'ordered', 'outstanding', 'documents'])
+    for (const p of [
+      'home',
+      'cart',
+      'checkout',
+      'orders',
+      'order',
+      'ordered',
+      'outstanding',
+      'documents',
+    ])
       expect(firmLineLabel(p)).toBe('Ordering for:');
     // ordering off: nothing is ordered, so it only shows
     expect(firmLineLabel('home', false)).toBe('Showing:');

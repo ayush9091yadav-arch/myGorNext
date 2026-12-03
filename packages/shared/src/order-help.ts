@@ -72,11 +72,10 @@ export const ORDER_ISSUE_STATUS_ASK = 20;
 export const ORDER_ISSUE_FOLLOW_DAYS_AFTER_CLOSE = 7;
 
 /** The promise next to an open issue. Never a countdown. */
-export const ORDER_ISSUE_REPLY_LINE =
-  'Your GroNext team will reply here, usually within 1 working day.';
+export const ORDER_ISSUE_REPLY_LINE = 'GroNext team will reply here, usually within 1 working day.';
 /** Said once, on the sheet: an issue is a request for help, not a return. */
 export const ORDER_ISSUE_NOT_RMA_NOTE =
-  'Your GroNext team looks into it and decides the next step. This is not a return request.';
+  'GroNext team looks into it and decides the next step. This is not a return request.';
 
 /** "PH-1A2B3C4D": the reference a partner can quote on a call (Sales Connect shows the same; "Report a problem" uses PI-). */
 export const orderIssueRef = (id: string): string => `PH-${id.slice(0, 8).toUpperCase()}`;
@@ -153,9 +152,9 @@ export function orderIssueErrorText(code: string | undefined): string {
     case 'issue_photo':
       return 'One of the photos could not be used. Please choose a JPEG, PNG or WebP photo.';
     case 'issue_limit':
-      return 'You have sent as many requests for help as we can take for now. Please call your GroNext team.';
+      return 'You have sent as many requests for help as we can take for now. Please contact GroNext team.';
     case 'issue_order_not_sent':
-      return 'GroNext has not received this order. Please call your GroNext team.';
+      return 'GroNext has not received this order. Please contact GroNext team.';
     case 'network':
       return 'Not sent: check your connection and try again.';
     default:
@@ -199,7 +198,7 @@ export type OrderIssue = z.infer<typeof OrderIssue>;
 export const ORDER_ISSUE_HANDOVER_TEXT: Readonly<Record<OrderIssue['handover'], string | null>> = {
   sending: 'Sending to GroNext. It goes as soon as GroNext has your order.',
   received: null,
-  not_received: 'Not received by GroNext. Please call your GroNext team.',
+  not_received: 'Not received by GroNext. Please contact GroNext team.',
 };
 
 /** The line above a reply (web and app). */

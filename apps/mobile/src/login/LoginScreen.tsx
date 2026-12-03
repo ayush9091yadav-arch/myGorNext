@@ -17,7 +17,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { contentWidth, formGutter } from '../ui/layout';
 import {
-  callUrl,
   PRIVACY_NOTICE,
   type FirmChoice,
   type LoginCompleteBody,
@@ -37,6 +36,7 @@ import { PhoneStep } from './PhoneStep';
 import { PrivacyStep } from './PrivacyStep';
 import { ShowcaseMore, ShowcaseTop } from './Showcase';
 import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
+import { useCallUrl } from '../contact';
 
 /** A step's content, rising in when it appears (the screen change; native driver). */
 function Enter({ reduced, children }: { reduced: boolean; children: ReactNode }) {
@@ -49,6 +49,7 @@ function Enter({ reduced, children }: { reduced: boolean; children: ReactNode })
  * Tokens never reach these screens: login-api.ts puts them in the secure store.
  */
 export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void }) {
+  const callUrl = useCallUrl();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const side = width < 375 ? 16 : 20;
@@ -234,14 +235,16 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
                 accessibilityLabel="myGroNext"
               />
               <View style={s.grow} />
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel="Help, call GroNext"
-                onPress={() => void Linking.openURL(callUrl())}
-                style={s.help}
-              >
-                <Text style={s.helpText}>Help</Text>
-              </Pressable>
+              {callUrl && (
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel="Help, call GroNext"
+                  onPress={() => void Linking.openURL(callUrl)}
+                  style={s.help}
+                >
+                  <Text style={s.helpText}>Help</Text>
+                </Pressable>
+              )}
             </View>
             {layout.frame > 0 && (
               <ShowcaseTop height={layout.frame} side={formSide + insets.left} />
@@ -304,13 +307,15 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
               >
                 <Text style={s.footText}>Privacy</Text>
               </Pressable>
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => void Linking.openURL(callUrl())}
-                style={s.footLink}
-              >
-                <Text style={[s.footText, s.footHelp]}>Help</Text>
-              </Pressable>
+              {callUrl && (
+                <Pressable
+                  accessibilityRole="link"
+                  onPress={() => void Linking.openURL(callUrl)}
+                  style={s.footLink}
+                >
+                  <Text style={[s.footText, s.footHelp]}>Help</Text>
+                </Pressable>
+              )}
             </View>
             <Text style={s.copy}>© {year} GroNext Future Private Limited</Text>
           </View>

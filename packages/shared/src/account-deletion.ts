@@ -71,7 +71,7 @@ export const ACCOUNT_DELETION_HANDOVER_TEXT: Readonly<
 > = {
   sending: 'Sending to GroNext. It goes as soon as GroNext can take it.',
   received: null,
-  not_received: 'Not received by GroNext. Please call your salesperson.',
+  not_received: 'Not received by GroNext. Please contact GroNext team.',
 };
 /** The public page (signed out). */
 export const ACCOUNT_DELETION_PUBLIC_PATH = '/delete-account';
@@ -114,7 +114,7 @@ export function accountDeletionErrorText(code: string | undefined): string {
     case 'deletion_code_expired':
       return 'The code has expired. Please ask for a new one.';
     case 'deletion_unavailable':
-      return 'This cannot be requested here yet. Please call your salesperson.';
+      return 'This cannot be requested here yet. Please contact GroNext team.';
     case 'deletion_not_open':
       return 'This request is already decided.';
     case 'rate_limited':

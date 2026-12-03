@@ -149,8 +149,7 @@ function bookedView(dr: DeliveryDraft, opts: PickupOptions): PickupView | null {
 }
 
 /** Review P1 point 48: said above "Send order request" (web and phone). */
-export const NEXT_STEP_TEXT =
-  'Your salesperson confirms the order. You will see each step in Orders.';
+export const NEXT_STEP_TEXT = 'GroNext team confirms the order. You will see each step in Orders.';
 
 /**
  * Review P1 (P0 point 46's leftover): the phone's checkout marker. Its real steps are the cart
@@ -290,7 +289,7 @@ export function ReviewView({
         onOpen={onAddrOpen}
       />
       <Text style={o.sub}>
-        Addresses come from your GroNext account. To add one, call your GroNext team.
+        Addresses come from your GroNext account. To add one, contact GroNext team.
       </Text>
     </>
   );
@@ -559,7 +558,7 @@ export function SentView({
         </Text>
         <Text style={v.ref}>{orderRef}</Text>
         <Text style={[o.body, v.center]}>
-          GroNext has your order request. Your salesperson will confirm it, and you can follow it in
+          GroNext has your order request. GroNext team will confirm it, and you can follow it in
           Your orders.
         </Text>
         <Text style={[o.sub, v.center]}>{ORDER_STATUS_DELAY_NOTE}</Text>
@@ -811,7 +810,7 @@ export function ReviewScreen({
       {state === 'ok' && shipTos.length === 0 && (
         <Block>
           <Text style={o.body}>
-            Your GroNext account has no delivery address yet. Please call your GroNext team.
+            Your GroNext account has no delivery address yet. Please contact GroNext team.
           </Text>
         </Block>
       )}

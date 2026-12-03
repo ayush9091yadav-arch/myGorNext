@@ -1,9 +1,9 @@
 import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { callUrl } from '@mygronext/shared';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { useCallUrl } from '../contact';
 
 /** The app's store page, or null when this build does not know it (Ruling 226). */
 export function storeLink(
@@ -28,6 +28,7 @@ export const UPGRADE_TEXT =
  * for after the update.
  */
 export function UpgradeScreen() {
+  const callUrl = useCallUrl();
   const insets = useSafeAreaInsets();
   const link = storeLink(
     Platform.OS,
@@ -57,13 +58,15 @@ export function UpgradeScreen() {
           <Text style={s.mainText}>{link.label}</Text>
         </Pressable>
       )}
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => void Linking.openURL(callUrl())}
-        style={s.quiet}
-      >
-        <Text style={s.quietText}>Call GroNext</Text>
-      </Pressable>
+      {callUrl && (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => void Linking.openURL(callUrl)}
+          style={s.quiet}
+        >
+          <Text style={s.quietText}>Call GroNext</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

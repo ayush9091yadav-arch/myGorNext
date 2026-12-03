@@ -1,9 +1,12 @@
 import type { DocumentRow } from './account.js';
-import type { CategoryCode } from './catalogue.js';
-import { DOCUMENT_TITLES, deliveryProgress, totalsRows, type DocumentTotals } from './document-detail.js';
+import {
+  DOCUMENT_TITLES,
+  deliveryProgress,
+  totalsRows,
+  type DocumentTotals,
+} from './document-detail.js';
 import { carriedBy, type InvoiceDelivery } from './dispatch.js';
 import { formatDmy } from './money.js';
-import type { TeamCard } from './team.js';
 import type { Badge } from './view.js';
 
 /**
@@ -108,19 +111,4 @@ export function paymentStatus(badge: Badge): Badge {
 /** The summary box's rows: the totals as SAP holds them, the last one named "Grand total". */
 export function summaryRows(t: DocumentTotals): { label: string; value: string; strong?: true }[] {
   return totalsRows(t).map((r) => (r.label === 'Total' ? { ...r, label: 'Grand total' } : r));
-}
-
-/**
- * The GroNext desks to call about this document: the cards whose category matches an item's
- * (IT desk for a laptop; CE & SDA desk for a TV; both when the invoice has both). Every card when
- * no item's category is known (items not in the catalogue, or a role that does not see it).
- */
-export function helpCards(
-  cards: readonly TeamCard[],
-  categories: readonly (CategoryCode | null | undefined)[],
-): TeamCard[] {
-  const known = new Set(categories.filter((c): c is CategoryCode => !!c && c !== 'OTHER'));
-  if (known.size === 0) return [...cards];
-  const hit = cards.filter((c) => c.categories.some((k) => known.has(k)));
-  return hit.length > 0 ? hit : [...cards];
 }

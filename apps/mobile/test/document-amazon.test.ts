@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { DEV_DESK_LINES, resolveTeam } from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 vi.mock('react-native', () => ({
   ...rnMock(),
@@ -170,7 +169,6 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
       head: { title: 'Delivered 21 November', note: 'Handed over by Mark Express', tone: 'done' },
     });
     expect(textOf(head)).toBe('Delivered 21 NovemberHanded over by Mark Express');
-    const team = resolveTeam(null, DEV_DESK_LINES);
     const onTrack = vi.fn();
     const acts = render(dd.DocActions, {
       title: 'Invoice',
@@ -178,12 +176,12 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
       onTrack,
       pdf: 'PDF',
       onReport: vi.fn(),
-      cards: [team.byCategory.IT],
+      callUrl: 'tel:+917926000000',
     });
     expect(buttons(acts).map((b) => textOf(b))).toEqual([
       'Track delivery',
       'Report a problem with this invoice',
-      'Call GroNext IT deskIT · +91 00000 00101',
+      'Call GroNext',
     ]);
     (buttons(acts)[0]?.props['onPress'] as () => void)();
     expect(onTrack).toHaveBeenCalled();
@@ -192,7 +190,7 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
       tracking: true,
       onTrack,
       track: 'TRACKER',
-      cards: [],
+      callUrl: null,
     });
     expect(textOf(on)).toBe('Hide trackingTRACKER');
     expect(buttons(on)[0]?.props['accessibilityState']).toEqual({ expanded: true });
@@ -208,7 +206,7 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
     expect(s).toMatch(/<RailSheet title="Buy it again"/);
     expect(s).toMatch(/Related to items in this \$\{title\.toLowerCase\(\)\}/);
     expect(s).toMatch(/<RailSheet title="New launches"/);
-    expect(s).toMatch(/const cards = helpCards\(/);
+    expect(s).toMatch(/callUrl=\{callUrl\}/);
     expect(s).not.toMatch(/Go to cart/);
     expect(src('Home.tsx')).toMatch(/openOutstanding=\{\(\) => go\('outstanding'\)\}/);
   });

@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     name: 'mobile',
     include: ['test/**/*.test.ts'],
+    setupFiles: ['test/setup.ts'],
     // A shared CI runner (or a busy PC) loads the app's modules several times slower than 5 s allows.
     testTimeout: 20_000,
   },

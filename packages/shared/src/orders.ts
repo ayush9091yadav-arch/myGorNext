@@ -262,11 +262,11 @@ export const ORDER_STATE_LABELS: Readonly<Record<OrderState, string>> = {
 
 /** One fixed line per state; never a reason (Ruling 254). */
 export const ORDER_STATE_NOTES: Readonly<Record<OrderState, string>> = {
-  received: 'GroNext has your order request. Your salesperson will confirm it.',
+  received: 'GroNext has your order request. GroNext team will confirm it.',
   part_approved: "Some approvals are done. We'll update you soon.",
   approved: 'GroNext approved your order request.',
   confirmed: 'Your order is confirmed. Billing comes next.',
-  on_hold: 'Your GroNext team will call you about this order.',
+  on_hold: 'GroNext team will call you about this order.',
   part_billed: 'Part of this order is billed.',
   billed: 'This order is billed.',
   dispatched: 'This order is dispatched.',
@@ -274,8 +274,8 @@ export const ORDER_STATE_NOTES: Readonly<Record<OrderState, string>> = {
   ready_for_pickup: 'Your order is ready. Collect it at the branch on the day you chose.',
   collected: 'You collected this order.',
   cancelled: 'This order request is cancelled.',
-  declined: 'GroNext could not take this order request. Your GroNext team will call you.',
-  not_sent: 'GroNext did not receive this order request. Please call your GroNext team.',
+  declined: 'GroNext could not take this order request. GroNext team will call you.',
+  not_sent: 'GroNext did not receive this order request. Please contact GroNext team.',
 };
 
 /** States after which nothing changes except deliveries. */
@@ -605,11 +605,11 @@ export function orderErrorText(code: string | undefined): string {
     case 'cart_changed':
       return 'Your cart changed. Please check it again before you send it.';
     case 'cart_not_ready':
-      return 'Some lines cannot be sent. Remove them or call your GroNext team.';
+      return 'Some lines cannot be sent. Remove them or contact GroNext team.';
     case 'cart_empty':
       return 'Your cart is empty.';
     case 'price_on_request':
-      return 'This product is price on request. Please call your GroNext team.';
+      return 'This product is price on request. Please contact GroNext team.';
     case 'cart_full':
       return `A cart holds at most ${CART_MAX_LINES} products.`;
     case 'saved_full':
@@ -617,11 +617,11 @@ export function orderErrorText(code: string | undefined): string {
     case 'not_listed':
       return 'No longer offered by GroNext.';
     case 'order_value_limit':
-      return 'This order is above the value one order can have. Please split it or call your GroNext team.';
+      return 'This order is above the value one order can have. Please split it or contact GroNext team.';
     case 'order_day_limit':
-      return "Today's orders for your store have reached the day's value limit. Please call your GroNext team.";
+      return "Today's orders for your store have reached the day's value limit. Please contact GroNext team.";
     case 'order_count_limit':
-      return 'You have sent as many orders as we can take today. Please call your GroNext team.';
+      return 'You have sent as many orders as we can take today. Please contact GroNext team.';
     case 'ship_to_unknown':
       return 'Choose a delivery address.';
     case 'pickup_needed':
@@ -635,9 +635,9 @@ export function orderErrorText(code: string | undefined): string {
     case 'partner_ref_invalid':
       return 'Your reference can use letters, numbers, spaces and / . _ - (up to 30).';
     case 'request_limit':
-      return 'You cannot send more requests for this order. Please call your GroNext team.';
+      return 'You cannot send more requests for this order. Please contact GroNext team.';
     case 'request_closed':
-      return 'This order is billed. Please call your GroNext team.';
+      return 'This order is billed. Please contact GroNext team.';
     case 'request_text':
       return 'Please say what to change (10 to 300 characters).';
     default:

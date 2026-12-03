@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DEV_DESK_LINES, resolveTeam, type Role } from '@mygronext/shared';
+import { resolveTeam, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { fakeApi, me, ok, type Reply } from './helpers/fake-api';
@@ -164,7 +164,11 @@ describe('documents', () => {
       ),
     );
     expect(f.sent('GET', '/documents?type=CN&from=2026-04-01&to=2026-11-20&q=7')).toHaveLength(0);
-    expect(await screen.findByText(/^No (documents|invoices|credit notes|returns) found for this period and filter\./)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        /^No (documents|invoices|credit notes|returns) found for this period and filter\./,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('viewer sees no PDF button', async () => {
@@ -491,7 +495,7 @@ describe('rich document detail (Ruling 351)', () => {
       },
       asOf: FRESH,
     });
-  const team = () => ok({ data: resolveTeam(null, DEV_DESK_LINES), asOf: FRESH });
+  const team = () => ok({ data: resolveTeam(null), asOf: FRESH });
 
   it('status headline and bar, delivered to, payment from Outstanding, photo rows, actions, related (owner 28-11)', async () => {
     const r = row({ number: '1234', delivery: delivered, status: 'part_paid' });
@@ -532,9 +536,9 @@ describe('rich document detail (Ruling 351)', () => {
     expect(screen.queryByRole('button', { name: /^Buy/ })).toBeNull();
     const actions = screen.getByRole('complementary', { name: 'Actions' });
     expect(within(actions).getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
-    expect(within(actions).getByRole('link', { name: /Call GroNext IT desk/ })).toHaveAttribute(
+    expect(within(actions).getByRole('link', { name: 'Call GroNext' })).toHaveAttribute(
       'href',
-      `tel:${DEV_DESK_LINES.it}`,
+      'tel:+917926000000',
     );
     const body = document.body.textContent ?? '';
     expect(body).not.toMatch(/expected|arriv|estimat|stock|warehouse|serial|owner/i);

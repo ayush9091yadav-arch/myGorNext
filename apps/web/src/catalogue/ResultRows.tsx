@@ -132,7 +132,7 @@ function ResultRow({ p, eager }: { p: Card; eager: boolean }) {
           name={p.name}
           priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
         />
-        {onRequest(p.price, p.priceWithheld) && <AskPrice name={p.name} category={p.category} />}
+        {onRequest(p.price, p.priceWithheld) && <AskPrice name={p.name} />}
         <a className="rr-open" href={href}>
           View details
         </a>

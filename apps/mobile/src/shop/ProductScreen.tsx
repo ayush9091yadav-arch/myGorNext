@@ -167,7 +167,7 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
     body = (
       <>
         <Text style={p_.ask}>Price on request</Text>
-        <AskPrice name={p.name} category={p.category} />
+        <AskPrice name={p.name} />
       </>
     );
   else if (v?.kind === 'held') body = <Text style={p_.note}>{v.text}</Text>;
@@ -714,7 +714,7 @@ export function ProductScreen({
                 family={
                   <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
                 }
-                deskLine={<DeskLine category={p.category} />}
+                deskLine={<DeskLine />}
                 onReport={() => setReporting(true)}
                 together={
                   <BoughtTogether

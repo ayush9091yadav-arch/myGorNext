@@ -335,7 +335,7 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
             </nav>
           )}
           <div className="doc-side-help">
-            <HelpCard lead="A document is missing?" text="Call your GroNext team" />
+            <HelpCard lead="A document is missing?" text="Call GroNext" />
           </div>
         </div>
 

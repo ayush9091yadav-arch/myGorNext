@@ -33,15 +33,12 @@ describe('dmz.yml passes every API setting (plan 5 code I3, Ruling 163)', () => 
     expect([...env.keys()].filter((k) => !ENV_KEYS.includes(k))).toEqual([]);
   });
 
-  it.each([
-    'PORTAL_ORIGINS',
-    'TURNSTILE_SECRET',
-    'TURNSTILE_HOSTNAMES',
-    'TEAM_DESK_IT_PHONE',
-    'TEAM_DESK_CE_SDA_PHONE',
-  ])('%s is required (${VAR:?})', (key) => {
-    expect(env.get(key)).toMatch(new RegExp(`^\\$\\{${key}:\\?`));
-  });
+  it.each(['PORTAL_ORIGINS', 'TURNSTILE_SECRET', 'TURNSTILE_HOSTNAMES'])(
+    '%s is required (${VAR:?})',
+    (key) => {
+      expect(env.get(key)).toMatch(new RegExp(`^\\$\\{${key}:\\?`));
+    },
+  );
 
   // Security review 30-11: a fixed literal, never ${NODE_ENV:-production}; a stray
   // NODE_ENV=development on the VM would turn off every production check (fake Turnstile too).

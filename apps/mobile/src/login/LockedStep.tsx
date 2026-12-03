@@ -3,7 +3,6 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import {
   CALL_GRONEXT_LABEL,
-  callUrl,
   LOGIN_WAIT_COPY,
   LOGIN_WAIT_TITLE,
   type LoginWait,
@@ -13,6 +12,7 @@ import {
 import { fontFamily, ink } from '../theme';
 import { CallIcon } from './icons';
 import { Button, Lede, LinkButton, Title } from './ui';
+import { useCallUrl } from '../contact';
 
 interface Props {
   wait: LoginWait;
@@ -30,6 +30,7 @@ interface Props {
  * number at once); another number can be used meanwhile.
  */
 export function LockedStep({ wait, until, onOther, onRetry }: Props) {
+  const callUrl = useCallUrl();
   const [now, setNow] = useState(() => Date.now());
   const left = secondsLeft(until, now);
   const over = left === 0;
@@ -61,13 +62,15 @@ export function LockedStep({ wait, until, onOther, onRetry }: Props) {
       <Text style={s.countdown} accessibilityLiveRegion="polite">
         {retryCountdown(left)}
       </Text>
-      <Button
-        kind="act"
-        style={s.wide}
-        label={CALL_GRONEXT_LABEL}
-        icon={<CallIcon />}
-        onPress={() => void Linking.openURL(callUrl())}
-      />
+      {callUrl && (
+        <Button
+          kind="act"
+          style={s.wide}
+          label={CALL_GRONEXT_LABEL}
+          icon={<CallIcon />}
+          onPress={() => void Linking.openURL(callUrl)}
+        />
+      )}
       {/* Centred, as the design's .meta (LinkButton itself sits at the start). */}
       <View style={s.meta}>
         <View style={s.center}>

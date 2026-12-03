@@ -1,14 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-  DEV_DESK_LINES,
-  RECENT_PATH,
-  productsPath,
-  resolveTeam,
-  type Me,
-  type Role,
-} from '@mygronext/shared';
+import { RECENT_PATH, productsPath, resolveTeam, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import {
@@ -72,7 +65,7 @@ const fam = (n: number, model: string, spec: string, amount: string | null) =>
     ...(amount ? { price: { amountInclGst: amount, from: '2026-11-20' } } : {}),
   });
 const FAMILY_PATH = `GET ${productsPath({ group: 'laptops', q: 'NX1504FA' })}`;
-const team = () => ok({ data: resolveTeam(null, DEV_DESK_LINES), asOf: CAT_AS_OF });
+const team = () => ok({ data: resolveTeam(null), asOf: CAT_AS_OF });
 
 function product(over: Record<string, unknown> = {}) {
   return catProduct({
@@ -194,8 +187,9 @@ describe('product page as Amazon (owner 27-11)', () => {
     expect(buy.getByRole('combobox', { name: /Quantity/ })).toHaveValue('1');
     expect(buy.getByRole('button', { name: 'Add to cart' })).toBeInTheDocument();
     expect(buy.getByRole('button', { name: /Wish List/ })).toBeInTheDocument();
-    const call = await buy.findByRole('link', { name: /Call GroNext IT desk/ });
-    expect(call).toHaveAttribute('href', `tel:${DEV_DESK_LINES.it}`);
+    const call = await buy.findByRole('link', { name: /Call GroNext/ });
+    expect(call).toHaveAttribute('href', 'tel:+917926000000');
+    expect(call).toHaveTextContent('+91 79260 00000');
     expect(buy.queryByRole('button', { name: /Buy now/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(
       /MRP|% off|in stock|left in stock|rating|stars?\b(?! energy)/i,

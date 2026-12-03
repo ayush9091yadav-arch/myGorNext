@@ -265,7 +265,7 @@ describe('review P1 47, 48 and the button rule: checkout', () => {
     expect(send).toHaveClass('primary');
     expect(send).not.toHaveClass('buy');
     const next = screen.getByText(
-      'Your salesperson confirms the order. You will see each step in Orders.',
+      'GroNext team confirms the order. You will see each step in Orders.',
     );
     expect(next.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // two rates: the GST row has no single rate

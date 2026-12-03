@@ -409,11 +409,7 @@ export function OrderView({
           {d.requests.map((x) => (
             <Text key={x.id} style={o.body}>
               {CHANGE_REQUEST_LABELS[x.type]} · {when(x.createdAt)} ·{' '}
-              {x.state === 'sent'
-                ? 'With your salesperson'
-                : x.state === 'done'
-                  ? 'Done'
-                  : 'Not done'}
+              {x.state === 'sent' ? 'With GroNext team' : x.state === 'done' ? 'Done' : 'Not done'}
             </Text>
           ))}
         </Block>
@@ -458,7 +454,7 @@ export function OrderView({
           )}
         </View>
         {d.canRequest && (
-          <Text style={o.sub}>A request goes to your salesperson, who will call you.</Text>
+          <Text style={o.sub}>A request goes to GroNext team, who will call you.</Text>
         )}
       </Block>
     </>
@@ -490,7 +486,7 @@ export function RequestView({
       </Text>
       <Text style={o.sub}>
         {type === 'cancel'
-          ? 'Your salesperson will cancel the order if it is not billed yet. A note is optional.'
+          ? 'GroNext team will cancel the order if it is not billed yet. A note is optional.'
           : 'Say what to change: products, units or the address.'}
       </Text>
       <TextInput
@@ -743,7 +739,7 @@ export function OrderScreen({
       await orderingApi.request(id, { type: asking, ...(said !== '' ? { text: said } : {}) });
       setAsking(null);
       setText('');
-      setNote({ ok: true, text: 'Your request is with your salesperson.' });
+      setNote({ ok: true, text: 'Your request is with GroNext team.' });
       setN((x) => x + 1);
     } catch (err) {
       setError(errorText(err));

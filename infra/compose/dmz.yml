@@ -66,9 +66,6 @@ services:
       TURNSTILE_MODE: ${TURNSTILE_MODE:-cloudflare}
       TURNSTILE_SECRET: ${TURNSTILE_SECRET:?set TURNSTILE_SECRET}
       TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:?set TURNSTILE_HOSTNAMES}
-      # Ruling 139: the desk lines partners call; the real IT and CE & SDA lines.
-      TEAM_DESK_IT_PHONE: ${TEAM_DESK_IT_PHONE:?set TEAM_DESK_IT_PHONE}
-      TEAM_DESK_CE_SDA_PHONE: ${TEAM_DESK_CE_SDA_PHONE:?set TEAM_DESK_CE_SDA_PHONE}
       # Ruling 525: the store reviewer's sign-in; both or neither (empty = off). It works only
       # while the owner's switch in Sales Connect is on (docs/deploy/app-release.md).
       REVIEW_LOGIN_PHONE: ${REVIEW_LOGIN_PHONE:-}

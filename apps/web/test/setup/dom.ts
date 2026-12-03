@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/dom';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
+import { seedContactPhone } from '../../src/contact';
 import { clearFirmToast } from '../../src/account/FirmSwitch';
 
 // Node 25+ has its own global localStorage/sessionStorage (undefined without --localstorage-file),
@@ -23,3 +24,8 @@ afterEach(() => clearFirmToast());
 // load average 20+) renders and fetches several times slower. This is only a backstop: tests
 // wait for the condition itself, so a passing test never waits longer than it needs.
 configure({ asyncUtilTimeout: 10_000 });
+
+// GroNext's one number is known in every test unless the test says otherwise (seedContactPhone(null));
+// nothing is fetched for it.
+export const TEST_CONTACT_PHONE = '+917926000000';
+beforeEach(() => seedContactPhone(TEST_CONTACT_PHONE));

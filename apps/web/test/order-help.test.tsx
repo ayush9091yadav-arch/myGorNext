@@ -222,7 +222,7 @@ describe('help with this order (Ruling 405)', () => {
     expect(visible()).toContain('Closed');
     expect(visible()).toContain('GroNext replied');
     expect(visible()).toContain('2 photos');
-    expect(visible()).toContain('Not received by GroNext. Please call your GroNext team.');
+    expect(visible()).toContain('Not received by GroNext. Please contact GroNext team.');
     expect(screen.getByRole('button', { name: 'Ask about something else' })).toBeInTheDocument();
   });
 

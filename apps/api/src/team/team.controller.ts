@@ -1,10 +1,9 @@
-import type { AppConfig } from '../config.js';
 import { TeamResponse, resolveTeam, TeamCategory, type TeamFacts } from '@mygronext/shared';
 import { Controller, Get, Inject } from '@nestjs/common';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
-import { type Clock, CLOCK, CONFIG } from '../infra.js';
+import { type Clock, CLOCK } from '../infra.js';
 import { DealerDb } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 
@@ -22,17 +21,16 @@ interface ContactRow {
 }
 
 /**
- * Your GroNext team (plan 9, rulings 139-140): per category, the person to call and the desk line.
- * Never an empty card and never a 404 or 503: with no row for the firm, or a row over 24 hours
- * old, the cards are the desks (a stale name could send a call to the wrong person). The desk
- * phones are configuration (TEAM_DESK_*); no personal number is stored or sent.
+ * GroNext team (plan 9, rulings 139-140): per category, the person's name. Never an empty
+ * card and never a 404 or 503: with no row for the store, or a row over 24 hours old, the cards
+ * say "GroNext team" (a stale name could send a call to the wrong person). A card carries no
+ * phone: every call goes to the one GroNext number (GET /v1/public/contact).
  */
 @Controller('team')
 export class TeamController {
   constructor(
     @Inject(DealerDb) private readonly db: DealerDb,
     @Inject(CLOCK) private readonly clock: Clock,
-    @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   @Get()
@@ -64,7 +62,7 @@ export class TeamController {
         }
       : null;
     return TeamResponse.parse({
-      data: resolveTeam(facts, this.cfg.team.desks),
+      data: resolveTeam(facts),
       asOf: (fresh ? row.synced_at : new Date(now)).toISOString(),
     });
   }

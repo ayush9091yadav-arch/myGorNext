@@ -14,23 +14,17 @@ import {
   documentHeading,
   documentMeta,
   formatDmy,
-  formatPhone,
-  helpCards,
   lineFacts,
   mergePicks,
   openItemOf,
   OutstandingResponse,
   paymentFacts,
   paymentStatus,
-  productPath,
-  ProductResponse,
   reportPrefill,
   shipmentHead,
   shipToTitle,
   SimilarResponse,
   summaryRows,
-  TeamResponse,
-  teamCardLabel,
   type DocumentLine,
   type DocumentRow,
   type DocumentShipTo,
@@ -40,9 +34,9 @@ import {
   type RelatedDocument,
   type Role,
   type ShipmentHead,
-  type TeamCard,
   modelText,
 } from '@mygronext/shared';
+import { useCallUrl } from '../contact';
 import { OrderingContext } from '../ordering/context';
 import { BuyAgainButton } from '../ordering/BuyAgain';
 import { RailSheet } from '../ordering/OrdersExtras';
@@ -441,7 +435,7 @@ export function DocActions({
   track,
   pdf,
   onReport,
-  cards,
+  callUrl,
 }: {
   title: string;
   tracking?: boolean;
@@ -450,9 +444,10 @@ export function DocActions({
   track?: ReactNode;
   pdf?: ReactNode;
   onReport?: () => void;
-  cards: readonly TeamCard[];
+  /** The `tel:` URL of GroNext's one number, or null while none is known (no call row). */
+  callUrl: string | null;
 }) {
-  if (!onTrack && !pdf && !onReport && cards.length === 0) return null;
+  if (!onTrack && !pdf && !onReport && callUrl === null) return null;
   return (
     <View style={x.actions} accessibilityLabel="Actions">
       {onTrack && (
@@ -469,7 +464,7 @@ export function DocActions({
       {pdf}
       {/* owner 28-11 ("not looking good"): help as one list of rows (Amazon's "Need help?"),
           not a stack of same-weight buttons */}
-      {(onReport || cards.length > 0) && (
+      {(onReport || callUrl !== null) && (
         <View style={x.list}>
           {onReport && (
             <Pressable accessibilityRole="button" onPress={onReport} style={x.listRow}>
@@ -478,22 +473,20 @@ export function DocActions({
               <Icon name="chevron" size={16} color={t.ink500} />
             </Pressable>
           )}
-          {cards.map((c) => (
+          {callUrl !== null && (
             <Pressable
-              key={c.name + c.line.phone}
               accessibilityRole="link"
-              accessibilityLabel={`Call ${c.name}, ${c.line.label}`}
-              onPress={() => void Linking.openURL(`tel:${c.line.phone}`)}
+              accessibilityLabel="Call GroNext"
+              onPress={() => void Linking.openURL(callUrl)}
               style={[x.listRow, x.listSep]}
             >
               <Icon name="phone" size={20} color={t.ink700} />
               <View style={x.listMain}>
-                <Text style={x.listText}>{`Call ${c.name}`}</Text>
-                <Text style={x.actSub}>{`${teamCardLabel(c)} · ${formatPhone(c.line.phone)}`}</Text>
+                <Text style={x.listText}>Call GroNext</Text>
               </View>
               <Icon name="chevron" size={16} color={t.ink500} />
             </Pressable>
-          ))}
+          )}
         </View>
       )}
     </View>
@@ -633,16 +626,10 @@ function DocumentPage({
     can(role, 'credit.view') ? '/account/outstanding' : null,
     OutstandingResponse,
   );
-  const team = useAccountQuery(can(role, 'team.view') ? '/team' : null, TeamResponse);
+  const callUrl = useCallUrl();
   const d = q.state === 'ok' ? q.data : undefined;
   const doc = d?.document ?? current;
   const lines = d?.lines ?? [];
-  // the items' categories pick the desk to call (the first three products)
-  const pids = [...new Set(lines.map((l) => l.productId).filter((v): v is string => !!v))];
-  const cat = (i: number) => (openProduct && pids[i] ? productPath(pids[i]) : null);
-  const c1 = useAccountQuery(cat(0), ProductResponse);
-  const c2 = useAccountQuery(cat(1), ProductResponse);
-  const c3 = useAccountQuery(cat(2), ProductResponse);
   const delivery = doc.code === 'IN' && !doc.cancelled ? doc.delivery : null;
   const title = TITLE[doc.code];
   const docTitle = `${title} ${doc.number}`;
@@ -654,10 +641,6 @@ function DocumentPage({
   const open = os.state === 'ok' ? openItemOf(os.data?.items ?? [], doc) : undefined;
   const pay = paymentFacts(doc, open, today);
   const mayBuy = ordering !== null && doc.code === 'IN' && !doc.cancelled;
-  const cards = helpCards(
-    team.state === 'ok' ? (team.data?.home ?? []) : [],
-    [c1, c2, c3].map((c) => (c.state === 'ok' ? c.data?.category : undefined)),
-  );
   const pdf = mayPdf && doc.pdf;
   const head = delivery ? shipmentHead(doc.date, delivery) : null;
 
@@ -798,7 +781,7 @@ function DocumentPage({
               ) : undefined
             }
             onReport={can(role, 'issues.report') ? () => setReporting(true) : undefined}
-            cards={cards}
+            callUrl={callUrl}
           />
         </Sheet>
         {d?.related && (

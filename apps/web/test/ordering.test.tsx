@@ -353,7 +353,7 @@ describe('#cart', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Shopping Cart' })).toBeInTheDocument();
     expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
-    expect(main().getByText(/Price on request\. Call your GroNext team/)).toBeInTheDocument();
+    expect(main().getByText(/Price on request\. Contact GroNext team/)).toBeInTheDocument();
     expect(main().getAllByText(/No longer offered by GroNext/)[0]).toBeInTheDocument();
     expect(main().getByRole('button', { name: 'Proceed to order' })).toBeDisabled();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
@@ -685,9 +685,7 @@ describe('#orders and #order/<id>', () => {
     expect(screen.getAllByText('Placed by').length).toBe(2);
     expect(screen.getAllByText('Invoice')).toHaveLength(1);
     expect(screen.getAllByRole('button', { name: 'View invoice', hidden: true })).toHaveLength(1);
-    expect(
-      screen.getAllByRole('link', { name: 'Call your GroNext team', hidden: true }),
-    ).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Call GroNext', hidden: true })).toHaveLength(2);
     // Not yet confirmed: only the received order
     await user.click(within(tabs).getByRole('tab', { name: 'Not yet confirmed' }));
     expect(screen.queryByRole('link', { name: /MG-3D000000/ })).toBeNull();
@@ -780,9 +778,7 @@ describe('#orders and #order/<id>', () => {
 
     await user.click(main().getByRole('button', { name: 'Request cancel' }));
     await user.click(main().getByRole('button', { name: 'Send cancel request' }));
-    expect(
-      await screen.findByText(/Sent to your salesperson\. They will call/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Sent to GroNext team\. They will call/)).toBeInTheDocument();
     expect(bodies('POST', `/orders/${OID}/requests`)).toEqual([{ type: 'cancel' }]);
     expect(main().getByText('Cancel requested')).toBeInTheDocument();
 
@@ -911,7 +907,7 @@ describe('#orders and #order/<id>', () => {
       ]);
       if (state === 'declined') {
         expect(items[1]).toHaveClass('ot-red');
-        expect(main().getByText(/Your GroNext team will call you/)).toBeInTheDocument();
+        expect(main().getByText(/GroNext team will call you/)).toBeInTheDocument();
       }
       if (state === 'part_approved')
         expect(
@@ -955,7 +951,7 @@ describe('#orders and #order/<id>', () => {
     await open(`#order/${OID}`);
     expect(
       await screen.findByText(
-        'GroNext did not receive this order request. Please call your GroNext team.',
+        'GroNext did not receive this order request. Please contact GroNext team.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Request cancel' })).toBeNull();

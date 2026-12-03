@@ -173,7 +173,7 @@ describe('ordering contract (plan 13)', () => {
       expect(ORDER_STATE_NOTES.part_approved).toBe(
         "Some approvals are done. We'll update you soon.",
       );
-      expect(ORDER_STATE_NOTES.declined).toMatch(/Your GroNext team will call you\.$/);
+      expect(ORDER_STATE_NOTES.declined).toMatch(/GroNext team will call you\.$/);
     });
 
     const at = (m: number) => `2026-11-22T10:${String(m).padStart(2, '0')}:00.000Z`;

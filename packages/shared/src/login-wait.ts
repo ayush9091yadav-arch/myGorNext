@@ -45,7 +45,7 @@ export const LOGIN_WAIT_COPY: Readonly<Record<LoginWaitKind, string>> = {
     'Sign-in on new phones and computers is paused for a short while to keep accounts safe. Wait, or call GroNext for help.',
 };
 
-/** The help button on every wait screen (a call, never WhatsApp; the number is CONTACT.phone). */
+/** The help button on every wait screen (a call, never WhatsApp; the number is the contact feed's). */
 export const CALL_GRONEXT_LABEL = 'Call GroNext';
 
 /**

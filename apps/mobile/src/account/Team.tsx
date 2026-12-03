@@ -1,29 +1,27 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   TeamResponse,
-  formatPhone,
   teamCardLabel,
   type Team,
   type TeamCard,
   type TeamCategory,
 } from '@mygronext/shared';
+import { useCallUrl } from '../contact';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
-import { HelpCard, SectionHeader, Sheet, s as ui } from './ui';
+import { HelpCard, SectionHeader, Sheet } from './ui';
 import { useAccountQuery } from './useAccountQuery';
 
 /**
- * Your GroNext team (plan 9, rulings 139-140), as on the web: per category the name the API
+ * GroNext team (plan 9, rulings 139-140), as on the web: per category the name the API
  * resolved (territory owner, salesperson, desk) and the category's desk line, tap to call. Never
  * a personal number and never WhatsApp. Until the team read answers (or if it fails) the general
  * help card stands in. Memory only; the tree remounts on firm switch, so nothing carries over.
  */
 export const useTeam = () => useAccountQuery('/team', TeamResponse);
 
-const call = (c: TeamCard) => () => void Linking.openURL(`tel:${c.line.phone}`);
-const lineText = (c: TeamCard) => `${c.line.label} ${formatPhone(c.line.phone)}`;
-
 function TeamRow({ card }: { card: TeamCard }) {
+  const callUrl = useCallUrl();
   return (
     <View style={k.row}>
       {/* Ruling 428, amended by 452: the category's glyph, plain */}
@@ -43,17 +41,18 @@ function TeamRow({ card }: { card: TeamCard }) {
       <View style={k.who}>
         <Text style={k.cat}>{teamCardLabel(card)}</Text>
         <Text style={k.name}>{card.name}</Text>
-        <Text style={k.line}>{lineText(card)}</Text>
       </View>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`Call ${card.name}, ${card.line.label}`}
-        onPress={call(card)}
-        style={k.call}
-      >
-        <Icon name="phone" size={18} />
-        <Text style={k.callText}>Call</Text>
-      </Pressable>
+      {callUrl && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Call GroNext about ${teamCardLabel(card)}`}
+          onPress={() => void Linking.openURL(callUrl)}
+          style={k.call}
+        >
+          <Icon name="phone" size={18} />
+          <Text style={k.callText}>Call GroNext</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -70,8 +69,8 @@ export function TeamSheetView({
   showReport?: boolean;
 }) {
   return (
-    <Sheet label="Your GroNext team">
-      <SectionHeader accent title="Your GroNext team" />
+    <Sheet label="GroNext team">
+      <SectionHeader accent title="GroNext team" />
       {team ? (
         <>
           {team.territory && <Text style={k.territory}>Territory: {team.territory}</Text>}
@@ -116,41 +115,9 @@ export function TeamSheet({
   );
 }
 
-/** Product and offer screens: that category's card. Pure, for tests. */
-export function CategoryTeamView({ card, lead }: { card?: TeamCard; lead: string }) {
-  if (!card) return <HelpCard lead={lead} text="Call your GroNext team" />;
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`${lead} Call ${card.name}, ${card.line.label}`}
-      onPress={call(card)}
-      style={ui.help}
-    >
-      <View style={ui.helpIc}>
-        <Icon name="phone" size={22} />
-      </View>
-      <View style={k.who}>
-        <Text style={ui.helpText}>
-          <Text style={ui.bold}>{lead}</Text> Call {card.name}
-        </Text>
-        <Text style={k.line}>{lineText(card)}</Text>
-      </View>
-      <Icon name="chevron" size={20} color={t.ink700} />
-    </Pressable>
-  );
-}
-
-/** Other (not IT, CE or SDA) keeps the general help card. */
-export function CategoryTeam({
-  category,
-  lead,
-}: {
-  category: TeamCategory | 'OTHER';
-  lead: string;
-}) {
-  const q = useTeam();
-  const card = q.state === 'ok' && category !== 'OTHER' ? q.data?.byCategory[category] : undefined;
-  return <CategoryTeamView card={card} lead={lead} />;
+/** Product and offer screens: "Need details? Call GroNext", the one number (owner 03-12-2026). */
+export function CategoryTeam({ lead }: { category?: TeamCategory | 'OTHER'; lead: string }) {
+  return <HelpCard lead={lead} text="Call GroNext" />;
 }
 
 const k = StyleSheet.create({

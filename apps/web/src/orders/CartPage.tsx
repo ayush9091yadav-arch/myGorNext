@@ -52,7 +52,7 @@ import './cart-v2.css';
 
 /** Why a line cannot go as it is (Ruling 244); never a stock reason. */
 export const PROBLEM_TEXT: Readonly<Record<CartLineProblem, string>> = {
-  price_on_request: 'Price on request. Call your GroNext team for this one.',
+  price_on_request: 'Price on request. Contact GroNext team for this one.',
   price_held: 'Prices are being updated. Try again in a little while.',
   not_listed: 'No longer offered by GroNext. Remove it to continue.',
 };
@@ -231,7 +231,7 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
 
 /** A saved line's note (never a stock word): it stays until moved or deleted. */
 export const SAVED_PROBLEM_TEXT: Readonly<Record<CartLineProblem, string>> = {
-  price_on_request: 'Price on request. Call your GroNext team for this one.',
+  price_on_request: 'Price on request. Contact GroNext team for this one.',
   price_held: 'Prices are being updated. Try again in a little while.',
   not_listed: 'No longer offered by GroNext.',
 };
@@ -574,7 +574,7 @@ export function CartPage() {
       )}
       {cart && <SavedForLater saved={cart.saved} />}
       <CartCarousels cart={cart} />
-      <HelpCard lead="Need a product that is not here?" text="Call your GroNext team" />
+      <HelpCard lead="Need a product that is not here?" text="Call GroNext" />
     </section>
   );
 }

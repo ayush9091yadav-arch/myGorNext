@@ -1,8 +1,9 @@
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { callUrl, payToLines, type PayTo } from '@mygronext/shared';
+import { payToLines, type PayTo } from '@mygronext/shared';
 import { Icon } from './icons';
 import { fontFamily, t } from '../theme';
 import { SectionHeader, Sheet } from './ui';
+import { useCallUrl } from '../contact';
 
 /**
  * Ruling 433 (review point 55), as on the web: "How to pay" on Outstanding with the firm's
@@ -36,6 +37,7 @@ export function HowToPay({ payTo }: { payTo: PayTo | null | undefined }) {
  * made up, no gateway, no "Pay now".
  */
 export function HowToPayGeneral({ payTo }: { payTo: PayTo | null | undefined }) {
+  const callUrl = useCallUrl();
   if (payToLines(payTo).length > 0) return null;
   return (
     <Sheet label="How to pay">
@@ -52,16 +54,18 @@ export function HowToPayGeneral({ payTo }: { payTo: PayTo | null | undefined }) 
           <Text style={k.wayBold}>UPI</Text> — from your UPI app
         </Text>
       </View>
-      <Text style={k.hint}>For GroNext&apos;s account or UPI details, call your GroNext team.</Text>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="Call GroNext"
-        onPress={() => void Linking.openURL(callUrl())}
-        style={({ pressed }) => [k.call, pressed && k.pressed]}
-      >
-        <Icon name="phone" size={18} color={t.ink900} />
-        <Text style={k.callText}>Call GroNext</Text>
-      </Pressable>
+      <Text style={k.hint}>For GroNext&apos;s account or UPI details, contact GroNext team.</Text>
+      {callUrl && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Call GroNext"
+          onPress={() => void Linking.openURL(callUrl)}
+          style={({ pressed }) => [k.call, pressed && k.pressed]}
+        >
+          <Icon name="phone" size={18} color={t.ink900} />
+          <Text style={k.callText}>Call GroNext</Text>
+        </Pressable>
+      )}
     </Sheet>
   );
 }
