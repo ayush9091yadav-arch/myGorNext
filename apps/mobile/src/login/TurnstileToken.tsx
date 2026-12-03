@@ -6,6 +6,7 @@ import { isDev, PORTAL_ORIGIN } from '../api/client';
 import { fontFamily, ink } from '../theme';
 import {
   allowTurnstileLoad,
+  TURNSTILE_ORIGIN_WHITELIST,
   parseBridgeMessage,
   turnstileCancelled,
   turnstilePageUrl,
@@ -18,6 +19,8 @@ export interface TurnstileHandle {
 }
 
 /** The page gives up after 30 s and posts turnstile-error; this is the app's own backstop. */
+const noop = (): void => undefined;
+
 const APP_TIMEOUT_MS = 35_000;
 
 interface Pending {
@@ -118,7 +121,8 @@ export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
         <WebView
           key={run}
           source={{ uri: turnstilePageUrl(PORTAL_ORIGIN) }}
-          originWhitelist={[PORTAL_ORIGIN]}
+          // Not the portal origin: see TURNSTILE_ORIGIN_WHITELIST. The real gate is below.
+          originWhitelist={TURNSTILE_ORIGIN_WHITELIST}
           onShouldStartLoadWithRequest={(r) =>
             allowTurnstileLoad(r.url, r.isTopFrame !== false, PORTAL_ORIGIN)
           }
@@ -128,6 +132,8 @@ export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
           javaScriptEnabled
           incognito
           setSupportMultipleWindows={false}
+          // target=_blank / window.open: never a new window, never the system browser.
+          onOpenWindow={noop}
           allowsLinkPreview={false}
           style={s.web}
         />

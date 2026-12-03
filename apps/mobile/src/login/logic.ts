@@ -184,8 +184,18 @@ export function allowTurnstileLoad(url: string, isTopFrame: boolean, origin: str
       return false;
     }
   }
-  return url === 'about:blank' || url.startsWith(CLOUDFLARE);
+  return url === 'about:blank' || url === 'about:srcdoc' || url.startsWith(CLOUDFLARE);
 }
+
+/**
+ * react-native-webview's own `originWhitelist` runs BEFORE onShouldStartLoadWithRequest, for
+ * every navigation (iOS includes subframes), and hands any URL that does not match to
+ * Linking.openURL, i.e. Safari. The Cloudflare iframe is not on the portal origin, so a
+ * portal-only whitelist threw the challenge out of the app (blank challenges.cloudflare.com
+ * page). `*` switches that library step off, so nothing can ever be opened outside the app;
+ * allowTurnstileLoad above is then the only gate and a refused load is simply cancelled.
+ */
+export const TURNSTILE_ORIGIN_WHITELIST = ['*'];
 
 /**
  * `login_locked` from the API (Ruling 57): the number is locked, so the locked screen shows.

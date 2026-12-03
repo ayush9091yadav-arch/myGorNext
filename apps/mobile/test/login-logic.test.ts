@@ -3,6 +3,7 @@ import { BUNDLED_SLIDE_ALTS } from '@mygronext/shared';
 import {
   dragFactor,
   allowTurnstileLoad,
+  TURNSTILE_ORIGIN_WHITELIST,
   parseBridgeMessage,
   serverSlides,
   shownSlide,
@@ -96,6 +97,17 @@ describe('Turnstile bridge', () => {
     expect(allowTurnstileLoad('https://evil.example/', false, o)).toBe(false);
     expect(allowTurnstileLoad('about:blank', false, o)).toBe(true);
     expect(allowTurnstileLoad('tel:123', true, o)).toBe(false);
+    expect(allowTurnstileLoad('about:srcdoc', false, o)).toBe(true);
+    // Top frame never leaves the portal origin, even to Cloudflare or a look-alike.
+    expect(allowTurnstileLoad('https://challenges.cloudflare.com.evil.com/', false, o)).toBe(false);
+    expect(allowTurnstileLoad('http://my.gronext.in/turnstile.html', true, o)).toBe(false);
+    expect(allowTurnstileLoad('', true, o)).toBe(false);
+    expect(allowTurnstileLoad('javascript:alert(1)', false, o)).toBe(false);
+  });
+
+  it('the library whitelist is off, so the library never opens a URL outside the app', () => {
+    // react-native-webview compiles '*' to /^.*/ (any origin), which matches every origin.
+    expect(TURNSTILE_ORIGIN_WHITELIST).toEqual(['*']);
   });
 });
 
