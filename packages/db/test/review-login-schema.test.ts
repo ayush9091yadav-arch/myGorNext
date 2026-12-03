@@ -19,7 +19,7 @@ let demoFirm: string;
 let realFirm: string;
 
 /** The length the OTP functions accept (migration 003 and later). */
-const CODE = '24681357';
+const CODE = '246813';
 
 beforeAll(async () => {
   seed = await Seeder.open();
