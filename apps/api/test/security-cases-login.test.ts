@@ -87,7 +87,7 @@ describe('OTP login: guessing, replaying and borrowing codes', () => {
     for (const national of [known.national, blocked.national, unknown]) {
       const req = await login.request(national, { ip: freshIp() }).catch(() => null);
       const cookie = `${LOGIN_COOKIE}=${req === null ? '' : (cookieOf(req, LOGIN_COOKIE) ?? '')}`;
-      const v = await login.verify(national, '00000000', { cookie, ip: freshIp() });
+      const v = await login.verify(national, '000000', { cookie, ip: freshIp() });
       answers.push({
         status: v.statusCode,
         code: (v.json() as { error?: { code?: string } }).error?.code,
@@ -179,7 +179,7 @@ describe('OTP login: guessing, replaying and borrowing codes', () => {
     const req = await login.request(p.national, { ip: freshIp() });
     expect(req.statusCode).toBe(202);
     await expect(readIssuedCode(p.mobile)).rejects.toThrow('no pending send');
-    const v = await login.verify(p.national, '12345678', {
+    const v = await login.verify(p.national, '123456', {
       cookie: `${LOGIN_COOKIE}=${cookieOf(req, LOGIN_COOKIE) ?? ''}`,
       ip: freshIp(),
     });

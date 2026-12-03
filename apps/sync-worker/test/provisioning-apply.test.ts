@@ -708,7 +708,7 @@ describe('applyEvent: blocks, holds and version', () => {
     );
     const mine = claimed.rows.find((c) => c.mobile === o.mobile);
     expect(mine).toBeDefined();
-    const code = '24681357';
+    const code = '246813';
     await sync.query('SELECT auth.set_otp_code($1, $2)', [mine?.challenge_id, code]);
 
     expect(await jobs().applyDueChanges(new Date(t0.getTime() + 24 * HOUR + 1000))).toBe(1);

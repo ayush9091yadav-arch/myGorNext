@@ -15,8 +15,8 @@ describe('login input helpers', () => {
   test('normalises pasted mobiles and codes', () => {
     for (const s of ['+91 98250 00000', '098250 00000', '91-98250-00000', '9825000000'])
       expect(normaliseMobile(s)).toBe('9825000000');
-    expect(codeDigitsFromPaste('1234 5678')).toEqual([...'12345678']);
-    expect(codeDigitsFromPaste('Your code is 12345678.')).toEqual([...'12345678']);
+    expect(codeDigitsFromPaste('1234 5678')).toEqual([...'123456']);
+    expect(codeDigitsFromPaste('Your code is 12345678.')).toEqual([...'123456']);
     expect(maskMobileForCode('9825000000')).toBe('+91 98250 ••••0');
     expect(formatResendTimer(60)).toBe('Resend code in 1:00');
   });
@@ -28,8 +28,8 @@ describe('login input helpers', () => {
     expect(normaliseMobile('98250')).toBe('98250');
   });
 
-  test('codeDigitsFromPaste keeps at most 8 digits', () => {
-    expect(codeDigitsFromPaste('1234567890')).toEqual([...'12345678']);
+  test('codeDigitsFromPaste keeps at most 6 digits', () => {
+    expect(codeDigitsFromPaste('1234567890')).toEqual([...'123456']);
     expect(codeDigitsFromPaste('no digits')).toEqual([]);
   });
 

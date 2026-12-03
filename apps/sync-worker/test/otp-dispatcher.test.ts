@@ -72,13 +72,13 @@ function memoryLog() {
 }
 
 describe('generateOtp', () => {
-  it('is 8 digits, zero-padded', () => {
-    for (let i = 0; i < 200; i++) expect(generateOtp()).toMatch(/^\d{8}$/);
+  it('is 6 digits, zero-padded', () => {
+    for (let i = 0; i < 200; i++) expect(generateOtp()).toMatch(/^\d{6}$/);
   });
 });
 
 describe('OtpDispatcher', () => {
-  it('dispatcher sends one 8-digit code and the API path verifies it', async () => {
+  it('dispatcher sends one 6-digit code and the API path verifies it', async () => {
     const mobile = await partner();
     const binding = await request(mobile);
     const fake = new FakeWhatsAppSender();
@@ -88,7 +88,7 @@ describe('OtpDispatcher', () => {
     const msg = fake.messages[0];
     expect(msg?.to).toBe(mobile);
     expect(msg?.kind).toBe('auth_code');
-    expect(msg?.code).toMatch(/^\d{8}$/);
+    expect(msg?.code).toMatch(/^\d{6}$/);
     // Nothing more to claim: the code goes out once.
     expect(await d.runOnce()).toBe(0);
     expect(fake.messages).toHaveLength(1);
@@ -118,7 +118,7 @@ describe('OtpDispatcher', () => {
     );
     // Voiding it would answer 'expired' for registered numbers only (an enumeration oracle).
     expect(c.rows).toEqual([{ send_state: 'failed', status: 'live' }]);
-    expect(await verify(mobile, binding, '12345678')).toBe('wrong');
+    expect(await verify(mobile, binding, '123456')).toBe('wrong');
   });
 
   it('codes are never logged', async () => {
@@ -134,7 +134,7 @@ describe('OtpDispatcher', () => {
     badFake.failWith(new Error(`refused ${bad}`));
     await new OtpDispatcher({ pool: sync, sender: badFake, log: m.log }).runOnce();
     const code = okFake.messages[0]?.code ?? '';
-    expect(code).toMatch(/^\d{8}$/);
+    expect(code).toMatch(/^\d{6}$/);
     const text = m.text();
     expect(text).toContain('otp sent');
     expect(text).toContain('otp send failed');

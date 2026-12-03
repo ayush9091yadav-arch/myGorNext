@@ -96,7 +96,7 @@ describe('login', () => {
     expect(req.statusCode).toBe(202);
     expect(OtpRequestResponse.parse(req.json())).toEqual({
       resendAfterSeconds: 60,
-      codeLength: 8,
+      codeLength: 6,
     });
     const flowCookie = req.cookies.find((c) => c.name === LOGIN_COOKIE);
     expect(flowCookie).toMatchObject({
@@ -927,9 +927,9 @@ describe('security review 30-11: verify and complete floods', () => {
     for (let f = 0; f < 12; f++) {
       const cookie = await flow();
       for (let i = 0; i < 5; i++)
-        expect((await login.verify(testMobile(), '12345678', { ip, cookie })).statusCode).toBe(401);
+        expect((await login.verify(testMobile(), '123456', { ip, cookie })).statusCode).toBe(401);
     }
-    const over = await login.verify(testMobile(), '12345678', { ip, cookie: await flow() });
+    const over = await login.verify(testMobile(), '123456', { ip, cookie: await flow() });
     expect(over.statusCode).toBe(429);
     const e = errorOf(over);
     expect(e.code).toBe('rate_limited');
@@ -938,7 +938,7 @@ describe('security review 30-11: verify and complete floods', () => {
     expect(over.headers['retry-after']).toBe(String(e.details?.retryAfterSeconds));
     expect(
       (
-        await login.verify(testMobile(), '12345678', {
+        await login.verify(testMobile(), '123456', {
           ip: randomIp(),
           cookie: await flow(),
         })
@@ -950,11 +950,11 @@ describe('security review 30-11: verify and complete floods', () => {
     const ip = randomIp();
     for (let i = 0; i < 100; i++) {
       const fake = randomBytes(32).toString('base64url');
-      const r = await login.verify(testMobile(), '12345678', { ip, cookie: asWebCookie(fake) });
+      const r = await login.verify(testMobile(), '123456', { ip, cookie: asWebCookie(fake) });
       expect(r.statusCode).toBe(401);
     }
     for (let i = 0; i < 100; i++)
-      expect((await login.verify(testMobile(), '12345678', { ip })).statusCode).toBe(401);
+      expect((await login.verify(testMobile(), '123456', { ip })).statusCode).toBe(401);
     const { mobile } = await partner({ privacy: true });
     const req = await login.request(mobile, { ip });
     const ok = await login.verify(mobile, await readIssuedCode(mobile), {

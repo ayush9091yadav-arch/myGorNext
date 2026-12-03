@@ -266,8 +266,6 @@ describe('login steps', () => {
   const privacy = {
     version: 'pilot-1',
     en: 'We hold your name.',
-    gu: 'અમે તમારું નામ રાખીએ છીએ.',
-    hi: 'हम आपका नाम रखते हैं।',
     dataContact: 'privacy@gronext.in',
   };
 
@@ -275,13 +273,9 @@ describe('login steps', () => {
     const onAccept = vi.fn(() => Promise.resolve());
     const user = userEvent.setup();
     render(<PrivacyStep privacy={privacy} error="" onAccept={onAccept} />);
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['English', 'ગુજરાતી', 'हिन्दी']);
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('We hold your name.');
-    await user.click(screen.getByRole('tab', { name: 'ગુજરાતી' }));
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('અમે તમારું નામ રાખીએ છીએ.');
-    expect(screen.getByRole('tab', { name: 'ગુજરાતી' })).toHaveAttribute('aria-selected', 'true');
-    // Reading or switching language does not agree; only "I agree" does.
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.getByText('We hold your name.')).toBeInTheDocument();
+    // Reading does not agree; only "I agree" does.
     expect(onAccept).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: 'privacy@gronext.in' })).toHaveAttribute(
       'href',

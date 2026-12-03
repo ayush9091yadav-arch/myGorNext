@@ -96,7 +96,7 @@ export class OtpDriver {
   }
 
   /** Claim this mobile's pending send (as the worker) and store a known code. */
-  async deliver(mobile: string, code = String(randomInt(10_000_000, 100_000_000))) {
+  async deliver(mobile: string, code = String(randomInt(100_000, 1_000_000))) {
     const claimed = await this.sync.query<{ challenge_id: string; mobile: string }>(
       'SELECT * FROM auth.claim_otp_sends(1000)',
     );
@@ -119,6 +119,6 @@ export class OtpDriver {
   }
 }
 
-/** A different 8-digit code from `code`. */
+/** A different 6-digit code from `code`. */
 export const wrongCode = (code: string): string =>
-  String(((Number(code) - 10_000_000 + 1) % 90_000_000) + 10_000_000);
+  String((Number(code) + 1) % 1_000_000).padStart(6, '0');

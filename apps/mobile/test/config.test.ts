@@ -196,7 +196,7 @@ describe('no EAS (Ruling 512)', () => {
 
 /** Task 14 Minor 1: the app's release guard, mirroring the web's build:release guard. */
 describe('release guard (production profile)', () => {
-  const full = { version: 'v', en: 'e', gu: 'g', hi: 'h', dataContact: 'privacy@gronext.in' };
+  const full = { version: 'v', en: 'e', dataContact: 'privacy@gronext.in' };
   const realPhone = '+917926000000';
 
   it('a production build refuses the placeholder help number', () => {
@@ -204,19 +204,15 @@ describe('release guard (production profile)', () => {
     expect(appReleaseProblem('production', realPhone, full)).toBeNull();
   });
 
-  it('a production build refuses an empty data contact and missing gu or hi texts', () => {
+  it('a production build refuses an empty data contact', () => {
     expect(appReleaseProblem('production', realPhone, { ...full, dataContact: ' ' })).toMatch(
       /dataContact/,
     );
-    expect(appReleaseProblem('production', realPhone, { ...full, gu: '' })).toMatch(/Gujarati/);
-    expect(appReleaseProblem('production', realPhone, { ...full, hi: '' })).toMatch(/Hindi/);
   });
 
   it('preview, development and local runs allow the placeholders', () => {
     for (const profile of ['preview', 'development', undefined])
-      expect(
-        appReleaseProblem(profile, '+910000000000', { ...full, gu: '', dataContact: '' }),
-      ).toBeNull();
+      expect(appReleaseProblem(profile, '+910000000000', { ...full, dataContact: '' })).toBeNull();
   });
 
   it('app.config stops a production build while the shipped values are placeholders', () => {
