@@ -15,7 +15,7 @@ const ADDRESS =
 export const TERMS: LegalDoc = {
   pageTitle: 'Terms of Use | myGroNext',
   title: 'myGroNext Terms of Use',
-  effective: '[[effective date]]',
+  effective: '3 December 2026',
   lastUpdated: '3 December 2026',
   company: COMPANY,
   cin: CIN,

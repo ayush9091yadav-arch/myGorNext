@@ -4,7 +4,7 @@
 
 # myGroNext terms of use
 
-Version: `[[OWNER: version, e.g. 2026-12-v1]]` · Last updated: `[[OWNER: date]]`
+Version: 2026-12-v1 · Effective and last updated: 3 December 2026
 
 These terms are an agreement between **GroNext Future Private Limited** (CIN U72200GJ2004PTC043759), GroNext Corporate House, 31, Navjivan Industrial Society, Vesu Canal Road, near Unique Hospital, Udhana, Surat, Gujarat 395002, India ("GroNext", "we", "us"), and:
 
