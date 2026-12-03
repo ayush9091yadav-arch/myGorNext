@@ -173,7 +173,7 @@ export function ShareCardSheet({
             )}
           </div>
           <div className="sc-fields">
-            <p className="sc-label">Firm on the card</p>
+            <p className="sc-label">Store on the card</p>
             <p className="sc-firm">{me.firm.name}</p>
             <label className="sc-label" htmlFor="sc-phone">
               Phone number on the card

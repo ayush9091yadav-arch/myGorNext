@@ -112,7 +112,7 @@ async function mockApi(page: Page, afterCode: Mode) {
           next: 'privacy',
           privacy: {
             version: 'pilot-1',
-            en: 'We hold your name, mobile number, email, role, and device and login records, and your firm’s account data.\n\nWe use them to let you sign in to the partner portal and to show your firm’s account.',
+            en: 'We hold your name, mobile number, email, role, and device and login records, and your store’s account data.\n\nWe use them to let you sign in to the partner portal and to show your store’s account.',
             dataContact: 'privacy@example.com',
           },
         });

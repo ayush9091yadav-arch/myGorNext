@@ -51,7 +51,7 @@ export const ACCOUNT_DELETION_DELETED: readonly string[] = [
 ];
 export const ACCOUNT_DELETION_KEPT_HEAD = 'What is kept';
 export const ACCOUNT_DELETION_KEPT =
-  'Your firm\'s orders, invoices, payments and documents. They belong to the firm, other people of the firm still see them, and GroNext keeps them as the law requires. Orders you placed then show "Former user".';
+  'Your store\'s orders, invoices, payments and documents. They belong to the store, other people of the store still see them, and GroNext keeps them as the law requires. Orders you placed then show "Former user".';
 export const ACCOUNT_DELETION_FULL_USE =
   'You can keep using the app while the request waits. You can cancel it until GroNext has decided.';
 export const ACCOUNT_DELETION_NOTE_LABEL = 'Why are you leaving? (optional)';

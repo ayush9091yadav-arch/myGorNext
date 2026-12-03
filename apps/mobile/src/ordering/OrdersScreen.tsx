@@ -118,7 +118,7 @@ export function OrdersView({
         <Text style={[o.title, l.title]} accessibilityRole="header">
           Your orders
         </Text>
-        <Text style={o.sub}>Order requests of your firm from the last 180 days</Text>
+        <Text style={o.sub}>Order requests of your store from the last 180 days</Text>
       </Band>
       {controls}
       {hideList ? null : items.length === 0 ? (
@@ -762,7 +762,7 @@ export function OrderScreen({
       {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
       {state === 'loading' && <SkeletonListRows rows={3} />}
       {state === 'not_found' && (
-        <Text style={l.notice}>This order is not in your firm’s orders.</Text>
+        <Text style={l.notice}>This order is not in your store’s orders.</Text>
       )}
       {/* review P1 point 64: the error block */}
       {state === 'error' && <ErrorState what="This order" onRetry={() => setN((x) => x + 1)} />}

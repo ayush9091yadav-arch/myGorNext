@@ -11,7 +11,7 @@ export const LOGIN_HEADLINE = 'Your GroNext business, in one place';
 export const LOGIN_VALUES = [
   'Order 24×7 from the live GroNext catalogue',
   'Track deliveries, outstanding and documents',
-  'All your firms on one number',
+  'All your stores on one number',
 ] as const;
 
 /** The scene's alt text: what the picture shows. */

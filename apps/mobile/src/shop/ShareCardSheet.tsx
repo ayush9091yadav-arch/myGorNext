@@ -383,7 +383,7 @@ export function ShareCardSheet({
                 )}
               </View>
             </View>
-            <Text style={s.label}>Firm on the card</Text>
+            <Text style={s.label}>Store on the card</Text>
             <Text style={s.firm}>{firm.name}</Text>
             {hasOffers && (
               <Pressable

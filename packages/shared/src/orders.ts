@@ -619,7 +619,7 @@ export function orderErrorText(code: string | undefined): string {
     case 'order_value_limit':
       return 'This order is above the value one order can have. Please split it or call your GroNext team.';
     case 'order_day_limit':
-      return "Today's orders for your firm have reached the day's value limit. Please call your GroNext team.";
+      return "Today's orders for your store have reached the day's value limit. Please call your GroNext team.";
     case 'order_count_limit':
       return 'You have sent as many orders as we can take today. Please call your GroNext team.';
     case 'ship_to_unknown':

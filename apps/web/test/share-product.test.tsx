@@ -91,7 +91,7 @@ describe('share a product: details and photo, never a price (Ruling 450, web)', 
     const u = await open();
     await u.click(screen.getByRole('button', { name: `Share ${TITLE}` }));
     const sheet = await screen.findByRole('dialog', { name: 'Share with your customer' });
-    expect(within(sheet).getByText('Firm on the card')).toBeInTheDocument();
+    expect(within(sheet).getByText('Store on the card')).toBeInTheDocument();
     expect(within(sheet).getByText('Shree Traders')).toBeInTheDocument();
     const phone = within(sheet).getByLabelText('Phone number on the card');
     expect(phone).toHaveValue('');
