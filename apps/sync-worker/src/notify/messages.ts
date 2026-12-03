@@ -1,6 +1,8 @@
 import {
   CATEGORY_OF,
   DEFAULT_ON,
+  DEFAULT_ON_MESSAGES,
+  DEFAULT_QUIET,
   MARKETING_CATEGORIES,
   MARKETING_WEEKLY_CAP,
   MESSAGE_EXPIRY_HOURS,
@@ -88,16 +90,23 @@ const hhmm = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /** A settings row, or the defaults when the person never saved any (Ruling 192). */
-function prefsOf(row: {
+function prefsOf(
+  row: {
   enabled: string[] | null;
   quiet_from: number | null;
   quiet_to: number | null;
-  has_pref: boolean;
-  push_amounts?: boolean | null;
-}): Prefs {
+    has_pref: boolean;
+    push_amounts?: boolean | null;
+  },
+  channel: Channel = 'push',
+): Prefs {
   if (!row.has_pref)
-    // owner 04-12-2026: no quiet hours unless GroNext's settings (or the person) set them
-    return { on: DEFAULT_ON, quiet: null, amounts: false };
+    // Owner 04-12-2026: push has every group on and no quiet hours unless GroNext's settings (or
+    // the person) set them. The message channels keep the consent defaults: marketing groups off
+    // until the person opts in, quiet hours 21:00-09:00.
+    return channel === 'push'
+      ? { on: DEFAULT_ON, quiet: null, amounts: false }
+      : { on: DEFAULT_ON_MESSAGES, quiet: DEFAULT_QUIET, amounts: false };
   return {
     amounts: row.push_amounts === true,
     on: (row.enabled ?? []) as NotifyCategory[],
@@ -312,8 +321,8 @@ export class NotificationMessages {
           });
           const pushAllowed = st === null || (st.types[key ?? ''] ?? DEFAULT_TYPE_SETTING).push;
           for (const p of people) {
-            const optedIn = prefsOf(p).on.includes(category);
             for (const ch of channels) {
+              const optedIn = prefsOf(p, ch).on.includes(category);
               // GroNext's settings decide push once they exist; the person's own still decide
               // the message channels (consent) and push while no settings ever synced.
               if (ch === 'push' ? st === null && !optedIn : !optedIn) continue;
@@ -450,7 +459,7 @@ export class NotificationMessages {
       await this.finish(r.id, 'skipped', 'no_access');
       return null;
     }
-    const prefs = prefsOf(r);
+    const prefs = prefsOf(r, r.channel);
     const category = CATEGORY_OF[r.kind] as NotifyCategory | null;
     if (category === null) {
       await this.finish(r.id, 'skipped', 'no_access');

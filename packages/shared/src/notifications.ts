@@ -111,6 +111,17 @@ export const MARKETING_CATEGORIES: readonly NotifyCategory[] = ['offers', 'launc
  * choose; GroNext's myGroNext Settings decide what is sent). Marketing groups keep their weekly cap.
  */
 export const DEFAULT_ON: readonly NotifyCategory[] = NotifyCategory.options;
+/**
+ * The groups a person who never saved settings has on for the MESSAGE channels (WhatsApp, e-mail):
+ * marketing groups (offers, launches) only after they opt in, as the consent text promises. Push
+ * (and the in-app list) default to every group.
+ */
+export const DEFAULT_ON_MESSAGES: readonly NotifyCategory[] = [
+  'documents',
+  'payments',
+  'deliveries',
+  'orders',
+];
 
 /** Ruling 188: the permission each kind needs, for the list, the count and the messages. */
 export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permission>> = {

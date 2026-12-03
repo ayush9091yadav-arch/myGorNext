@@ -484,6 +484,9 @@ describe('account sync config', () => {
       announcements: { fixtureDir: '/tmp/cat' },
       // GroNext Schemes: schemes.json in the same fixture folder
       schemes: { fixtureDir: '/tmp/cat' },
+      // notification settings and broadcasts (docs/notify-settings-contract.md)
+      settings: { fixtureDir: '/tmp/cat' },
+      broadcasts: { fixtureDir: '/tmp/cat' },
       // Ruling 525: contact.json (the fake Sales Connect contact feed)
       contact: { fixtureDir: '/tmp/cat' },
     });
@@ -662,6 +665,46 @@ describe('team feed config (plan 9)', () => {
     for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
       expect(() => loadConfig({ ...http, SCHEMES_FEED_URL: bad }), bad).toThrow(/SCHEMES_FEED_URL/);
     expect(() => loadConfig({ ...real, SCHEMES_FEED_URL: url })).toThrow(/SCHEMES_FEED_URL/);
+  });
+
+  it('the broadcasts feed follows the catalogue source; https, optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.broadcasts).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.broadcasts_feed';
+    expect(loadConfig({ ...http, BROADCASTS_FEED_URL: url }).catalogue.broadcasts).toEqual({
+      url,
+    });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, BROADCASTS_FEED_URL: bad }), bad).toThrow(
+        /BROADCASTS_FEED_URL/,
+      );
+    expect(() => loadConfig({ ...real, BROADCASTS_FEED_URL: url })).toThrow(/BROADCASTS_FEED_URL/);
+  });
+
+  it('the notification settings feed follows the catalogue source; https, optional', () => {
+    const http = {
+      ...real,
+      CATALOGUE_SOURCE: 'http',
+      CATALOGUE_FEED_URL: 'https://sc.internal.test/api/method/catalogue_feed?v=1',
+      CATALOGUE_KEYS: `c1:${Buffer.alloc(32, 7).toString('base64')}`,
+      CATALOGUE_PHOTO_HOSTS: 'photos.example.test',
+    };
+    expect(loadConfig(http).catalogue.settings).toBeUndefined();
+    const url = 'https://sc.internal.test/api/method/sales_connect.portal.settings_feed';
+    expect(loadConfig({ ...http, SETTINGS_FEED_URL: url }).catalogue.settings).toEqual({
+      url,
+    });
+    for (const bad of ['http://sc.internal.test/x', 'https://u:p@sc.internal.test/x', 'nope'])
+      expect(() => loadConfig({ ...http, SETTINGS_FEED_URL: bad }), bad).toThrow(
+        /SETTINGS_FEED_URL/,
+      );
+    expect(() => loadConfig({ ...real, SETTINGS_FEED_URL: url })).toThrow(/SETTINGS_FEED_URL/);
   });
 
   it('Ruling 525: the contact feed follows the catalogue source; https, optional', () => {

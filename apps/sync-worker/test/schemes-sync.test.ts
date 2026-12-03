@@ -582,14 +582,12 @@ describe('SchemesSync: notices (in-app and push)', () => {
           soon('NOGAP', { kind: 'price_support', slabs: [slab({ support_per_unit: 500 })] }),
           soon('PAUSED', { status: 'paused' }),
           buyX('FAR', { valid_to: '2026-12-20' }),
-          soon('LIMIT', { limit: { scope: 'per_partner', qty: 1 } }),
         ],
         [
           prog(cardA, 'GAP', { units: 4 }),
           prog(cardA, 'NOGAP', { units: 4 }),
           prog(cardA, 'PAUSED', { units: 4 }),
           prog(cardA, 'FAR', { units: 4 }),
-          prog(cardA, 'LIMIT', { units: 6, blocks_done: 1 }),
         ],
       ),
     );

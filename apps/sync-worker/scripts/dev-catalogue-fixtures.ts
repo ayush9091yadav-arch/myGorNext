@@ -15,6 +15,11 @@
  *                        kind for the three dev firms (price support, buy X get Y with blocks
  *                        done and one waiting for GroNext's reward choice, target slabs, a paused
  *                        scheme, one ending soon, an ended one, a return), plus one the sync drops
+ *   settings.json        the notification settings feed (docs/notify-settings-contract.md): every
+ *                        type on, amounts off, no quiet hours, a daily broadcast cap of 2
+ *   broadcasts.json      the broadcasts feed: a Home notice, a product, a brand and a scheme
+ *                        notice, an announcement push (ann:) and a letter push (let:), for the
+ *                        three dev firms, plus one the sync drops (a price in its text)
  *   team.json            the SC-6 team feed (plan 9, docs/team-issues-contract.md): made-up
  *                        salesperson and territory-owner NAMES for the three dev firms (never a
  *                        phone number), plus a card code the portal has not activated
@@ -41,8 +46,10 @@ import type {
   FeedScheme,
   FeedSchemeProgress,
   FeedSchemeSlab,
+  BroadcastsFeed,
   OffersFeed,
   SchemesFeed,
+  SettingsFeed,
   TeamFeed,
 } from '@mygronext/shared';
 
@@ -1062,6 +1069,109 @@ export function devSchemes(today: string, feed: Feed): SchemesFeed {
   return { v: 1, generated_at: stamp, schemes, progress };
 }
 
+/** The settings feed of a fresh Sales Connect: every type on, amounts off, no quiet hours. */
+export function devSettings(today: string): SettingsFeed {
+  const kinds = [
+    'invoice',
+    'credit_note',
+    'receipt',
+    'dispatched',
+    'delivered',
+    'order',
+    'issue',
+    'offer',
+    'launch',
+    'letter',
+    'announcement',
+    'broadcast',
+    'scheme_new',
+    'scheme_reward',
+    'scheme_reward_confirmed',
+    'scheme_ending',
+  ] as const;
+  return {
+    v: 1,
+    generated_at: `${today}T03:00:00Z`,
+    notification_types: kinds.map((kind) => ({
+      kind,
+      push: true,
+      in_app: true,
+      show_amounts: false,
+    })),
+    quiet_hours: null,
+    broadcast_daily_cap: 2,
+    contact: null,
+  };
+}
+
+/**
+ * Made-up broadcasts for the three dev firms. Due now and valid for a day, so a run of the local
+ * stack shows them in the Notifications list (and in the fake push inbox). One carries a price,
+ * which the sync must drop. Deterministic for a given `today`.
+ */
+export function devBroadcasts(today: string, feed: Feed): BroadcastsFeed {
+  const at = (h: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) + h * 3_600_000).toISOString();
+  const cards = ['C-DEV-0001', 'C-DEV-0002', 'C-DEV-0003'];
+  const item = feed.items.find((i) => i.displayStatus === 'Enabled');
+  const base = { send_at: at(-6), expires_at: at(30), card_codes: cards };
+  return {
+    v: 1,
+    generated_at: at(3),
+    broadcasts: [
+      {
+        ...base,
+        id: 'BCN-DEV-0001',
+        title: 'Orders cut-off today',
+        text: 'Orders placed after 6 PM are processed on the next working day.',
+        opens: { kind: 'home', ref: null },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0002',
+        title: 'Festive pick',
+        text: 'Have a look at this product before the festive rush.',
+        opens: { kind: 'product', ref: item?.code ?? 'NONE' },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0003',
+        title: 'Aurelon store',
+        text: 'See everything Aurelon in one place.',
+        opens: { kind: 'brand', ref: 'AURELON' },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0004',
+        title: 'LED TV scheme',
+        text: 'Buy 6, get 1 free. See how close you are.',
+        opens: { kind: 'scheme', ref: 'SCH-DEV-002' },
+      },
+      {
+        ...base,
+        id: 'ann:ANN-DEV-0001',
+        title: 'Holiday notice',
+        text: 'The warehouse is closed on Sunday.',
+        opens: { kind: 'home', ref: null },
+      },
+      {
+        ...base,
+        id: 'let:LET-DEV-0001',
+        title: 'New letter',
+        text: 'A letter from GroNext is ready to read.',
+        opens: { kind: 'letter', ref: 'LET-DEV-0001' },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0090',
+        title: 'Dropped by the sync',
+        text: 'Pay ₹5,000 today.',
+        opens: null,
+      },
+    ],
+  };
+}
+
 /** Writes `<out>/feed.json`, `<out>/offers.json`, `<out>/schemes.json`, `<out>/team.json` and `<out>/photos/**`. */
 export async function writeDevCatalogue(out: string, today: string): Promise<Feed> {
   const { feed, photos } = devCatalogue(today);
@@ -1077,6 +1187,11 @@ export async function writeDevCatalogue(out: string, today: string): Promise<Fee
   await writeFile(
     join(out, 'schemes.json'),
     `${JSON.stringify(devSchemes(today, feed), null, 1)}\n`,
+  );
+  await writeFile(join(out, 'settings.json'), `${JSON.stringify(devSettings(today), null, 1)}\n`);
+  await writeFile(
+    join(out, 'broadcasts.json'),
+    `${JSON.stringify(devBroadcasts(today, feed), null, 1)}\n`,
   );
   await writeFile(join(out, 'team.json'), `${JSON.stringify(devTeam(today), null, 1)}\n`);
   // Ruling 525: the fake Sales Connect contact feed. The store reviewer switch is off; set

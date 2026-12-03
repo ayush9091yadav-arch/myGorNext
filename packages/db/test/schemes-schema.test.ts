@@ -269,3 +269,88 @@ describe('schemes schema (migration 080)', () => {
     }
   });
 });
+
+describe('notify settings and broadcasts (migration 081)', () => {
+  it('catalogue.notify_settings: one row, the API reads it, the sync writes it, nobody else', async () => {
+    const r = await seed.admin.query<{ p: string; api: boolean; sync: boolean; auth: boolean }>(
+      `SELECT p, has_table_privilege('portal_api', 'catalogue.notify_settings', p) AS api,
+              has_table_privilege('portal_sync', 'catalogue.notify_settings', p) AS sync,
+              has_table_privilege('portal_auth', 'catalogue.notify_settings', p) AS auth
+         FROM unnest($1::text[]) p`,
+      [PRIVS],
+    );
+    for (const row of r.rows) {
+      expect(row.api, row.p).toBe(row.p === 'SELECT');
+      expect(row.sync, row.p).toBe(RW.includes(row.p));
+      expect(row.auth, row.p).toBe(false);
+    }
+    await seed.admin.query('DELETE FROM catalogue.notify_settings');
+    await seed.admin.query(
+      `INSERT INTO catalogue.notify_settings (id, synced_at, quiet_from, quiet_to) VALUES (true, now(), 1260, 540)`,
+    );
+    await expect(
+      seed.admin.query(
+        `INSERT INTO catalogue.notify_settings (id, synced_at) VALUES (false, now())`,
+      ),
+    ).rejects.toThrow(/check constraint|duplicate/);
+    for (const bad of [
+      `UPDATE catalogue.notify_settings SET quiet_from = 2000`,
+      `UPDATE catalogue.notify_settings SET quiet_to = NULL`,
+      `UPDATE catalogue.notify_settings SET broadcast_daily_cap = 0`,
+    ])
+      await expect(seed.admin.query(bad), bad).rejects.toThrow(/check constraint/);
+    await seed.admin.query('DELETE FROM catalogue.notify_settings');
+  });
+
+  it('a broadcast notice carries title, text, where it opens and its type; malformed ones are refused', async () => {
+    const ins = (o: {
+      opens?: string | null;
+      ref?: string | null;
+      body?: string | null;
+      type?: string | null;
+      key: string;
+    }) =>
+      seed.admin.query(
+        `INSERT INTO dealer.notification (firm_id, kind, event_key, name, body, opens, ref, broadcast_type)
+         VALUES ($1, 'broadcast', $2, 'Title', $3, $4, $5, $6)`,
+        [
+          firmA,
+          o.key,
+          o.body === undefined ? 'Text' : o.body,
+          o.opens === undefined ? 'home' : o.opens,
+          o.ref === undefined ? null : o.ref,
+          o.type === undefined ? 'broadcast' : o.type,
+        ],
+      );
+    await ins({ key: `broadcast:${tag}1` });
+    await ins({ key: `broadcast:${tag}2`, opens: 'product', ref: 'I-1' });
+    await ins({ key: `broadcast:ann:${tag}3`, type: 'announcement' });
+    await expect(ins({ key: `broadcast:${tag}4`, opens: 'product', ref: null })).rejects.toThrow(
+      /check constraint/,
+    );
+    await expect(ins({ key: `broadcast:${tag}5`, opens: 'orders' })).rejects.toThrow(
+      /check constraint/,
+    );
+    await expect(ins({ key: `broadcast:${tag}6`, body: null })).rejects.toThrow(/check constraint/);
+    await expect(ins({ key: `broadcast:${tag}7`, type: null })).rejects.toThrow(/check constraint/);
+    await expect(ins({ key: `broadcast:${tag}8`, body: 'x'.repeat(181) })).rejects.toThrow(
+      /check constraint/,
+    );
+    await expect(ins({ key: `broadcast:${tag}1` })).rejects.toThrow(/duplicate key/);
+    const r = await asApi(firmA, (c) =>
+      c.query(
+        `SELECT body, opens, broadcast_type FROM dealer.notification WHERE broadcast_type IS NOT NULL ORDER BY broadcast_type`,
+      ),
+    );
+    expect(r.rowCount).toBe(3);
+    await seed.admin.query(`DELETE FROM dealer.notification WHERE event_key LIKE $1`, [`%${tag}%`]);
+  });
+
+  it('the Announcements alert group is accepted in notify_pref', async () => {
+    await seed.admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, ARRAY['announcements'])`,
+      [firmA, personA],
+    );
+    await seed.admin.query(`DELETE FROM dealer.notify_pref WHERE firm_id = $1`, [firmA]);
+  });
+});
