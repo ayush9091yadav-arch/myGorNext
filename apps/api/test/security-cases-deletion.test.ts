@@ -162,13 +162,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
 
   it('a stolen session alone cannot delete the account: no code, no request', async () => {
     const w = await who();
-    for (const body of [
-      {},
-      { code: '' },
-      { code: '00000000' },
-      { code: null },
-      { confirm: true },
-    ]) {
+    for (const body of [{}, { code: '' }, { code: '000000' }, { code: null }, { confirm: true }]) {
       const r = await call('POST', '/v1/me/account-deletion', w.cred, body);
       expect([400, 422], r.body).toContain(r.statusCode);
     }
@@ -327,7 +321,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
         '/v1/me/account-deletion',
         '/v1/me/account-deletion/cancel',
       ]) {
-        const r = await call('POST', url, w.cred, { code: '12345678' }, extra);
+        const r = await call('POST', url, w.cred, { code: '123456' }, extra);
         expect(r.statusCode, `${url} ${JSON.stringify(extra)}`).toBe(403);
       }
     }
@@ -346,7 +340,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
       ['POST', '/v1/me/account-deletion/seen'],
     ] as const) {
       expect(
-        (await call(m, url, null, m === 'POST' ? { code: '12345678' } : undefined)).statusCode,
+        (await call(m, url, null, m === 'POST' ? { code: '123456' } : undefined)).statusCode,
       ).toBe(401);
       expect(
         (
@@ -354,7 +348,7 @@ describe('account deletion: the fresh code cannot be skipped, guessed, replayed 
             m,
             url,
             `__Host-sid=${'B'.repeat(43)}`,
-            m === 'POST' ? { code: '12345678' } : undefined,
+            m === 'POST' ? { code: '123456' } : undefined,
           )
         ).statusCode,
       ).toBe(401);
@@ -447,7 +441,7 @@ describe('after the erase (the worker’s real erasePerson)', () => {
     expect(again.statusCode).toBe(202);
     await expect(readIssuedCode(w.mobile)).rejects.toThrow('no pending send');
     const flow = cookieOf(again, LOGIN_COOKIE) ?? '';
-    const v = await login.verify(w.national, '12345678', {
+    const v = await login.verify(w.national, '123456', {
       ip: freshIp(),
       cookie: `${LOGIN_COOKIE}=${flow}; ${DEVICE_COOKIE}=${real.tdid}`,
     });
