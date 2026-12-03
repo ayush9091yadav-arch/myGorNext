@@ -279,7 +279,7 @@ describe('OTP login: guessing, replaying and borrowing codes', () => {
     const p = await partner();
     const req = await login.request(p.national, { ip: freshIp() });
     const code = await readIssuedCode(p.mobile);
-    expect(req.body).not.toContain(code);
+    expect(req.body).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
     const cookie = `${LOGIN_COOKIE}=${cookieOf(req, LOGIN_COOKIE) ?? ''}`;
     const v = await login.verify(p.national, code, { cookie, ip: freshIp() });
     for (const res of [req, v])

@@ -447,7 +447,10 @@ describe('login', () => {
       expect(wrong.statusCode).toBe(429);
       const out = lines.join('');
       expect(out).toContain('/v1/auth/otp/verify');
-      for (const secret of [s.code, s.flow, s.sid, s.tdid, mobile, toE164(mobile)])
+      // A 6-digit code can sit by chance inside other digits (time, pid), so the code
+      // is checked as a standalone digit run; the long secrets stay a plain substring check.
+      expect(out).not.toMatch(new RegExp(`(?<!\\d)${s.code}(?!\\d)`));
+      for (const secret of [s.flow, s.sid, s.tdid, mobile, toE164(mobile)])
         expect(out).not.toContain(secret);
     } finally {
       await logged.close();
