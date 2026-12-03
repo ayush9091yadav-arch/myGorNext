@@ -7,13 +7,14 @@ import { resetContactPhone, useCallHref, useContactPhone } from '../src/contact'
 // load; no number (or a failed read) means no call link. (The suite's setup seeds a number for the
 // other tests; this file resets it to test the real read.)
 const answer = (body: unknown, ok = true) =>
-  vi.fn(async (..._args: unknown[]) => ({
-    ok,
-    status: ok ? 200 : 500,
-    headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => body,
-    text: async () => JSON.stringify(body),
-  }));
+  vi.fn<typeof fetch>(() =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status: ok ? 200 : 500,
+        headers: { 'content-type': 'application/json' },
+      }),
+    ),
+  );
 
 afterEach(() => {
   vi.unstubAllGlobals();
