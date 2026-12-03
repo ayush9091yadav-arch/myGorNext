@@ -31,6 +31,7 @@ import {
   nextBanner,
   shortcutsFor,
   type BannerTarget,
+  heroCardKey,
   type HeroCard,
   type HeroPlaced,
   type HeroProduct,
@@ -547,7 +548,7 @@ export function HeroCards({ cards }: { cards: readonly HeroCard[] }) {
     <ul ref={row} className="hh-cards" aria-label="For you">
       {cards.map((c) => (
         <li
-          key={c.key}
+          key={heroCardKey(c)}
           className="hh-card"
           style={
             { '--band': cardBand(c.key, c.key === 'due' && c.overdue !== '0.00') } as CSSProperties

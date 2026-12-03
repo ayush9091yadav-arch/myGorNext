@@ -7,6 +7,7 @@ import {
   HomeBanner,
   HomeHero,
   gridLabel,
+  heroCardKey,
   heroCards,
   MAX_HOME_BANNERS,
   parseBannerTarget,
@@ -414,5 +415,22 @@ describe('shortcuts', () => {
         'Brands',
         'Customer offers',
       ]);
+  });
+});
+
+describe('heroCardKey', () => {
+  it('gives every card of a row a different key, also when all four are empty', () => {
+    const cards = heroCards({
+      invoices: [],
+      showEmpty: true,
+      boughtBefore: [],
+      outstanding: { overdue: '0.00', dueIn7: '0.00' },
+      ordersWaiting: 0,
+      ordersPhotos: [],
+      wish: { count: 0, first: { id: null, name: '', photo: null } },
+    } as never);
+    expect(cards.length).toBeGreaterThanOrEqual(4);
+    const keys = cards.map(heroCardKey);
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

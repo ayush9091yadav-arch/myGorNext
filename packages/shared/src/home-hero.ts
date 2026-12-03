@@ -445,6 +445,11 @@ const rupees = (v: bigint): string => {
  * approval), Deliveries (invoices of the last 30 days not yet delivered), Wish List (the first
  * wished product). "Offers for you" is gone: its place is kept for "Your schemes" later.
  */
+/** A key unique within one row: the four empty cards share `key: 'empty'`, so each is named by what it stands for. */
+export function heroCardKey(c: HeroCard): string {
+  return c.key === 'empty' ? `empty-${c.of}` : c.key;
+}
+
 export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
   const empty = (of: HeroCardKey): void => {
