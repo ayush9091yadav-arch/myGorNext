@@ -40,7 +40,7 @@ Most of the data in myGroNext is about **your store**, not about you. Data about
 
 ## 2. What we collect and where it comes from
 
-**From GroNext staff, when your store asks for a login.** Our team enters your name, mobile number, email (if you give one), the store(s) you work for and your role in our internal sales system (Sales Connect). Two different GroNext staff members must approve it. We do not let anyone sign themselves up.
+**From GroNext staff, when your store asks for a login.** Our team enters your name, mobile number, email (if you give one), the store(s) you work for and your role in our internal sales system (Sales Connect). GroNext's Credit Head must approve it. We do not let anyone sign themselves up.
 
 **From you, when you sign in.**
 - The mobile number you type.
