@@ -21,7 +21,7 @@ const apiError = (code: string, details?: { triesLeft?: number; retryAfterSecond
   Object.assign(new Error(code), { name: 'ApiError', code, details });
 
 const FIRM = { id: '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b', name: 'Shree Traders' };
-const PRIVACY = { version: 'pilot-1', en: 'x', gu: '', hi: '', dataContact: '' };
+const PRIVACY = { version: 'pilot-1', en: 'x', dataContact: '' };
 
 describe('loginReducer', () => {
   it('number -> code -> privacy -> firm -> done', () => {

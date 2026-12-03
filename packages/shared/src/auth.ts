@@ -88,8 +88,6 @@ export type FirmChoice = z.infer<typeof FirmChoice>;
 export const PrivacyNotice = z.object({
   version: z.string(),
   en: z.string(),
-  gu: z.string(),
-  hi: z.string(),
   dataContact: z.string(),
 });
 export type PrivacyNotice = z.infer<typeof PrivacyNotice>;
@@ -214,11 +212,10 @@ export const NUMBER_LOCKED_COPY =
 /**
  * Privacy notice shown at each user's first login (security design §10).
  * OWNER: the final texts come from the owner (open question 3) and a lawyer confirms them.
- * `en` is a draft built from the §10 facts; `gu` and `hi` are empty until supplied, and
- * `test/pilot-ready.test.ts` fails until then, so the pilot cannot ship without them.
+ * `en` is a draft built from the §10 facts; myGroNext is English only (owner, 03-12-2026).
  * OWNER: `dataContact` (the named data contact) is empty until the owner names one; the
  * pilot-readiness test checks it too, and the web's `build:release` refuses an empty
- * `dataContact`, `gu` or `hi` (apps/web/release-checks.ts). This is the one place to set them.
+ * `dataContact` (apps/web/release-checks.ts). This is the one place to set them.
  */
 export const PRIVACY_NOTICE: PrivacyNotice = {
   // pilot-2 (Ruling 398): the usage-events line was added, so everyone agrees again once.
@@ -231,8 +228,6 @@ export const PRIVACY_NOTICE: PrivacyNotice = {
     'Our service providers are the WhatsApp provider, the email provider and Cloudflare.',
     'To correct or erase your data, or to raise a grievance, write to the data contact below. We answer within 15 days.',
   ].join('\n\n'),
-  gu: '',
-  hi: '',
   dataContact: '',
 };
 

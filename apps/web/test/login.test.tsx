@@ -573,8 +573,6 @@ describe('after the code', () => {
           privacy: {
             version: 'pilot-1',
             en: 'We hold your name.',
-            gu: '',
-            hi: '',
             dataContact: '',
           },
         }),
@@ -623,8 +621,6 @@ describe('after the code', () => {
           privacy: {
             version: 'pilot-1',
             en: 'We hold your name.',
-            gu: '',
-            hi: '',
             dataContact: '',
           },
         }),
