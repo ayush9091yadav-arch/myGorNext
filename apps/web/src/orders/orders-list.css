@@ -144,10 +144,36 @@
   color: var(--color-text-muted);
   font-size: 13px;
 }
+/* the empty state: one tidy card, message above the button, the same width */
 .ol-empty {
   display: grid;
-  justify-items: start;
-  gap: 10px;
+  justify-items: center;
+  gap: 14px;
+  padding-top: 32px;
+  padding-bottom: 32px;
+  text-align: center;
+}
+.app .ol-empty .empty {
+  max-width: 34ch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ink-700);
+}
+.app .ol-empty .btn {
+  width: auto;
+  min-width: 160px;
+  padding: 0 28px;
+}
+@media (max-width: 520px) {
+  .app .ol-empty .btn {
+    width: 100%;
+  }
 }
 .ol-again-grid {
   padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));

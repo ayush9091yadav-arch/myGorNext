@@ -28,9 +28,9 @@ server {
     add_header Cache-Control $portal_cache;
 
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    # img-src: the portal, and the login-slide CDN (SLIDES_CDN_ORIGIN, Task 12c), filled in at
+    # img-src: the portal, blob: (the Share card is drawn in the browser and shown from a blob: URL; without it the card is a broken image) and data: (inline icons in the CSS, e.g. the select arrows), and the login-slide CDN (SLIDES_CDN_ORIGIN, Task 12c), filled in at
     # start by the image's envsubst step (compose NGINX_ENVSUBST_FILTER passes only that one).
-    add_header Content-Security-Policy "default-src 'self'; img-src 'self' ${SLIDES_CDN_ORIGIN}; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' blob: data: ${SLIDES_CDN_ORIGIN}; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;
 

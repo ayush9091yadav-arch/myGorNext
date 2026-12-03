@@ -98,9 +98,9 @@ csp_of() {
     grep -i 'content-security-policy' || true
   docker rm -f mygronext-csp-check >/dev/null
 }
-csp_of https://cdn.example.test | grep -q "img-src 'self' https://cdn.example.test;" ||
+csp_of https://cdn.example.test | grep -q "img-src 'self' blob: data: https://cdn.example.test;" ||
   fail "CSP img-src must allow SLIDES_CDN_ORIGIN"
-csp_of '' | grep -q "img-src 'self' ;" || fail "CSP img-src without a CDN must be 'self' only"
+csp_of '' | grep -q "img-src 'self' blob: data: ;" || fail "CSP img-src without a CDN must be 'self' and blob: only"
 # 12c review M3: a bad origin stops nginx before the template is rendered.
 if docker run --rm --read-only --tmpfs /tmp \
   --tmpfs '/etc/nginx/conf.d:uid=101,gid=101,mode=0755' --cap-drop ALL \
