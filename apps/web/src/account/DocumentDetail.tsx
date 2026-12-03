@@ -99,7 +99,8 @@ export function DeliveryTrack({
             </li>
           ))}
         </ol>
-        {note && <p className="dd-note">{note}</p>}
+        {/* owner 03-12: the LR shows once - in Dispatch details when they are there */}
+        {note && facts.length === 0 && <p className="dd-note">{note}</p>}
       </div>
       {facts.length > 0 && (
         <div className="dd-facts">
