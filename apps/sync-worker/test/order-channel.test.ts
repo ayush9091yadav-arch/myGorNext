@@ -357,6 +357,49 @@ describe('OrderPushJob', () => {
     }
   });
 
+  it('Ruling 527: a demo firm never reaches Sales Connect by any job; a real firm still does', async () => {
+    await admin.query('UPDATE core.firm SET demo = true WHERE id = $1', [firmB]);
+    try {
+      const demo = await order(firmB, personB);
+      const real = await order();
+      const realChange = await change(real);
+      // The real order and its change go; nothing of the demo firm does.
+      expect(await pushJob().runOnce()).toMatchObject({ outcome: 'ok', sent: 1, changesSent: 1 });
+      expect(received).toHaveLength(2);
+      expect(received.map((r) => JSON.parse(r.body.toString()).id)).toEqual([real, realChange]);
+      // Force the demo order into "sent" (as if the firm turned demo later): its change and its
+      // status are still never sent or asked.
+      await admin.query(
+        `UPDATE dealer.order_request SET push_state = 'sent', sc_name = 'X', pushed_at = now() WHERE id = $1`,
+        [demo],
+      );
+      const demoChange = await change(demo, firmB, personB);
+      expect(await pushJob().runOnce()).toMatchObject({ sent: 0, changesSent: 0 });
+      expect(received).toHaveLength(2);
+      const ch = await admin.query(`SELECT push_state FROM dealer.order_change WHERE id = $1`, [
+        demoChange,
+      ]);
+      expect(ch.rows[0]!.push_state).toBe('pending');
+      // The status pull asks about the real order only.
+      const asked: string[] = [];
+      statusDoc = (ids) => {
+        asked.push(...ids);
+        return {
+          v: 1,
+          kind: 'order_status',
+          generatedAt: NOW.toISOString(),
+          orders: [],
+          unknown: ids,
+        };
+      };
+      await statusJob().runOnce();
+      expect(asked).toContain(real);
+      expect(asked).not.toContain(demo);
+    } finally {
+      await admin.query('UPDATE core.firm SET demo = false WHERE id = $1', [firmB]);
+    }
+  });
+
   it('409 (Sales Connect already has it) also counts as received', async () => {
     const id = await order();
     mode = 'dup';

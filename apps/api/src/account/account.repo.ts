@@ -1,4 +1,5 @@
 import {
+  DELIVERED_BEFORE,
   type AccountSummary,
   bucketOpenItems,
   DATA_START,
@@ -105,7 +106,9 @@ const dispatchCols = (today: string) => `d.lr_number,
        ${iso(`CASE WHEN d.lr_date <= ${today}::date THEN d.lr_date END`, 'lr_date')},
        d.transporter, d.own_vehicle, d.vehicle_number, d.eway_bill_number,
        ${iso(`CASE WHEN d.eway_bill_date <= ${today}::date THEN d.eway_bill_date END`, 'eway_bill_date')},
-       CASE WHEN s.state_on IS NULL OR s.state_on <= ${today}::date THEN s.state END AS dstate,
+       CASE WHEN s.document_id IS NULL AND d.code = 'IN' AND d.doc_date < '${DELIVERED_BEFORE}'::date
+              THEN 'delivered'
+            WHEN s.state_on IS NULL OR s.state_on <= ${today}::date THEN s.state END AS dstate,
        ${iso(`CASE WHEN s.state_on <= ${today}::date THEN s.state_on END`, 'state_on')}`;
 
 interface DispatchCols {
@@ -125,7 +128,8 @@ interface DispatchCols {
  * dispatched (an LR, a vehicle or an e-way bill on the invoice) > invoiced.
  */
 export function deliveryOf(d: DispatchCols): InvoiceDelivery {
-  const delivered = d.dstate === 'delivered' && d.state_on !== null;
+  // Ruling 529: an old invoice is delivered with no date (state_on stays null)
+  const delivered = d.dstate === 'delivered';
   const dispatched =
     d.lr_number !== null ||
     d.lr_date !== null ||

@@ -20,6 +20,8 @@
  *
  * Ruling 525: an order of a demo firm (core.firm.demo, the store-review firm) is never sent: it is
  * marked held (next_push_at = infinity, still `pending`) and the query below skips demo firms too.
+ * Ruling 527 adds the same guard to change requests, order issues, both status pulls and the
+ * delivery pull, so nothing about a demo firm is ever sent or asked.
  */
 import {
   OrderChangePush,
@@ -260,7 +262,7 @@ export class OrderPushJob {
          JOIN dealer.order_request o ON o.id = ch.order_id AND o.push_state = 'sent'
          JOIN core.firm f ON f.id = ch.firm_id
          JOIN auth.person pe ON pe.id = ch.person_id
-        WHERE ch.push_state = 'pending' AND ch.next_push_at <= $1
+        WHERE ch.push_state = 'pending' AND ch.next_push_at <= $1 AND NOT f.demo
         ORDER BY ch.created_at, ch.id
         LIMIT $2`,
       [now, BATCH],

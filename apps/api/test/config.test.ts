@@ -97,6 +97,13 @@ describe('loadConfig login settings', () => {
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'yes' })).toThrow(/DELIVERIES_ENABLED/);
   });
 
+  it('DEMO_SHOW_PRICES is off by default and only an exact true turns it on (Ruling 528)', () => {
+    expect(loadConfig(prod).demoShowPrices).toBe(false);
+    expect(loadConfig({ ...prod, DEMO_SHOW_PRICES: '' }).demoShowPrices).toBe(false);
+    expect(loadConfig({ ...prod, DEMO_SHOW_PRICES: 'true' }).demoShowPrices).toBe(true);
+    expect(() => loadConfig({ ...prod, DEMO_SHOW_PRICES: 'yes' })).toThrow(/DEMO_SHOW_PRICES/);
+  });
+
   it('bundles are off by default and only an exact true turns them on (Ruling 445)', () => {
     expect(loadConfig(prod).features.bundles).toBe(false);
     expect(loadConfig({ ...prod, BUNDLES_ENABLED: '' }).features.bundles).toBe(false);

@@ -1,4 +1,5 @@
 import {
+  DELIVERED_BEFORE,
   FINAL_ORDER_STATES,
   lineTotal,
   type LineOutcome,
@@ -71,8 +72,10 @@ async function deliverySteps(
   const r = await tx.query<{ order_id: string; n: number; dispatched: number; delivered: number }>(
     `SELECT oi.order_id, count(*)::int AS n,
             count(*) FILTER (WHERE (s.state IS NOT NULL AND (s.state_on IS NULL OR s.state_on <= $2::date))
-                                OR d.lr_number IS NOT NULL OR d.lr_date <= $2::date)::int AS dispatched,
-            count(*) FILTER (WHERE s.state = 'delivered' AND s.state_on <= $2::date)::int AS delivered
+                                OR d.lr_number IS NOT NULL OR d.lr_date <= $2::date
+                                OR (s.document_id IS NULL AND d.doc_date < '${DELIVERED_BEFORE}'::date))::int AS dispatched,
+            count(*) FILTER (WHERE (s.state = 'delivered' AND s.state_on <= $2::date)
+                                OR (s.document_id IS NULL AND d.doc_date < '${DELIVERED_BEFORE}'::date))::int AS delivered
        FROM dealer.order_invoice oi
        LEFT JOIN dealer.document d
          ON d.firm_id = oi.firm_id AND d.code = 'IN' AND d.number = oi.doc_num AND NOT d.cancelled
@@ -300,8 +303,7 @@ export async function orderDetail(
       approvedUnitPriceInclGst:
         l.approved_unit_price === null ? null : fromPaise(toPaise(l.approved_unit_price)),
     })),
-    shipTo:
-      o.ship_to_address === null ? null : { name: o.ship_to_address, lines: o.ship_to_lines },
+    shipTo: o.ship_to_address === null ? null : { name: o.ship_to_address, lines: o.ship_to_lines },
     pickup: pickupOf(o),
     remarks: o.remarks,
     partnerRef: o.partner_ref,

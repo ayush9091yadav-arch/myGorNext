@@ -29,6 +29,12 @@ export type DeliveriesQuery = z.infer<typeof DeliveriesQuery>;
 /** At most this many invoices per feed call (docs/delivery-contract.md). */
 export const DELIVERY_FEED_MAX_INVOICES = 200;
 
+/**
+ * Ruling 529 (owner 03-12-2026): every invoice dated before this day counts as delivered when it
+ * has no delivery state of its own (shown "Delivered" with no date). The one place for the rule.
+ */
+export const DELIVERED_BEFORE = '2026-10-01';
+
 /** SC-3 v1 request, core -> Xcelerate (docs/delivery-contract.md). */
 export const DeliveryFeedRequest = z.strictObject({
   v: z.literal(1),

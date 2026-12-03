@@ -108,7 +108,7 @@ export class OrderStatusJob {
     const open = await c.query<OpenOrder>(
       `SELECT o.id, o.firm_id, f.card_code, o.state
          FROM dealer.order_request o JOIN core.firm f ON f.id = o.firm_id
-        WHERE o.push_state = 'sent'
+        WHERE o.push_state = 'sent' AND NOT f.demo
           AND (o.state NOT IN ('billed', 'cancelled', 'declined')
                -- Ruling 402: a billed pickup until it is collected (at most 30 days)
                OR (o.fulfilment = 'pickup' AND o.state = 'billed'

@@ -107,6 +107,19 @@ describe('syncFirmDeliveries', () => {
     for (const n of [900, 902, 903]) expect(all).not.toContain(n);
   });
 
+  it('Ruling 527: the demo firm is never asked about; a real firm still is', async () => {
+    const d = await firm();
+    await admin.query('UPDATE core.firm SET demo = true WHERE id = $1', [d.id]);
+    await doc(d.id, 1);
+    const r = await firm();
+    await doc(r.id, 2);
+    const src = new TableSource([]);
+    expect(await run(src, d.id)).toEqual({ asked: 0, stored: 0, cleared: 0, ignored: 0 });
+    expect(src.asked).toEqual([]);
+    expect(await run(src, r.id)).toMatchObject({ asked: 1 });
+    expect(src.asked.map((a) => a.card)).toEqual([r.card]);
+  });
+
   it('feed rows for other cards or unasked invoices are ignored', async () => {
     const a = await firm();
     const b = await firm();
