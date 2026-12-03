@@ -308,7 +308,7 @@ describe('on: the reviewer signs in from abroad with the fixed code', () => {
     await reviewerSignIn(WRONG).catch(() => undefined);
     const all = logs.join('');
     expect(all.length).toBeGreaterThan(0);
-    expect(all).not.toContain(CODE);
+    expect(all).not.toMatch(new RegExp(`(?<!\\d)${CODE}(?!\\d)`));
     expect(all).not.toContain(hash);
     expect(all).not.toContain(hash.split(':')[5] ?? hash);
   });

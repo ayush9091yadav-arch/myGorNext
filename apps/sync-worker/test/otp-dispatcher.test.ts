@@ -138,7 +138,8 @@ describe('OtpDispatcher', () => {
     const text = m.text();
     expect(text).toContain('otp sent');
     expect(text).toContain('otp send failed');
-    expect(text).not.toContain(code);
+    // standalone digit run: a 6-digit code can match by chance inside other digits
+    expect(text).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
     expect(text).not.toContain(ok.slice(1));
     expect(text).not.toContain(bad.slice(1));
     expect(text).not.toContain(ok.slice(-10));
