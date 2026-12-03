@@ -155,7 +155,7 @@ export const TERMS: LegalDoc = {
       title: 'Responsibility',
       blocks: [
         '**12.1** myGroNext is provided "as is", as a convenience for doing business with GroNext.',
-        '**12.2** To the extent the law allows, GroNext is not responsible for indirect losses (such as loss of profit or business) arising from your use of myGroNext, or from it being unavailable or showing information that is out of date. [[LAWYER: confirm the limitation wording and any cap]]',
+        '**12.2** To the extent the law allows, GroNext is not responsible for indirect losses (such as loss of profit or business) arising from your use of myGroNext, or from it being unavailable or showing information that is out of date.',
         '**12.3** Nothing in these terms limits responsibility that the law does not allow to be limited.',
         "**12.4** Your store is responsible for its people's use of myGroNext and for any loss caused by misuse of its logins that results from not keeping the login code or devices secure, or from not telling GroNext in time that someone has left.",
       ],
@@ -203,14 +203,7 @@ export const TERMS: LegalDoc = {
       id: 'law-and-courts',
       title: 'Law and courts',
       blocks: [
-        "These terms are governed by the laws of India. The courts at **Surat, Gujarat** have exclusive jurisdiction. [[LAWYER: confirm; align with the jurisdiction clause on GroNext's invoices]]",
-      ],
-    },
-    {
-      id: 'language',
-      title: 'Language',
-      blocks: [
-        'These terms are in English. If they are translated into Gujarati or Hindi, the English version applies where the versions differ.',
+        'These terms are governed by the laws of India. The courts at **Surat, Gujarat** have exclusive jurisdiction.',
         '---',
       ],
     },
