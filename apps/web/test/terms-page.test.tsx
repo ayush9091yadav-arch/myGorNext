@@ -29,9 +29,9 @@ describe('terms of use page', () => {
     expect(document.title).toBe('Terms of Use | myGroNext');
   });
 
-  it('has the 18 numbered sections with a table of contents', () => {
+  it('has the 17 numbered sections with a table of contents', () => {
     render(<TermsPage />);
-    expect(TERMS.sections).toHaveLength(18);
+    expect(TERMS.sections).toHaveLength(17);
     const toc = screen.getByRole('navigation', { name: 'On this page' });
     expect(within(toc).getAllByRole('link')).toHaveLength(TERMS.sections.length);
     const h2 = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent ?? '');
@@ -50,7 +50,7 @@ describe('terms of use page', () => {
     expect(text).not.toMatch(/Khatodara|Notes for reviewers|Draft for legal review|OWNER:/);
     expect(text).not.toMatch(/cloudflare|turnstile|amazon|\baws\b|\bexpo\b/i);
     expect(text).not.toMatch(/\bfirm\b/i);
-    expect(container.querySelector('mark.pp-fill')).not.toBeNull();
+    expect(container.querySelector('mark.pp-fill')).toBeNull();
     expect(container.querySelector('a[href="/privacy"]')).not.toBeNull();
   });
 
@@ -87,5 +87,17 @@ describe('terms of use wiring', () => {
     expect(read('infra/nginx/portal.conf.template')).toMatch(
       /location = \/terms \{\s*try_files \/terms\.html =404;\s*\}/,
     );
+  });
+});
+
+describe('public legal pages carry no drafting notes', () => {
+  it('terms and privacy hold no [[...]] placeholder or lawyer/owner note, and no Language section', async () => {
+    const { POLICY } = await import('../src/privacy/content');
+    for (const doc of [TERMS, POLICY]) {
+      const text = JSON.stringify(doc);
+      expect(text).not.toMatch(/\[\[[^\]"]*\]\]/);
+      expect(text).not.toMatch(/LAWYER|OWNER:/);
+      expect(text).not.toMatch(/Gujarati|Hindi/);
+    }
   });
 });
