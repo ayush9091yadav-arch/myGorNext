@@ -123,17 +123,23 @@ describe('Ruling 434: the still showcase (no slider)', () => {
   });
 
   it('the sign-in no longer loads slides', () => {
-    const screen = readFileSync(new URL('../src/login/LoginScreen.tsx', import.meta.url), 'utf8');
+    const screen = readFileSync(
+      new URL('../src/login/LoginScreen.tsx', import.meta.url).pathname,
+      'utf8',
+    );
     expect(screen).not.toMatch(/Hero|slides|LOGIN_SLIDES_PATH/);
     expect(screen).toContain('<ShowcaseTop');
     expect(screen).toContain('<ShowcaseMore');
-    const phone = readFileSync(new URL('../src/login/PhoneStep.tsx', import.meta.url), 'utf8');
+    const phone = readFileSync(
+      new URL('../src/login/PhoneStep.tsx', import.meta.url).pathname,
+      'utf8',
+    );
     expect(phone).toContain('Enter your registered mobile number.');
   });
 });
 
 describe('Ruling 392: the code boxes take autofill and paste', () => {
-  const src = readFileSync(new URL('../src/login/CodeStep.tsx', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../src/login/CodeStep.tsx', import.meta.url).pathname, 'utf8');
   it("one field with the platforms' one-time-code autofill", () => {
     expect(src).toContain('textContentType="oneTimeCode"');
     expect(src).toContain('autoComplete="sms-otp"');

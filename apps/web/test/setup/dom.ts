@@ -3,6 +3,19 @@ import { configure } from '@testing-library/dom';
 import { afterEach } from 'vitest';
 import { clearFirmToast } from '../../src/account/FirmSwitch';
 
+// Node 25+ has its own global localStorage/sessionStorage (undefined without --localstorage-file),
+// and vitest's jsdom environment does not replace a global that already exists. Point both at
+// jsdom's real storage so the tests see what a browser gives them.
+const dom = (globalThis as { jsdom?: { window: Window } }).jsdom;
+if (dom) {
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      get: () => dom.window[name],
+    });
+  }
+}
+
 // Ruling 433: the firm-switch toast outlives the frame on purpose; not from one test to the next.
 afterEach(() => clearFirmToast());
 

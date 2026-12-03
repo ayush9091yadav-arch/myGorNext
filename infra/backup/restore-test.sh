@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore drill: decrypt a backup into a throwaway postgres:17.12 container, restore it with its
+# Restore drill: decrypt a backup into a throwaway postgres:19.0 container, restore it with its
 # owners and grants (the four portal roles created empty, NOLOGIN), then run restore-check.sh
 # (migrations, forced RLS, grants, a no-firm read as portal_api). Ruling 166.
 # Usage: restore-test.sh <file.dump.age> <age-identity-file> [restore-check options]
@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 file="${1:?usage: restore-test.sh <file> <age-identity-file>}"
 identity="${2:?usage: restore-test.sh <file> <age-identity-file>}"
 shift 2
-image="postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac"
+image="postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
 name="mygronext-restore-test-$$"
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT

@@ -88,7 +88,7 @@ describe('protected screens (Ruling 220)', async () => {
 
   it('Home wires the block and the version header, and no watermark (Ruling 339)', async () => {
     const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../src/Home.tsx', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('../src/Home.tsx', import.meta.url).pathname, 'utf8');
     expect(src).toMatch(/useProtectedScreen\(shielded\)/);
     expect(src).not.toMatch(/Watermark/);
     expect(src).toMatch(/authorization: `Bearer \$\{sid\}`, \.\.\.appHeaders\(\)/);

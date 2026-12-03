@@ -5,7 +5,7 @@ This runbook brings the pilot up on the R440, one step at a time. It follows the
 
 - **DMZ VM**: cloudflared, nginx (the `mygronext-web` image), 4 API replicas and the DMZ Redis.
   It holds no SAP settings.
-- **Core VM**: Postgres 17 (TLS only), the core Redis, the sync worker (the only SAP client, plus the
+- **Core VM**: Postgres 19 (TLS only), the core Redis, the sync worker (the only SAP client, plus the
   provisioning receiver on 4102) and the backups.
 
 Every value comes from the go-live checklist (`docs/deploy/go-live-checklist.md`, section A). Run
@@ -158,7 +158,7 @@ every release (Ruling 158).
 Check that only TLS works from the DMZ VM:
 
 ```sh
-docker run --rm -v /opt/mygronext/infra/compose/tls/ca.crt:/ca.crt:ro postgres:17.12 \
+docker run --rm -v /opt/mygronext/infra/compose/tls/ca.crt:/ca.crt:ro postgres:19.0 \
   psql "postgresql://portal_api:<pw>@<CORE_DB_HOST>/mygronext?sslmode=verify-full&sslrootcert=/ca.crt" -Atc 'select 1'
 ```
 

@@ -778,7 +778,7 @@ describe('a role word is never shown as a person (byName)', () => {
 
   it('the firm band and switcher render no role', async () => {
     const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../src/Home.tsx', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('../src/Home.tsx', import.meta.url).pathname, 'utf8');
     expect(src).not.toMatch(/ROLE_NAME/);
   });
 });
