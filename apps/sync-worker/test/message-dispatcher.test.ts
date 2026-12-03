@@ -174,6 +174,66 @@ describe('MessageDispatcher', () => {
     expect(alerts.rows.every((a) => a.severity === 1)).toBe(true);
   });
 
+  it('Ruling 514: an abroad notice says "used from outside India" to the person and the Owners', async () => {
+    const f = await seed.firm();
+    const user = await seed.person({ email: 'user@example.com', name: 'Staff One' });
+    const owner = await seed.person({ email: 'owner@example.com' });
+    await seed.membership(user.id, f, 'viewer');
+    await seed.membership(owner.id, f, 'owner');
+    const dev = randomUUID();
+    await admin.query(
+      `INSERT INTO auth.trusted_device (id, person_id, token_hash, label, ua_family)
+       VALUES ($1, $2, decode(md5(random()::text), 'hex'), 'Safari on iPhone', 'safari')`,
+      [dev, user.id],
+    );
+    // Queued exactly as the API does (portal_auth, auth.queue_abroad_alert, 078).
+    await auth.query('SELECT auth.queue_abroad_alert($1, $2, $3, $4)', [user.id, dev, 'AE', AT]);
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    expect(await dispatcher(wa, mail).runOnce()).toBe(1);
+    // The approved login_alert template: the place slot says where, by country code only.
+    expect(wa.messages.map((m) => m.to).sort()).toEqual([user.mobile, owner.mobile].sort());
+    for (const m of wa.messages) {
+      expect(m.template).toBe('login_alert');
+      expect(m.params).toEqual([
+        'Safari on iPhone',
+        'Outside India (AE)',
+        '18-11-2026 14:05',
+        BACKOFFICE,
+      ]);
+    }
+    const mine = mail.sent.find((m) => m.to[0] === 'user@example.com');
+    expect(mine?.subject).toBe('myGroNext: used from outside India');
+    expect(mine?.text).toContain(
+      'Your myGroNext account was used from outside India (AE) on Safari on iPhone, 18-11-2026 14:05 IST.',
+    );
+    expect(mine?.text).toContain(BACKOFFICE);
+    const theirs = mail.sent.find((m) => m.to[0] === 'owner@example.com');
+    expect(theirs?.text).toContain('Staff One');
+    expect(theirs?.text).toContain('outside India (AE)');
+    for (const m of mail.sent) expect(m.text).not.toMatch(/\bfirm/i);
+  });
+
+  it('Ruling 514: an abroad row with India or a bad country is refused, never sent', async () => {
+    const f = await seed.firm();
+    const owner = await seed.person();
+    await seed.membership(owner.id, f, 'owner');
+    for (const abroad of ['IN', 'usa', 'U1', 7, ''])
+      await admin.query(
+        `INSERT INTO auth.message_outbox (kind, person_id, params) VALUES ('login_alert', $1, $2)`,
+        [owner.id, { deviceLabel: 'Chrome on Windows', city: null, at: AT, abroad }],
+      );
+    const wa = new FakeWhatsAppSender();
+    const mail = new FakeMailer();
+    await dispatcher(wa, mail).runOnce();
+    expect(wa.messages).toHaveLength(0);
+    expect(mail.sent).toHaveLength(0);
+    const alerts = await admin.query(
+      `SELECT 1 FROM audit.alert WHERE code = 'login_alert_refused'`,
+    );
+    expect(alerts.rowCount).toBe(5);
+  });
+
   it('retries up to 5 attempts, then raises one alert and stops', async () => {
     const f = await seed.firm();
     const p = await seed.person();

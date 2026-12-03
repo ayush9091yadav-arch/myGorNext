@@ -533,6 +533,7 @@ describe('functions', () => {
     'auth.purge_login_records': ['portal_sync'],
     'auth.unlock_number': ['portal_sync'],
     'auth.queue_login_alert': ['portal_auth'],
+    'auth.queue_abroad_alert': ['portal_auth'],
   };
 
   it('each OTP function is executable by exactly its role', async () => {

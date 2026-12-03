@@ -13,6 +13,7 @@ import { IdentityRepo } from './auth/identity.repo.js';
 import { LoginTicketStore } from './auth/login-ticket.store.js';
 import { LoginController } from './auth/login.controller.js';
 import { LoginService } from './auth/login.service.js';
+import { AbroadUse } from './auth/abroad-use.js';
 import { PersonVersionCache } from './auth/person-version.cache.js';
 import { SessionRate } from './auth/session-rate.js';
 import { SessionGuard } from './auth/session.guard.js';
@@ -76,6 +77,7 @@ export class AppModule {
         SessionStore,
         SessionRate,
         PersonVersionCache,
+        AbroadUse,
         DealerDb,
         IdentityRepo,
         LoginTicketStore,
