@@ -69,6 +69,10 @@ services:
       # Ruling 139: the desk lines partners call; the real IT and CE & SDA lines.
       TEAM_DESK_IT_PHONE: ${TEAM_DESK_IT_PHONE:?set TEAM_DESK_IT_PHONE}
       TEAM_DESK_CE_SDA_PHONE: ${TEAM_DESK_CE_SDA_PHONE:?set TEAM_DESK_CE_SDA_PHONE}
+      # Ruling 525: the store reviewer's sign-in; both or neither (empty = off). It works only
+      # while the owner's switch in Sales Connect is on (docs/deploy/app-release.md).
+      REVIEW_LOGIN_PHONE: ${REVIEW_LOGIN_PHONE:-}
+      REVIEW_LOGIN_CODE_HASH: ${REVIEW_LOGIN_CODE_HASH:-}
       # Task 12c: login-slide pictures only from this origin (unset: no server slides).
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
       # Ruling 512: empty = the update routes answer 404; /srv/app-updates = the read-only mount above.

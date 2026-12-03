@@ -143,11 +143,15 @@ export class AccountSync {
     this.now = deps.now ?? (() => new Date());
   }
 
-  /** Every active, non-internal firm in card-code order; one firm's failure never stops the rest. */
+  /**
+   * Every active, non-internal firm in card-code order; one firm's failure never stops the rest.
+   * Ruling 525: a demo firm (synthetic, nothing in SAP) keeps its seeded data: not in the run.
+   */
   async runAll(): Promise<{ ok: string[]; failed: string[] }> {
     await this.purgeRetired();
     const { rows } = await this.deps.pool.query<{ id: string }>(
-      `SELECT id FROM core.firm WHERE active AND group_key <> ALL($1::text[]) ORDER BY card_code`,
+      `SELECT id FROM core.firm WHERE active AND NOT demo AND group_key <> ALL($1::text[])
+        ORDER BY card_code`,
       [INTERNAL_GROUPS],
     );
     const ok: string[] = [];

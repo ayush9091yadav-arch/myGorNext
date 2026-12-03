@@ -28,7 +28,7 @@ Nothing here can ship until the owner has the company Apple and Google developer
    - The publisher refuses a private key that is inside the repository, not a regular file, or readable by group or others (`chmod 600`), and refuses a key that is not the pair of the certificate.
 2. **Android upload keystore** (once, any secure machine): `keytool -genkeypair -v -storetype PKCS12 -keystore /secure/mygronext-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`, then `chmod 600` it. Keep it and its passwords outside the repository, backed up twice. In Play Console enrol the app in **Play App Signing**: Google holds the real app signing key, our keystore is only the upload key, and a lost upload key can be reset by Google support (a lost app signing key cannot).
 3. **Apple**: in Xcode, Settings, Accounts, sign in with the company Apple ID; Xcode creates and keeps the distribution certificate and provisioning profiles in the Mac's keychain (`-allowProvisioningUpdates`). Create the App ID `in.gronext.my` (Push Notifications capability for push) and the App Store Connect record. For uploads create an App Store Connect API key (`.p8`) kept outside the repository, or use Transporter signed in by hand. Back up the keychain items (export the distribution certificate as `.p12`, password-protected, offline).
-4. Store listing texts, privacy labels / data-safety form, the privacy URL, and the reviewer's sign-in path (Ruling 231).
+4. Store listing texts, privacy labels / data-safety form, the privacy URL, and the reviewer's sign-in (see "Reviewer sign-in" below, Ruling 525).
 5. On the server: the folder for `APP_UPDATES_DIR` (see "Server setup").
 
 ## Profiles and channels
@@ -154,3 +154,47 @@ Then raise `MIN_APP_VERSION` only when push must reach everyone; 0.1.0 builds ke
 ## Retiring an old app version
 
 Set `MIN_APP_VERSION` (DMZ env) to the oldest version still allowed. Older apps get HTTP 426 `app_upgrade_required` on every call and show the "Update myGroNext" screen (Rulings 225, 226). Raise it only after the new version is live in both stores.
+
+## Reviewer sign-in (Ruling 525)
+
+Apple and Google reviewers cannot receive the WhatsApp code and are outside India. For them there is
+one number with a fixed code, which works **only while the owner has switched it on in Sales
+Connect**. Every other number is unaffected.
+
+**Once, on the server (operator):**
+
+1. Pick a mobile number GroNext holds for the review (it must not be any partner's number).
+2. Choose a code of the app's code length (6 digits; not one digit repeated, not a run like
+   123456). On any machine with the repository, make its hash (the code is read from the keyboard,
+   never from the command line, and is not printed):
+   `pnpm --filter @mygronext/api review-code:hash`, type the code, Enter, Ctrl-D.
+3. In the DMZ env file set `REVIEW_LOGIN_PHONE=+91XXXXXXXXXX` and `REVIEW_LOGIN_CODE_HASH=scrypt:…`
+   (the line printed), then restart the API. Both or neither: one alone refuses to start. Keep the
+   code itself in the password manager only.
+4. In the core env file set `CONTACT_FEED_URL=https://<sales connect>/api/method/sales_connect.portal.contact_feed?v=1`
+   (signed with the catalogue keys) and restart the worker. Without it the reviewer sign-in stays off.
+5. Seed the demo store against the production database, from a checkout with the worker built
+   (`pnpm build`), with `DATABASE_URL_SYNC` of the production database (TLS, as the worker's):
+   `REVIEW_DEMO_ALLOW_PRODUCTION=yes REVIEW_LOGIN_PHONE=+91XXXXXXXXXX pnpm --filter @mygronext/sync-worker review:seed`.
+   It creates "Demo Partner" (`C-REVIEW-0001`, flagged demo: no prices, orders never sent to Sales
+   Connect, nothing from SAP), its Owner on that number (no privacy pre-accepted) and synthetic
+   account data. Re-running it is safe.
+
+**Each review (owner):**
+
+1. Sales Connect, Settings, myGroNext section: tick **Allow app store reviewer login** and set the
+   **until** date (a few days after the expected review). It takes effect within 5 minutes.
+2. App Store Connect, the version, App Review Information, Sign-In Information: tick "Sign-in
+   required"; **User name**: the 10-digit number (without +91); **Password**: the code. Notes:
+   "Enter the mobile number on the sign-in screen and tap Continue. No message is sent to this
+   demo number: on the next screen type the code given as the password. The account is a demo
+   business with sample data; prices show as 'price on request' and orders are not processed."
+3. Play Console, App content, App access: "All or some functionality is restricted", add
+   instructions with the same number, code and note.
+4. **Switch it off in Sales Connect as soon as the app is approved** (or let the until date pass).
+   The reviewer's sessions end at their next request; the number then behaves like any other
+   number. Also off at once: unset the two env keys and restart the API.
+
+What the reviewer sees: the privacy notice, then the demo business. Turnstile and the India rule
+are skipped for this number only while it is switched on; the sign-in limits (codes per minute and
+per day, wrong-code locks) apply as for anyone. Each sign-in is in the audit log as `login.review`.

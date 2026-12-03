@@ -31,6 +31,7 @@ import type { SessionData } from '../auth/session.store.js';
 import type { AppConfig } from '../config.js';
 import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
+import { DemoFirms } from '../scope/demo-firms.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { catalogueState, type PricedCart, pricedCart } from './cart.repo.js';
 import { audit, badRequest, OrderError, requireOrdering } from './ordering.js';
@@ -104,7 +105,13 @@ export class CartController {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(CONFIG) private readonly cfg: AppConfig,
     @Inject(UsageEvents) private readonly usage: UsageEvents,
+    @Inject(DemoFirms) private readonly demo: DemoFirms,
   ) {}
+
+  /** Ruling 525: the store-review demo firm has no prices, so nothing goes in its cart. */
+  private async noDemo(s: SessionData): Promise<void> {
+    if (await this.demo.isDemo(s.firmId)) throw new OrderError('price_on_request');
+  }
 
   private answer(c: PricedCart): CartResponse {
     return CartResponse.parse({ data: c.cart, asOf: c.asOf.toISOString() });
@@ -132,6 +139,7 @@ export class CartController {
     requireOrdering(this.cfg);
     const body = CartAdd.safeParse(raw);
     if (!body.success) throw badRequest();
+    await this.noDemo(s);
     const now = this.clock.now();
     const out = await this.db.run(s, async (tx) => {
       const st = await catalogueState(tx, now, this.cfg.features.bundles);
@@ -326,6 +334,7 @@ export class CartController {
   ): Promise<CartResponse> {
     requireOrdering(this.cfg);
     if (!Id.safeParse(id).success) throw notFound();
+    await this.noDemo(s);
     const now = this.clock.now();
     const out = await this.db.run(s, async (tx) => {
       const cartId = await touchCart(tx, s);
@@ -411,6 +420,7 @@ export class CartController {
     requireOrdering(this.cfg);
     const parsed = BuyAgain.safeParse(raw);
     if (!parsed.success) throw badRequest();
+    await this.noDemo(s);
     const body = parsed.data;
     const now = this.clock.now();
     const out = await this.db.run(s, async (tx) => {

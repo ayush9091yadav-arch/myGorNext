@@ -36,6 +36,7 @@ import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
 import { audit } from '../orders/ordering.js';
 import { catalogueState } from '../orders/cart.repo.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
+import { DemoFirms } from '../scope/demo-firms.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
 import { bestsellerSql } from './catalogue.repo.js';
@@ -130,6 +131,7 @@ export class WishlistController {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(UsageEvents) private readonly usage: UsageEvents,
     @Inject(CONFIG) private readonly cfg: AppConfig,
+    @Inject(DemoFirms) private readonly demo: DemoFirms,
   ) {}
 
   /** The whole list, priced now for this role; logs the prices shown (Ruling 114). */
@@ -146,6 +148,8 @@ export class WishlistController {
         )
       : new Map<string, { bundle: unknown; offerCount: number }>();
     const priced = can(s.role, 'catalogue.price');
+    // Ruling 525: the store-review demo firm sees every product as "price on request".
+    const demo = await this.demo.isDemo(s.firmId);
     const items: WishItem[] = rows.map((r) => {
       const listed = r.item_id !== null;
       const base: WishItem = {
@@ -184,7 +188,7 @@ export class WishlistController {
       };
       if (!priced || !listed) return base;
       if (st.pricesStale) return { ...base, priceWithheld: 'stale' };
-      const onRequest = r.nlc === null || Number(r.nlc) === 0;
+      const onRequest = demo || r.nlc === null || Number(r.nlc) === 0;
       return {
         ...base,
         price: onRequest
@@ -192,7 +196,7 @@ export class WishlistController {
           : { amountInclGst: r.nlc, from: r.nlc_from },
       };
     });
-    if (priced && !st.pricesStale)
+    if (priced && !demo && !st.pricesStale)
       await this.priceLog.record(
         tx,
         s.firmId,

@@ -3788,3 +3788,47 @@ so there is nothing more to close; any such route added later, and passkey regis
 `@IndiaOnly`. Cloudflare must not block other countries for the whole site, only for the sign-in
 routes if at all. The privacy policy needs no change (it names no India-only rule, Ruling 444).
 Undo: revert the merge (migration 078 only adds a function).
+
+## Ruling 525 (owner 03-12-2026): the store reviewer's sign-in, switched on from Sales Connect, and the demo store
+
+Owner approved a fixed-code sign-in for the Apple (guideline 2.1) and Google reviewers, on one
+condition: it works ONLY while the owner has switched it on in Sales Connect. Supersedes the open
+question of Ruling 231; builds on the demo seed of Rulings 230 and 234.
+
+- **The switch.** Sales Connect Settings, myGroNext section: "Allow app store reviewer login" and an
+  until date. Sales Connect serves it in the signed contact feed
+  (`sales_connect.portal.contact_feed?v=1`, catalogue keys; body exactly
+  `{"v":1,"phone":…,"reviewLogin":{"enabled":…,"until":…}}`, strict `ContactFeed` in
+  packages/shared). The worker pulls it every 5 minutes into `catalogue.contact_settings` (one row,
+  migration 079; it also keeps `contact_phone` for the public contact endpoint). A refused document
+  switches the reviewer off at once and raises `contact_feed_rejected` once a day.
+- **When it is active.** Only when all hold: the API has `REVIEW_LOGIN_PHONE` (one +91 mobile) and
+  `REVIEW_LOGIN_CODE_HASH` (scrypt, from `pnpm --filter @mygronext/api review-code:hash`, code read
+  on stdin; the code itself is never in env, repo or logs); the stored switch is on; its until date
+  is today or later (IST); the row was fetched in the last 30 minutes (stale = off); and the
+  number's person is active and belongs to demo firms only. The last three are checked in
+  Postgres (`auth.review_login_open`), so a wrong env cannot open it for a real partner. Exactly one
+  of the two env keys refuses start-up; neither = off.
+- **What changes for that number while active.** Requesting a code sends nothing
+  (`auth.request_review_otp`: request_otp itself, so every limit, lock and pause applies, then the
+  challenge is left unsent). Turnstile and the India-only rule are skipped for it. The fixed code is
+  checked against the hash in the API and only then set on that flow's challenge
+  (`auth.arm_review_challenge`); `verify_otp_login` then accepts it as any code, and a wrong code is
+  an ordinary wrong guess (tries, burnt codes, locks). The account-deletion confirmation uses the
+  same path. Every reviewer sign-in writes the normal audit events plus `login.review`; no
+  new-device alert is queued for it. The session is marked `review`: it may be used from any
+  country, and it ends at its next request once the switch is off or the feed is stale. Every other
+  number never reaches these checks and is unaffected; with the switch off the reviewer number is
+  an ordinary number (a real WhatsApp code, India and Turnstile).
+- **The demo store.** `core.firm.demo` (migration 079) marks the synthetic firm Demo Partner
+  (`C-REVIEW-0001`, matches nothing in SAP). Its orders are never pushed to Sales Connect (held for
+  good: `pending`, `next_push_at = infinity`, and the push query skips demo firms); the nightly SAP
+  account sync leaves it out (its data is seeded); it sees every product as "price on request", so
+  no price, price sort or price range, and nothing can go in its cart. Catalogue names, photos and
+  specs show as usual. `pnpm --filter @mygronext/sync-worker review:seed` (idempotent) creates the
+  firm, its Owner on `REVIEW_LOGIN_PHONE` (no privacy pre-accepted) and synthetic account data.
+- **Not covered:** letters for every firm (`audience_all`) and announcements still reach the demo
+  firm, as any firm; a deletion request from the reviewer goes to Sales Connect like any other.
+- **Why.** Reviewers cannot receive a WhatsApp code in India; the owner wants the door shut except
+  while a review is running, and switchable without a deploy. Undo: unset the two env keys (off at
+  once), or switch off in Sales Connect.
