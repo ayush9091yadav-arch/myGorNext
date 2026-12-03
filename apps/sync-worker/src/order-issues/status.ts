@@ -85,7 +85,7 @@ export class OrderIssueStatusJob {
     const followed = await c.query<Followed>(
       `SELECT i.id, i.firm_id, i.order_id, f.card_code
          FROM dealer.order_issue i JOIN core.firm f ON f.id = i.firm_id
-        WHERE i.push_state = 'sent'
+        WHERE i.push_state = 'sent' AND NOT f.demo
           AND (i.status = 'open'
                OR i.status_at > $1::timestamptz - make_interval(days => $2::int))
         ORDER BY i.status_checked_at NULLS FIRST, i.created_at, i.id

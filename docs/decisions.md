@@ -3872,3 +3872,46 @@ for offline use. No number known: the call button is not shown (never a dead one
   stay "Call GroNext".
 - **Why.** One number the owner can change in one place, no placeholder to ship by mistake.
   Undo: set the number back in code (the old release check refused a placeholder).
+
+## Ruling 527 (owner 03-12-2026): Demo store orders never leave myGroNext
+
+Ordering is switched on in production for the app-store review. The store-review firm
+(`core.firm.demo = true`, Rulings 230, 234, 525) must never reach Sales Connect: it is not in SAP
+and Sales Connect refuses an unknown card (`firm_refused`).
+
+- **Order push:** unchanged from Ruling 525: a demo firm's order is held for good (`pending`,
+  `next_push_at = infinity`), never marked failed, never retried, no alert, no notice.
+- **Also guarded now (the flag is read from the database, never a card code):** order change
+  requests, "Help with this order" issues, both status pulls (orders and issues) and the delivery
+  feed pull each skip a demo firm (`NOT f.demo` in the query; the delivery pull returns at once).
+- **What the reviewer sees:** the normal first state of an order ("Awaiting approval"), no error and
+  no "Not received by GroNext" (that appears only for `refused`, which a demo order never gets).
+  No screen changes. The demo firm still sees every product as "price on request" (Ruling 525), so
+  nothing can be put in its cart.
+- **Real firms:** `demo = false` behaves exactly as before; tests cover both paths.
+- **Why.** The reviewer must see a normal flow and never an error, and Sales Connect must never be
+  asked about a card it does not have. Undo: remove the `NOT f.demo` guards (and the demo check in
+  `syncFirmDeliveries`); the order push hold of Ruling 525 is a separate switch.
+
+## Ruling 528 (owner 03-12-2026): the demo store shows live partner prices so the reviewer can order
+
+The reviewer must be able to place a real-looking order. New API flag `DEMO_SHOW_PRICES` (default
+`false`, exact `true` only; dmz.env, passed through `infra/compose/dmz.yml`). When `true`, the demo
+firm (`core.firm.demo`) gets the same live prices, price sort and range, wishlist prices, cart and
+ordering as any firm (the "price on request" rule of Ruling 525 is lifted for it). When `false`,
+behaviour is unchanged. Orders of the demo firm still never leave myGroNext (Ruling 527).
+
+- **Why.** "Demo price etc should be of live": a reviewer with no prices cannot add to a cart or
+  order. Undo: `DEMO_SHOW_PRICES=false` and restart the API; nothing else changes.
+
+## Ruling 529 (owner 03-12-2026): invoices before 1 Oct 2026 count as delivered
+
+For every firm, an invoice (IN, not cancelled) dated before `DELIVERED_BEFORE` (`2026-10-01`,
+packages/shared/src/deliveries.ts, the one place) that has no delivery state of its own is
+Delivered, shown "Delivered" with no date (never a made-up one). It applies wherever the API reads
+a delivery state: the Documents delivery chip and timeline, `/v1/deliveries` (so the Home
+Deliveries card does not count them as awaiting) and an order's delivery step. A stored state
+(out for delivery, delivered with a date) still wins; an invoice dated 1 Oct or later is unchanged.
+
+- **Why.** Old invoices are long delivered but the feed never reports them. Undo: set
+  `DELIVERED_BEFORE` back to a date before the oldest invoice (or remove the three SQL clauses).

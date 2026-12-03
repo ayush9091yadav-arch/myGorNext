@@ -98,7 +98,7 @@ export class OrderIssuePushJob {
          JOIN dealer.order_request o ON o.id = i.order_id AND o.push_state = 'sent'
          JOIN core.firm f ON f.id = i.firm_id
          JOIN auth.person pe ON pe.id = i.person_id
-        WHERE i.push_state = 'pending' AND i.next_push_at <= $1
+        WHERE i.push_state = 'pending' AND i.next_push_at <= $1 AND NOT f.demo
         ORDER BY i.created_at, i.id
         LIMIT $2`,
       [now, BATCH],

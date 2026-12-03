@@ -1,7 +1,4 @@
-import {
-  type OrderLimits,
-  parseAppVersion,
-} from '@mygronext/shared';
+import { type OrderLimits, parseAppVersion } from '@mygronext/shared';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import {
@@ -128,6 +125,15 @@ const Env = z.object({
     z.enum(['true', 'false']).default('false'),
   ),
   /**
+   * Ruling 528 (owner 03-12-2026): the demo store (core.firm.demo) shows live partner prices and
+   * can use the cart and place orders, like any firm. Off by default: every product is "price on
+   * request" for it (Ruling 525).
+   */
+  DEMO_SHOW_PRICES: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('false'),
+  ),
+  /**
    * Ruling 445 (owner 26-11-2026, "no need to show bundle in app / web for prod"): bundles on
    * partner surfaces. Off by default: no bundle field, rail, filter, badge or banner leaves the
    * API, and a cart line goes as its plain item. The sync keeps storing bundles, so switching
@@ -190,6 +196,7 @@ export interface AppConfig {
    * Ruling 92: deliveries are shown only when true (allowed in the read-only pilot since Ruling
    * 345). Ruling 190: the message alert settings likewise (still refused in the pilot).
    */
+  demoShowPrices: boolean;
   features: { deliveries: boolean; messages: boolean; ordering: boolean; bundles: boolean };
   /** Plan 13: the order value limits and the confirmation threshold (Rulings 250, 252). */
   orders: OrderLimits;
@@ -377,6 +384,7 @@ export function loadConfig(
       hostnames: e.TURNSTILE_HOSTNAMES,
     },
     slides: { cdnOrigin: e.SLIDES_CDN_ORIGIN, pilotReadOnly: e.PILOT_READ_ONLY === 'true' },
+    demoShowPrices: e.DEMO_SHOW_PRICES === 'true',
     features: {
       deliveries: e.DELIVERIES_ENABLED === 'true',
       messages: e.NOTIFY_MESSAGES_ENABLED === 'true',

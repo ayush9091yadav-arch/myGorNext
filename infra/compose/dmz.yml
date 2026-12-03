@@ -88,6 +88,8 @@ services:
       # and the worker's ORDER_PUSH=http; allowed in the read-only pilot. The limits are rupees;
       # no code is asked to place an order (Ruling 372).
       ORDERING_ENABLED: ${ORDERING_ENABLED:-false}
+      # Ruling 528: the demo store sees live prices and can order (default false).
+      DEMO_SHOW_PRICES: ${DEMO_SHOW_PRICES:-false}
       ORDER_MAX_VALUE_INR: ${ORDER_MAX_VALUE_INR:-1000000}
       ORDER_DAY_MAX_VALUE_INR: ${ORDER_DAY_MAX_VALUE_INR:-2000000}
       # Ruling 445 (owner 26-11-2026): bundles on partner surfaces. false in production; the

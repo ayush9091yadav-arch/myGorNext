@@ -186,6 +186,40 @@ describe('deliveries', () => {
       ]);
     });
 
+    it('Ruling 529: an invoice before 1 Oct 2026 with no state of its own is Delivered, no date', async () => {
+      const firm = await seed.firm();
+      await seed.account(firm, { syncedAt: ASOF });
+      const inv = (number: string, date: string, code: 'IN' | 'CN' = 'IN') =>
+        seed.document(firm, {
+          code,
+          number,
+          date,
+          total: '1.00',
+          cancelled: false,
+          lrNumber: null,
+          lrDate: null,
+        });
+      await inv('IN-OLD1', '2026-09-30');
+      const own = await inv('IN-OLD2', '2026-09-29');
+      await seed.deliveryState(own, firm, 'out_for_delivery', '2026-10-02');
+      await inv('IN-NEW1', '2026-10-01');
+      const res = await get(
+        app,
+        await session(firm),
+        '/v1/deliveries?from=2026-09-01&to=2026-11-20',
+      );
+      const items = (
+        rawBody(res)['data'] as {
+          items: { number: string; state: string; deliveredOn: string | null }[];
+        }
+      ).items;
+      const by = new Map(items.map((i) => [i.number, i]));
+      expect(by.get('IN-OLD1')).toMatchObject({ state: 'delivered', deliveredOn: null });
+      // its own stored state wins; the cut-off day itself is not "before"
+      expect(by.get('IN-OLD2')!.state).toBe('out_for_delivery');
+      expect(by.get('IN-NEW1')!.state).toBe('invoiced');
+    });
+
     it('role: every role can read deliveries', async () => {
       for (const role of ROLES) {
         const res = await get(app, await session(firmA, role), URL_);

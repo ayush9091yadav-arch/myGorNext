@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type Clock, CLOCK, Infra } from '../infra.js';
+import type { AppConfig } from '../config.js';
+import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
 
 /** How long one firm's flag is trusted in memory. */
 const TTL_MS = 60_000;
@@ -17,9 +18,19 @@ export class DemoFirms {
   constructor(
     @Inject(Infra) private readonly infra: Infra,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
   ) {}
 
+  /**
+   * True when this firm is a demo firm whose prices are withheld. Ruling 528: with
+   * DEMO_SHOW_PRICES=true a demo firm is treated as any other firm (prices, cart, orders).
+   */
   async isDemo(firmId: string): Promise<boolean> {
+    if (this.cfg.demoShowPrices) return false;
+    return this.flag(firmId);
+  }
+
+  private async flag(firmId: string): Promise<boolean> {
     const now = this.clock.now();
     const hit = this.cache.get(firmId);
     if (hit !== undefined && now - hit.at < TTL_MS) return hit.demo;

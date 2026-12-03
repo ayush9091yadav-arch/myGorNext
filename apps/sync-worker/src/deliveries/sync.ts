@@ -43,11 +43,13 @@ export async function syncFirmDeliveries(
   const now = (deps.now ?? (() => new Date()))();
   const today = istToday(now);
   const firm = (
-    await pool.query<{ card_code: string }>('SELECT card_code FROM core.firm WHERE id = $1', [
-      firmId,
-    ])
+    await pool.query<{ card_code: string; demo: boolean }>(
+      'SELECT card_code, demo FROM core.firm WHERE id = $1',
+      [firmId],
+    )
   ).rows[0];
-  if (firm === undefined) return { asked: 0, stored: 0, cleared: 0, ignored: 0 };
+  // Ruling 527: the demo store is never asked about (Sales Connect does not know its card).
+  if (firm === undefined || firm.demo) return { asked: 0, stored: 0, cleared: 0, ignored: 0 };
   const docs = (
     await pool.query<{ id: string; doc_entry: number }>(
       `SELECT id, doc_entry FROM dealer.document

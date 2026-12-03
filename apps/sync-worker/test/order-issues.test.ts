@@ -232,6 +232,38 @@ describe('OrderIssuePushJob', () => {
     expect(lines.join('\n')).not.toContain('Box torn');
   });
 
+  it('Ruling 527: an issue of a demo firm is never sent or asked about; a real one is', async () => {
+    await admin.query('UPDATE core.firm SET demo = true WHERE id = $1', [firmB]);
+    try {
+      const demoOrder = await order('sent', firmB);
+      const demoIssue = await issue(demoOrder, firmB);
+      const realOrder = await order();
+      const realIssue = await issue(realOrder);
+      expect(await pushJob().runOnce()).toMatchObject({ outcome: 'ok', sent: 1 });
+      expect(received).toHaveLength(1);
+      expect(JSON.parse(received[0]!.body.toString())).toMatchObject({ id: realIssue });
+      expect(await row(demoIssue)).toMatchObject({ push_state: 'pending', push_tries: 0 });
+      // Marked sent anyway: the status pull still never asks about it.
+      await sent(demoIssue);
+      await sent(realIssue);
+      const asked: string[] = [];
+      statusDoc = (ids) => {
+        asked.push(...ids);
+        return {
+          v: 1,
+          kind: 'order_issue_status',
+          generatedAt: NOW.toISOString(),
+          issues: [],
+          unknown: ids,
+        };
+      };
+      await statusJob().runOnce();
+      expect(asked).toEqual([realIssue]);
+    } finally {
+      await admin.query('UPDATE core.firm SET demo = false WHERE id = $1', [firmB]);
+    }
+  });
+
   it('waits for its order; an issue on an order GroNext refused is refused', async () => {
     const waiting = await issue(await order('pending'));
     const lost = await issue(await order('refused'));
