@@ -168,7 +168,7 @@ This notice is in English. You can ask for it in **Gujarati** or **Hindi** using
 GroNext Future Private Limited (CIN U72200GJ2004PTC043759)
 Shed No. 31, 2nd Floor, Navjivan Industrial Society, Khatodara, Surat 395002, Gujarat, India
 Email: kashinath.t@gronext.in
-Phone: 93277 89151 `[[OWNER: hours, e.g. Mon–Sat 10 am–6 pm]]`
+Phone: 93277 89151 (Monday to Friday, 11 am to 5 pm)
 
 ## 14. Changes to this notice
 
