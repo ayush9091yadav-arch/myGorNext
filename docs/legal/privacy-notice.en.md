@@ -114,8 +114,8 @@ See the table at the top. In short:
 - Your profile: while you have access, then up to **1 year**.
 - Your store's data in myGroNext: while the store uses myGroNext, then up to **1 year**.
 - Financial records (invoices, credit notes, payments, ledger): as long as Indian tax and company law requires. `[[LAWYER: confirm the period to state — GST 72 months from the annual return due date; Companies Act 8 years]]`
-- Security logs: **1 year**. Audit log: **3 years** `[[LAWYER: confirm]]`.
-- Encrypted backups keep a copy for up to **12 months** `[[OWNER: confirm backup rotation: 30 daily, 12 monthly]]`; we do not restore erased data from them except to recover from a disaster.
+- Security logs: **1 year**. Audit log: **3 years**.
+- Encrypted backups keep a copy for up to **12 months**; we do not restore erased data from them except to recover from a disaster.
 
 The law asks us to keep personal data and logs of processing for at least one year (rule 8(3) of the DPDP Rules), so some records may be kept for a year even after you ask us to erase them. `[[LAWYER: confirm how rule 8(3) interacts with the shorter periods above]]`
 
@@ -161,7 +161,7 @@ myGroNext is not for anyone under 18. See section 1.
 
 ## 12. Languages
 
-This notice is in English. You can ask for it in **Gujarati** or **Hindi** using the contact below `[[OWNER: or link the translated pages here once ready]]`. The short notice shown at sign-in is available in English, Gujarati and Hindi.
+This notice is in English. You can ask for it in **Gujarati** or **Hindi** using the contact below.
 
 ## 13. Contact person for privacy questions and grievances
 

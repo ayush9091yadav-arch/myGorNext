@@ -1,6 +1,6 @@
 > **Draft for legal review — not legal advice.**
 >
-> This is the short text for the privacy step at first sign-in ("Before you start", `PrivacyStep.tsx` on web and app). It is meant to replace `PRIVACY_NOTICE.en` in `packages/shared/src/auth.ts` after the owner and a lawyer approve it. Paragraphs are separated by a blank line, as the components split on `\n\n`. Keep it under about 180 words so it fits a phone screen with little scrolling. Gujarati and Hindi versions of this same text are still needed (`PRIVACY_NOTICE.gu`, `.hi`).
+> This is the short text for the privacy step at first sign-in ("Before you start", `PrivacyStep.tsx` on web and app). It is meant to replace `PRIVACY_NOTICE.en` in `packages/shared/src/auth.ts` after the owner and a lawyer approve it. Paragraphs are separated by a blank line, as the components split on `\n\n`. Keep it under about 180 words so it fits a phone screen with little scrolling.
 >
 > Placeholders: `[[OWNER: ...]]`.
 
@@ -24,7 +24,6 @@ You can see, correct or erase your data, nominate someone, withdraw consent (thi
 
 Full notice: https://my.gronext.in/privacy
 Privacy contact: Kashinath Tiwari, kashinath.t@gronext.in, 93277 89151
-Also in ગુજરાતી and हिन्दी.
 
 **Button:** I agree
 

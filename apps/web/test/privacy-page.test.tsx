@@ -210,15 +210,11 @@ describe('privacy policy page', () => {
     expect(text).not.toMatch(/we never store|we do not store any|SMS|push notification|ledger/i);
   });
 
-  it('shows the owner placeholders highlighted', () => {
+  it('has every period filled in (no owner placeholder left) and highlights a placeholder when one is used', () => {
     const page = render(<PrivacyPolicyPage />);
-    const marks = [...page.container.querySelectorAll('mark.pp-fill')].map((m) => m.textContent);
-    for (const hole of [
-      '[period for searches that found nothing]',
-      '[audit log period]',
-      '[off-site backup period]',
-    ])
-      expect(marks).toContain(hole);
+    expect(page.container.querySelectorAll('mark.pp-fill')).toHaveLength(0);
+    for (const period of ['1 year', '3 years', 'at most 90 days', 'up to 1 year in secure storage elsewhere'])
+      expect(page.container.textContent).toContain(period);
     page.unmount();
     const { container } = render(<p>{inline('Name: [[a name]] and **bold**')}</p>);
     expect(container.querySelector('mark.pp-fill')).toHaveTextContent('[a name]');
