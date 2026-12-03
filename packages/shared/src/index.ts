@@ -42,6 +42,7 @@ export * from './orders.js';
 export * from './order-help.js';
 export * from './wishlist.js';
 export * from './announcements.js';
+export * from './schemes.js';
 export * from './pickup.js';
 export * from './product-offers.js';
 export * from './offer-explainer.js';

@@ -57,6 +57,8 @@ import { FixtureAffinitySource, HttpAffinitySource } from './affinity/source.js'
 import { AFFINITY_SYNC_EVERY_MS, AffinitySync } from './affinity/sync.js';
 import { FixtureAnnouncementsSource, HttpAnnouncementsSource } from './announcements/source.js';
 import { AnnouncementsSync } from './announcements/sync.js';
+import { FixtureSchemesSource, HttpSchemesSource } from './schemes/source.js';
+import { SchemesSync } from './schemes/sync.js';
 import { FixtureContactSource, HttpContactSource } from './contact/source.js';
 import { ContactSync } from './contact/sync.js';
 import { TeamSync } from './team/sync.js';
@@ -532,6 +534,39 @@ async function main(): Promise<void> {
           job: 'announcements_sync',
           reason: err instanceof Error ? err.constructor.name : 'unknown',
         },
+        'job failed',
+      ),
+    );
+  }
+
+  // GroNext Schemes: the Sales Connect feed every 15 minutes, plus once at start. Absent
+  // SCHEMES_FEED_URL (or a fixture directory without schemes.json): schemes are simply off.
+  const schemesConfig = config.catalogue.schemes;
+  if (
+    schemesConfig !== undefined &&
+    !('fixtureDir' in schemesConfig && !existsSync(join(schemesConfig.fixtureDir, 'schemes.json')))
+  ) {
+    const schemesSync = new SchemesSync({
+      pool: db,
+      source:
+        'url' in schemesConfig
+          ? new HttpSchemesSource({
+              url: schemesConfig.url,
+              keys: config.catalogue.http?.keys ?? new Map(),
+            })
+          : new FixtureSchemesSource(schemesConfig.fixtureDir, config.nodeEnv),
+      log,
+      allowShrink: config.catalogue.allowShrink === true,
+    });
+    let running: Promise<unknown> | null = null;
+    const runSchemesSync = (): Promise<unknown> =>
+      (running ??= schemesSync.run().finally(() => {
+        running = null;
+      }));
+    jobs.push(every('schemes_sync', 15 * 60_000, runSchemesSync, log));
+    runSchemesSync().catch((err: unknown) =>
+      log.warn(
+        { job: 'schemes_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
         'job failed',
       ),
     );

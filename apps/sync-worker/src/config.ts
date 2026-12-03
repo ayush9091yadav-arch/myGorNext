@@ -227,6 +227,13 @@ const Env = z.object({
    */
   ANNOUNCEMENTS_FEED_URL: optionalText,
   /**
+   * The GroNext Schemes feed (docs/schemes-contract.md), signed with CATALOGUE_KEYS; https
+   * outside development/test. With CATALOGUE_SOURCE=http and no SCHEMES_FEED_URL schemes are
+   * off (the API answers empty, 404 for a scheme). With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/schemes.json` when present.
+   */
+  SCHEMES_FEED_URL: optionalText,
+  /**
    * Ruling 525: the Sales Connect contact feed (contact number, the store reviewer switch),
    * signed with CATALOGUE_KEYS; https outside development/test. With CATALOGUE_SOURCE=http and
    * no CONTACT_FEED_URL it is off (the reviewer sign-in then stays off). With
@@ -416,7 +423,7 @@ export function parseNotifyTemplates(text: string): Record<MessageKind, string> 
     .filter(Boolean)) {
     const [kind = '', name = '', ...rest] = part.split(':');
     // Plan 13 (Ruling 259): an in-app-only kind (order) has no message, so no template.
-    const k = NotificationKind.exclude(['order', 'issue', 'letter']).safeParse(kind);
+    const k = NotificationKind.exclude(['order', 'issue', 'letter', 'scheme']).safeParse(kind);
     if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
       throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
     if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
@@ -513,6 +520,8 @@ export interface SyncConfig {
     letters?: { url: string; fileUrl: string } | { fixtureDir: string };
     /** SC-9 announcements (Ruling 411): every 5 minutes on its own; absent = off. */
     announcements?: { url: string } | { fixtureDir: string };
+    /** GroNext Schemes: every 15 minutes on its own; absent = off. */
+    schemes?: { url: string } | { fixtureDir: string };
     /** Ruling 525: the contact feed, every 5 minutes on its own; absent = off. */
     contact?: { url: string } | { fixtureDir: string };
   };
@@ -763,6 +772,22 @@ export function loadConfig(
         url = undefined;
       }
       const K = 'ANNOUNCEMENTS_FEED_URL';
+      if (v.CATALOGUE_SOURCE !== 'http')
+        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
+      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
+        issue(K, `${K} must be a URL`);
+      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
+      else if (url.username !== '' || url.password !== '')
+        issue(K, `${K} must not carry credentials`);
+    }
+    if (v.SCHEMES_FEED_URL !== undefined) {
+      let url: URL | undefined;
+      try {
+        url = new URL(v.SCHEMES_FEED_URL);
+      } catch {
+        url = undefined;
+      }
+      const K = 'SCHEMES_FEED_URL';
       if (v.CATALOGUE_SOURCE !== 'http')
         issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
       else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
@@ -1333,6 +1358,11 @@ export function loadConfig(
         e.ANNOUNCEMENTS_FEED_URL !== undefined && {
           announcements: { url: e.ANNOUNCEMENTS_FEED_URL },
         }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        schemes: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.SCHEMES_FEED_URL !== undefined && { schemes: { url: e.SCHEMES_FEED_URL } }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && {
         contact: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
       }),

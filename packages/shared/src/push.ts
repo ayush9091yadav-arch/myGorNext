@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { BRAND } from './brand.js';
 import { formatInr } from './money.js';
 import { type Permission, type Role, can } from './roles.js';
+import { SCHEME_NOTICE_EVENTS } from './schemes.js';
 import {
   ORDER_NOTICE_STATES,
   type NotificationKind,
@@ -182,6 +183,7 @@ export const PUSH_CHANNELS: readonly {
   { id: 'orders', name: 'Order updates', importance: 'high' },
   { id: 'offers', name: 'Brand offers', importance: 'default' },
   { id: 'launches', name: 'New launches', importance: 'default' },
+  { id: 'schemes', name: 'Schemes', importance: 'high' },
 ];
 /** Ruling 459: the single channel of Rulings 323-328, deleted by the app. */
 export const LEGACY_PUSH_CHANNEL = 'alerts';
@@ -193,6 +195,10 @@ export function pushTextProblem(f: NotificationFields): string | null {
   if (f.kind === 'order') {
     if (!ORDER_REF.test(f.orderRef ?? '')) return 'reference';
     if (f.orderState == null || !ORDER_NOTICE_STATES.includes(f.orderState)) return 'state';
+  } else if (f.kind === 'scheme') {
+    // Schemes: a fixed title per event and the scheme's partner title (checked by the worker).
+    if (f.schemeEvent == null || !SCHEME_NOTICE_EVENTS.includes(f.schemeEvent)) return 'event';
+    if ((f.name ?? '').trim() === '') return 'name';
   } else {
     let params: string[];
     try {

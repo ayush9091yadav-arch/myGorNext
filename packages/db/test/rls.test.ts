@@ -493,6 +493,8 @@ describe('grants', () => {
       'dealer.order_issue_reply': ['SELECT', 'INSERT', 'DELETE'],
       // 065 (plan 15, Ruling 311): the API writes push subscriptions; the sync reads them to
       // send and deletes dead or idle ones. The heartbeat is the sync's own (Ruling 314).
+      // 080 (schemes): the pop-up record is the API's own insert; the worker only purges it.
+      'dealer.scheme_seen': ['SELECT', 'DELETE'],
       'auth.push_subscription': ['SELECT', 'DELETE'],
       'core.push_channel': ['SELECT', 'INSERT', 'UPDATE'],
     };

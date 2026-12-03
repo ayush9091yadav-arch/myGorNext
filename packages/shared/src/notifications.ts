@@ -3,6 +3,7 @@ import { withAsOf } from './asof.js';
 import { BRAND } from './brand.js';
 import { formatDmy } from './money.js';
 import { type Permission, type Role, can } from './roles.js';
+import { SCHEME_NOTICE_TITLE, type SchemeNoticeEvent } from './schemes.js';
 
 /**
  * Notifications (plan 10, rulings 183-196; wire rules in docs/notifications-contract.md).
@@ -27,6 +28,8 @@ export const NotificationKind = z.enum([
   'issue',
   // Ruling 401: a new letter (GroNext or a brand), in the in-app list only.
   'letter',
+  // Schemes: a new scheme, a reward reached or confirmed, a scheme ending soon (push + in-app).
+  'scheme',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
@@ -34,11 +37,16 @@ export type NotificationKind = z.infer<typeof NotificationKind>;
  * Kinds that only ever show in the in-app list (no template, no e-mail copy): no message alert
  * (Ruling 259). An order notice also pushes (Ruling 316); an issue or a letter does not.
  */
-export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order', 'issue', 'letter'];
+export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = [
+  'order',
+  'issue',
+  'letter',
+  'scheme',
+];
 /** Kinds that push but never make a message alert (Rulings 259, 316). */
-export const PUSH_ONLY_KINDS: readonly NotificationKind[] = ['order'];
+export const PUSH_ONLY_KINDS: readonly NotificationKind[] = ['order', 'scheme'];
 /** The kinds a message alert can be sent for (each needs a template). */
-export type MessageKind = Exclude<NotificationKind, 'order' | 'issue' | 'letter'>;
+export type MessageKind = Exclude<NotificationKind, 'order' | 'issue' | 'letter' | 'scheme'>;
 export const MESSAGE_KINDS = NotificationKind.options.filter(
   (k): k is MessageKind => !IN_APP_ONLY_KINDS.includes(k),
 );
@@ -51,10 +59,11 @@ export const NotifyCategory = z.enum([
   'launches',
   'deliveries',
   'orders',
+  'schemes',
 ]);
 export type NotifyCategory = z.infer<typeof NotifyCategory>;
 /** Groups whose kinds only push (Ruling 316): listed only while push is offered. */
-export const PUSH_ONLY_CATEGORIES: readonly NotifyCategory[] = ['orders'];
+export const PUSH_ONLY_CATEGORIES: readonly NotifyCategory[] = ['orders', 'schemes'];
 
 /** The alert group of each kind; null = in-app only, no alert on any channel. */
 export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | null>> = {
@@ -68,6 +77,7 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | nul
   order: 'orders',
   issue: null,
   letter: null,
+  scheme: 'schemes',
 };
 
 export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = {
@@ -77,6 +87,7 @@ export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = 
   launches: 'New launches',
   deliveries: 'Deliveries',
   orders: 'Order updates',
+  schemes: 'Schemes',
 };
 
 /** Marketing groups: messages only after the person turns them on, at most 2 a week (192). */
@@ -87,6 +98,7 @@ export const DEFAULT_ON: readonly NotifyCategory[] = [
   'payments',
   'deliveries',
   'orders',
+  'schemes',
 ];
 
 /** Ruling 188: the permission each kind needs, for the list, the count and the messages. */
@@ -102,6 +114,8 @@ export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permissi
   order: 'orders.view',
   issue: 'orders.view',
   letter: 'letters.view',
+  // Schemes carry amounts (support, earned credit): the price roles, as the letters.
+  scheme: 'catalogue.price',
 };
 
 /**
@@ -122,6 +136,8 @@ export const NOTIFICATION_PRICE_BEARING: Readonly<Record<NotificationKind, boole
   issue: false,
   // A letter notice names the brand and, when it holds no figure, the letter's title.
   letter: false,
+  // The notice carries the partner title only, never an amount of its own.
+  scheme: false,
 };
 
 const DELIVERY_KINDS: readonly NotificationKind[] = ['dispatched', 'delivered'];
@@ -192,6 +208,8 @@ export interface NotificationFields {
   amount?: string | null;
   /** Ruling 405: what happened to a request for help on the order. */
   issueEvent?: IssueNoticeEvent | null;
+  /** Schemes: which event; `name` is the scheme's partner title, `ref` is not needed for words. */
+  schemeEvent?: SchemeNoticeEvent | null;
 }
 
 /** Ruling 405: a reply marked for the partner arrived, or the issue was closed. */
@@ -298,6 +316,11 @@ export function notificationText(f: NotificationFields): { title: string; body: 
       const w = ORDER_NOTICE[f.orderState ?? 'received'];
       return { title: `Order ${f.orderRef ?? ''} ${w.title}`, body: w.body };
     }
+    case 'scheme':
+      return {
+        title: SCHEME_NOTICE_TITLE[f.schemeEvent ?? 'new'],
+        body: (f.name ?? '').trim(),
+      };
     case 'issue':
       return f.issueEvent === 'closed'
         ? {
@@ -339,6 +362,7 @@ const DOC_REF: Readonly<Record<NotificationKind, RegExp | null>> = {
   order: null,
   issue: null,
   letter: null,
+  scheme: null,
 };
 const DMY = /^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-20\d\d$/;
 /** A brand name: letters first, then letters, spaces and `& . ' -`, at most 2 digits in all. */
@@ -429,6 +453,8 @@ export const NotificationLink = z.discriminatedUnion('page', [
   z.object({ page: z.literal('order'), id: z.uuid() }),
   // Ruling 401: a letter notice opens the letter.
   z.object({ page: z.literal('letter'), id: z.uuid() }),
+  // Schemes: a scheme notice opens the scheme's detail.
+  z.object({ page: z.literal('scheme'), code: z.string().min(1).max(64) }),
 ]);
 export type NotificationLink = z.infer<typeof NotificationLink>;
 

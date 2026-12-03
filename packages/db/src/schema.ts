@@ -1190,6 +1190,123 @@ export const catalogueAnnouncementSyncState = catalogue.table('announcement_sync
   announcements: integer('announcements').notNull(),
 });
 
+/** GroNext Schemes from Sales Connect's Scheme Master (migration 080). Shared, no firm, no RLS. */
+export const catalogueScheme = catalogue.table('scheme', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  title: text('title').notNull(),
+  kind: text('kind', { enum: ['price_support', 'buy_x_get_y', 'target_slab'] }).notNull(),
+  status: text('status', { enum: ['active', 'paused'] }).notNull(),
+  brand: text('brand'),
+  category: text('category'),
+  validFrom: date('valid_from').notNull(),
+  validTo: date('valid_to').notNull(),
+  terms: text('terms').array().notNull().default(sql`'{}'`),
+  letterUrl: text('letter_url'),
+  limitScope: text('limit_scope').notNull().default('none'),
+  limitQty: integer('limit_qty'),
+});
+
+export const catalogueSchemeSlab = catalogue.table(
+  'scheme_slab',
+  {
+    schemeId: uuid('scheme_id')
+      .notNull()
+      .references(() => catalogueScheme.id, { onDelete: 'cascade' }),
+    ord: smallint('ord').notNull(),
+    fromQty: integer('from_qty'),
+    toQty: integer('to_qty'),
+    fromValue: numeric('from_value', { precision: 14, scale: 2 }),
+    supportPerUnit: numeric('support_per_unit', { precision: 14, scale: 2 }),
+    blockSize: integer('block_size'),
+    freeQty: integer('free_qty'),
+    freeItemCode: text('free_item_code'),
+    freeItemName: text('free_item_name'),
+    rewardOptions: text('reward_options').array().notNull().default(sql`'{}'`),
+    cnAmount: numeric('cn_amount', { precision: 14, scale: 2 }),
+    rewardText: text('reward_text'),
+  },
+  (t) => [primaryKey({ columns: [t.schemeId, t.ord] })],
+);
+
+export const catalogueSchemeItem = catalogue.table(
+  'scheme_item',
+  {
+    schemeId: uuid('scheme_id')
+      .notNull()
+      .references(() => catalogueScheme.id, { onDelete: 'cascade' }),
+    itemCode: text('item_code').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.schemeId, t.itemCode] })],
+);
+
+export const catalogueSchemeSyncState = catalogue.table('scheme_sync_state', {
+  id: boolean('id').primaryKey().default(true),
+  syncedAt: ts('synced_at').notNull(),
+  schemes: integer('schemes').notNull(),
+  progress: integer('progress').notNull(),
+});
+
+/** One eligible (firm, scheme) with its counted progress (migration 080). Forced RLS. */
+export const schemeProgress = dealer.table(
+  'scheme_progress',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    firmId: firmRef(),
+    schemeId: uuid('scheme_id')
+      .notNull()
+      .references(() => catalogueScheme.id, { onDelete: 'cascade' }),
+    units: integer('units').notNull().default(0),
+    value: numeric('value', { precision: 16, scale: 2 }).notNull().default('0'),
+    currentSlab: integer('current_slab'),
+    nextGapUnits: integer('next_gap_units'),
+    nextGapValue: numeric('next_gap_value', { precision: 16, scale: 2 }),
+    blocksDone: integer('blocks_done').notNull().default(0),
+    blocksWaitingChoice: integer('blocks_waiting_choice').notNull().default(0),
+    earnedAmount: numeric('earned_amount', { precision: 16, scale: 2 }).notNull().default('0'),
+    onHoldAmount: numeric('on_hold_amount', { precision: 16, scale: 2 }).notNull().default('0'),
+    adjustedAmount: numeric('adjusted_amount', { precision: 16, scale: 2 }).notNull().default('0'),
+    rewardChoice: text('reward_choice'),
+    settled: boolean('settled').notNull().default(false),
+    updatedAt: ts('updated_at').notNull(),
+  },
+  (t) => [unique().on(t.firmId, t.schemeId)],
+);
+
+/** The tracking ledger of a scheme progress (migration 080). Forced RLS. */
+export const schemeLine = dealer.table(
+  'scheme_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    progressId: uuid('progress_id')
+      .notNull()
+      .references(() => schemeProgress.id, { onDelete: 'cascade' }),
+    firmId: firmRef(),
+    ord: integer('ord').notNull(),
+    lineDate: date('line_date').notNull(),
+    doc: text('doc').notNull(),
+    units: integer('units').notNull(),
+    effect: text('effect').notNull(),
+    amount: numeric('amount', { precision: 16, scale: 2 }),
+  },
+  (t) => [unique().on(t.progressId, t.ord)],
+);
+
+/** Scheme pop-ups already shown, per person within the firm (migration 080). Forced RLS. */
+export const schemeSeen = dealer.table(
+  'scheme_seen',
+  {
+    firmId: firmRef(),
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    schemeCode: text('scheme_code').notNull(),
+    kind: text('kind').notNull(),
+    seenAt: ts('seen_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.firmId, t.schemeCode, t.kind] })],
+);
+
 /**
  * "Delete my account" (migration 076, Rulings 501-510): one row per request, and the outbox of the
  * signed push to Sales Connect. Person-level (no dealer RLS); one open request per person.
