@@ -213,7 +213,7 @@ export function updatesUrlProblem(url: string | undefined, required: boolean): s
  * ShortcutBadger, the install referrer through expo-application) merge their manifests at Gradle
  * time; checked with `aapt2 dump permissions` on both variants (23-11-2026).
  */
-export function blockedPermissions(push: boolean): string[] {
+export function blockedPermissions(push: boolean, store = false): string[] {
   return [
     'android.permission.READ_EXTERNAL_STORAGE',
     'android.permission.WRITE_EXTERNAL_STORAGE',
@@ -230,6 +230,10 @@ export function blockedPermissions(push: boolean): string[] {
     // Gradle file); its manifest merges at Gradle time. Without push none of its pushing
     // permissions ship; ACCESS_NETWORK_STATE stays (React Native's own, already in 0.1.0).
     ...(push ? [] : PUSH_ONLY_PERMISSIONS),
+    // Owner 03-12-2026: Expo's app template adds SYSTEM_ALERT_WINDOW ("draw over other apps") for
+    // the debug menu. Store builds (preview, production) never draw over other apps, so it is
+    // removed there; development builds keep it for the dev menu.
+    ...(store ? ['android.permission.SYSTEM_ALERT_WINDOW'] : []),
   ];
 }
 
@@ -319,7 +323,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         // DETECT_SCREEN_CAPTURE (Android 14+) stays.
         // Ruling 235: expo-secure-store declares the biometric permissions for its optional
         // `requireAuthentication`, which the app never uses (tokens only, no biometrics).
-        blockedPermissions: blockedPermissions(b.push),
+        blockedPermissions: blockedPermissions(b.push, store),
         // Security review 30-11: no Android backup at all (cloud or adb). The tokens were already
         // kept out; this also keeps the encrypted offline copies and settings on the phone.
         allowBackup: false,
