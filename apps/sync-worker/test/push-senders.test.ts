@@ -728,7 +728,7 @@ function h2Stub() {
     open.add(s);
     s.on('close', () => open.delete(s));
   });
-  server.on('stream', (stream) => {
+  server.on('stream', (stream: import('node:http2').ServerHttp2Stream) => {
     stream.respond({ ':status': 200 });
     stream.end();
   });

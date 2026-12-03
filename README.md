@@ -4,8 +4,8 @@ Partner portal for GroNext (my.gronext.in): a TypeScript monorepo with API, sync
 
 ## Prerequisites
 
-- Node 22 (see `.nvmrc`)
-- pnpm 10 (via `corepack enable`)
+- Node 26 (see `.nvmrc`)
+- pnpm 10 (`npm install -g pnpm@10`; Node 26 no longer ships corepack)
 
 ## Commands
 
@@ -19,7 +19,7 @@ Partner portal for GroNext (my.gronext.in): a TypeScript monorepo with API, sync
 
 ```
 cp infra/dev/.env.example infra/dev/.env   # dev-only placeholder values, git-ignored
-pnpm db:up                                 # Postgres 17 + Redis 7 on 127.0.0.1
+pnpm db:up                                 # Postgres 19 + Redis 8 on 127.0.0.1
 pnpm --filter @mygronext/db migrate        # bootstrap (admin: roles, passwords) then migrate (as portal_owner)
 pnpm db:down
 ```

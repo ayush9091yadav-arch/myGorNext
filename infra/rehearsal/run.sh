@@ -26,7 +26,7 @@ tag="${MYGRONEXT_TAG:-p5a-rehearsal}"
 export MYGRONEXT_TAG="$tag"
 log="$dir/rehearsal.log"
 mobile=9876500091
-pg_image="postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac"
+pg_image="postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
 
 "$here/gen-env.sh" "$dir" >/dev/null
 : > "$log"

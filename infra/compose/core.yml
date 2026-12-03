@@ -29,7 +29,7 @@ networks:
 
 services:
   postgres:
-    image: postgres:17.12@sha256:0d938e975177bef9f1f61f3f9dbcf2e0aa0a139568f66d3415ed8892eb97f6ac
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     # Ruling 160: runs as the image's postgres uid from the start, so no capability is needed
     # (the entrypoint never chowns). Not read_only: it writes its data directory.
@@ -78,7 +78,7 @@ services:
       - -c
       - log_disconnections=on
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
       - ../postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ./tls/server.crt:/tls/server.crt:ro
       - ./tls/server.key:/tls/server.key:ro # owned by uid 999, mode 0600
@@ -91,7 +91,7 @@ services:
   # Worker-private queue; the API never enqueues jobs, so nothing crosses the VM boundary (Ruling 34).
   redis:
     <<: *hardening
-    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     user: '999:999'
     networks: [core]
     # Password through a config file on tmpfs, not the command line (visible in ps).
