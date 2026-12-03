@@ -149,6 +149,30 @@ describe('layout', () => {
       if (i.type === 'text')
         expect(i.y).toBeLessThanOrEqual(SHARE_CARD.h - SHARE_CARD.padBottom + 4);
   });
+  it('owner 03-12: a long offer line wraps inside the card, nothing lost; the card grows', () => {
+    const long =
+      'ASUS Assurance: Pay just ₹100 more on Extended Warranty to get Accidental Damage Protection';
+    const one = layoutCard(
+      { ...base, offers: [{ text: 'No-cost EMI', sub: '', chips: [] }] },
+      measure,
+    );
+    const l = layoutCard({ ...base, offers: [{ text: long, sub: '', chips: [] }] }, measure);
+    const lines = l.items.filter(
+      (i): i is Extract<(typeof l.items)[number], { type: 'text' }> =>
+        i.type === 'text' && i.font.size === 30 && i.font.weight === 700,
+    );
+    expect(lines.length).toBeGreaterThan(1);
+    for (const t of lines)
+      expect(measure(t.text, { size: 30 })).toBeLessThanOrEqual(SHARE_CARD.w - SHARE_CARD.padX * 2);
+    expect(
+      lines
+        .map((t) => t.text)
+        .join(' ')
+        .replace(/\s+/g, ' '),
+    ).toBe(long);
+    expect(l.height).toBeGreaterThan(one.height);
+  });
+
   it('no photo: no box; no phone: no icon; empty city left out', () => {
     const l = layoutCard({ ...base, phone: '', city: '' }, measure);
     expect(l.photoBox).toBeNull();

@@ -450,7 +450,16 @@ export function layoutCard(
       x += w + CGAP;
     }
     const used = rows.filter((r) => r.length > 0);
-    return { o, rows: used, h: used.length * (CH + CGAP) + 38 + (o.sub ? 30 : 0) + 14 };
+    // owner 03-12: a long benefit ("ASUS Assurance: Pay just ...") wraps, never runs off the card
+    const lines = wrapPlain(o.text, inner, m(CARD_FONTS.offerAmt));
+    const subs = o.sub ? wrapPlain(o.sub, inner, m(CARD_FONTS.offerSub)) : [];
+    return {
+      o,
+      rows: used,
+      lines,
+      subs,
+      h: used.length * (CH + CGAP) + lines.length * 38 + subs.length * 30 + 14,
+    };
   });
   const offersH = offerPlans.length
     ? 24 + 1.5 + 20 + 34 + offerPlans.reduce((a, p) => a + p.h, 0)
@@ -535,10 +544,12 @@ export function layoutCard(
         }
         y += CH + CGAP;
       }
-      text(p.o.text, CARD_FONTS.offerAmt, padX, y + 30 * 0.9, CARD_INK);
-      y += 38;
-      if (p.o.sub) {
-        text(p.o.sub, CARD_FONTS.offerSub, padX, y + 22 * 0.9, CARD_MUTE);
+      for (const line of p.lines) {
+        text(line, CARD_FONTS.offerAmt, padX, y + 30 * 0.9, CARD_INK);
+        y += 38;
+      }
+      for (const line of p.subs) {
+        text(line, CARD_FONTS.offerSub, padX, y + 22 * 0.9, CARD_MUTE);
         y += 30;
       }
       y += 14;
