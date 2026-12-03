@@ -40,7 +40,7 @@ These terms cover the myGroNext website (https://my.gronext.in) and the myGroNex
 1. You sign in with your mobile number and a one-time code that we send on WhatsApp. **Never share this code.** GroNext staff will never ask you for it.
 2. Actions taken with your login, from your trusted devices, are treated as taken by you for your store. This includes order requests and changes to your store's details.
 3. Keep your phone and WhatsApp secure (screen lock, WhatsApp two-step verification). Remove devices you no longer use from your device list.
-4. We may ask you to sign in again, confirm a new device, or block a login to protect your store's account. New sign-ins are accepted from India only. A device you already trust keeps working when you travel.
+4. We may ask you to sign in again, confirm a new device, or block a login to protect your store's account.
 5. If you think someone else has used your login, tell us at once (section 14).
 
 ## 3. What myGroNext shows
