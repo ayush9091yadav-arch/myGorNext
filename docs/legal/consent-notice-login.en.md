@@ -16,7 +16,7 @@
 
 GroNext Future Private Limited ("GroNext") uses your name, mobile number, email (if given), your store and role, your device type, IP address and approximate city, and your login records. We use them to sign you in, protect your account, and show your store's account with GroNext (outstanding, ledger, invoices, credit notes, deliveries).
 
-Login codes and security alerts come on WhatsApp (and email, if on record). Your store's Owner is told about new-device logins. Our providers Meta (WhatsApp) and Cloudflare may process data outside India.
+Login codes and security alerts come on WhatsApp (and email, if on record). Your store's Owner is told about new-device logins. Some of our service providers may process data outside India.
 
 We keep login codes for 24 hours, devices for 90 days after last use, and your details while you have access, then for a limited time.
 
