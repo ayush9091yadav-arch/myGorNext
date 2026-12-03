@@ -220,7 +220,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
               {onPhone && (
                 <>
                   <p className="legal">
-                    By continuing, you agree to GroNext&apos;s Terms of use and{' '}
+                    By continuing, you agree to GroNext&apos;s <a href="/terms">Terms of use</a> and{' '}
                     <button
                       type="button"
                       className="link inline"
@@ -233,7 +233,8 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
                     .
                   </p>
                   <p className="help">
-                    <strong>New to myGroNext?</strong> Contact your GroNext sales representative to get your login.
+                    <strong>New to myGroNext?</strong> Contact your GroNext sales representative to
+                    get your login.
                   </p>
                 </>
               )}
