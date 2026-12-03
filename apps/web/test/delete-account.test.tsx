@@ -72,7 +72,7 @@ describe('the public page /delete-account (Ruling 507)', () => {
       'devices and settings',
       'cart, wish list and saved searches',
       'What is kept',
-      "Your firm's orders, invoices, payments and documents",
+      "Your store's orders, invoices, payments and documents",
       'Usually done within 30 days.',
       'Sales Manager reviews',
       'Credit Head approves',

@@ -134,7 +134,7 @@ describe('Delete my account on the phone (Ruling 501)', () => {
       'cart, wish list and saved searches',
       'notifications',
       'What is kept',
-      "Your firm's orders, invoices, payments and documents",
+      "Your store's orders, invoices, payments and documents",
       'Former user',
       'Usually done within 30 days.',
       'keep using the app while the request waits',
