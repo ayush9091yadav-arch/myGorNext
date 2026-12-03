@@ -92,7 +92,7 @@ We share data only with service providers that work for us under a contract (our
 |---|---|---|---|
 | **Meta Platforms (WhatsApp Business Platform, Cloud API)** | Delivers login codes, login alerts and account notices on WhatsApp | Your mobile number and the message text (codes, device type, city, time, store or name in alerts) | Meta's servers, which may be **outside India** |
 | **Cloudflare** | Protects and connects the website and app to our server (web firewall, secure tunnel), and runs the Turnstile robot check | Your IP address, device and browser details, and all traffic between you and myGroNext, which passes through Cloudflare encrypted to Cloudflare | Cloudflare's network, which may be **outside India** |
-| **Amazon Web Services (Amazon SES)** | Sends email copies of alerts and account notices, if your email is on record | Your email address, name and the message | India (Mumbai) `[[OWNER: confirm the SES region]]` |
+| **Amazon Web Services (Amazon SES)** | Sends email copies of alerts and account notices, if your email is on record | Your email address, name and the message | India |
 | **Amazon Web Services (S3 and CloudFront, Mumbai region)** | Stores pictures used in the portal (for example the login pictures, later product pictures), and invoice and credit-note PDFs before we copy them to our own server | Pictures; invoice and credit-note PDFs (which carry your store's name, GSTIN and address) | India (Mumbai). CloudFront delivers pictures from its worldwide network. |
 
 App updates come from our own server, not a third party. Apple and Google run the app stores. When you install the app, they process your data under their own privacy terms, not ours.
