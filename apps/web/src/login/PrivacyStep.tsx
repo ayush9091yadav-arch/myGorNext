@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import { FULL_NOTICE_LINK, type PrivacyNotice } from '@mygronext/shared';
 import { PrivacyNoticePage } from './PrivacyNoticePage';
 
@@ -8,23 +8,11 @@ interface Props {
   onAccept(version: string): Promise<void>;
 }
 
-const LANGS = [
-  { key: 'en', label: 'English', lang: 'en-IN' },
-  { key: 'gu', label: 'ગુજરાતી', lang: 'gu' },
-  { key: 'hi', label: 'हिन्दी', lang: 'hi' },
-] as const;
-type Lang = (typeof LANGS)[number]['key'];
-
 /**
- * First sign-in (security design §10): the privacy notice in English, Gujarati and Hindi.
- * Only "I agree" continues; reading or switching language agrees to nothing. A language whose
- * text is not supplied yet has no tab (a release build refuses missing texts).
+ * First sign-in (security design §10): the privacy notice in English. Only "I agree" continues; reading agrees to nothing.
  */
 export function PrivacyStep({ privacy, error, onAccept }: Props) {
-  const langs = LANGS.filter((l) => privacy[l.key].trim().length > 0);
-  const [lang, setLang] = useState<Lang>(langs[0]?.key ?? 'en');
   const [busy, setBusy] = useState(false);
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   // Ruling 398: "Read the full privacy notice" opens the owner's full text in place.
   const [full, setFull] = useState(false);
 
@@ -38,18 +26,6 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
     }
   };
 
-  const onKey = (e: KeyboardEvent, i: number) => {
-    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!d) return;
-    e.preventDefault();
-    const n = (i + d + langs.length) % langs.length;
-    const next = langs[n];
-    if (!next) return;
-    setLang(next.key);
-    tabs.current[n]?.focus();
-  };
-
-  const current = LANGS.find((l) => l.key === lang) ?? LANGS[0];
   if (full) return <PrivacyNoticePage onBack={() => setFull(false)} />;
   return (
     <section className="step step-privacy" aria-labelledby="t-privacy">
@@ -57,38 +33,8 @@ export function PrivacyStep({ privacy, error, onAccept }: Props) {
         Before you start
       </h1>
       <p className="lede">How GroNext uses your details in myGroNext.</p>
-      {langs.length > 1 && (
-        <div className="tabs" role="tablist" aria-label="Language">
-          {langs.map((l, i) => (
-            <button
-              key={l.key}
-              ref={(el) => {
-                tabs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`tab-${l.key}`}
-              lang={l.lang}
-              aria-selected={l.key === lang}
-              aria-controls="privacy-panel"
-              tabIndex={l.key === lang ? 0 : -1}
-              onClick={() => setLang(l.key)}
-              onKeyDown={(e) => onKey(e, i)}
-            >
-              {l.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div
-        className="notice"
-        id="privacy-panel"
-        role="tabpanel"
-        aria-labelledby={langs.length > 1 ? `tab-${lang}` : 't-privacy'}
-        lang={current.lang}
-        tabIndex={0}
-      >
-        {privacy[lang].split('\n\n').map((para) => (
+      <div className="notice" lang="en-IN" tabIndex={0}>
+        {privacy.en.split('\n\n').map((para) => (
           <p key={para}>{para}</p>
         ))}
         {privacy.dataContact && (
