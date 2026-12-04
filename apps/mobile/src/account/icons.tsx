@@ -64,7 +64,12 @@ export type IconName =
   | 'repeat'
   | 'brands'
   | 'menu'
-  | 'alert';
+  | 'alert'
+  | 'gift'
+  | 'trophy'
+  | 'rupee'
+  | 'pause'
+  | 'down';
 
 interface P {
   name: IconName;
@@ -461,6 +466,33 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Circle {...st} cx={9} cy={17} r={2} />
           </>
         );
+      // Schemes v2 (04-12-2026), the web's drawings: a free piece, a target's cup, money, paused
+      case 'gift':
+        return (
+          <>
+            <Path {...st} d="M4 9h16v3H4zM5.5 12v8h13v-8M12 9v11" />
+            <Path {...st} d="M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9c2 0 5 0 5-1.5S13.5 5.5 12 9" />
+          </>
+        );
+      case 'trophy':
+        return (
+          <>
+            <Path {...st} d="M8 4.5h8v5a4 4 0 0 1-8 0z" />
+            <Path {...st} d="M8 6.5H5.5v1.5A3 3 0 0 0 8.5 11M16 6.5h2.5v1.5a3 3 0 0 1-3 3" />
+            <Path {...st} d="M12 13.5v3.5M8.5 20h7M9.5 20l.5-3h4l.5 3" />
+          </>
+        );
+      case 'rupee':
+        return <Path {...st} d="M7 5h10M7 9h10M10 5c5 0 5 8 0 8H8l7 6.5" />;
+      case 'pause':
+        return (
+          <>
+            <Circle {...st} cx={12} cy={12} r={8.5} />
+            <Path {...st} d="M10 9v6M14 9v6" />
+          </>
+        );
+      case 'down':
+        return <Path {...st} d="m6.5 9.5 5.5 5.5 5.5-5.5" />;
       case 'percent':
         return (
           <>

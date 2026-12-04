@@ -29,6 +29,9 @@ vi.mock('react-native-svg', () => ({
   Path: 'Path',
   Rect: 'Rect',
   Circle: 'Circle',
+  Defs: 'Defs',
+  LinearGradient: 'LinearGradient',
+  Stop: 'Stop',
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
@@ -71,6 +74,7 @@ vi.mock('expo-constants', () => ({
 }));
 
 const sc = await import('../src/schemes/SchemesScreen');
+const sd = await import('../src/schemes/SchemeDetail');
 const prompts = await import('../src/prompts/AppOpenPrompts');
 const push = await import('../src/push/push');
 
@@ -183,35 +187,42 @@ describe('a scheme card', () => {
     expect(all(paused).some((e) => e.props['accessibilityRole'] === 'progressbar')).toBe(false);
   });
 
-  it('the tracking lines name every effect, with units and money', () => {
+  it('the tracking is a timeline by day, newest first; every effect named, returns in red with a minus', () => {
     const line = (o: object) => ({
       date: '2026-12-02',
       doc: 'IN 20088',
       units: 3,
       amount: null,
+      effect: 'counted',
+      effectLabel: 'Counted',
       ...o,
     });
-    const t1 = render(sc.LedgerRow, {
-      line: line({ effect: 'counted', effectLabel: 'Counted' }),
-      first: true,
+    const tree = render(sd.Timeline, {
+      lines: [
+        line({}),
+        line({
+          date: '2026-12-03',
+          doc: 'CN 77',
+          units: 0,
+          amount: 4000,
+          effect: 'adjusted',
+          effectLabel: 'Adjusted for return',
+        }),
+        line({ doc: 'GR 3012', units: 1, effect: 'returned', effectLabel: 'Returned' }),
+      ],
     });
-    expect(textOf(t1)).toBe('IN 2008802-12-2026Counted+3 units');
-    const t2 = render(sc.LedgerRow, {
-      line: line({
-        doc: 'CN 77',
-        units: 0,
-        amount: 4000,
-        effect: 'adjusted',
-        effectLabel: 'Adjusted for return',
-      }),
-      first: false,
-    });
-    expect(textOf(t2)).toContain('Adjusted for return');
-    expect(textOf(t2)).toContain('₹4,000');
-    const acc = all(t2).find((e) => e.props['accessible'] === true);
-    expect(acc?.props['accessibilityLabel']).toBe('02-12-2026, CN 77, Adjusted for return, ₹4,000');
+    const heads = all(tree).filter((e) => e.props['accessibilityRole'] === 'header');
+    expect(heads.map((e) => textOf(e))).toEqual(['03-12-2026', '02-12-2026']);
+    const rows = all(tree).filter((e) => e.props['accessible'] === true);
+    expect(rows.map((e) => e.props['accessibilityLabel'])).toEqual([
+      '03-12-2026, CN 77, Adjusted for return, ₹4,000',
+      '02-12-2026, IN 20088, Counted, +3 units',
+      '02-12-2026, GR 3012, Returned, -1 unit',
+    ]);
+    expect(textOf(rows[0])).toContain('−₹4,000');
+    expect(textOf(rows[2])).toContain('-1 unit');
+    expect(textOf(render(sd.Timeline, { lines: [] }))).toContain('Nothing counted yet');
   });
-
   it('Home: nothing without schemes or for a role that may not see them; three at most otherwise', () => {
     // hooks keep HomeSchemes a leaf here; the rules are checked on its source and the shared helper
     const code = src('schemes/SchemesScreen.tsx');
@@ -387,5 +398,105 @@ describe('the app version for the over-the-air update (owner 04-12-2026)', () =>
     expect(Object.keys(pkg.dependencies)).toContain('expo-notifications');
     expect(src('api/client.ts')).toMatch(/Constants\.expoConfig\?\.version/);
     expect(src('api/client.ts')).toMatch(/\[APP_VERSION_HEADER\]: APP_VERSION/);
+  });
+});
+
+describe('the scheme screen v2 (owner 04-12-2026)', () => {
+  const slab = (o: object = {}) => ({
+    label: 'Buy 6, get 1 free',
+    reward: '1 free LED TV or ₹12,000 credit note',
+    fromUnits: null,
+    toUnits: null,
+    fromValue: null,
+    supportPerUnit: null,
+    blockSize: 6,
+    freeUnits: 1,
+    freeItemName: 'LED TV',
+    rewardText: null,
+    reached: false,
+    ...o,
+  });
+  const detail = (o: object = {}) =>
+    ({
+      ...card(),
+      terms: ['Counts by order date'],
+      letterUrl: null,
+      limit: { scope: 'none', units: null, counts: 'units' },
+      slabs: [slab()],
+      lines: [],
+      items: { total: 0, page: 1, pageSize: 24, items: [] },
+      ...o,
+    }) as never;
+
+  it('buy X get Y: six cells, two filled, the reward cell last, badges for rewards earned', () => {
+    const tree = render(sd.Progress, { d: detail(), gap: 'Add 4 more for 1 free' });
+    expect(textOf(tree)).toContain('Add 4 more for 1 free');
+    const meter = all(tree).find((e) => e.props['accessibilityRole'] === 'progressbar');
+    expect(meter?.props['accessibilityLabel']).toBe('This block');
+    expect(meter?.props['accessibilityValue']).toEqual({
+      min: 0,
+      max: 6,
+      now: 2,
+      text: '2 of 6 units in this block. 2 rewards earned',
+    });
+    expect(textOf(tree)).toContain('2 of 6 in this block');
+    expect(textOf(tree)).toContain('2 rewards earned');
+  });
+
+  it('target: the track with its value and the ladder, Reached and Next', () => {
+    const d = detail({
+      kind: 'target_slab',
+      slabs: [
+        slab({
+          blockSize: null,
+          freeUnits: null,
+          fromUnits: 10,
+          toUnits: 19,
+          reward: '₹12,000 credit note',
+          reached: true,
+        }),
+        slab({ blockSize: null, freeUnits: null, fromUnits: 20, reward: 'A trip' }),
+      ],
+      progress: { ...card().progress, units: 18, nextGapUnits: 2 },
+    });
+    const tree = render(sd.Progress, { d, gap: null });
+    const track = all(tree).find((e) => e.props['accessibilityLabel'] === 'Slabs');
+    expect(track?.props['accessibilityValue']).toEqual({
+      min: 0,
+      max: 100,
+      now: 90,
+      text: '18 units counted. 2 more units for A trip',
+    });
+    const rungs = all(tree)
+      .filter((e) => e.props['accessible'] === true && e !== track)
+      .map((e) => e.props['accessibilityLabel']);
+    expect(rungs).toEqual(['10-19 units: ₹12,000 credit note, reached', '20+ units: A trip, next']);
+  });
+
+  it('price support: the amount off every unit, on the bill only while active; paused says so', () => {
+    const sup = (status: string) =>
+      detail({
+        kind: 'price_support',
+        status,
+        slabs: [slab({ blockSize: null, freeUnits: null, supportPerUnit: 1000 })],
+      });
+    const on = textOf(render(sd.Progress, { d: sup('active'), gap: null }));
+    expect(on).toContain('₹1,000');
+    expect(on).toContain('off every unit');
+    expect(on).toContain('Already on your bill');
+    const off = textOf(render(sd.Progress, { d: sup('paused'), gap: null }));
+    expect(off).not.toContain('Already on your bill');
+    expect(off).toContain('This scheme is paused.');
+  });
+
+  it('the screen: terms folded, the reward never chosen by the store, Shop scheme products while out of view', () => {
+    const code = src('schemes/SchemeDetail.tsx');
+    expect(code).toMatch(/useState\(false\);\n {2}if \(terms\.length === 0\) return null;/);
+    expect(code).toMatch(/accessibilityState=\{\{ expanded: open \}\}/);
+    expect(code).toMatch(/shoppable && !atItems && \(/);
+    expect(code).toMatch(/SCHEME_PAGE_WORDS\.shopCta/);
+    expect(code).not.toMatch(/\bchoose\b|\bfirm\b|portal|\bnlc\b/i);
+    // one full-width page: no pane split
+    expect(code).not.toMatch(/TWO_PANES|SplitView/);
   });
 });

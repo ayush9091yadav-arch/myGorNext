@@ -1,0 +1,875 @@
+/* The scheme page, v2 (owner 04-12-2026). The Amazon look stays: grey-white page, white cards,
+   the yellow pill for the one main action. Each kind takes a Home banner tone for its hero band
+   (0 amber: buy X get Y, 1 blue: target, 2 green: price support). Progress is green, as every
+   bar in the app; amber marks rewards; red only for returns and an urgent clock. */
+
+.sch-tone {
+  display: contents;
+  --sch-from: var(--hero-1-from);
+  --sch-to: var(--hero-1-to);
+  --sch-ink: #5b3d00;
+}
+.sch-tone.tone-1 {
+  --sch-from: var(--hero-2-from);
+  --sch-to: var(--hero-2-to);
+  --sch-ink: #1f4466;
+}
+.sch-tone.tone-2 {
+  --sch-from: var(--hero-3-from);
+  --sch-to: var(--hero-3-to);
+  --sch-ink: #17543a;
+}
+
+/* ---------------- hero ---------------- */
+.app .sch-hero2 {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+}
+.sch-band {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  overflow: hidden;
+  padding: 20px calc(var(--gut) + var(--sa-r)) 18px calc(var(--gut) + var(--sa-l));
+  background: linear-gradient(135deg, var(--sch-from) 0%, var(--sch-to) 100%);
+  color: var(--hero-ink);
+}
+.sch-band > * {
+  position: relative;
+}
+.sch-band > .sch-band-art {
+  position: absolute;
+  right: -14px;
+  bottom: -26px;
+  color: var(--sch-ink);
+  opacity: 0.12;
+  rotate: -12deg;
+}
+.sch-band-art .ic {
+  stroke-width: 1.25;
+}
+.sch-band-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.sch-detail .sch-h1 {
+  max-width: 30ch;
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.sch-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sch-tags li {
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: rgb(255 255 255 / 72%);
+  color: var(--sch-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.sch-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow-card);
+  font-variant-numeric: tabular-nums;
+}
+.sch-clock.is-urgent {
+  background: var(--red-700);
+  color: #fff;
+}
+.sch-clock.is-paused {
+  background: var(--ink-700);
+  color: #fff;
+}
+.sch-clock.is-ended {
+  background: var(--tile-50);
+  color: var(--ink-600);
+  box-shadow: none;
+}
+
+.sch-hero-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px calc(var(--gut) + var(--sa-r)) 18px calc(var(--gut) + var(--sa-l));
+}
+/* on a phone the hero reads: what it gives, the progress, the figures */
+.sch-hero-a,
+.sch-hero-b {
+  display: contents;
+}
+.sch-teaser {
+  order: 1;
+}
+.sch-vis {
+  order: 2;
+}
+.sch-stats {
+  order: 3;
+}
+.sch-limit {
+  order: 4;
+}
+.sch-letter {
+  order: 5;
+}
+
+.sch-teaser {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sch-teaser-ic,
+.sch-rw-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--sch-from), var(--sch-to));
+  color: var(--sch-ink);
+}
+.sch-teaser-ph {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.sch-teaser-text {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  min-width: 0;
+}
+.sch-teaser-text strong {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.sch-teaser-text span {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+
+/* ---------------- progress ---------------- */
+.sch-vis {
+  display: grid;
+  gap: 10px;
+}
+.sch-big {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink-900);
+  text-wrap: balance;
+}
+.sch-big-sub {
+  margin: -4px 0 0;
+  color: var(--ink-700);
+  font-size: 14.5px;
+}
+.sch-big-sub strong {
+  color: var(--green-700);
+}
+.sch-vis-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--tile-50);
+  color: var(--ink-700);
+  font-size: 13.5px;
+}
+
+/* buy X get Y: one cell per unit of the block, the last one the reward */
+.sch-meter {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+.sch-cell {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--tile-50);
+  box-shadow: inset 0 0 0 1px var(--line-300);
+  transition: background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sch-cell.is-on {
+  background: var(--green-700);
+  box-shadow: none;
+}
+.sch-cell.is-goal {
+  background: var(--amber-100);
+  box-shadow: inset 0 0 0 1.5px var(--amber-800);
+  color: var(--amber-800);
+}
+.sch-meter.is-bar {
+  display: block;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--line-200);
+}
+.sch-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+  background: var(--green-700);
+}
+.sch-meter-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  color: var(--ink-600);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sch-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-900);
+  font-size: 14px;
+}
+.sch-badge-row {
+  display: inline-flex;
+}
+.sch-badge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--amber-100);
+  box-shadow: 0 0 0 2px var(--surface);
+  color: var(--amber-800);
+  font-size: 11px;
+  font-weight: 800;
+}
+.sch-badge:first-child {
+  margin-left: 0;
+}
+
+/* target: the track with a stop per slab and where the store is */
+.sch-track {
+  display: grid;
+  gap: 8px;
+  padding: 36px 10px 0;
+}
+.sch-track-rail {
+  position: relative;
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line-200);
+}
+.sch-track-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 5px;
+  background: var(--green-700);
+}
+.sch-stop {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink-500);
+  translate: -50% -50%;
+  color: #fff;
+}
+.sch-stop.is-on {
+  background: var(--green-700);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.sch-stop.is-next {
+  box-shadow: inset 0 0 0 3px var(--green-700);
+}
+.sch-you {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  translate: -50% 0;
+}
+.sch-you span {
+  position: relative;
+  display: block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ink-900);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sch-you span::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  border: 5px solid transparent;
+  border-top-color: var(--ink-900);
+}
+.sch-track-marks {
+  position: relative;
+  display: block;
+  height: 18px;
+  color: var(--ink-600);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sch-track-marks span {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+.sch-track-marks span:last-child {
+  translate: -85% 0;
+}
+.sch-ladder {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sch-ladder li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.sch-ladder li.is-next {
+  background: var(--green-50);
+}
+.sch-ladder-dot {
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--tile-50);
+  color: var(--ink-600);
+}
+.is-on > .sch-ladder-dot {
+  background: var(--green-700);
+  color: #fff;
+}
+.is-next > .sch-ladder-dot {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--green-700);
+  color: var(--green-700);
+}
+.sch-ladder-from {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.sch-ladder-rw {
+  grid-column: 2;
+  font-size: 15px;
+}
+.sch-ladder-tag {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--green-700);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.is-next > .sch-ladder-tag {
+  background: var(--surface);
+  color: var(--green-700);
+  box-shadow: inset 0 0 0 1px var(--green-700);
+}
+
+/* price support: the amount off, already on the bill */
+.sch-support {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.sch-support-fig {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+}
+.sch-support-amt {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.sch-support-unit {
+  color: var(--ink-700);
+  font-size: 17px;
+  font-weight: 600;
+}
+.sch-onbill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--r-pill);
+  background: var(--green-50);
+  color: var(--green-700);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* ---------------- figures ---------------- */
+.sch-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.sch-stat {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--tile-50);
+}
+.sch-stat dt {
+  color: var(--ink-600);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.sch-stat dd {
+  display: grid;
+  margin: 0;
+}
+.sch-stat-v {
+  font-size: 19px;
+  line-height: 1.25;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sch-stat.is-plus .sch-stat-v {
+  color: var(--green-700);
+}
+.sch-stat.is-minus .sch-stat-v {
+  color: var(--red-700);
+}
+.sch-stat-sub {
+  color: var(--ink-600);
+  font-size: 12.5px;
+}
+.sch-detail .sch-limit {
+  margin: 0;
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.sch-detail .sch-letter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--amber-800);
+  font-weight: 700;
+}
+
+/* ---------------- below the hero ---------------- */
+.sch-cols,
+.sch-main,
+.sch-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* on a phone: the reward first, then what to buy, the tracking and the terms */
+.sch-main,
+.sch-side {
+  display: contents;
+}
+.sch-rw {
+  order: 1;
+}
+.sch-buy {
+  order: 2;
+}
+.sch-trk {
+  order: 3;
+}
+.sch-terms2 {
+  order: 4;
+}
+.sch-count-note {
+  color: var(--ink-600);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* the reward */
+.sch-rw {
+  display: grid;
+  gap: 12px;
+}
+.sch-rw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sch-rw-head .sec-title {
+  margin: 0;
+}
+.sch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--amber-100);
+  color: var(--amber-800);
+  font-size: 13px;
+  font-weight: 700;
+}
+.sch-status.is-confirmed {
+  background: var(--green-50);
+  color: var(--green-700);
+}
+.sch-status.is-settled {
+  background: var(--green-700);
+  color: #fff;
+}
+.sch-rw-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sch-rw-ic {
+  width: 44px;
+  height: 44px;
+}
+.sch-rw-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.sch-rw-text p {
+  margin: 0;
+}
+.sch-rw-choice {
+  font-weight: 700;
+  font-size: 15px;
+}
+.sch-rw-what {
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.sch-rw-wait {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+
+/* what to buy: the shop's cards */
+.sch-buy .sec-head {
+  align-items: baseline;
+}
+.sch-pgrid {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sch-pc a {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-900);
+  text-decoration: none;
+}
+.sch-pc .pc-model {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.sch-detail .sch-more {
+  justify-content: center;
+  margin-top: 14px;
+}
+
+/* tracking: a timeline by day */
+.sch-trk .sch-note {
+  margin: 0 0 6px;
+}
+.sch-trk-empty {
+  margin: 8px 0 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--tile-50);
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.sch-tl,
+.sch-day-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sch-day {
+  padding-top: 10px;
+}
+.sch-day-h {
+  margin: 0 0 4px;
+  color: var(--ink-600);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.sch-day-lines {
+  position: relative;
+}
+.sch-day-lines::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 15px;
+  width: 2px;
+  background: var(--line-200);
+}
+.sch-ev {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+.sch-ev-ic {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--green-50);
+  box-shadow: 0 0 0 3px var(--surface);
+  color: var(--green-700);
+}
+.sch-ev.is-minus .sch-ev-ic {
+  background: var(--red-50);
+  color: var(--red-700);
+}
+.sch-ev.fx-free_piece .sch-ev-ic {
+  background: var(--amber-100);
+  color: var(--amber-800);
+}
+.sch-ev-what {
+  display: grid;
+  min-width: 0;
+}
+.sch-ev-label {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--green-700);
+}
+.sch-ev.is-minus .sch-ev-label,
+.sch-ev.is-minus .sch-ev-num {
+  color: var(--red-700);
+}
+.sch-ev.fx-free_piece .sch-ev-label {
+  color: var(--amber-800);
+}
+.sch-ev-doc {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.sch-ev-num {
+  display: grid;
+  justify-items: end;
+  color: var(--ink-900);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* terms: folded */
+.app .sch-terms2 {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.sch-terms2 summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  cursor: pointer;
+  list-style: none;
+}
+.sch-terms2 summary::-webkit-details-marker {
+  display: none;
+}
+.sch-terms2 summary .sec-title {
+  margin: 0;
+}
+.sch-sum-ic {
+  margin-left: auto;
+  transition: rotate 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sch-terms2 details[open] .sch-sum-ic {
+  rotate: 180deg;
+}
+.sch-terms2 summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.sch-terms2 .sch-terms {
+  padding-bottom: 14px;
+}
+
+/* the main action on a phone: above the tab bar, out of the way once the products are in view */
+.sch-cta {
+  position: sticky;
+  bottom: calc(var(--tabbar) + var(--sa-bot) + 8px);
+  z-index: 20;
+  order: 9;
+  padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  transition:
+    opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    translate 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sch-cta .btn.primary {
+  gap: 8px;
+  min-height: 52px;
+  margin: 0;
+  box-shadow: 0 6px 18px -6px rgb(15 17 17 / 35%);
+  font-size: 16px;
+}
+.sch-cta.is-away {
+  opacity: 0;
+  translate: 0 12px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sch-cta,
+  .sch-cell,
+  .sch-sum-ic {
+    transition: none;
+  }
+}
+
+/* ---------------- fold and tablet ---------------- */
+@media (min-width: 600px) {
+  .sch-detail .sch-h1 {
+    font-size: 26px;
+  }
+  .sch-cell {
+    height: 40px;
+  }
+}
+
+/* ---------------- computer ---------------- */
+@media (min-width: 768px) {
+  .sch-band {
+    padding-top: 24px;
+    padding-bottom: 22px;
+  }
+  .sch-cta {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .sch-detail .sch-h1 {
+    font-size: 28px;
+  }
+  .sch-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 32px;
+    align-items: start;
+    padding-top: 22px;
+    padding-bottom: 24px;
+  }
+  .sch-hero-a {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sch-hero-b {
+    display: block;
+    padding-left: 32px;
+    border-left: 1px solid var(--line-200);
+  }
+  .sch-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .sch-main,
+  .sch-side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sch-side {
+    position: sticky;
+    top: 132px;
+  }
+  .sch-detail .sch-pgrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* a paused or ended scheme: the same page, its colour turned down */
+.sch-hero2.is-quiet .sch-band {
+  filter: saturate(0.3);
+}
+.sch-hero2.is-quiet .sch-cell.is-on,
+.sch-hero2.is-quiet .sch-meter-fill,
+.sch-hero2.is-quiet .sch-track-fill,
+.sch-hero2.is-quiet .sch-stop.is-on {
+  background: var(--ink-500);
+}

@@ -251,30 +251,147 @@ describe('You > Schemes', () => {
 });
 
 describe('a scheme', () => {
-  it('shows progress, what to buy (each a product page), rewards, terms and the full tracking table', async () => {
+  it('shows the hero, the block meter, the reward, what to buy, folded terms and the tracking by day', async () => {
     f.api({ 'GET /schemes/SCH-A?page=1&pageSize=24': [detail('SCH-A')] });
-    await open('#scheme/SCH-A');
+    const user = await open('#scheme/SCH-A');
     expect(await screen.findByRole('heading', { level: 1, name: 'Scheme SCH-A' })).toBeVisible();
+    // the hero: countdown, tags, what it gives, the next step as the big line
+    expect(screen.getByText('15 days left')).toBeVisible();
+    expect(
+      within(screen.getByRole('list', { name: 'About this scheme' }))
+        .getAllByRole('listitem')
+        .map((x) => x.textContent),
+    ).toEqual(['Buy more, get free', 'Consumer electronics']);
+    expect(screen.getByText('Every 6 units: 1 free 32" TV or ₹12,000 credit note')).toBeVisible();
     expect(screen.getByText('Add 4 more for 1 free')).toBeVisible();
-    expect(screen.getByText('Reward: to be confirmed by GroNext team')).toBeVisible();
-    expect(screen.getByText(/15 days left/)).toBeVisible();
+    // the meter: 14 counted in blocks of 6 -> 2 of 6, read out whole
+    const meter = screen.getByRole('progressbar', { name: 'This block' });
+    expect(meter).toHaveAttribute('aria-valuenow', '2');
+    expect(meter).toHaveAttribute('aria-valuemax', '6');
+    expect(meter).toHaveAttribute('aria-valuetext', '2 of 6 units in this block. 2 rewards earned');
+    expect(screen.getByText('2 rewards earned')).toBeVisible();
     expect(screen.getByText(/Limit per store: up to 3/)).toBeVisible();
+    // the figures
+    const stats = screen.getByText('Rewards earned').closest('dl')!;
+    expect(within(stats).getByText('₹12,000')).toBeVisible();
+    // the reward: GroNext confirms, the store never chooses
+    const rw = screen.getByRole('region', { name: 'Your reward' });
+    expect(within(rw).getByText('To be confirmed by GroNext team')).toBeVisible();
+    expect(within(rw).getByText('1 reward waiting for GroNext team')).toBeVisible();
+    // what to buy: a product that did not load is still a link to its page
     expect(screen.getByRole('link', { name: /Synth TV 32/ })).toHaveAttribute(
       'href',
       `#product/${PID(5)}`,
     );
-    expect(screen.getByText('1 free 32" TV or ₹12,000 credit note')).toBeVisible();
+    // terms folded until opened
+    expect(screen.getByText('Returns in the period are taken off')).not.toBeVisible();
+    await user.click(screen.getByText('2 terms'));
     expect(screen.getByText('Returns in the period are taken off')).toBeVisible();
-    const table = screen.getByRole('table', { name: 'Scheme tracking' });
-    const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual([
+    // tracking by day, newest first; a return and an adjustment read minus
+    const tl = screen.getByRole('list', { name: 'Scheme tracking' });
+    expect(
+      within(tl)
+        .getAllByRole('heading', { level: 3 })
+        .map((x) => x.textContent),
+    ).toEqual(['03-12-2026', '02-12-2026', '01-12-2026']);
+    expect(
+      within(tl)
+        .getAllByRole('listitem')
+        .map((r) => r.getAttribute('aria-label'))
+        .filter(Boolean),
+    ).toEqual([
+      '03-12-2026, CN 77, Adjusted for return, ₹4,000',
+      '03-12-2026, IN 20090, Free piece, +1 unit',
       '02-12-2026, IN 20088, Counted, +3 units',
       '02-12-2026, GR 3012, Returned, -1 unit',
       '01-12-2026, Period close, Earned, ₹12,000',
-      '03-12-2026, CN 77, Adjusted for return, ₹4,000',
-      '03-12-2026, IN 20090, Free piece, +1 unit',
     ]);
+    expect(within(tl).getByText('−₹4,000')).toBeVisible();
+    // the products are asked for by id (the shop's own card)
+    expect(f.sent('GET', `/catalogue/products/${PID(5)}`)).toHaveLength(1);
     expect(f.sent('GET', '/schemes/SCH-A?page=1&pageSize=24')).toHaveLength(1);
+  });
+
+  it('a product that loads is the shop card; more than six behind See all; Shop scheme products goes to them', async () => {
+    const items = Array.from({ length: 8 }, (_, i) => ({
+      productId: PID(10 + i),
+      code: `I${i}`,
+      name: `Synth TV ${i}`,
+      brand: 'Synthobrand',
+      model: null,
+    }));
+    f.api({
+      'GET /schemes/SCH-A?page=1&pageSize=24': [
+        detail('SCH-A', { items: { total: 8, page: 1, pageSize: 24, items } }),
+      ],
+      [`GET /catalogue/products/${PID(10)}`]: [catProduct({ id: PID(10), name: 'Synth TV Card' })],
+    });
+    const user = await open('#scheme/SCH-A');
+    await screen.findByRole('heading', { level: 1, name: 'Scheme SCH-A' });
+    const grid = screen.getByRole('list', { name: 'What to buy' });
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(6);
+    expect(await within(grid).findByText(/Synth TV Card/)).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Synth TV 7/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /See all 8 products/ }));
+    expect(screen.getByRole('link', { name: /Synth TV 7/ })).toBeVisible();
+    // the main action scrolls to the products and puts focus on their heading
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    await user.click(screen.getByRole('button', { name: 'Shop scheme products' }));
+    expect(scroll).toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 2, name: 'What to buy' })).toHaveFocus();
+  });
+
+  it('target slabs: the track and the ladder; a paused scheme has no Shop button', async () => {
+    const slab = (o: Record<string, unknown>) => ({
+      label: 'x',
+      reward: 'r',
+      fromUnits: null,
+      toUnits: null,
+      fromValue: null,
+      supportPerUnit: null,
+      blockSize: null,
+      freeUnits: null,
+      freeItemName: null,
+      rewardText: null,
+      reached: false,
+      ...o,
+    });
+    f.api({
+      'GET /schemes/SCH-T?page=1&pageSize=24': [
+        detail('SCH-T', {
+          kind: 'target_slab',
+          status: 'paused',
+          daysLeft: 9,
+          slabs: [
+            slab({ fromUnits: 10, toUnits: 19, reward: '₹12,000 credit note', reached: true }),
+            slab({ fromUnits: 20, reward: 'A trip' }),
+          ],
+          progress: progress({
+            units: 18,
+            nextGapUnits: 2,
+            gapText: null,
+            blocksDone: 0,
+            blocksWaitingChoice: 0,
+          }),
+        }),
+      ],
+    });
+    await open('#scheme/SCH-T');
+    await screen.findByRole('heading', { level: 1, name: 'Scheme SCH-T' });
+    expect(screen.getByText('Paused')).toBeVisible();
+    expect(screen.getByText('This scheme is paused.')).toBeVisible();
+    expect(screen.getByText('2 more units')).toBeVisible();
+    const track = screen.getByRole('progressbar', { name: 'Slabs' });
+    expect(track).toHaveAttribute('aria-valuenow', '90');
+    expect(track).toHaveAttribute('aria-valuetext', '18 units counted. 2 more units for A trip');
+    const ladder = screen.getByRole('list', { name: 'Rewards' });
+    expect(
+      within(ladder)
+        .getAllByRole('listitem')
+        .map((x) => x.textContent),
+    ).toEqual(['10-19 units₹12,000 credit noteReached', '20+ unitsA tripNext']);
+    expect(screen.queryByRole('button', { name: 'Shop scheme products' })).toBeNull();
   });
 
   it('partner words only: no NLC, stock, credit limit, firm or portal', async () => {
@@ -283,13 +400,41 @@ describe('a scheme', () => {
         detail('SCH-S', {
           kind: 'price_support',
           headline: 'Special support ₹1,000 / unit',
-          progress: progress({ fraction: null, gapText: null, rewardText: null, earnedAmount: 0 }),
+          slabs: [
+            {
+              label: 'Special support ₹1,000 / unit',
+              reward: 'Special support ₹1,000 / unit',
+              fromUnits: null,
+              toUnits: null,
+              fromValue: null,
+              supportPerUnit: 1000,
+              blockSize: null,
+              freeUnits: null,
+              freeItemName: null,
+              rewardText: null,
+              reached: false,
+            },
+          ],
+          progress: progress({
+            fraction: null,
+            gapText: null,
+            rewardText: null,
+            earnedAmount: 0,
+            blocksDone: 0,
+            blocksWaitingChoice: 0,
+          }),
         }),
       ],
     });
     await open('#scheme/SCH-S');
     await screen.findByRole('heading', { level: 1, name: 'Scheme SCH-S' });
-    expect(screen.getByText('Special support ₹1,000 / unit')).toBeVisible();
+    // the amount off as the big figure, already on the bill; the support so far is units x amount
+    expect(screen.getByText('₹1,000')).toBeVisible();
+    expect(screen.getByText('off every unit')).toBeVisible();
+    expect(screen.getByText('Already on your bill')).toBeVisible();
+    expect(screen.getByText('Support on your bills').nextSibling).toHaveTextContent('₹14,000');
+    expect(screen.queryByRole('region', { name: 'Your reward' })).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     const text = screen.getByRole('main').textContent ?? '';
     expect(text).not.toMatch(/\bnlc\b|\bstock\b|credit limit|\bfirm\b|portal/i);
   });
