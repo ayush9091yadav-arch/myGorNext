@@ -103,6 +103,9 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] **SC keys exchange** with Sales Connect, one key per direction, 32 random bytes each, made
       with `openssl rand -base64 32`, never reused (Ruling 155):
   - provisioning (Sales Connect to the portal, SC-1): `PROVISIONING_KEYS=sc1:<base64>`
+    over **https** only: the receiver needs `PROVISIONING_TLS_CERT_FILE` / `PROVISIONING_TLS_KEY_FILE`
+    (host certificate of the private CA, key copy readable by uid 1000; deploy runbook step 8) and
+    Sales Connect needs `ca.crt` in its site_config `partner_portal_provisioning_ca`.
   - catalogue, offers and team feeds (Sales Connect to the portal, SC-2/SC-6): `CATALOGUE_KEYS`.
     Only needed once SC-2 is live.
   - issue push (the portal to Sales Connect, SC-6): `ISSUE_PUSH_KEYS=ip1:<base64>`, and the

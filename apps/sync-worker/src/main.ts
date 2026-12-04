@@ -88,6 +88,7 @@ import {
 } from './notify/whatsapp.js';
 import { ProvisioningJobs } from './provisioning/jobs.js';
 import { buildProvisioningServer } from './provisioning/server.js';
+import { loadProvisioningTls } from './provisioning/tls.js';
 import { createSyncQueue } from './queues.js';
 import { SapReader } from './sap/sap-reader.js';
 import { dailyAtIst, every, type Stoppable } from './schedule.js';
@@ -158,8 +159,15 @@ async function main(): Promise<void> {
       dailyNewUsers: config.provisioning.dailyNewUsers,
       dailyContactChanges: config.provisioning.dailyContactChanges,
     },
+    ...(config.provisioning.tls !== undefined && {
+      tls: loadProvisioningTls(config.provisioning.tls.certFile, config.provisioning.tls.keyFile),
+    }),
   });
   await provisioning.listen({ host: config.provisioning.host, port: config.provisioning.port });
+  log.info(
+    { transport: config.provisioning.tls === undefined ? 'http' : 'https' },
+    'provisioning receiver listening',
+  );
   const provisioningJobs = new ProvisioningJobs({
     pool: db,
     log,

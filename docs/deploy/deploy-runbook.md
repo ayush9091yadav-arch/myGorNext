@@ -217,10 +217,28 @@ infra/backup/restore-test.sh <newest backup> <age identity>   # -> "restore chec
 Deploy SC-1 in Sales Connect under its own process: a live-backup rehearsal and the owner's go.
 Then:
 
-1. Put the same `PROVISIONING_KEYS` and the receiver address
-   `http://<CORE_VM_ADDR>:4102/provisioning/v1/events` into Sales Connect.
-2. Provision one internal test partner and check that the worker log shows the event applied.
-3. Run the kill-switch drill (infra/README.md) on this stack and note the date in the checklist.
+1. Sales Connect posts only over https (it never sends a signed event over plain http off
+   localhost), so the receiver serves TLS with the host certificate of the private CA (its SAN must
+   hold the address Sales Connect dials):
+   - Give the worker its own copy of the key, readable by the container user (`node`, uid 1000), and
+     leave Postgres's `server.key` (uid 999, 0600) as it is:
+     ```sh
+     docker run --rm --user 0 --entrypoint sh -v /srv/mygronext/tls:/d postgres-image-in-use \
+       -c 'install -o 1000 -g 1000 -m 0400 /d/server.key /d/worker-server.key'
+     ```
+     (or `sudo install -o 1000 -g 1000 -m 0400 ...`). Repeat after every certificate renewal.
+   - Mount `server.crt` and `worker-server.key` read-only into `sync-worker` **and** `check-config`
+     at `/etc/mygronext/tls/provisioning.crt` and `/etc/mygronext/tls/provisioning.key`, and set
+     `PROVISIONING_TLS_CERT_FILE` / `PROVISIONING_TLS_KEY_FILE` to those paths (both or neither).
+   - `check-config` refuses one of the two alone, an unreadable file, a key readable by group or
+     others, a key that does not match the certificate. The worker logs
+     `provisioning receiver listening` with `transport: https`.
+2. Put the same `PROVISIONING_KEYS`, the receiver address
+   `https://<CORE_VM_ADDR>:4102/provisioning/v1/events` and the private CA certificate (`ca.crt`,
+   copied into the site's private folder, site_config `partner_portal_provisioning_ca`) into Sales
+   Connect.
+3. Provision one internal test partner and check that the worker log shows the event applied.
+4. Run the kill-switch drill (infra/README.md) on this stack and note the date in the checklist.
 
 ## 9. Pilot firms and the account sync
 
