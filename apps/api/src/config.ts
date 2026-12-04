@@ -96,12 +96,11 @@ const Env = z.object({
     z.enum(['true', 'false']).default('false'),
   ),
   /**
-   * Ruling 193: the Meta webhook for STOP and START (`/v1/public/whatsapp`). All three or none;
-   * refused while PILOT_READ_ONLY is true. The phone number id is the NOTIFICATION number's.
+   * Ruling 531: there is no inbound WhatsApp endpoint. These two names are still read only so a
+   * stale env file is refused at start (see the check below); they do nothing.
    */
   WA_WEBHOOK_APP_SECRET: optionalText,
   WA_WEBHOOK_VERIFY_TOKEN: optionalText,
-  NOTIFY_WA_PHONE_NUMBER_ID: optionalText,
   /**
    * Ruling 225: the oldest app build the API still serves (plain x.y.z). An older
    * `X-App-Version`, or a bearer without the header, gets 426 app_upgrade_required. `0.0.0`
@@ -214,15 +213,7 @@ export interface AppConfig {
    * when set, it works only while the Sales Connect switch is on (auth.review_login_open).
    */
   reviewLogin?: { phone: string; codeHash: string };
-  /** Ruling 193: the Meta webhook; absent = the route answers 404. */
-  whatsappWebhook?: { appSecret: string; verifyToken: string; phoneNumberId: string };
 }
-
-const WEBHOOK_KEYS = [
-  'WA_WEBHOOK_APP_SECRET',
-  'WA_WEBHOOK_VERIFY_TOKEN',
-  'NOTIFY_WA_PHONE_NUMBER_ID',
-] as const;
 
 export function loadConfig(
   env: Record<string, string | undefined>,
@@ -263,40 +254,13 @@ export function loadConfig(
         path: ['NOTIFY_MESSAGES_ENABLED'],
         message: 'NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true',
       });
-    const hooks = WEBHOOK_KEYS.filter((k) => v[k] !== undefined);
-    if (hooks.length > 0) {
-      if (v.PILOT_READ_ONLY === 'true')
+    for (const k of ['WA_WEBHOOK_APP_SECRET', 'WA_WEBHOOK_VERIFY_TOKEN'] as const)
+      if (v[k] !== undefined)
         ctx.addIssue({
           code: 'custom',
-          path: [hooks[0] ?? 'WA_WEBHOOK_APP_SECRET'],
-          message: 'the WhatsApp webhook is refused while PILOT_READ_ONLY is true',
+          path: [k],
+          message: `${k} is no longer used (Ruling 531: no WhatsApp webhook); remove it from the env file`,
         });
-      for (const k of WEBHOOK_KEYS)
-        if (v[k] === undefined)
-          ctx.addIssue({
-            code: 'custom',
-            path: [k],
-            message: `${k} is required when the WhatsApp webhook is set`,
-          });
-      for (const k of ['WA_WEBHOOK_APP_SECRET', 'WA_WEBHOOK_VERIFY_TOKEN'] as const) {
-        const value = v[k];
-        if (value !== undefined && (value.length < 16 || /^(dev|test|change)/i.test(value)))
-          ctx.addIssue({
-            code: 'custom',
-            path: [k],
-            message: `${k} must be at least 16 characters and not a placeholder`,
-          });
-      }
-      if (
-        v.NOTIFY_WA_PHONE_NUMBER_ID !== undefined &&
-        !/^\d{5,20}$/.test(v.NOTIFY_WA_PHONE_NUMBER_ID)
-      )
-        ctx.addIssue({
-          code: 'custom',
-          path: ['NOTIFY_WA_PHONE_NUMBER_ID'],
-          message: 'NOTIFY_WA_PHONE_NUMBER_ID must be the digits of a phone number id',
-        });
-    }
     // Ruling 525: both or neither; a half-set pair refuses to start (never a silent half-on).
     const phone = v.REVIEW_LOGIN_PHONE;
     const hash = v.REVIEW_LOGIN_CODE_HASH;
@@ -405,15 +369,6 @@ export function loadConfig(
     ...(e.REVIEW_LOGIN_PHONE !== undefined &&
       e.REVIEW_LOGIN_CODE_HASH !== undefined && {
         reviewLogin: { phone: e.REVIEW_LOGIN_PHONE, codeHash: e.REVIEW_LOGIN_CODE_HASH },
-      }),
-    ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&
-      e.WA_WEBHOOK_VERIFY_TOKEN !== undefined &&
-      e.NOTIFY_WA_PHONE_NUMBER_ID !== undefined && {
-        whatsappWebhook: {
-          appSecret: e.WA_WEBHOOK_APP_SECRET,
-          verifyToken: e.WA_WEBHOOK_VERIFY_TOKEN,
-          phoneNumberId: e.NOTIFY_WA_PHONE_NUMBER_ID,
-        },
       }),
   };
 }

@@ -110,7 +110,6 @@ Rules (Ruling 164):
   deployed first) and then `DELIVERIES_ENABLED=true` (DMZ). Off: `DELIVERIES_ENABLED=false` and
   `DELIVERY_SOURCE=off` with the feed settings empty (Rulings 92, 177).
 - Message alerts stay off for the read-only pilot: `NOTIFY_MESSAGES_ENABLED=false` with
-  `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` and `NOTIFY_WA_PHONE_NUMBER_ID` empty (DMZ), and
   `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` with the `NOTIFY_WA_*` empty (core). The checks refuse a
   switch-on while `PILOT_READ_ONLY=true` (Ruling 190). The in-app notifications need no setting.
 - Ordering (plan 13, Rulings 260-261) is allowed in the read-only pilot. Switch it on in this

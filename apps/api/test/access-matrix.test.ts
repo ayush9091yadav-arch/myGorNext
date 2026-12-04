@@ -47,7 +47,6 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'GET /v1/notifications/prefs': ALL,
   'GET /v1/public/contact': 'public',
   'GET /v1/public/login-slides': 'public',
-  'GET /v1/public/whatsapp': 'public',
   'GET /v1/ready': 'public',
   'GET /v1/team': ALL,
   'POST /v1/auth/complete': 'public',
@@ -62,7 +61,6 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/me/logout-all': ALL,
   'POST /v1/me/screen-capture': ALL,
   'POST /v1/notifications/read': ALL,
-  'POST /v1/public/whatsapp': 'public',
   'PUT /v1/notifications/prefs': ALL,
 };
 

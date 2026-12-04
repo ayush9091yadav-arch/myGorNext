@@ -14,9 +14,6 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
   'POST /v1/auth/complete': { public: true },
   'GET /v1/public/contact': { public: true },
   'GET /v1/public/login-slides': { public: true },
-  // Ruling 193: Meta's webhook (404 unless set; the POST is checked by its signature).
-  'GET /v1/public/whatsapp': { public: true },
-  'POST /v1/public/whatsapp': { public: true },
   // Ruling 512: signed app updates; read-only files, 404 unless APP_UPDATES_DIR is set.
   'GET /v1/public/app-updates/manifest': { public: true },
   'GET /v1/public/app-updates/assets/:hash': { public: true },

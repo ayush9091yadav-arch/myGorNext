@@ -157,36 +157,26 @@ describe('loadConfig login settings', () => {
     ).toEqual({ maxOrderInr: 500_000, maxDayInr: 500_000 });
   });
 
-  it('message alert settings and the STOP webhook are refused in the pilot (Rulings 190, 193)', () => {
+  it('message alert settings are refused in the pilot; a stale WhatsApp webhook setting is refused (Rulings 190, 531)', () => {
     expect(() => loadConfig({ ...prod, NOTIFY_MESSAGES_ENABLED: 'true' })).toThrow(
       /NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true/,
     );
     const open = { ...prod, PILOT_READ_ONLY: 'false' };
     expect(loadConfig({ ...open, NOTIFY_MESSAGES_ENABLED: 'true' }).features.messages).toBe(true);
-    const hook = {
-      WA_WEBHOOK_APP_SECRET: 'meta-app-secret-0123456789',
-      WA_WEBHOOK_VERIFY_TOKEN: 'verify-token-0123456789',
-      NOTIFY_WA_PHONE_NUMBER_ID: '1234567890',
-    };
-    expect(loadConfig(prod).whatsappWebhook).toBeUndefined();
-    expect(loadConfig({ ...open, ...hook }).whatsappWebhook).toEqual({
-      appSecret: hook.WA_WEBHOOK_APP_SECRET,
-      verifyToken: hook.WA_WEBHOOK_VERIFY_TOKEN,
-      phoneNumberId: '1234567890',
-    });
-    expect(() => loadConfig({ ...prod, ...hook })).toThrow(
-      /webhook is refused while PILOT_READ_ONLY/,
-    );
-    for (const k of Object.keys(hook))
-      expect(() => loadConfig({ ...open, ...hook, [k]: '' }), k).toThrow(
-        new RegExp(`${k} is required`),
+    for (const k of ['WA_WEBHOOK_APP_SECRET', 'WA_WEBHOOK_VERIFY_TOKEN'])
+      expect(() => loadConfig({ ...open, [k]: 'meta-secret-0123456789' }), k).toThrow(
+        new RegExp(`${k} is no longer used`),
       );
-    expect(() => loadConfig({ ...open, ...hook, WA_WEBHOOK_VERIFY_TOKEN: 'short' })).toThrow(
-      /at least 16 characters/,
-    );
-    expect(() => loadConfig({ ...open, ...hook, NOTIFY_WA_PHONE_NUMBER_ID: '+91 123' })).toThrow(
-      /digits of a phone number id/,
-    );
+    // An empty value (an unfilled compose line) is fine; so is the notification number id.
+    expect(() =>
+      loadConfig({
+        ...open,
+        WA_WEBHOOK_APP_SECRET: '',
+        WA_WEBHOOK_VERIFY_TOKEN: '',
+        NOTIFY_WA_PHONE_NUMBER_ID: '1234567890',
+      }),
+    ).not.toThrow();
+    expect(loadConfig(open)).not.toHaveProperty('whatsappWebhook');
   });
 
   it('a complete production config loads', () => {

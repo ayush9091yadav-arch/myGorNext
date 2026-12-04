@@ -536,11 +536,3 @@ export type NotifyPrefsResponse = z.infer<typeof NotifyPrefsResponse>;
 
 /** The bell's label: "9+" past nine. */
 export const bellCount = (n: number): string => (n > 9 ? '9+' : String(n));
-
-/** Ruling 193: the words that stop or restart message alerts, alone in a message. */
-export function waKeyword(text: string): 'stop' | 'start' | null {
-  const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (t === 'stop' || t === 'unsubscribe' || t === 'stop promotions') return 'stop';
-  if (t === 'start') return 'start';
-  return null;
-}
