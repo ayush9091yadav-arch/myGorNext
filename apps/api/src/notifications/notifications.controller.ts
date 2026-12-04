@@ -81,7 +81,7 @@ interface Row {
  * settings turn off for the in-app list is hidden (docs/notify-settings-contract.md).
  * $1 firm, $2 person, $3 kinds, $4 IST today, $5 now, $6 offers fresh after.
  */
-const VISIBLE = `
+export const VISIBLE = `
   FROM dealer.notification n
   LEFT JOIN dealer.notification_read r ON r.notification_id = n.id AND r.person_id = $2
   LEFT JOIN dealer.document d ON d.id = n.doc_id
@@ -111,7 +111,7 @@ const VISIBLE = `
        END`;
 
 /** The parameters of VISIBLE ($1-$6) for this session at `now`. */
-function visibleParams(s: SessionData, cfg: AppConfig, now: Date): unknown[] {
+export function visibleParams(s: SessionData, cfg: AppConfig, now: Date): unknown[] {
   return [
     s.firmId,
     s.personId,

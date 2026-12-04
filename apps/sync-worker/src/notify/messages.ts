@@ -328,6 +328,8 @@ export class NotificationMessages {
           const marketing = category !== null && MARKETING_CATEGORIES.includes(category);
           // GroNext's settings: a type whose push is off makes no push rows.
           const pushOn = st === null || typeSetting(st, n).push;
+          const rowsPerson: string[] = [];
+          const rowsChannel: Channel[] = [];
           for (const p of people) {
             if (category !== null && !prefsOf(p).on.includes(category)) continue;
             for (const ch of channels) {
@@ -338,15 +340,20 @@ export class NotificationMessages {
               if (ch === 'email' && p.email === null) continue;
               // Ruling 321: a push row only for a person with a live subscription.
               if (ch === 'push' && !p.has_push) continue;
-              await c.query(
-                `INSERT INTO core.notify_message (notification_id, firm_id, person_id, channel,
-                                                  marketing, next_at, created_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $6)
-                 ON CONFLICT (notification_id, person_id, channel) DO NOTHING`,
-                [n.id, n.firm_id, p.id, ch, marketing, now],
-              );
+              rowsPerson.push(p.id);
+              rowsChannel.push(ch);
             }
           }
+          // One statement for all the store's people (was one INSERT per person and channel).
+          if (rowsPerson.length > 0)
+            await c.query(
+              `INSERT INTO core.notify_message (notification_id, firm_id, person_id, channel,
+                                                marketing, next_at, created_at)
+               SELECT $1, $2, t.person_id, t.channel, $3, $4, $4
+                 FROM unnest($5::uuid[], $6::text[]) AS t (person_id, channel)
+               ON CONFLICT (notification_id, person_id, channel) DO NOTHING`,
+              [n.id, n.firm_id, marketing, now, rowsPerson, rowsChannel],
+            );
         }
         await c.query('UPDATE dealer.notification SET fanned_out = true WHERE id = $1', [n.id]);
         await c.query('COMMIT');
