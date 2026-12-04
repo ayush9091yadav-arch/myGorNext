@@ -8,18 +8,21 @@ alerts (WhatsApp, and the optional e-mail copy) are **off** in the pilot and ref
 
 Events come only from data the syncs already hold. There are no new SAP reads.
 
-| Kind          | From                                                            | Event key                        | Shown as                                             |
-| ------------- | --------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
-| `invoice`     | `dealer.document`, code IN, not cancelled                       | `IN:<DocEntry>`                  | Invoice IN 12345 raised                              |
-| `credit_note` | `dealer.document`, code CN or GR, not cancelled                 | `CN:<DocEntry>`, `GR:<DocEntry>` | Credit note CN 1 issued / Goods return GR 1 recorded |
-| `receipt`     | `dealer.ledger_line`, code RCT, not cancelled                   | `RCT:<number>`                   | Payment received: RCT 456                            |
-| `offer`       | `catalogue.offer`: live, covers a listed product, feed fresh    | `offer:<code>`                   | New brand offer from HP                              |
-| `launch`      | `catalogue.item` created in the last 7 days (IT, CE, SDA)       | `launch:<item code>`             | New launch from Lenovo                               |
-| `dispatched`  | `dealer.document.lr_date` (only when deliveries are on)         | `dispatched:<DocEntry>`          | Invoice IN 9 dispatched                              |
-| `delivered`   | `dealer.delivery_state` delivered (only when deliveries are on) | `delivered:<DocEntry>`           | Invoice IN 9 delivered                               |
-| `letter`      | `catalogue.letter` (letters sync, Ruling 401), in-app only         | `letter:<letter code>`           | New letter from HP / New letter from GroNext         |
-| `order`       | `core.portal_order` state changes (only while ordering is on)   | the order and its state          | Order MG-1A2B3C4D approved                           |
+| Kind          | From                                                                                                | Event key                        | Shown as                                             |
+| ------------- | --------------------------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------- |
+| `invoice`     | `dealer.document`, code IN, not cancelled                                                           | `IN:<DocEntry>`                  | Invoice IN 12345 raised                              |
+| `credit_note` | `dealer.document`, code CN or GR, not cancelled                                                     | `CN:<DocEntry>`, `GR:<DocEntry>` | Credit note CN 1 issued / Goods return GR 1 recorded |
+| `receipt`     | `dealer.ledger_line`, code RCT, not cancelled                                                       | `RCT:<number>`                   | Payment received: RCT 456                            |
+| `offer`       | `catalogue.offer`: live, covers a listed product, feed fresh                                        | `offer:<code>`                   | New brand offer from HP                              |
+| `launch`      | `catalogue.item` created in the last 7 days (IT, CE, SDA)                                           | `launch:<item code>`             | New launch from Lenovo                               |
+| `dispatched`  | `dealer.document.lr_date` (only when deliveries are on)                                             | `dispatched:<DocEntry>`          | Invoice IN 9 dispatched                              |
+| `delivered`   | `dealer.delivery_state` delivered (only when deliveries are on)                                     | `delivered:<DocEntry>`           | Invoice IN 9 delivered                               |
+| `letter`      | `catalogue.letter` (letters sync, Ruling 401), in-app only                                          | `letter:<letter code>`           | New letter from HP / New letter from GroNext         |
+| `order`       | `core.portal_order` state changes (only while ordering is on)                                       | the order and its state          | Order MG-1A2B3C4D approved                           |
+| `broadcast`   | Sales Connect broadcasts feed (`docs/notify-settings-contract.md`); stored kind, served as `letter` | `broadcast:<id>`                 | GroNext's own title and text                         |
 
+- **GroNext's settings.** The settings feed (`docs/notify-settings-contract.md`) can switch a type's push or in-app
+  list off, add global quiet hours and limit amounts; with no copy, nothing changes.
 - **Invoice timing.** An invoice notifies when it first appears in the document sync. The sync does
   not know the IRN, so no wording mentions it (Ruling 184).
 - **De-dup.** Keys are kept per firm in `core.notify_seen`; offers and launches also go in
@@ -51,6 +54,7 @@ Events come only from data the syncs already hold. There are no new SAP reads.
   | letter                   | `letters.view` (Owner, Purchaser; Ruling 401) |
 
   No kind carries a price or an amount (Ruling 188).
+
 - **Letters** (Ruling 401). The letters sync writes the notice itself, for each firm of a letter's
   audience, when it first sees a letter published within the last 7 days (never on its first run);
   never a WhatsApp or SMS message. The centre shows it only while the letter is held and ready, and

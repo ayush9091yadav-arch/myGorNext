@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { withAsOf } from './asof.js';
 import { BRAND } from './brand.js';
 import { formatDmy } from './money.js';
+import type { BroadcastType } from './notify-settings.js';
 import { type Permission, type Role, can } from './roles.js';
 
 /**
@@ -27,18 +28,52 @@ export const NotificationKind = z.enum([
   'issue',
   // Ruling 401: a new letter (GroNext or a brand), in the in-app list only.
   'letter',
+  // GroNext's "Send notification" from Sales Connect (also announcements and letters pushed on
+  // request): a STORED kind only. The API serves it as `letter` (BROADCAST_WIRE_KIND), because
+  // installed 1.0.1 apps parse the kind strictly (docs/notify-settings-contract.md, "Old apps").
+  'broadcast',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
+
+/**
+ * The kinds an API answer may carry: exactly what installed 1.0.1 apps parse (a new value makes
+ * them reject the whole list). A stored kind that is not here is served as one of these.
+ */
+export const WireNotificationKind = z.enum([
+  'invoice',
+  'credit_note',
+  'receipt',
+  'offer',
+  'launch',
+  'dispatched',
+  'delivered',
+  'order',
+  'issue',
+  'letter',
+]);
+export type WireNotificationKind = z.infer<typeof WireNotificationKind>;
+
+/** A broadcast is shown as a GroNext letter notice (the envelope), the closest kind 1.0.1 knows. */
+export const BROADCAST_WIRE_KIND: WireNotificationKind = 'letter';
+
+/** The kind an API answer carries for a stored kind. */
+export const wireKindOf = (k: NotificationKind): WireNotificationKind =>
+  k === 'broadcast' ? BROADCAST_WIRE_KIND : k;
 
 /**
  * Kinds that only ever show in the in-app list (no template, no e-mail copy): no message alert
  * (Ruling 259). An order notice also pushes (Ruling 316); an issue or a letter does not.
  */
-export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = ['order', 'issue', 'letter'];
-/** Kinds that push but never make a message alert (Rulings 259, 316). */
-export const PUSH_ONLY_KINDS: readonly NotificationKind[] = ['order'];
+export const IN_APP_ONLY_KINDS: readonly NotificationKind[] = [
+  'order',
+  'issue',
+  'letter',
+  'broadcast',
+];
+/** Kinds that push but never make a message alert (Rulings 259, 316); a broadcast too. */
+export const PUSH_ONLY_KINDS: readonly NotificationKind[] = ['order', 'broadcast'];
 /** The kinds a message alert can be sent for (each needs a template). */
-export type MessageKind = Exclude<NotificationKind, 'order' | 'issue' | 'letter'>;
+export type MessageKind = Exclude<NotificationKind, 'order' | 'issue' | 'letter' | 'broadcast'>;
 export const MESSAGE_KINDS = NotificationKind.options.filter(
   (k): k is MessageKind => !IN_APP_ONLY_KINDS.includes(k),
 );
@@ -68,7 +103,17 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | nul
   order: 'orders',
   issue: null,
   letter: null,
+  // A broadcast is in no alert group a person switches (1.0.1's Alerts list stays as it is):
+  // GroNext's settings feed (its `broadcast` / `announcement` / `letter` rows) decides its push.
+  broadcast: null,
 };
+
+/**
+ * Kinds with no alert group that still push (GroNext's settings decide), and the existing
+ * Android channel (Ruling 459, created by every installed app) their push goes to.
+ */
+export const GROUPLESS_PUSH_KINDS: readonly NotificationKind[] = ['broadcast'];
+export const GROUPLESS_PUSH_CHANNEL: NotifyCategory = 'orders';
 
 export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = {
   documents: 'Invoices and credit notes',
@@ -102,6 +147,8 @@ export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permissi
   order: 'orders.view',
   issue: 'orders.view',
   letter: 'letters.view',
+  // A broadcast carries no price (its text is checked for that): every role that browses.
+  broadcast: 'catalogue.view',
 };
 
 /**
@@ -122,6 +169,8 @@ export const NOTIFICATION_PRICE_BEARING: Readonly<Record<NotificationKind, boole
   issue: false,
   // A letter notice names the brand and, when it holds no figure, the letter's title.
   letter: false,
+  // GroNext's title and text, checked for prices and amounts when the feed is read.
+  broadcast: false,
 };
 
 const DELIVERY_KINDS: readonly NotificationKind[] = ['dispatched', 'delivered'];
@@ -192,6 +241,9 @@ export interface NotificationFields {
   amount?: string | null;
   /** Ruling 405: what happened to a request for help on the order. */
   issueEvent?: IssueNoticeEvent | null;
+  /** A broadcast: `name` is GroNext's title, `body` its text; the type picks the settings row. */
+  body?: string | null;
+  broadcastType?: BroadcastType | null;
 }
 
 /** Ruling 405: a reply marked for the partner arrived, or the issue was closed. */
@@ -298,6 +350,8 @@ export function notificationText(f: NotificationFields): { title: string; body: 
       const w = ORDER_NOTICE[f.orderState ?? 'received'];
       return { title: `Order ${f.orderRef ?? ''} ${w.title}`, body: w.body };
     }
+    case 'broadcast':
+      return { title: (f.name ?? '').trim(), body: (f.body ?? '').trim() };
     case 'issue':
       return f.issueEvent === 'closed'
         ? {
@@ -339,6 +393,7 @@ const DOC_REF: Readonly<Record<NotificationKind, RegExp | null>> = {
   order: null,
   issue: null,
   letter: null,
+  broadcast: null,
 };
 const DMY = /^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-20\d\d$/;
 /** A brand name: letters first, then letters, spaces and `& . ' -`, at most 2 digits in all. */
@@ -434,7 +489,8 @@ export type NotificationLink = z.infer<typeof NotificationLink>;
 
 export const Notification = z.object({
   id: z.uuid(),
-  kind: NotificationKind,
+  // The wire kinds only (1.0.1 apps parse this strictly); see wireKindOf.
+  kind: WireNotificationKind,
   title: z.string(),
   body: z.string(),
   at: z.iso.datetime(),

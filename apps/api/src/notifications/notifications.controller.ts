@@ -1,6 +1,7 @@
 import {
   DEFAULT_ON,
   DEFAULT_QUIET,
+  NOTICE_IN_APP_ON_SQL,
   NOTIFY_COUNT_CAP,
   NOTIFY_LIST_DAYS,
   NOTIFY_LIST_MAX,
@@ -20,7 +21,11 @@ import {
   notificationText,
   type IssueNoticeEvent,
   type OrderNoticeState,
+  type BroadcastType,
+  type Role,
+  can,
   orderRef,
+  wireKindOf,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -61,6 +66,9 @@ interface Row {
   order_state: OrderNoticeState | null;
   issue_event: IssueNoticeEvent | null;
   letter_id: string | null;
+  body: string | null;
+  opens: 'home' | 'product' | 'brand' | 'scheme' | 'letter' | null;
+  broadcast_type: BroadcastType | null;
 }
 
 /**
@@ -69,16 +77,22 @@ interface Row {
  * the document is listed and not cancelled, the receipt is in the synced SAP lines (kept for this
  * check, Ruling 399, though no ledger is shown), the offer is live,
  * covers a listed product and the offers feed is fresh (Rulings 119-123), the item is in the
- * catalogue. $1 firm, $2 person, $3 kinds, $4 IST today, $5 now, $6 offers fresh after.
+ * catalogue. A broadcast is always shown (its target only picks the link). A type GroNext's
+ * settings turn off for the in-app list is hidden (docs/notify-settings-contract.md).
+ * $1 firm, $2 person, $3 kinds, $4 IST today, $5 now, $6 offers fresh after.
  */
 const VISIBLE = `
   FROM dealer.notification n
   LEFT JOIN dealer.notification_read r ON r.notification_id = n.id AND r.person_id = $2
   LEFT JOIN dealer.document d ON d.id = n.doc_id
   LEFT JOIN catalogue.offer o ON n.kind = 'offer' AND o.code = n.ref
-  LEFT JOIN catalogue.item i ON n.kind = 'launch' AND i.code = n.ref
-  LEFT JOIN catalogue.letter lt ON n.kind = 'letter' AND lt.code = n.ref AND lt.ready
+  LEFT JOIN catalogue.item i ON (n.kind = 'launch' OR (n.kind = 'broadcast' AND n.opens = 'product'))
+       AND i.code = n.ref
+  LEFT JOIN catalogue.letter lt
+       ON (n.kind = 'letter' OR (n.kind = 'broadcast' AND n.opens = 'letter'))
+       AND lt.code = n.ref AND lt.ready
  WHERE n.firm_id = $1 AND n.kind = ANY($3::text[])
+   AND ${NOTICE_IN_APP_ON_SQL}
    AND n.created_at >= $5::timestamptz - make_interval(days => ${NOTIFY_LIST_DAYS})
    AND CASE n.kind
          WHEN 'receipt' THEN EXISTS (
@@ -92,6 +106,7 @@ const VISIBLE = `
          WHEN 'order' THEN n.order_id IS NOT NULL
          WHEN 'issue' THEN n.issue_id IS NOT NULL
          WHEN 'letter' THEN lt.id IS NOT NULL
+         WHEN 'broadcast' THEN true
          ELSE d.id IS NOT NULL AND NOT d.cancelled
        END`;
 
@@ -126,7 +141,21 @@ export async function visibleNotificationKinds(
   return new Map(r.rows.map((x) => [x.id, x.kind]));
 }
 
-function linkOf(r: Row): NotificationLink {
+/**
+ * Where a broadcast opens, with the links 1.0.1 apps know only: a product, or a letter the role
+ * may read. Every other target (home, a brand, a scheme, or one that is gone) is `deliveries`:
+ * the 1.0.1 app has no screen for it on a phone, so the tap stays on the Notifications list where
+ * the full text is shown; the web opens Deliveries (Home while deliveries are off). A later app
+ * release adds real Home, brand and scheme links.
+ */
+function broadcastLink(r: Row, role: Role): NotificationLink {
+  if (r.opens === 'product' && r.item_id !== null) return { page: 'product', id: r.item_id };
+  if (r.opens === 'letter' && r.letter_id !== null && can(role, 'letters.view'))
+    return { page: 'letter', id: r.letter_id };
+  return { page: 'deliveries' };
+}
+
+function linkOf(r: Row, role: Role): NotificationLink {
   switch (r.kind) {
     case 'invoice':
     case 'credit_note':
@@ -146,10 +175,12 @@ function linkOf(r: Row): NotificationLink {
       return { page: 'order', id: r.order_id ?? '' };
     case 'letter':
       return { page: 'letter', id: r.letter_id ?? '' };
+    case 'broadcast':
+      return broadcastLink(r, role);
   }
 }
 
-function toItem(r: Row): Notification {
+function toItem(r: Row, role: Role): Notification {
   const t = notificationText({
     kind: r.kind,
     docCode: r.doc_code,
@@ -160,15 +191,18 @@ function toItem(r: Row): Notification {
     orderRef: r.order_id === null ? null : orderRef(r.order_id),
     orderState: r.order_state,
     issueEvent: r.issue_event,
+    body: r.body,
+    broadcastType: r.broadcast_type,
   });
   return {
     id: r.id,
-    kind: r.kind,
+    // A stored kind 1.0.1 apps do not know (broadcast) is served as one they do.
+    kind: wireKindOf(r.kind),
     title: t.title,
     body: t.body,
     at: r.created_at.toISOString(),
     read: r.read,
-    link: linkOf(r),
+    link: linkOf(r, role),
   };
 }
 
@@ -216,7 +250,7 @@ export class NotificationsController {
           `SELECT n.id, n.kind, n.doc_code, n.doc_number,
                   to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date, n.brand, n.name, n.created_at,
                   (r.person_id IS NOT NULL) AS read, o.id AS offer_id, i.id AS item_id, lt.id AS letter_id,
-                  n.order_id, n.order_state, n.issue_event
+                  n.order_id, n.order_state, n.issue_event, n.body, n.opens, n.broadcast_type
            ${VISIBLE}
            ORDER BY n.created_at DESC, n.id LIMIT ${NOTIFY_LIST_MAX}`,
           p,
@@ -226,7 +260,7 @@ export class NotificationsController {
       { snapshot: true },
     );
     return NotificationsResponse.parse({
-      data: { items: out.rows.map(toItem), unread: out.unread },
+      data: { items: out.rows.map((x) => toItem(x, s.role)), unread: out.unread },
       asOf: new Date(this.clock.now()).toISOString(),
     });
   }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
@@ -17,7 +18,9 @@ import {
 import type { Logger } from 'pino';
 import { firmLockSql, purgeFirmData } from '../account/sync.js';
 import { exportUsageCsv } from '../usage/usage.js';
+import { buildPushSenders } from '../notify/push-wiring.js';
 import type { SapParam } from '../sap/sap-reader.js';
+import type { PushSender, PushTarget } from '../notify/push-sender.js';
 
 /**
  * Admin CLI on the core VM (security design: activated firms and the login kill switches 1, 2
@@ -44,6 +47,10 @@ import type { SapParam } from '../sap/sap-reader.js';
  *                                                    ([{ "image", "headline", "group" }]), in
  *                                                    place of the bundled art
  *   pnpm admin brand-art:clear <kit>                 back to the bundled art (the row stays)
+ *   pnpm admin push:test <mobile> [--title <t>] [--body <b>]
+ *                                                    sends one test push to every device of the
+ *                                                    person with this phone number (server side;
+ *                                                    needs a push sender on: NOTIFY_PUSH / WEB_PUSH)
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
@@ -81,6 +88,8 @@ export interface AdminDeps {
   stdout?: (text: string) => void;
   /** Login slide rules (config SLIDES_CDN_ORIGIN, PILOT_READ_ONLY); none: no picture allowed. */
   slides?: SlideRules;
+  /** push:test: the push senders that are on (none: the command says push is off). */
+  push?: { app?: PushSender; web?: PushSender };
 }
 
 /** The provisioning receiver's advisory lock: a CLI block never interleaves with an event. */
@@ -102,6 +111,7 @@ const USAGE = `usage:
   admin brand-art:list
   admin brand-art:set <kit> [--logo <url>] [--slides <file.json>]
   admin brand-art:clear <kit>
+  admin push:test <mobile> [--title <t>] [--body <b>]
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone
@@ -181,6 +191,23 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
         if (!known || !IndianMobile.safeParse(digits).success)
           throw new UsageError('number:unlock needs a 10-digit Indian mobile');
         return await numberUnlock(deps, toE164(digits));
+      }
+      case 'push:test': {
+        only(p, 1, ['title', 'body']);
+        const raw = p.pos[0] as string;
+        const digits = normaliseMobile(raw);
+        const all = raw.replace(/\D/g, '');
+        if (
+          ![digits, `91${digits}`, `0${digits}`].includes(all) ||
+          !IndianMobile.safeParse(digits).success
+        )
+          throw new UsageError('push:test needs a 10-digit Indian mobile');
+        return await pushTest(
+          deps,
+          toE164(digits),
+          p.flags.get('title') ?? 'Test notification',
+          p.flags.get('body') ?? 'This is a test from GroNext.',
+        );
       }
       case 'slides:list':
         only(p, 0);
@@ -481,6 +508,104 @@ async function numberUnlock(deps: AdminDeps, mobile: string): Promise<number> {
       'The request limits (3 codes in 15 minutes, 10 in 24 hours) still apply for up to 24 hours.\n',
   );
   return 0;
+}
+
+/**
+ * push:test: one test push to every live device of the person with this number, straight through
+ * the configured senders (nothing is stored; no notice is made). Prints how many devices took it;
+ * a dead token is removed, as the real send does. Never prints a token or the person's name.
+ */
+async function pushTest(
+  deps: AdminDeps,
+  mobile: string,
+  title: string,
+  body: string,
+): Promise<number> {
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  const mobileLast4 = mobile.slice(-4);
+  const senders = deps.push ?? {};
+  if (senders.app === undefined && senders.web === undefined) {
+    write('Push is off here: no push sender is configured.\n');
+    return 1;
+  }
+  if (title.length > 80 || body.length > 120)
+    throw new UsageError('--title is at most 80 characters and --body at most 120');
+  const p = await deps.db.query<{ id: string; firm: string | null }>(
+    `SELECT p.id, (SELECT m.firm_id FROM auth.membership m JOIN core.firm f ON f.id = m.firm_id
+                    WHERE m.person_id = p.id AND m.status = 'active' AND f.active
+                    ORDER BY m.firm_id LIMIT 1) AS firm
+       FROM auth.person p WHERE p.mobile = $1 AND p.status = 'active'`,
+    [mobile],
+  );
+  const person = p.rows[0];
+  if (person === undefined) {
+    write('No active person has this number.\n');
+    return 1;
+  }
+  const subs = await deps.db.query<{
+    id: string;
+    platform: PushTarget['platform'];
+    device_token: string | null;
+    endpoint: string | null;
+    p256dh: string | null;
+    auth_key: string | null;
+  }>(
+    `SELECT s.id, s.platform, s.device_token, s.endpoint, s.p256dh, s.auth_key
+       FROM auth.push_subscription s WHERE s.person_id = $1 ORDER BY s.created_at, s.id`,
+    [person.id],
+  );
+  const targets: PushTarget[] = subs.rows.map((s) => ({
+    subscriptionId: s.id,
+    platform: s.platform,
+    ...(s.device_token !== null && { token: s.device_token }),
+    ...(s.endpoint !== null && { endpoint: s.endpoint }),
+    ...(s.p256dh !== null && { p256dh: s.p256dh }),
+    ...(s.auth_key !== null && { auth: s.auth_key }),
+  }));
+  if (targets.length === 0) {
+    write('The person has no phone or browser registered for push.\n');
+    return 1;
+  }
+  const note = {
+    title,
+    body,
+    // A test names no notice: the data keeps its shape (a made-up notice id and the person's firm).
+    data: { n: randomUUID(), firm: person.firm ?? randomUUID() },
+    ttlSeconds: 3600,
+    marketing: false,
+  };
+  let sent = 0;
+  let removed = 0;
+  let failed = 0;
+  for (const channel of ['app', 'web'] as const) {
+    const sender = senders[channel];
+    const group = targets.filter((t) => (t.platform === 'web') === (channel === 'web'));
+    if (group.length === 0) continue;
+    if (sender === undefined) {
+      failed += group.length;
+      continue;
+    }
+    let out;
+    try {
+      out = await sender.send(group, note);
+    } catch {
+      out = group.map(() => ({ status: 'failed' as const, reason: 'sender_error' }));
+    }
+    for (const [i, t] of group.entries()) {
+      const o = out[i];
+      if (o?.status === 'ok') sent++;
+      else if (o?.status === 'gone') {
+        removed++;
+        await deps.db.query('DELETE FROM auth.push_subscription WHERE id = $1', [t.subscriptionId]);
+      } else failed++;
+    }
+  }
+  await inTx(deps.db, (tx) =>
+    audit(tx, deps.now(), 'admin.push_test', { mobileLast4, sent, failed, removed }),
+  );
+  deps.log.warn({ mobileLast4, sent, failed, removed }, 'test push sent');
+  write(`Test push: ${sent} sent, ${failed} failed, ${removed} dead device(s) removed.\n`);
+  return sent > 0 ? 0 : 1;
 }
 
 /** A slide order argument: 1 to MAX_LOGIN_SLIDES, else a usage error. */
@@ -890,6 +1015,14 @@ async function main(): Promise<void> {
       log,
       now: () => new Date(),
       slides: config.slides,
+      // Only push:test needs the senders (and their key files): built for that command alone.
+      ...(process.argv[2] === 'push:test' && {
+        push: buildPushSenders(
+          config.push,
+          config.nodeEnv,
+          config.catalogue.http?.photoHosts ?? [],
+        ),
+      }),
     });
   } catch (err) {
     log.error({ err }, 'admin command failed');

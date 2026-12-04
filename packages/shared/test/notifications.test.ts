@@ -39,8 +39,9 @@ const ON = { deliveries: true };
 
 describe('order notices (plan 13, Ruling 259)', () => {
   it('order is in-app and push only (no message), for owner and purchaser, and only while ordering is on', () => {
-    expect(IN_APP_ONLY_KINDS).toEqual(['order', 'issue', 'letter']);
-    expect(PUSH_ONLY_KINDS).toEqual(['order']);
+    // a broadcast (docs/notify-settings-contract.md) is in-app and push only too
+    expect(IN_APP_ONLY_KINDS).toEqual(['order', 'issue', 'letter', 'broadcast']);
+    expect(PUSH_ONLY_KINDS).toEqual(['order', 'broadcast']);
     expect(PUSH_ONLY_CATEGORIES).toEqual(['orders']);
     expect(CATEGORY_OF.order).toBe('orders');
     expect(NOTIFY_CATEGORY_LABELS.orders).toBe('Order updates');
@@ -79,7 +80,8 @@ describe('order notices (plan 13, Ruling 259)', () => {
 describe('notification kinds and roles (Ruling 188)', () => {
   it('every kind has a category (or is in-app only) and a permission', () => {
     for (const k of NotificationKind.options) {
-      if (IN_APP_ONLY_KINDS.includes(k) && !PUSH_ONLY_KINDS.includes(k))
+      // a broadcast pushes with no group a person switches (GroNext's settings decide)
+      if ((IN_APP_ONLY_KINDS.includes(k) && !PUSH_ONLY_KINDS.includes(k)) || k === 'broadcast')
         expect(CATEGORY_OF[k]).toBeNull();
       else expect(NotifyCategory.options).toContain(CATEGORY_OF[k]);
       expect(Object.keys(PERMISSIONS.owner)).toBeDefined();
@@ -102,11 +104,18 @@ describe('notification kinds and roles (Ruling 188)', () => {
       'offer',
       'launch',
       'letter',
+      'broadcast',
     ]);
     expect(kindsFor('accounts', OFF)).toContain('receipt');
     expect(kindsFor('accounts', OFF)).not.toContain('letter');
     expect(kindsFor('purchaser', OFF)).not.toContain('receipt');
-    expect(kindsFor('viewer', OFF)).toEqual(['invoice', 'credit_note', 'offer', 'launch']);
+    expect(kindsFor('viewer', OFF)).toEqual([
+      'invoice',
+      'credit_note',
+      'offer',
+      'launch',
+      'broadcast',
+    ]);
     expect(kindsFor('viewer', ON)).toEqual(expect.arrayContaining(['dispatched', 'delivered']));
     for (const r of ROLES)
       for (const k of kindsFor(r, ON)) expect(can(r, NOTIFICATION_PERMISSION[k])).toBe(true);
