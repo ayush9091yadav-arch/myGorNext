@@ -152,6 +152,7 @@ async function main(): Promise<void> {
   // Provisioning receiver (Xcelerate -> portal-core) and its jobs.
   const provisioning = buildProvisioningServer({
     pool: db,
+    sap,
     keys: config.provisioning.keys,
     allowedIps: config.provisioning.allowedIps,
     log,

@@ -9,6 +9,7 @@ import type {
   UserUnlockLogin,
   UserUpsert,
 } from './contract.js';
+import { INTERNAL_GROUPS, lookupSapFirm, type FirmSap } from '../firm/sap-firm.js';
 
 /**
  * Applies one signed provisioning event from Xcelerate (Sales Connect) in one transaction,
@@ -27,13 +28,16 @@ import type {
 export const HOLD_MS = 24 * 3_600_000;
 const LOCK = 'mygronext.provisioning';
 const MASS_BLOCKS_PER_HOUR = 10;
-/** Internal groups (SAP 109/110) are never partner firms, whatever core.firm says. */
-const INTERNAL_GROUPS = new Set(['109', '110']);
 
 export interface ApplyOptions {
   keyId: string;
   dailyNewUsers?: number;
   dailyContactChanges?: number;
+  /**
+   * Read-only SAP. With it, a store that has no core.firm row yet is activated automatically
+   * (owner 04-12-2026); without it, such a store is quarantined `firm_not_activated`.
+   */
+  sap?: FirmSap;
 }
 
 export interface ApplyResult {
@@ -89,7 +93,7 @@ class Run {
     readonly db: Db,
     readonly eventId: string,
     readonly now: Date,
-    readonly opts: Required<ApplyOptions>,
+    readonly opts: Required<Omit<ApplyOptions, 'sap'>> & { sap?: FirmSap },
   ) {}
 
   get effectiveAt(): string {
@@ -336,6 +340,57 @@ async function pendingHolds(db: Db, personRef: string): Promise<PendingHold[]> {
   return r.rows;
 }
 
+/**
+ * Owner 04-12-2026: a store activates itself on the first approved login (the Credit Head's
+ * approval in Sales Connect is the per-store check). Only CardCodes with no core.firm row at
+ * all: a row with active = false was switched off on purpose and is never reactivated here.
+ * Group key: that of the person's other stores if one is already activated, else the lowest
+ * CardCode among the person's stores. SAP must know the store and it must not be in an internal
+ * group. A SAP failure throws: the event rolls back, the receiver answers 500 and Sales Connect
+ * retries with the same event id (the same path as any database fault).
+ * Returns a quarantine reason, or null when every missing store now has its row.
+ */
+async function autoActivate(
+  run: Run,
+  ev: UserUpsert,
+  missing: string[],
+  sap: FirmSap,
+): Promise<QuarantineReason | null> {
+  const { db } = run;
+  const found = new Map<string, { name: string; sapGroup: number }>();
+  for (const code of [...missing].sort()) {
+    const bp = await lookupSapFirm(sap, code);
+    if (!bp.found) return 'firm_unknown_in_sap';
+    if (bp.internal) return 'firm_not_activated';
+    found.set(code, bp);
+  }
+  const all = ev.memberships.map((m) => m.cardCode);
+  const existing = await db.query<{ group_key: string }>(
+    'SELECT group_key FROM core.firm WHERE card_code = ANY($1) ORDER BY card_code LIMIT 1',
+    [all],
+  );
+  const groupKey = existing.rows[0]?.group_key ?? [...all].sort()[0];
+  if (groupKey === undefined || INTERNAL_GROUPS.has(groupKey)) return 'firm_not_activated';
+  for (const [cardCode, bp] of found) {
+    const r = await db.query<{ id: string }>(
+      `INSERT INTO core.firm (card_code, name, group_key, active) VALUES ($1, $2, $3, true)
+       ON CONFLICT (card_code) DO NOTHING RETURNING id`,
+      [cardCode, bp.name, groupKey],
+    );
+    const id = r.rows[0]?.id;
+    // Lost a race to a concurrent event or the CLI: the row exists now, the rules check it.
+    if (id === undefined) continue;
+    await run.audit('provisioning.firm_auto_activate', {
+      cardCode,
+      firmId: id,
+      groupKey,
+      sapGroup: bp.sapGroup,
+      personRef: ev.personRef,
+    });
+  }
+  return null;
+}
+
 async function upsert(run: Run, ev: UserUpsert): Promise<Result> {
   const { db } = run;
   const p = await lockPerson(db, ev.personRef);
@@ -346,17 +401,26 @@ async function upsert(run: Run, ev: UserUpsert): Promise<Result> {
   // Firm rules (security design §5, §7): activated on portal-core, one group, more than 3 needs a
   // second approval. Checked on the whole event before anything changes.
   const codes = ev.memberships.map((m) => m.cardCode);
-  const fr = await db.query<FirmRow>(
-    'SELECT id, card_code, group_key, active FROM core.firm WHERE card_code = ANY($1)',
-    [codes],
-  );
-  const firms = new Map(fr.rows.map((f) => [f.card_code, f]));
+  const fetchFirms = async (): Promise<Map<string, FirmRow>> => {
+    const fr = await db.query<FirmRow>(
+      'SELECT id, card_code, group_key, active FROM core.firm WHERE card_code = ANY($1)',
+      [codes],
+    );
+    return new Map(fr.rows.map((f) => [f.card_code, f]));
+  };
+  let firms = await fetchFirms();
+  const missing = codes.filter((c) => !firms.has(c));
+  if (missing.length > 0 && run.opts.sap !== undefined) {
+    const refused = await autoActivate(run, ev, missing, run.opts.sap);
+    if (refused !== null) return quarantine(refused, ev.personRef);
+    firms = await fetchFirms();
+  }
   for (const code of codes) {
     const f = firms.get(code);
     if (f === undefined || !f.active || INTERNAL_GROUPS.has(f.group_key))
       return quarantine('firm_not_activated', ev.personRef);
   }
-  if (new Set(fr.rows.map((f) => f.group_key)).size > 1)
+  if (new Set([...firms.values()].map((f) => f.group_key)).size > 1)
     return quarantine('firm_groups_differ', ev.personRef);
   if (
     ev.memberships.filter((m) => m.status === 'active').length > 3 &&

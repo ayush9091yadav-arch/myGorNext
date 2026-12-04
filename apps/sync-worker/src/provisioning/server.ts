@@ -9,10 +9,13 @@ import {
   PROVISIONING_HEADERS as H,
   ProvisioningEvent,
 } from './contract.js';
+import type { FirmSap } from '../firm/sap-firm.js';
 import { verifySignature } from './signature.js';
 import { type ProvisioningTls, TLS_MIN_VERSION } from './tls.js';
 
 export interface ProvisioningServerDeps {
+  /** Read-only SAP: a store's first approved login activates it (owner 04-12-2026). */
+  sap?: FirmSap;
   /** portal_sync */
   pool: pg.Pool;
   keys: Map<string, Buffer>;
@@ -110,6 +113,7 @@ export function buildProvisioningServer(deps: ProvisioningServerDeps): FastifyIn
         const res = await applyEvent(db, eventId, ev, new Date(now()), {
           keyId: verdict.keyId,
           ...deps.limits,
+          ...(deps.sap !== undefined && { sap: deps.sap }),
         });
         deps.log.info(
           { eventId, type: ev.type, personRef: 'personRef' in ev ? ev.personRef : null, ...res },
