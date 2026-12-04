@@ -3,12 +3,12 @@
 The announcement bar: one short line from GroNext to its dealers (launch-week issues, order cut-offs,
 holidays), made in Sales Connect by the back office and approved by another person (maker-checker), pulled
 by the myGroNext sync worker. When this page and the Sales Connect page (`docs/sales-connect/partner-
-announcements.md`) differ, this page wins.
+announcements.md` in the Sales Connect repository, not in this one) differ, this page wins.
 
 ## 1. Transport
 
 `GET <ANNOUNCEMENTS_FEED_URL>?v=1`, the SC-2 signed feed scheme exactly as the catalogue, offers and letters
-feeds (docs/catalogue-contract.md section 2): the catalogue feed's keys (`CATALOGUE_KEYS` here,
+feeds (`docs/catalogue-contract.md`, sections "Request authentication" and "Signing"): the catalogue feed's keys (`CATALOGUE_KEYS` here,
 `partner_portal_feed_keys` in Sales Connect), X-Catalogue-* headers, an empty request body, +-300 s, a fresh
 event id, the answer signed with the request's key. Sales Connect endpoint:
 `/api/method/sales_connect.portal.announcements_feed`. 401 (empty) for any authentication failure, 400 for

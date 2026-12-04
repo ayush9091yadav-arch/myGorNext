@@ -1,5 +1,7 @@
 # Push contract (plan 15)
 
+> **Status and layout (4 December 2026).** Push for the app (FCM and APNs) is **live on the R440** since 3 December 2026 (`NOTIFY_PUSH=direct`, `PUSH_APP=on`, `APNS_ENV=production`); web push is off (`WEB_PUSH=off`, `PUSH_WEB=off`). On the R440 there is one settings file, `/srv/mygronext/config/r440.env`, and one compose file: where this page says `core.env` it means the worker's settings, `dmz.env` the API's, and `infra/compose/core.push.yml` is replaced by a mount of `/srv/mygronext/push-keys` at `/run/secrets/push` in `compose.r440.yml`. Operations: [docs/operations](operations/README.md), keys: [mobile release](operations/mobile-release.md#signing-keys).
+
 Rulings 304-331 and 457-459 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
 web (browser Web Push) are built and **off**. While off, nothing about push is shown on any
 screen: no switch, no hint, no service worker, no permission prompt.
@@ -47,16 +49,16 @@ person's name, a serial or a link. Never an offer's title or an item's name. The
 the amount of an invoice, a credit note, a goods return or a receipt (Ruling 457, below); it is
 never in a WhatsApp message or an e-mail copy.
 
-| Kind          | Title                                                 | Body                                    |
-| ------------- | ----------------------------------------------------- | --------------------------------------- |
-| `invoice`     | Invoice IN 12345 raised                               | Dated 20-11-2026. See it in Documents.  |
-| `credit_note` | Credit note CN 1 issued / Goods return GR 1 recorded  | Dated 20-11-2026. See it in Documents.  |
-| `receipt`     | Payment received: RCT 456                             | Dated 20-11-2026. It is in your ledger. |
-| `dispatched`  | Invoice IN 9 dispatched                               | Dispatched on 20-11-2026.               |
-| `delivered`   | Invoice IN 9 delivered                                | Delivered on 20-11-2026.                |
-| `offer`       | New brand offer from HP                               | Valid to 30-11-2026                     |
-| `launch`      | New launch from Lenovo                                | Open myGroNext to see it.               |
-| `order`       | Order MG-1A2B3C4D approved (and the other six states) | the in-app body of that state           |
+| Kind          | Title                                                 | Body                                   |
+| ------------- | ----------------------------------------------------- | -------------------------------------- |
+| `invoice`     | Invoice IN 12345 raised                               | Dated 20-11-2026. See it in Documents. |
+| `credit_note` | Credit note CN 1 issued / Goods return GR 1 recorded  | Dated 20-11-2026. See it in Documents. |
+| `receipt`     | Payment received: RCT 456                             | Dated 20-11-2026. Thank you.           |
+| `dispatched`  | Invoice IN 9 dispatched                               | Dispatched on 20-11-2026.              |
+| `delivered`   | Invoice IN 9 delivered                                | Delivered on 20-11-2026.               |
+| `offer`       | New brand offer from HP                               | Valid to 30-11-2026                    |
+| `launch`      | New launch from Lenovo                                | Open myGroNext to see it.              |
+| `order`       | Order MG-1A2B3C4D approved (and the other six states) | the in-app body of that state          |
 
 **Amounts (Ruling 457, amends 318 for push only).** An `invoice`, `credit_note` (CN and GR) or
 `receipt` push carries the amount first only when both hold: the person's setting "Show amounts in

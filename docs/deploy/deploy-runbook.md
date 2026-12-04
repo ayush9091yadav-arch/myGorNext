@@ -1,5 +1,9 @@
 # myGroNext pilot: deploy runbook (plan 5b)
 
+> **Which layout is live.** This page describes the repository's **original two-VM plan** (a DMZ VM behind a Cloudflare tunnel, and a core VM). **Production is not built this way.** Since 3 December 2026 myGroNext runs on **one host, the R440 (`10.0.0.3`)**, with Traefik in front (no Cloudflare), project `mygronext`, two API copies, and the deploy kit in `/srv/mygronext/deploy` (`compose.r440.yml`, `dc.sh`). For the live procedure read [Operations on the R440](../operations/README.md). This page is kept as the reference for the plan and for anything the single-host pages do not repeat.
+>
+> Translate when you read it: `CORE` and `DMZ` commands become `./dc.sh` in `/srv/mygronext/deploy`; `/etc/mygronext/core.env` and `dmz.env` become the one file `/srv/mygronext/config/r440.env`; `/opt/mygronext/infra` becomes `/srv/mygronext/repo/infra`; container names lose `core-` (`mygronext-postgres-1`); the Cloudflare tunnel, edge rules and `cf-*` headers do not exist (the India-only sign-in rule is off for lack of a country header); backups use cron and `backup/install-backup.sh`, not systemd timers.
+
 This runbook brings the pilot up on the R440, one step at a time. It follows the topology in Rulings
 34 and 159-171.
 

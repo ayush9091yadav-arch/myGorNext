@@ -16,8 +16,9 @@ Delivery Order is out for delivery or delivered, and since when.
 
 ## Transport
 
-- `POST https://<Xcelerate address>/<SC-3 path>` (the path is fixed when SC-3 is built), on the internal network
-  only. It is never published through Cloudflare. Outside development and test the URL must be `https`.
+- `POST https://<Xcelerate address>/<SC-3 path>` (the path is fixed when SC-3 is built), called only by the
+  sync worker, which is the only part allowed to reach Sales Connect (on the R440 at Sales Connect's https address, with the
+  signature below as the authentication). Outside development and test the URL must be `https`.
 - The direction is portal-core to Xcelerate: the portal asks, Sales Connect answers. Sales Connect never pushes.
 - `Content-Type: application/json`. The request body is at most 200 invoices; the answer body is at most 256 KB
   (a larger answer is refused by the portal without being parsed).

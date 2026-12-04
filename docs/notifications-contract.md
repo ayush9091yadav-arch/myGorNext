@@ -1,5 +1,7 @@
 # Notifications contract (plan 10)
 
+> **Status and layout (4 December 2026).** The in-app notification centre and push are on the R440. WhatsApp message alerts are **off** there (`NOTIFY_WHATSAPP=off`, `PILOT_READ_ONLY=true`, no notification number, no webhook). Where this page says `core.env` it means the worker's settings and `dmz.env` the API's; on the R440 both are the one file `/srv/mygronext/config/r440.env`. Setup and what to do about templates: [WhatsApp](operations/whatsapp.md).
+
 Rulings 183-197 in `docs/decisions.md`. The in-app notification centre is on in the pilot. Message
 alerts (WhatsApp, and the optional e-mail copy) are **off** in the pilot and refused while
 `PILOT_READ_ONLY=true`.
@@ -150,7 +152,13 @@ pass (Ruling 204).
 
 The nightly invoice e-mail from Sales Connect stays as it is (Ruling 194).
 
-## 4. STOP webhook (Ruling 193)
+## 4. STOP webhook (Ruling 193) - not used, being removed
+
+> Owner decision: myGroNext has no inbound Meta webhook. The route below is optional, off by
+> default and is being removed (branch `chore/remove-whatsapp-webhook`). Do not set the three
+> settings. Opt-out is by issue: the store raises an issue and staff stop alerts with the
+> sync-worker admin command `whatsapp-alerts stop|start <mobile>`. The text below describes the
+> code still on main until the removal merges.
 
 These API settings (`dmz.env`) must all be set together, and are refused while
 `PILOT_READ_ONLY=true`:
