@@ -77,10 +77,39 @@ assert w["environment"]["PROVISIONING_HOST"] == "172.30.0.10", w["environment"][
 assert w["networks"]["core"]["ipv4_address"] == "172.30.0.10"
 ' || fail "provisioning port or worker address wrong"
 
+# PgBouncer (docs/connection-pooler.md): published on the core VM address only, TLS both ways,
+# transaction pooling, one database; the API's request pools on it, its LISTEN direct.
+docker compose -f infra/compose/core.yml config --format json | python3 -I -c '
+import json, sys
+s = json.load(sys.stdin)["services"]
+b = s["pgbouncer"]
+ports = [(p.get("host_ip"), p.get("published"), p.get("target")) for p in b.get("ports", [])]
+assert ports == [("127.0.0.1", "6432", 6432)], ports
+assert b.get("user") == "70:70", b.get("user")
+assert list(b["networks"]) == ["core"], b["networks"]
+' || fail "pgbouncer service wrong"
+ini=infra/pgbouncer/pgbouncer.ini
+for line in 'pool_mode = transaction' 'auth_type = scram-sha-256' 'auth_user = portal_pooler' \
+  'client_tls_sslmode = require' 'server_tls_sslmode = verify-full' 'server_reset_query_always = 0' \
+  'mygronext = host=postgres port=5432 dbname=mygronext'; do
+  grep -qxF "$line" "$ini" || fail "pgbouncer.ini: missing '$line'"
+done
+if grep -qE '^\* *=' "$ini"; then fail "pgbouncer.ini: a wildcard database in production"; fi
+if grep -qE '^admin_users' "$ini"; then fail "pgbouncer.ini: an admin user (stats_users only)"; fi
+docker compose -f infra/compose/dmz.yml config --format json | python3 -I -c '
+import json, sys
+e = json.load(sys.stdin)["services"]["api"]["environment"]
+for k in ("DATABASE_URL_API", "DATABASE_URL_AUTH"):
+    assert ":6432/mygronext?sslmode=verify-full&" in e[k], k
+assert ":5432/mygronext?sslmode=verify-full&" in e["DATABASE_URL_AUTH_DIRECT"]
+' || fail "dmz.yml: the request pools must use PgBouncer and the LISTEN Postgres"
+
 # pg_hba renders with both ranges and refuses plain TCP.
 hba="$(DMZ_CIDR=10.0.1.0/24 CORE_DOCKER_SUBNET=172.30.0.0/24 envsubst '${DMZ_CIDR} ${CORE_DOCKER_SUBNET}' < infra/postgres/pg_hba.conf.template)"
 grep -qE '^hostssl +mygronext +portal_api +10\.0\.1\.0/24 +scram-sha-256$' <<<"$hba" || fail "pg_hba: portal_api from DMZ"
 grep -qE '^hostssl +mygronext +portal_sync +172\.30\.0\.0/24 +scram-sha-256$' <<<"$hba" || fail "pg_hba: portal_sync from core bridge"
+grep -qE '^hostssl +mygronext +portal_pooler +172\.30\.0\.0/24 +scram-sha-256$' <<<"$hba" || fail "pg_hba: portal_pooler from core bridge"
+if grep -E 'portal_pooler' <<<"$hba" | grep -vqE '172\.30\.0\.0/24'; then fail "pg_hba: portal_pooler from outside the core bridge"; fi
 if grep -E '^host +' <<<"$hba" | grep -v reject; then fail "pg_hba: a non-TLS rule that is not reject"; fi
 if grep -q '\${' <<<"$hba"; then fail "pg_hba: unrendered variable"; fi
 

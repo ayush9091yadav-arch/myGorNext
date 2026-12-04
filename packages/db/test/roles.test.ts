@@ -256,6 +256,129 @@ describe('database roles', () => {
   });
 });
 
+describe('portal_pooler and the PgBouncer lookup (sql/001_pooler.sql)', () => {
+  const admin = new pg.Client({ connectionString: adminUrl });
+  const pw = process.env['PORTAL_POOLER_PASSWORD'] ?? '';
+  const poolerUrl = () => {
+    const u = new URL(adminUrl);
+    u.username = 'portal_pooler';
+    u.password = pw;
+    return u.toString();
+  };
+  beforeAll(async () => {
+    await bootstrap(adminUrl);
+    await admin.connect();
+  });
+  afterAll(async () => {
+    await bootstrap(adminUrl);
+    await admin.end();
+  });
+
+  it('is a plain login role with a SCRAM verifier and no privileges', async () => {
+    expect(pw).not.toBe('');
+    const r = await admin.query<RoleRow>(
+      `SELECT r.rolname, r.rolsuper, r.rolcanlogin, r.rolbypassrls, r.rolcreaterole,
+              r.rolcreatedb, r.rolreplication, r.rolconfig, a.rolpassword
+         FROM pg_roles r JOIN pg_authid a ON a.oid = r.oid WHERE r.rolname = 'portal_pooler'`,
+    );
+    const row = r.rows[0];
+    expect(row?.rolcanlogin).toBe(true);
+    expect(row?.rolsuper || row?.rolbypassrls || row?.rolcreaterole || row?.rolcreatedb).toBe(
+      false,
+    );
+    expect(row?.rolpassword).toMatch(/^SCRAM-SHA-256\$4096:/);
+    await withClient(poolerUrl(), async (c) => {
+      await expect(c.query('SELECT 1 FROM core.firm LIMIT 1')).rejects.toThrow(/permission denied/);
+      await expect(c.query('SELECT 1 FROM auth.person LIMIT 1')).rejects.toThrow(
+        /permission denied/,
+      );
+    });
+  });
+
+  it('the lookup answers for portal_api and portal_auth only', async () => {
+    await withClient(poolerUrl(), async (c) => {
+      for (const role of ['portal_api', 'portal_auth']) {
+        const r = await c.query<{ usename: string; passwd: string }>(
+          'SELECT usename, passwd FROM pgbouncer.user_lookup($1)',
+          [role],
+        );
+        expect(r.rows).toHaveLength(1);
+        expect(r.rows[0]?.passwd).toMatch(/^SCRAM-SHA-256\$4096:/);
+      }
+      for (const role of ['postgres', 'portal_owner', 'portal_sync', 'portal_pooler', 'x']) {
+        const r = await c.query('SELECT * FROM pgbouncer.user_lookup($1)', [role]);
+        expect(r.rows, role).toEqual([]);
+      }
+    });
+  });
+
+  it('nobody else may call the lookup; it is SECURITY DEFINER with a pinned search_path', async () => {
+    for (const key of ['DATABASE_URL_OWNER', 'DATABASE_URL_SYNC'] as const) {
+      await withClient(env[key] ?? '', async (c) => {
+        await expect(c.query(`SELECT * FROM pgbouncer.user_lookup('portal_api')`)).rejects.toThrow(
+          /permission denied/,
+        );
+      });
+    }
+    const f = await admin.query<{ prosecdef: boolean; proconfig: string[] | null; su: boolean }>(
+      `SELECT p.prosecdef, p.proconfig, o.rolsuper AS su
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         JOIN pg_roles o ON o.oid = p.proowner
+        WHERE n.nspname = 'pgbouncer' AND p.proname = 'user_lookup'`,
+    );
+    expect(f.rows[0]?.prosecdef).toBe(true);
+    expect(f.rows[0]?.su).toBe(true);
+    expect(f.rows[0]?.proconfig).toContain('search_path=pg_catalog, pg_temp');
+  });
+
+  it('a rerun keeps every unchanged verifier (same salt); a new password gets a new one', async () => {
+    const all = [...ROLES, 'portal_pooler'];
+    const read = async () =>
+      new Map(
+        (
+          await admin.query<{ rolname: string; rolpassword: string }>(
+            'SELECT rolname, rolpassword FROM pg_authid WHERE rolname = ANY($1)',
+            [all],
+          )
+        ).rows.map((r) => [r.rolname, r.rolpassword]),
+      );
+    const before = await read();
+    await bootstrap(adminUrl);
+    expect(await read()).toEqual(before);
+    const old = process.env['PORTAL_API_PASSWORD'];
+    process.env['PORTAL_API_PASSWORD'] = 'rotated_api_pw_for_test';
+    try {
+      await bootstrap(adminUrl);
+      const after = await read();
+      expect(after.get('portal_api')).not.toBe(before.get('portal_api'));
+      expect(after.get('portal_auth')).toBe(before.get('portal_auth'));
+    } finally {
+      process.env['PORTAL_API_PASSWORD'] = old;
+      // The exact old verifier back: a running PgBouncer keeps the one it looked up.
+      const v = before.get('portal_api') ?? '';
+      const stmt = await admin.query<{ s: string }>(
+        `SELECT format('ALTER ROLE portal_api PASSWORD %L', $1::text) AS s`,
+        [v],
+      );
+      await admin.query(stmt.rows[0]?.s ?? '');
+    }
+  });
+
+  it('without PORTAL_POOLER_PASSWORD the role cannot log in (no pooler)', async () => {
+    delete process.env['PORTAL_POOLER_PASSWORD'];
+    try {
+      await bootstrap(adminUrl);
+      const r = await admin.query<{ l: boolean; p: string | null }>(
+        `SELECT rolcanlogin AS l, rolpassword AS p FROM pg_authid WHERE rolname = 'portal_pooler'`,
+      );
+      expect(r.rows[0]).toEqual({ l: false, p: null });
+    } finally {
+      process.env['PORTAL_POOLER_PASSWORD'] = pw;
+      await bootstrap(adminUrl);
+    }
+  });
+});
+
 describe('migrate (owner connection)', () => {
   const admin = new pg.Client({ connectionString: adminUrl });
   beforeAll(async () => {

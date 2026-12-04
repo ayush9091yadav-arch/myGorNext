@@ -89,6 +89,16 @@ This writes the CA and the server certificate (Ruling 153). The server certifica
 
 Check: `openssl verify -CAfile ca.crt server.crt` prints `server.crt: OK`.
 
+PgBouncer, the connection pooler, needs its own certificate from the same CA
+([connection pooler](../connection-pooler.md)):
+
+```sh
+infra/tls/make-certs.sh --pgbouncer ~/mygronext-tls <core VM name> <core VM LAN IP>
+```
+
+Copy `pgbouncer.crt` and `pgbouncer.key` to the core VM's `compose/tls/`. Then run
+`sudo chown 70:70 pgbouncer.key && sudo chmod 600 pgbouncer.key`.
+
 ## 3. Env files (both VMs)
 
 ```sh
@@ -103,6 +113,7 @@ Rules (Ruling 164):
 - Make every password with `openssl rand -hex 32`. Use hex only, because compose puts the passwords
   inside the database URLs.
 - `PORTAL_API_PASSWORD` and `PORTAL_AUTH_PASSWORD` are the same on both VMs.
+- `PORTAL_POOLER_PASSWORD` (core only) is PgBouncer's lookup login and needs its own secret.
 - Each Redis has its own password.
 - `ACCOUNT_SYNC_ENABLED=false` for now (step 9). Leave `ACCOUNT_SYNC_MODE=incremental` (Ruling 95).
 - Deliveries are off by default and allowed in the read-only pilot (Ruling 345): to switch on,
@@ -148,7 +159,7 @@ every later change of an env file.
 CORE up -d --wait postgres redis
 CORE run --rm migrate             # bootstrap (roles, passwords) + every migration, as portal_owner
 CORE run --rm migrate status      # -> "migrations: N applied, 0 pending"
-CORE up -d --wait sync-worker
+CORE up -d --wait pgbouncer sync-worker
 CORE ps                           # every service "healthy"
 ```
 
@@ -162,7 +173,9 @@ docker run --rm -v /opt/mygronext/infra/compose/tls/ca.crt:/ca.crt:ro postgres:1
   psql "postgresql://portal_api:<pw>@<CORE_DB_HOST>/mygronext?sslmode=verify-full&sslrootcert=/ca.crt" -Atc 'select 1'
 ```
 
-It must print `1`. With `sslmode=disable` it must be refused.
+It must print `1`. With `sslmode=disable` it must be refused. Run the same check on port `6432`
+(PgBouncer) as well. It must print `1` there too. Then check `SHOW POOLS` as described in
+[connection pooler](../connection-pooler.md#checking-it).
 
 ## 5. DMZ VM: API, web, Redis
 
@@ -303,6 +316,8 @@ VMs (rollback runbook).
 4. Copy each env file (`sudo cp -p core.env core.env.<date>`), set `MYGRONEXT_TAG=<tag>` and any new
    setting of the release, then run both `check-config` commands of step 3.
 5. Core VM: `CORE run --rm migrate`, `CORE run --rm migrate status`, then `CORE up -d --wait`.
+   If an API role's password changed, also run `CORE restart pgbouncer`, because PgBouncer keeps
+   the verifier it looked up ([connection pooler](../connection-pooler.md#authentication)).
 6. DMZ VM: `DMZ up -d --wait`, then the checks of step 5 and the smoke test of step 10.
 
 If a check fails, use the rollback runbook, section 2.

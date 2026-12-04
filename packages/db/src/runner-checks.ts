@@ -27,7 +27,13 @@ export function runnerProblems(
       const p = passwordProblem(key, env[key] ?? '');
       if (p !== null) out.push(p);
     }
-    const values = ROLE_PASSWORDS.map((k) => env[k] ?? '');
+    // PgBouncer's lookup login (optional: unset = no pooler, the role cannot log in).
+    const pooler = env['PORTAL_POOLER_PASSWORD'] ?? '';
+    if (pooler !== '') {
+      const p = passwordProblem('PORTAL_POOLER_PASSWORD', pooler);
+      if (p !== null) out.push(p);
+    }
+    const values = [...ROLE_PASSWORDS.map((k) => env[k] ?? ''), ...(pooler === '' ? [] : [pooler])];
     if (new Set(values).size !== values.length)
       out.push('PORTAL_*_PASSWORD: each role needs its own password');
   }

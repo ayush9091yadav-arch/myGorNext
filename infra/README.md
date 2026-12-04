@@ -4,7 +4,8 @@ Deploy skeleton for myGroNext. Nothing here is applied to a live server by the r
 
 | Path                             | What                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `dev/compose.yml`                | Local Postgres 19.12 + Redis 8 (`pnpm db:up`)                                                                            |
+| `dev/compose.yml`                | Local Postgres 19.12 + PgBouncer + Redis 8 (`pnpm db:up`)                                                                |
+| `pgbouncer/pgbouncer.ini`        | Production PgBouncer: transaction pooling for the API, TLS both ways (`docs/connection-pooler.md`)                       |
 | `compose/dmz.yml`                | DMZ VM: nginx (`mygronext-web`), `api` (4 replicas), Redis. No SAP settings.                                             |
 | `compose/core.yml`               | Core VM: Postgres (TLS only), Redis, `sync-worker` (the only SAP client), `check-config` and `migrate` (profile `tools`) |
 | `env/{dmz,core}.env.example`     | Every setting of each VM, with OWNER placeholders (copy outside git, 0600)                                               |

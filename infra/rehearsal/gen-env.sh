@@ -20,6 +20,9 @@ CORE_DOCKER_SUBNET=172.30.0.0/24
 DB_HOST=core-db.rehearsal.test
 
 [ -s "$dir/tls/ca.crt" ] || "$repo/infra/tls/make-certs.sh" "$dir/tls" "$DB_HOST" localhost 127.0.0.2 172.30.0.5 >/dev/null
+# PgBouncer's certificate from the same CA; the DMZ API reaches it as core-pgbouncer.rehearsal.test.
+[ -s "$dir/tls/pgbouncer.crt" ] ||
+  "$repo/infra/tls/make-certs.sh" --pgbouncer "$dir/tls" core-pgbouncer.rehearsal.test >/dev/null
 DMZ_CIDR="$LAN_SUBNET" CORE_DOCKER_SUBNET="$CORE_DOCKER_SUBNET" \
   envsubst '${DMZ_CIDR} ${CORE_DOCKER_SUBNET}' < "$repo/infra/postgres/pg_hba.conf.template" > "$dir/pg_hba.conf"
 # Ruling 292: the MinIO stand-in's server certificate, from the same rehearsal CA.
@@ -37,6 +40,8 @@ fi
 # Postgres (uid 999 in the container) must read its key and the rules; uid 101 nginx none of it.
 chmod 644 "$dir/pg_hba.conf" "$dir/tls/server.crt" "$dir/tls/ca.crt"
 chmod 600 "$dir/tls/server.key"
+# Rehearsal copies only: PgBouncer (uid 70) reads its key without a chown (production: 70:70, 0600).
+chmod 644 "$dir/tls/pgbouncer.crt" "$dir/tls/pgbouncer.key"
 
 api_pw=$(hex); auth_pw=$(hex)
 cat > "$dir/dmz.env" <<ENV
@@ -67,6 +72,7 @@ PORTAL_OWNER_PASSWORD=$(hex)
 PORTAL_API_PASSWORD=$api_pw
 PORTAL_AUTH_PASSWORD=$auth_pw
 PORTAL_SYNC_PASSWORD=$(hex)
+PORTAL_POOLER_PASSWORD=$(hex)
 REDIS_PASSWORD=$(hex)
 SAP_SQL_HOST=sap-sql.rehearsal.test
 SAP_SQL_DB=REHEARSAL

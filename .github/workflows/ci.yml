@@ -24,10 +24,14 @@ env:
   PORTAL_API_PASSWORD: ci_api_pw
   PORTAL_AUTH_PASSWORD: ci_auth_pw
   PORTAL_SYNC_PASSWORD: ci_sync_pw
+  PORTAL_POOLER_PASSWORD: ci_pooler_pw
   DATABASE_URL_ADMIN: postgres://postgres:ci_admin_pw@127.0.0.1:5432/mygronext
   DATABASE_URL_OWNER: postgres://portal_owner:ci_owner_pw@127.0.0.1:5432/mygronext
-  DATABASE_URL_API: postgres://portal_api:ci_api_pw@127.0.0.1:5432/mygronext
-  DATABASE_URL_AUTH: postgres://portal_auth:ci_auth_pw@127.0.0.1:5432/mygronext
+  # The API's request pools go through PgBouncer (6432) as in production; its LISTEN is direct
+  # (docs/connection-pooler.md).
+  DATABASE_URL_API: postgres://portal_api:ci_api_pw@127.0.0.1:6432/mygronext
+  DATABASE_URL_AUTH: postgres://portal_auth:ci_auth_pw@127.0.0.1:6432/mygronext
+  DATABASE_URL_AUTH_DIRECT: postgres://portal_auth:ci_auth_pw@127.0.0.1:5432/mygronext
   DATABASE_URL_SYNC: postgres://portal_sync:ci_sync_pw@127.0.0.1:5432/mygronext
   REDIS_URL: redis://127.0.0.1:6379
 
@@ -91,6 +95,7 @@ jobs:
           {
             for v in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB \
               PORTAL_OWNER_PASSWORD PORTAL_API_PASSWORD PORTAL_AUTH_PASSWORD PORTAL_SYNC_PASSWORD \
+              PORTAL_POOLER_PASSWORD DATABASE_URL_AUTH_DIRECT \
               DATABASE_URL_ADMIN DATABASE_URL_OWNER DATABASE_URL_API DATABASE_URL_AUTH DATABASE_URL_SYNC \
               REDIS_URL; do
               printf '%s=%s\n' "$v" "${!v}"
@@ -101,6 +106,25 @@ jobs:
       # passwords and the plain connection; this database is a throwaway test one.
       - name: Bootstrap roles and run migrations
         run: NODE_ENV=test pnpm --filter @mygronext/db migrate
+
+      # The dev PgBouncer config (infra/dev/pgbouncer.ini), on the service containers' network so
+      # it reaches Postgres as "postgres"; published on 6432 for the tests. Started after the
+      # bootstrap, which gives portal_pooler its login.
+      - name: Start PgBouncer
+        run: |
+          img=$(sed -nE 's/^ +image: +(edoburu\/pgbouncer[^ ]+)$/\1/p' infra/dev/compose.yml)
+          docker run -d --name pgbouncer --network ${{ job.services.postgres.network }} \
+            -p 127.0.0.1:6432:6432 --read-only --tmpfs /tmp --cap-drop ALL \
+            --ulimit nofile=8192:8192 -e PORTAL_POOLER_PASSWORD \
+            -v "$PWD/infra/dev/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro" \
+            --entrypoint sh "$img" -c \
+            'umask 077; printf "\"portal_pooler\" \"%s\"\n" "$PORTAL_POOLER_PASSWORD" > /tmp/userlist.txt; exec pgbouncer /etc/pgbouncer/pgbouncer.ini'
+          for _ in $(seq 30); do
+            docker exec pgbouncer pg_isready -q -h 127.0.0.1 -p 6432 -d pgbouncer -U portal_pooler && break
+            sleep 1
+          done
+          docker exec -e PGPASSWORD="$PORTAL_API_PASSWORD" pgbouncer \
+            psql -XAtc 'select current_user' "host=127.0.0.1 port=6432 dbname=mygronext user=portal_api"
 
       - name: Lint, typecheck, test, build
         # Tests one package at a time: all suites at once on the 4-core runner pushed tests past
@@ -159,7 +183,8 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           for v in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB PORTAL_OWNER_PASSWORD PORTAL_API_PASSWORD \
-            PORTAL_AUTH_PASSWORD PORTAL_SYNC_PASSWORD DATABASE_URL_ADMIN DATABASE_URL_OWNER DATABASE_URL_API \
+            PORTAL_AUTH_PASSWORD PORTAL_SYNC_PASSWORD PORTAL_POOLER_PASSWORD DATABASE_URL_AUTH_DIRECT \
+            DATABASE_URL_ADMIN DATABASE_URL_OWNER DATABASE_URL_API \
             DATABASE_URL_AUTH DATABASE_URL_SYNC REDIS_URL; do printf '%s=%s\n' "$v" "${!v}"; done > infra/dev/.env
           NODE_ENV=test pnpm --filter @mygronext/db migrate
       - name: Install age
@@ -173,3 +198,5 @@ jobs:
         run: infra/test/compose.test.sh
       - name: Backup and restore round trip
         run: infra/test/backup-roundtrip.sh
+      - name: PgBouncer production config (TLS both hops, SCRAM auth_query)
+        run: infra/test/pgbouncer-tls.sh

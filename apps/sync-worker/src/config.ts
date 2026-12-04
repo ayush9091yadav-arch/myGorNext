@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
+  directUrlProblem,
   type FileReadable,
   fileReadable,
   isProduction,
@@ -599,6 +600,9 @@ export function loadConfig(
     const prod = !devOrTest;
     const issue = (key: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [key], message });
+    // The worker LISTENs (otp_send) and takes session advisory locks: never through PgBouncer.
+    const direct = directUrlProblem('DATABASE_URL_SYNC', v.DATABASE_URL_SYNC);
+    if (direct !== null) issue('DATABASE_URL_SYNC', direct);
     if (prod) {
       // Ruling 153: TLS with the private CA, the sync role, no shipped passwords.
       const db = databaseUrlProblem(

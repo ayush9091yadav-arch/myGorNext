@@ -90,3 +90,23 @@ export function redisUrlProblem(key: string, raw: string): string | null {
   if (u.protocol !== 'redis:' && u.protocol !== 'rediss:') return `${key}: must be a redis:// URL`;
   return passwordProblem(key, decodeURIComponent(u.password));
 }
+
+/** PgBouncer's port in every compose file (infra/pgbouncer/pgbouncer.ini, listen_port). */
+export const POOLER_PORT = '6432';
+
+/**
+ * A URL that must reach Postgres directly (LISTEN, session advisory locks): not the pooler's
+ * host name or port. Null when fine. Checked in every environment: through transaction pooling
+ * a LISTEN loses its notices and a session lock its exclusivity, silently.
+ */
+export function directUrlProblem(key: string, raw: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return `${key}: not a URL`;
+  }
+  if (u.hostname === 'pgbouncer' || u.port === POOLER_PORT)
+    return `${key}: must reach Postgres directly, not PgBouncer (host pgbouncer / port ${POOLER_PORT})`;
+  return null;
+}

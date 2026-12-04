@@ -35,6 +35,12 @@ export class DealerDb {
       );
       await client.query(`SELECT set_config('app.dealer_id', $1, true)`, [s.firmId]);
       out = await fn(client);
+      // Behind PgBouncer (transaction pooling) the next transaction on this server connection
+      // may be another firm's request, and the check after COMMIT below may reach a different
+      // server connection. So the key is cleared session-wide here, inside this same
+      // transaction: even a callback that set it session-level (SET, set_config(..., false))
+      // leaves an empty key behind once this commits. A rollback undoes the callback's SET too.
+      await client.query(`SELECT set_config('app.dealer_id', '', false)`);
       await client.query('COMMIT');
     } catch (err) {
       const ok = await client.query('ROLLBACK').then(
@@ -52,7 +58,8 @@ export class DealerDb {
 /**
  * True when the connection carries no RLS key after the transaction. A callback that set it
  * session-level (SET, or set_config(..., false)) would leak it to the next borrower: such a
- * client, or one that cannot answer, is destroyed instead of returned to the pool.
+ * client, or one that cannot answer, is destroyed instead of returned to the pool. (Defence in
+ * depth for a direct pool; behind PgBouncer the in-transaction clear in run() is what counts.)
  */
 async function keyCleared(client: pg.PoolClient): Promise<boolean> {
   return client
