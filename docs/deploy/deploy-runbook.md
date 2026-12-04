@@ -243,7 +243,7 @@ Then:
 ## 9. Pilot firms and the account sync
 
 ```sh
-CORE exec sync-worker node dist/cli/admin.js firm:activate <CardCode> --group <key>    # per pilot firm
+CORE exec sync-worker node dist/cli/admin.js firm:activate <CardCode> --group <key>    # optional: a store activates itself on its first approved login (Ruling 530)
 sudoedit /etc/mygronext/core.env      # ACCOUNT_SYNC_ENABLED=true
 CORE up -d --wait sync-worker         # recreated with the new setting
 CORE logs --since 20m sync-worker | grep -E 'account_sync|sync_mismatch|pdf_publish|job failed'

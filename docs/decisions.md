@@ -3915,3 +3915,18 @@ Deliveries card does not count them as awaiting) and an order's delivery step. A
 
 - **Why.** Old invoices are long delivered but the feed never reports them. Undo: set
   `DELIVERED_BEFORE` back to a date before the oldest invoice (or remove the three SQL clauses).
+
+## Ruling 530 (owner 04-12-2026): stores auto-activate on the first approved login
+
+"Automatically, I do not want to do it for each store." A Sales Connect `user.upsert` for a store
+(SAP CardCode) with no `core.firm` row now activates it in the same transaction, after a read-only
+SAP lookup (customer, not group 109/110): name from SAP, group key = the group of the person's
+other already-activated stores, else the lowest CardCode among the person's stores. Audit row
+`provisioning.firm_auto_activate`. Not in SAP: quarantine `firm_unknown_in_sap`; internal SAP group:
+`firm_not_activated`; SAP unreachable: the event rolls back and the receiver answers 500, so Sales
+Connect retries the same event id. A firm row with `active = false` (`firm:deactivate`) is never
+reactivated automatically, and an existing firm's group is never changed. `firm:activate` stays as an
+optional manual command.
+
+- **Why.** The Credit Head's approval in Sales Connect is the per-store check. Undo: leave the
+  `sap` dependency out of `buildProvisioningServer` (main.ts): unknown stores quarantine as before.

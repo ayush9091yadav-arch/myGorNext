@@ -130,7 +130,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       ("Application running outside AWS"). Give the **access key id** and **secret**
       (`PDF_S3_ACCESS_KEY_ID`, `PDF_S3_SECRET_ACCESS_KEY`). Never Inkwell's upload key or Sales
       Connect's key. Confirm Inkwell's hourly task is running (its `hourly-log.csv` shows `RUN DONE`).
-- [ ] **Pilot firms**: the CardCodes and business-group keys for `firm:activate`, and the pilot
+- [ ] **Pilot firms**: the CardCodes and business-group keys for `firm:activate` (optional, see Ruling 530), and the pilot
       partners' Partner Users in Sales Connect.
 
 ### A4. Texts and decisions (a content commit before the day)
@@ -184,7 +184,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       `CORE exec sync-worker node dist/cli/pdf-source.js check` prints `pdf source ok` (it also
       proves a missing PDF answers "not there", i.e. the policy has ListBucket), and a pilot firm's
       invoice opens its PDF (step 9)
-- [ ] Pilot firms activated (`firm:activate`), then `ACCOUNT_SYNC_ENABLED=true` and the worker restarted. The first sync shows ok per firm and no `sync_mismatch` alert; later ticks show quiet firms `unchanged`; any `os_ledger_gap` alert explained (step 9)
+- [ ] Pilot firms: `firm:activate` is optional now (a store activates itself on its first approved login, Ruling 530; `firm:deactivate` is still the off switch). Then `ACCOUNT_SYNC_ENABLED=true` and the worker restarted. The first sync shows ok per firm and no `sync_mismatch` alert; later ticks show quiet firms `unchanged`; any `os_ledger_gap` alert explained (step 9)
 - [ ] Real-device smoke tests: Android and iPhone (Turnstile, OTP on WhatsApp, Home, Shop, no Ledger anywhere (Ruling 399), a document PDF, Report a problem, the bell and Notifications, sign out) (step 10)
 - [ ] The rollback steps are read and the previous release's images are kept on both VMs (`docs/deploy/rollback-runbook.md`)
 
