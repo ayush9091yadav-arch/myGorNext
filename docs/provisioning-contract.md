@@ -13,6 +13,11 @@ portal-core, so a push cannot add a firm.
 
 - `POST https://<portal-core address>:<PROVISIONING_PORT>/provisioning/v1/events`, on the internal network only. It is
   never published through Cloudflare.
+- TLS: the receiver serves https when `PROVISIONING_TLS_CERT_FILE` and `PROVISIONING_TLS_KEY_FILE` are both set
+  (PEM files, TLS 1.2 or newer; on the R440 the host certificate of the myGroNext private CA, SAN `IP:10.0.0.3`).
+  Sales Connect posts only to `https://` off localhost and verifies the certificate, host name/IP included,
+  against the private CA in its site_config `partner_portal_provisioning_ca`. Without the two keys the receiver
+  speaks plain http (development and the rehearsal only).
 - The source IP must be on `PROVISIONING_ALLOWED_IPS`. Any other address gets `403` before the body is read.
 - `Content-Type: application/json`. The body is at most 256 KB (larger is `413`).
 - Sales Connect encodes the body as `json.dumps(event, separators=(",", ":"), sort_keys=True, ensure_ascii=False)`.

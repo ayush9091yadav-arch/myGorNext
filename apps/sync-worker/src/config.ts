@@ -16,6 +16,7 @@ import {
   type MessageKind,
 } from '@mygronext/shared';
 import { parseKeys } from './provisioning/signature.js';
+import { provisioningTlsProblems } from './provisioning/tls.js';
 import { type PushConfig, pushConfigOf, pushProblems } from './notify/push-config.js';
 
 const bool = z
@@ -92,6 +93,9 @@ const Env = z.object({
   ),
   PROVISIONING_ALLOWED_IPS: list,
   PROVISIONING_KEYS: z.string().optional(),
+  /** Optional https for the receiver: PEM certificate + private key files, both or neither. */
+  PROVISIONING_TLS_CERT_FILE: optionalText,
+  PROVISIONING_TLS_KEY_FILE: optionalText,
   PROVISIONING_DAILY_NEW_USERS: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(0).default(10),
@@ -483,6 +487,8 @@ export interface SyncConfig {
     keys: Map<string, Buffer>;
     dailyNewUsers: number;
     dailyContactChanges: number;
+    /** https when both files are set (PROVISIONING_TLS_*); plain http when absent. */
+    tls?: { certFile: string; keyFile: string };
   };
   /** Daily provisioning digest (security owner and business owner). */
   digestEmails: string[];
@@ -1097,6 +1103,12 @@ export function loadConfig(
     for (const ip of v.PROVISIONING_ALLOWED_IPS)
       if (isIP(ip) === 0)
         issue('PROVISIONING_ALLOWED_IPS', 'PROVISIONING_ALLOWED_IPS must be IP addresses');
+    for (const [key, message] of provisioningTlsProblems(
+      v.PROVISIONING_TLS_CERT_FILE,
+      v.PROVISIONING_TLS_KEY_FILE,
+      prod,
+    ))
+      issue(key, message);
     let keys = new Map<string, Buffer>();
     try {
       keys = parseKeys(v.PROVISIONING_KEYS ?? '');
@@ -1244,6 +1256,10 @@ export function loadConfig(
       keys: parseKeys(e.PROVISIONING_KEYS ?? ''),
       dailyNewUsers: e.PROVISIONING_DAILY_NEW_USERS,
       dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
+      ...(e.PROVISIONING_TLS_CERT_FILE !== undefined &&
+        e.PROVISIONING_TLS_KEY_FILE !== undefined && {
+          tls: { certFile: e.PROVISIONING_TLS_CERT_FILE, keyFile: e.PROVISIONING_TLS_KEY_FILE },
+        }),
     },
     digestEmails: e.DIGEST_EMAILS,
     otpDailyCap: e.OTP_GLOBAL_DAILY_CAP,
