@@ -1,4 +1,5 @@
 import {
+  NOTICE_IN_APP_ON_SQL,
   NOTIFY_COUNT_CAP,
   NOTIFY_LIST_DAYS,
   type Role,
@@ -46,6 +47,7 @@ export async function unreadCount(
          LEFT JOIN catalogue.item i ON n.kind = 'launch' AND i.code = n.ref
          LEFT JOIN catalogue.letter lt ON n.kind = 'letter' AND lt.code = n.ref AND lt.ready
         WHERE n.firm_id = $1 AND n.kind = ANY($3::text[])
+          AND ${NOTICE_IN_APP_ON_SQL}
           AND n.created_at >= $5::timestamptz - make_interval(days => ${NOTIFY_LIST_DAYS})
           AND CASE n.kind
                 WHEN 'receipt' THEN EXISTS (
@@ -60,6 +62,7 @@ export async function unreadCount(
                 WHEN 'order' THEN n.order_id IS NOT NULL
                 WHEN 'issue' THEN n.issue_id IS NOT NULL
                 WHEN 'letter' THEN lt.id IS NOT NULL
+                WHEN 'broadcast' THEN true
                 ELSE d.id IS NOT NULL AND NOT d.cancelled
               END
           AND r.person_id IS NULL

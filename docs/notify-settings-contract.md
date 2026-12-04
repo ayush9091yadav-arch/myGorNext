@@ -1,0 +1,110 @@
+# Notification settings and broadcasts: Sales Connect to myGroNext
+
+Two signed feeds made in Sales Connect by GroNext staff and pulled by the sync worker. Both are signed as the catalogue
+feed (`docs/catalogue-contract.md`, `CATALOGUE_KEYS`). Code: `SettingsFeed`, `BroadcastsFeed`, `noticeSettingKey`,
+`broadcastTextProblem` in `packages/shared/src/notify-settings.ts`. Strict objects: an unknown field rejects the run.
+This release is the server side only (API, sync worker, database, migration 080); no app or web change.
+Wire names are snake_case. (The shapes below are what myGroNext implements; Sales Connect matches them.)
+
+## Settings feed: `sales_connect.portal.settings_feed?v=1`
+
+`SETTINGS_FEED_URL` absent = off. Every 5 minutes and once at start. The sync keeps **the last good copy**
+(`catalogue.notify_settings`, one row): a rejected or unreachable run changes nothing. With no copy ever, the defaults
+apply: every type on (push and in-app), amounts off, no quiet hours; in practice nothing changes until the first copy
+arrives (the person's own settings decide, exactly as before).
+
+```json
+{
+  "v": 1,
+  "generated_at": "2026-12-04T05:55:00Z",
+  "notification_types": [
+    { "kind": "invoice", "push": true, "in_app": true, "show_amounts": false },
+    { "kind": "scheme_reward", "push": true, "in_app": true, "show_amounts": false }
+  ],
+  "quiet_hours": { "start": "21:00", "end": "09:00" },
+  "broadcast_daily_cap": 2,
+  "contact": null
+}
+```
+
+- `kind` is one of: `invoice`, `credit_note`, `receipt`, `dispatched`, `delivered`, `order`, `issue`, `offer`,
+  `launch`, `letter`, `announcement`, `broadcast`, `scheme_new`, `scheme_reward`, `scheme_reward_confirmed`,
+  `scheme_ending`. Each at most once. A kind with no row is push on, in-app on, amounts off. The `scheme_*` rows are
+  accepted and unused until the Schemes module ships.
+- `push`: the type sends a push. `in_app`: it shows in the Notifications list and the bell. `show_amounts`: the push may
+  carry the amount (invoice, credit note, receipt, as before).
+- `quiet_hours`: one global pair (IST, `HH:MM`, different), or null. Pushes inside it wait for its end.
+- `broadcast_daily_cap`: broadcasts a partner can get per IST day (1-20, default 2); myGroNext enforces it too.
+- `contact`: accepted (an object or null) and not used by the notify jobs.
+- **How a copy gates the push** (on top of the person's own settings, which installed apps still show and save):
+  a type whose row says `push: false` sends no push (checked at fan-out and again at send, `type_off`); the person's
+  alert groups still count for every kind that has a group; the global quiet hours hold a push as the person's own do
+  (both apply); an amount shows only when the type row's `show_amounts` **and** the person's "Show amounts" are on.
+  `in_app: false` hides the type from the Notifications list and the bell (API and the badge count alike). The
+  message channels (WhatsApp, e-mail) ignore the copy: consent defaults and the person's settings, as before.
+- **Consent.** Offers, launches and broadcasts are promotional; the consent text says promotional messages go only to
+  people who opted in. The `offer`, `launch` and `broadcast` rows' `push` flag is the owner's switch for them: default
+  on, as asked, but the owner should decide it knowingly.
+
+## Broadcasts feed: `sales_connect.portal.broadcasts_feed?v=1`
+
+`BROADCASTS_FEED_URL` absent = off. Every 2 minutes and once at start. Sent, due, not yet expired items with the
+audience already resolved to card codes. Sales Connect's "Send notification" has no approval step (only the CE, IT and
+SDA Heads send; statuses Draft / Scheduled / Sent / Cancelled) and the feed lists only due, sent items: there is **no
+approval or status field**, and myGroNext reads none (an `approved_by` key is a forbidden key and rejects the run).
+
+```json
+{
+  "v": 1,
+  "generated_at": "2026-12-04T05:55:00Z",
+  "broadcasts": [
+    {
+      "id": "BCN-2026-0012",
+      "title": "Orders cut-off today",
+      "text": "Orders placed after 6 PM are processed on the next working day.",
+      "opens": { "kind": "home", "ref": null },
+      "send_at": "2026-12-04T05:00:00Z",
+      "expires_at": "2026-12-05T05:00:00Z",
+      "card_codes": ["C00123", "C00456"]
+    }
+  ]
+}
+```
+
+- `id`: letters, digits, `: . _ -`, at most 56. **`ann:` and `let:` prefixes** mark an announcement or a letter pushed on
+  request (`ann:ANN-2026-0007`, `let:LET-2026-0003`); their setting kind is `announcement` / `letter`, every other id is
+  `broadcast`. Use `opens` home for an announcement and letter (with `ref` the letter code) for a letter.
+- `opens`: null (= home) or `{kind, ref}`; `kind` is `home` (ref null), `product` (the item code), `brand` (the brand
+  code), `scheme` (the scheme code) or `letter` (the letter code). Every kind but home needs a `ref`.
+- `title` at most 60 and `text` at most 180 after cleaning. The partner rules are checked again here: no price or
+  amount, link, e-mail, phone number, markup, nor the words NLC, stock, credit limit, firm, portal. A broadcast that
+  fails is dropped on its own with one `broadcasts_text_refused` alert a day (ids only).
+- Due means `send_at` <= now < `expires_at`, and `send_at` at most 24 hours ago (a broadcast still listed a day
+  later is never made); `expires_at` after `send_at`. Anything the stock/cost key guard refuses
+  (`schemeForbiddenKeysIn`) rejects the run, as do a bad shape and a duplicate id (`broadcasts_feed_rejected`, once a day).
+- One in-app notice per (firm, broadcast id) (`dealer.notification` stored kind `broadcast`, event key
+  `broadcast:<id>`), so a rerun, a resend or an edit after sending changes nothing. The push fan-out then pushes it to
+  each person of the firm (every role, push only, never WhatsApp or e-mail; no alert group of the person's gates it;
+  the type's settings row and both quiet hours apply; push expires 24 hours after the notice; Android channel
+  `orders`, which every installed app has). A type whose row is off for both push and in-app makes no notice.
+- A firm gets at most the daily cap per IST day (the earliest `send_at` first); one over the cap waits and is made on
+  a later run if still due.
+- Cards unknown or not active are left out.
+
+## Old apps (installed 1.0.1, and the web of the same release)
+
+They parse answers strictly: an unknown notification kind, link page or alert group makes them reject the whole
+answer. So this release adds **none**:
+
+- A broadcast is served as kind **`letter`** (the envelope; `wireKindOf`), title = GroNext's title, body = its text.
+- Its link is one 1.0.1 knows: `product` (the item, when `opens` is a product still in the catalogue), `letter` (when
+  `opens` is a letter this firm can see and the role has `letters.view`), else **`deliveries`**: the 1.0.1 phone has no
+  screen for it, so a tap stays on the Notifications list where the whole text is shown; the web opens Deliveries
+  (Home while deliveries are off). Home, brand and scheme targets therefore behave alike until an app release adds
+  those links.
+- The push data stays `{n, firm}` (a tap opens the Notifications list and that notice, as for every push).
+- No alert group is added: the Alerts list and `/v1/notifications/prefs` are unchanged.
+- The settings copy changes no field of any answer, only which notices are listed.
+
+`apps/api/test/old-app-compat.test.ts` replays the answers (with broadcasts, and with and without a settings copy)
+through the frozen 1.0.1 schemas (`apps/api/test/fixtures/app-1.0.1-notifications.ts`).

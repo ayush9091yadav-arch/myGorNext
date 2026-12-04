@@ -126,6 +126,14 @@ export const PUSH_HEARTBEAT_STALE_MINUTES = 5;
  */
 export function pushText(f: NotificationFields): { title: string; body: string } {
   switch (f.kind) {
+    case 'broadcast': {
+      // A push body is at most PUSH_BODY_MAX; the in-app text (up to 180) is cut with an ellipsis.
+      const t = notificationText(f);
+      return {
+        title: t.title,
+        body: t.body.length > PUSH_BODY_MAX ? `${t.body.slice(0, PUSH_BODY_MAX - 1)}…` : t.body,
+      };
+    }
     case 'offer':
       return notificationText({ ...f, name: null });
     case 'launch':
@@ -193,6 +201,10 @@ export function pushTextProblem(f: NotificationFields): string | null {
   if (f.kind === 'order') {
     if (!ORDER_REF.test(f.orderRef ?? '')) return 'reference';
     if (f.orderState == null || !ORDER_NOTICE_STATES.includes(f.orderState)) return 'state';
+  } else if (f.kind === 'broadcast') {
+    // GroNext's own title and text, checked against the partner rules when the feed was read.
+    if ((f.name ?? '').trim() === '' || (f.body ?? '').trim() === '') return 'name';
+    if (f.broadcastType == null) return 'type';
   } else {
     let params: string[];
     try {

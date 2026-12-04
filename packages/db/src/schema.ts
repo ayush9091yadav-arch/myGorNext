@@ -729,6 +729,10 @@ export const notification = dealer.table(
     // 060 (Ruling 405): a reply to, or the closing of, a request for help on an order.
     issueId: uuid('issue_id'),
     issueEvent: text('issue_event'),
+    // 080: a broadcast's text, where a tap opens, and which settings row governs it.
+    body: text('body'),
+    opens: text('opens'),
+    broadcastType: text('broadcast_type'),
   },
   (t) => [
     unique().on(t.firmId, t.eventKey),
@@ -1188,6 +1192,18 @@ export const catalogueAnnouncementSyncState = catalogue.table('announcement_sync
   id: boolean('id').primaryKey().default(true),
   syncedAt: ts('synced_at').notNull(),
   announcements: integer('announcements').notNull(),
+});
+
+/** GroNext's notification settings: the last good copy of the settings feed (migration 080). */
+export const catalogueNotifySettings = catalogue.table('notify_settings', {
+  id: boolean('id').primaryKey().default(true),
+  syncedAt: ts('synced_at').notNull(),
+  types: jsonb('types')
+    .notNull()
+    .default(sql`'{}'`),
+  quietFrom: smallint('quiet_from'),
+  quietTo: smallint('quiet_to'),
+  broadcastDailyCap: smallint('broadcast_daily_cap').notNull().default(2),
 });
 
 /**
