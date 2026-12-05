@@ -14,6 +14,7 @@ const pgUrl = (role: string) =>
 const base = {
   DATABASE_URL_API: pgUrl('portal_api'),
   DATABASE_URL_AUTH: pgUrl('portal_auth'),
+  DATABASE_URL_AUTH_DIRECT: pgUrl('portal_auth'),
   REDIS_URL: `redis://:${'r'.repeat(24)}@redis:6379`,
   TURNSTILE_SECRET: 'turnstile-secret',
   TURNSTILE_HOSTNAMES: 'my.gronext.in',
@@ -449,5 +450,56 @@ describe('configProblems (check-config)', () => {
       'COUNTRY_HEADER is required in production',
     ]);
     expect(problems.join('\n')).not.toContain(secret);
+  });
+});
+
+describe('PgBouncer settings (docs/connection-pooler.md)', () => {
+  const pooled = (role: string) =>
+    `postgres://${role}:${'p'.repeat(24)}@pgbouncer:6432/mygronext?sslmode=verify-full&sslrootcert=${CA}`;
+  const prod = {
+    ...base,
+    PORTAL_ORIGINS: 'https://my.gronext.in',
+    NODE_ENV: 'production',
+    DATABASE_URL_API: pooled('portal_api'),
+    DATABASE_URL_AUTH: pooled('portal_auth'),
+  };
+
+  it('accepts the request pools on PgBouncer with a direct LISTEN URL, pool sizes default 10', () => {
+    const c = loadConfig(prod);
+    expect(c.databaseUrlAuthDirect).toBe(pgUrl('portal_auth'));
+    expect(c.poolMax).toEqual({ api: 10, auth: 10 });
+    expect(
+      loadConfig({ ...prod, DATABASE_POOL_MAX_API: '40', DATABASE_POOL_MAX_AUTH: '20' }).poolMax,
+    ).toEqual({ api: 40, auth: 20 });
+  });
+
+  it('refuses a missing direct URL, in every environment', () => {
+    for (const NODE_ENV of ['production', 'development', 'test'])
+      expect(() =>
+        loadConfig({ ...prod, NODE_ENV, TURNSTILE_MODE: 'fake', DATABASE_URL_AUTH_DIRECT: '' }),
+      ).toThrow(/DATABASE_URL_AUTH_DIRECT/);
+  });
+
+  it.each([
+    ['the pooler host', pooled('portal_auth')],
+    ['the pooler port', pgUrl('portal_auth').replace(':5432/', ':6432/')],
+  ])('refuses a LISTEN URL on %s, also in development', (_what, url) => {
+    for (const NODE_ENV of ['production', 'development']) {
+      expect(() =>
+        loadConfig({ ...prod, NODE_ENV, TURNSTILE_MODE: 'fake', DATABASE_URL_AUTH_DIRECT: url }),
+      ).toThrow(/DATABASE_URL_AUTH_DIRECT: must reach Postgres directly, not PgBouncer/);
+    }
+  });
+
+  it('checks the direct URL as a production database URL (role, TLS)', () => {
+    expect(() => loadConfig({ ...prod, DATABASE_URL_AUTH_DIRECT: pgUrl('portal_api') })).toThrow(
+      /DATABASE_URL_AUTH_DIRECT: the user must be portal_auth/,
+    );
+  });
+
+  it.each(['0', '201', 'many'])('refuses a pool size of %s', (n) => {
+    expect(() => loadConfig({ ...prod, DATABASE_POOL_MAX_API: n })).toThrow(
+      /DATABASE_POOL_MAX_API/,
+    );
   });
 });

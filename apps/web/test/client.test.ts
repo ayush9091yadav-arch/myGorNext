@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { CSRF_HEADER } from '@mygronext/shared';
+import { hintFor } from '../src/login/messages';
 import { ApiError, apiDelete, apiGet, apiPost, setOnUnauthenticated } from '../src/api/client';
 
 const Schema = z.object({ ok: z.boolean() });
@@ -118,4 +120,36 @@ describe('api path guard', () => {
     fetchMock.mockResolvedValue(json(200, { ok: true }));
     await expect(apiGet('/documents?type=IN&page=2', Schema)).resolves.toEqual({ ok: true });
   });
+});
+
+// Per-IP limits (docs/deploy/nginx-ip-limits.md): nginx refuses with its own 429 body. It must parse as
+// the API's error envelope (requestId is required) so the app shows its "wait a moment" text and
+// never signs the person out.
+describe('nginx per-IP 429', () => {
+  const root = new URL('../../../', import.meta.url);
+  const template = readFileSync(new URL('infra/nginx/portal.conf.template', root), 'utf8');
+  const bodies = [...template.matchAll(/return 429 '(\{.*\})';/g)].map((m) =>
+    (m[1] ?? '').replace('$request_id', '0123456789abcdef0123456789abcdef'),
+  );
+
+  it('the template has a 429 body for sign-in, public pages and everything else', () => {
+    expect(bodies).toHaveLength(3);
+  });
+
+  it.each([0, 1, 2])(
+    'body %i is a rate_limited error with a retry time, and is no sign-out',
+    async (i) => {
+      const hook = vi.fn();
+      setOnUnauthenticated(hook);
+      fetchMock.mockResolvedValue(
+        new Response(bodies[i], { status: 429, headers: { 'content-type': 'application/json' } }),
+      );
+      const err = await apiGet('/catalogue/items', Schema).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).toMatchObject({ code: 'rate_limited', status: 429 });
+      expect((err as ApiError).details?.retryAfterSeconds).toBeGreaterThan(0);
+      expect(hook).not.toHaveBeenCalled();
+      expect(hintFor(err)).toMatch(/for now/i);
+    },
+  );
 });

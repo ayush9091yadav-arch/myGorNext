@@ -1,5 +1,9 @@
 # App release: in-house builds and self-hosted signed updates (Plan 11, Rulings 223-228, 512)
 
+> **Where to start.** The step-by-step checklist (versions, signing keys by role, TestFlight and Play, reviewer sign-in, OTA on the R440) is [Mobile app release](../operations/mobile-release.md). This page is the full reference behind it: every build setting, the update server routes and the rollout rules.
+>
+> **Server paths.** Where this page says `infra/compose/dmz.yml`, "the DMZ env file" or "the core env file", the live R440 has one compose file (`/srv/mygronext/deploy/compose.r440.yml`) and one settings file (`/srv/mygronext/config/r440.env`). The update folder is `/srv/mygronext/app-updates`, mounted read-only into the API at `/srv/app-updates`; the routes stay off until `APP_UPDATES_DIR=/srv/app-updates` is set in `r440.env` (it is empty on the live server on 4 December 2026). There is no Cloudflare in front, so the edge cache and rate-limit rules of the go-live checklist do not apply.
+
 Owner decision (Ruling 512, 02-12-2026): myGroNext never uses an Expo account or EAS. Nothing in this repository calls `eas-cli`, `u.expo.dev` or any Expo cloud service. We build the apps on our own machines, sign the store uploads with our own keys, and serve over-the-air (OTA) updates from our own server. The key that signs updates never leaves an offline machine, and the server holds no secret that could make a phone accept an update.
 
 Nothing here can ship until the owner has the company Apple and Google developer accounts (D-U-N-S) and the keys of "One-time setup" below. Until then the app is built and tested locally (Expo web, an Android debug build) and partners use the web (PWA install) as the fallback (roadmap B10).
@@ -116,7 +120,7 @@ rsync -rt --include '*/' --include current.json --exclude '*' "$OTA_OUT_DIR"/upd
 
 ## Server setup (once, by the operator)
 
-- `infra/compose/dmz.yml` mounts `${APP_UPDATES_HOST_DIR:-./app-updates}` read-only at `/srv/app-updates` in every API replica; `APP_UPDATES_DIR=/srv/app-updates` (in `infra/env/dmz.env`) switches the routes on. Empty = the routes answer 404 and the apps simply find no update.
+- In the two-VM plan, `infra/compose/dmz.yml` mounts `${APP_UPDATES_HOST_DIR:-./app-updates}` read-only at `/srv/app-updates` in every API replica (on the R440: `/srv/mygronext/app-updates`, see the note at the top); `APP_UPDATES_DIR=/srv/app-updates` (in `infra/env/dmz.env`) switches the routes on. Empty = the routes answer 404 and the apps simply find no update.
 - The API only reads that folder; it holds no key and does not sign. If the folder were replaced by an attacker, phones would reject anything not signed by our offline key.
 - **The channel is in the signed bytes** (security review 02-12-2026, L2). The publisher writes `metadata: { "channel": "<staging|production>" }` into every signed manifest and `extra: { "channel": ... }` into every signed directive (a rollback republish keeps it). The server serves an update only when the channel in its signed bytes equals the `expo-channel-name` asked for; the unsigned `meta.json` alone is not trusted. So a validly signed staging update copied (by mistake or by someone with write access to the folder) under `production/` is never served to production phones: the server logs "app update store is damaged" and answers 204. An update signed before this change has no channel in its bytes and is not served either: publish it again.
 - **What the channel binding does not cover.** Someone with write access to the folder can still point `current.json` back at an _older_ signed update of the same channel, or edit the unsigned rollout percentage. Keep the host folder owned by root and read-only to everything but the copy step, and after each copy run a check that every `manifest.json` and `directive.json` verifies against the certificate and names its own folder's channel. For a stronger split, a **separate staging key pair** (its own certificate, set as `OTA_CERTIFICATE_PATH` for `preview` builds only) makes a staging update fail the signature check on a production phone even if the server were taken over; it costs a second offline key to keep. Optional; not required by the binding above.
@@ -168,10 +172,10 @@ Connect**. Every other number is unaffected.
    123456). On any machine with the repository, make its hash (the code is read from the keyboard,
    never from the command line, and is not printed):
    `pnpm --filter @mygronext/api review-code:hash`, type the code, Enter, Ctrl-D.
-3. In the DMZ env file set `REVIEW_LOGIN_PHONE=+91XXXXXXXXXX` and `REVIEW_LOGIN_CODE_HASH=scrypt:…`
+3. In the DMZ env file (on the R440: `r440.env`, and both names must also be listed under the `api` service in `compose.r440.yml`) set `REVIEW_LOGIN_PHONE=+91XXXXXXXXXX` and `REVIEW_LOGIN_CODE_HASH=scrypt:…`
    (the line printed), then restart the API. Both or neither: one alone refuses to start. Keep the
    code itself in the password manager only.
-4. In the core env file set `CONTACT_FEED_URL=https://<sales connect>/api/method/sales_connect.portal.contact_feed?v=1`
+4. In the core env file (`r440.env` on the R440) set `CONTACT_FEED_URL=https://<sales connect>/api/method/sales_connect.portal.contact_feed?v=1`
    (signed with the catalogue keys) and restart the worker. Without it the reviewer sign-in stays off.
 5. Seed the demo store against the production database, from a checkout with the worker built
    (`pnpm build`), with `DATABASE_URL_SYNC` of the production database (TLS, as the worker's):

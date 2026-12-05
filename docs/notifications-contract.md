@@ -1,5 +1,7 @@
 # Notifications contract (plan 10)
 
+> **Status and layout (4 December 2026).** The in-app notification centre and push are on the R440. WhatsApp message alerts are **off** there (`NOTIFY_WHATSAPP=off`, `PILOT_READ_ONLY=true`, no notification number, no webhook). Where this page says `core.env` it means the worker's settings and `dmz.env` the API's; on the R440 both are the one file `/srv/mygronext/config/r440.env`. Setup and what to do about templates: [WhatsApp](operations/whatsapp.md).
+
 Rulings 183-197 in `docs/decisions.md`. The in-app notification centre is on in the pilot. Message
 alerts (WhatsApp, and the optional e-mail copy) are **off** in the pilot and refused while
 `PILOT_READ_ONLY=true`.

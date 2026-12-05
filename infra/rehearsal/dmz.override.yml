@@ -7,6 +7,11 @@ services:
     networks:
       default: {}
       lan: {}
+    # The request pools through the core PgBouncer (its own rehearsal name; the LISTEN stays on
+    # CORE_DB_HOST:5432 as in dmz.yml).
+    environment:
+      DATABASE_URL_API: postgres://portal_api:${PORTAL_API_PASSWORD:?}@core-pgbouncer.rehearsal.test:6432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      DATABASE_URL_AUTH: postgres://portal_auth:${PORTAL_AUTH_PASSWORD:?}@core-pgbouncer.rehearsal.test:6432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
 
 networks:
   lan:

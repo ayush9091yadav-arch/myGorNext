@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
+  directUrlProblem,
   type FileReadable,
   fileReadable,
   isProduction,
@@ -50,12 +51,31 @@ const rupees = (def: number) =>
     z.coerce.number().int().min(1).max(100_000_000).default(def),
   );
 
+/** A pool size, 1 to 200; empty = 10. */
+const poolMax = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.coerce.number().int().min(1).max(200).default(10),
+);
+
 const Env = z.object({
   NODE_ENV: z.string().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   PORTAL_ORIGINS: origins,
   DATABASE_URL_API: z.string().min(1),
   DATABASE_URL_AUTH: z.string().min(1),
+  /**
+   * The revocation LISTEN (person-version cache) needs its own Postgres session: a direct URL,
+   * never the transaction-pooling PgBouncer that DATABASE_URL_API/AUTH may point at
+   * (docs/connection-pooler.md). Same role as DATABASE_URL_AUTH (portal_auth).
+   */
+  DATABASE_URL_AUTH_DIRECT: z.string().min(1),
+  /**
+   * Connections per API process in each request pool. 10 (the default) when the pools reach
+   * Postgres directly; behind PgBouncer they are cheap client slots, and the compose files raise
+   * them (docs/connection-pooler.md "Sizing").
+   */
+  DATABASE_POOL_MAX_API: poolMax,
+  DATABASE_POOL_MAX_AUTH: poolMax,
   REDIS_URL: z.string().min(1),
   /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Required in production. */
   TRUST_PROXY_HEADER: optionalText,
@@ -185,6 +205,10 @@ export interface AppConfig {
   portalOrigins: string[];
   databaseUrlApi: string;
   databaseUrlAuth: string;
+  /** Direct (never pooled) URL for the revocation LISTEN, role portal_auth. */
+  databaseUrlAuthDirect: string;
+  /** Client connections per process in the api and auth request pools. */
+  poolMax: { api: number; auth: number };
   redisUrl: string;
   trustProxyHeader: string | undefined;
   countryHeader?: string;
@@ -230,6 +254,9 @@ export function loadConfig(
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['PORTAL_ORIGINS'], message: problem });
     }
+    const direct = directUrlProblem('DATABASE_URL_AUTH_DIRECT', v.DATABASE_URL_AUTH_DIRECT);
+    if (direct !== null)
+      ctx.addIssue({ code: 'custom', path: ['DATABASE_URL_AUTH_DIRECT'], message: direct });
     if (v.APP_UPDATES_DIR !== undefined && !isAbsolute(v.APP_UPDATES_DIR))
       ctx.addIssue({
         code: 'custom',
@@ -293,6 +320,7 @@ export function loadConfig(
       for (const [key, url, role] of [
         ['DATABASE_URL_API', v.DATABASE_URL_API, 'portal_api'],
         ['DATABASE_URL_AUTH', v.DATABASE_URL_AUTH, 'portal_auth'],
+        ['DATABASE_URL_AUTH_DIRECT', v.DATABASE_URL_AUTH_DIRECT, 'portal_auth'],
       ] as const) {
         const problem = databaseUrlProblem(key, url, role, readable);
         if (problem !== null) ctx.addIssue({ code: 'custom', path: [key], message: problem });
@@ -338,6 +366,8 @@ export function loadConfig(
     portalOrigins: e.PORTAL_ORIGINS,
     databaseUrlApi: e.DATABASE_URL_API,
     databaseUrlAuth: e.DATABASE_URL_AUTH,
+    databaseUrlAuthDirect: e.DATABASE_URL_AUTH_DIRECT,
+    poolMax: { api: e.DATABASE_POOL_MAX_API, auth: e.DATABASE_POOL_MAX_AUTH },
     redisUrl: e.REDIS_URL,
     trustProxyHeader: e.TRUST_PROXY_HEADER?.toLowerCase(),
     ...(e.COUNTRY_HEADER !== undefined && { countryHeader: e.COUNTRY_HEADER.toLowerCase() }),
