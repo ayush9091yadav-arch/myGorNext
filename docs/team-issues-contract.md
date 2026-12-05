@@ -221,6 +221,7 @@ The portal sends type, text, firm and user only. Routing and follow-up are entir
 | `other`                               | The category head of the partner's category (from `buys`; IT first when several) |
 
 - Every category head gets a **read-only** copy (a list) of all issues of the partners in their category.
+- The portal limits reports: 5 a person per IST day and 10 open per firm (`ISSUE_DAILY_PER_PERSON`, `ISSUE_OPEN_PER_FIRM` in `packages/shared/src/team.ts`); beyond that the partner gets `issue_limit` (429).
 - An issue with no answer (no comment, no status change) after **2 working days** escalates to the System Manager.
 - The partner sees "We reply within 1 working day" ("Acknowledged within 1 working day" for a privacy request) and the
   status only. No countdown, no names of the staff handling it.

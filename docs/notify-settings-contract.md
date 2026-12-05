@@ -4,7 +4,7 @@ Two signed feeds made in Sales Connect by GroNext staff and pulled by the sync w
 feed (`docs/catalogue-contract.md`, `CATALOGUE_KEYS`). Code: `SettingsFeed`, `BroadcastsFeed`, `noticeSettingKey`,
 `broadcastTextProblem` in `packages/shared/src/notify-settings.ts`. Strict objects: an unknown field rejects the run.
 This release is the server side only (API, sync worker, database, migration 080); no app or web change.
-Wire names are snake_case. (The shapes below are what myGroNext implements; Sales Connect matches them.)
+Wire names are snake_case. Live on the R440 since 4 December 2026 11:05 (release `20261204-notify-16dcae4`): both feed URLs are set in `/srv/mygronext/config/r440.env` and the first settings copy (16 types) and broadcasts run were checked. Pairing and keys: [Sales Connect settings](operations/sales-connect-config.md). (The shapes below are what myGroNext implements; Sales Connect matches them.)
 
 ## Settings feed: `sales_connect.portal.settings_feed?v=1`
 

@@ -9,7 +9,7 @@ the API picks 2 or 3 products for each product page at read time. The code that 
 ## 1. Transport
 
 Exactly the catalogue feed's (`docs/catalogue-contract.md`): `GET <AFFINITY_FEED_URL>` =
-`https://<Sales Connect>/api/method/sales_connect.portal.affinity_feed?v=1`, internal network only, signed with the
+`https://<Sales Connect>/api/method/sales_connect.portal.affinity_feed?v=1`, signed with the
 catalogue feed keys (`CATALOGUE_KEYS` on the portal, `partner_portal_feed_keys` on Sales Connect), `X-Catalogue-*`
 headers over an empty body, ±300 s, a fresh event id; the answer is signed the same way. No new key: it is one more
 read-only feed of the same kind (decision on the owner's behalf, 23-11-2026). A new feed kind rather than a field in

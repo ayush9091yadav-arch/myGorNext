@@ -171,6 +171,7 @@ when nothing was locked), or `rejected` (`stale`, `unknown_person`) as `user.log
   a membership added or changed in role or status, the start of a contact-change hold, `user.logout_all`, or a
   status-list block. An identical resend, a name change or a change that is only held keeps the sessions; a held
   change signs the person out when it applies. The last applied `seq` is kept in `provisioning.person_seq`.
+- The "never reactivated" rule lives in the store's `core.firm` row (`active = false`). After a restore from an older backup, or from an empty database, that row is gone or old, so a store switched off on purpose can be activated again by the next approved login. Switch it off again after any restore ([disaster recovery](operations/disaster-recovery.md)).
 - A person blocked on the portal side (admin CLI `person:block`, kill switch 4) stays blocked whatever Sales Connect
   sends: the rest of the event applies, no unblock is planned, and an `admin_block_kept` alert is raised. Only the
   portal's `person:unblock` lifts it; after that a Sales Connect `active` takes the usual 24 h unblock.

@@ -10,8 +10,9 @@ directory.
 
 ## Transport
 
-- `GET https://<Sales Connect address>/api/method/<SC-2 endpoint>?v=1`, on the internal network only, pulled by the
-  sync worker every 30 minutes. Never published through Cloudflare.
+- `GET https://<Sales Connect address>/api/method/<SC-2 endpoint>?v=1`, pulled by the
+  sync worker every 30 minutes. https only outside development and test; every request is signed (below). The worker is the only
+  caller, and it reaches Sales Connect from the host's worker network (on the R440, at Sales Connect's https address).
 - The response is one JSON document (`Content-Type: application/json`), at most 20 MB. If Sales Connect later pages
   it, each page is a full v1 document with the same `generatedAt`, and the worker applies a run only when every page
   arrived and verified. A run is all or nothing: a bad page means the old catalogue is kept.
