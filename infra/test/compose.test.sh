@@ -52,12 +52,17 @@ for name, s in json.load(sys.stdin)["services"].items():
     if s.get("cap_drop") != ["ALL"]: bad.append(name + ": cap_drop ALL")
     if s.get("logging", {}).get("options", {}).get("max-size") != "10m": bad.append(name + ": log rotation")
     if "no-new-privileges:true" not in s.get("security_opt", []): bad.append(name + ": no-new-privileges")
+    if not s.get("mem_limit"): bad.append(name + ": mem_limit")
+    if not s.get("pids_limit"): bad.append(name + ": pids_limit")
+    if name == "redis":
+        ep = " ".join(s.get("entrypoint", []))
+        if "--maxmemory 256mb" not in ep or "--maxmemory-policy noeviction" not in ep: bad.append("redis: maxmemory + noeviction")
     if name == "postgres":
         if s.get("user") != "999:999": bad.append("postgres: user 999:999")
         cmd = " ".join(s.get("command", []))
         for flag in ["ssl=on", "log_statement=none", "log_min_duration_statement=-1",
                      "log_min_error_statement=panic", "log_parameter_max_length=0",
-                     "log_parameter_max_length_on_error=0"]:
+                     "log_parameter_max_length_on_error=0", "log_error_verbosity=terse"]:
             if flag not in cmd: bad.append("postgres: -c " + flag)
         if s.get("environment", {}).get("POSTGRES_DB") != "mygronext": bad.append("postgres: POSTGRES_DB")
         continue

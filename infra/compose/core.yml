@@ -38,6 +38,10 @@ services:
     security_opt: ['no-new-privileges:true']
     logging: *logging
     shm_size: 256m
+    # Resource caps (audit L4): one runaway container must not starve Postgres, nor Postgres the
+    # host. max_connections 100 is about 100 backend processes plus workers.
+    mem_limit: 4g
+    pids_limit: 512
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -77,6 +81,10 @@ services:
       - log_connections=on
       - -c
       - log_disconnections=on
+      # Privacy audit L3: error lines carry the message only, never the DETAIL/CONTEXT/QUERY
+      # lines (those can quote row values, mobiles or code hashes from a failed statement).
+      - -c
+      - log_error_verbosity=terse
     volumes:
       - pgdata:/var/lib/postgresql
       - ../postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
@@ -96,6 +104,8 @@ services:
     <<: *hardening
     image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
     user: '70:70'
+    mem_limit: 256m
+    pids_limit: 64
     networks: [core]
     # max_client_conn 2000 needs more than the default 1024 file descriptors.
     ulimits:
@@ -144,13 +154,18 @@ services:
     <<: *hardening
     image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     user: '999:999'
+    # Holds only the worker's BullMQ queues: noeviction is required (evicting a queue key would
+    # silently lose or corrupt jobs); at the cap Redis refuses writes and the worker retries.
+    # mem_limit leaves room over maxmemory for the AOF rewrite and the replication buffers.
+    mem_limit: 512m
+    pids_limit: 64
     networks: [core]
     # Password through a config file on tmpfs, not the command line (visible in ps).
     entrypoint:
       [
         'sh',
         '-c',
-        'umask 077; printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf; exec redis-server /tmp/redis.conf --appendonly yes',
+        'umask 077; printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf; exec redis-server /tmp/redis.conf --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction',
       ]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
@@ -166,6 +181,8 @@ services:
   sync-worker:
     <<: *hardening
     image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
+    mem_limit: 1g
+    pids_limit: 256
     networks:
       core:
         # Ruling 159: a fixed address, so the provisioning receiver binds one IP (never 0.0.0.0)
@@ -332,6 +349,8 @@ services:
     profiles: [tools]
     image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
     network_mode: none
+    mem_limit: 512m
+    pids_limit: 128
     command: ['node', 'dist/check-config.js']
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
@@ -348,6 +367,8 @@ services:
     profiles: [tools]
     image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
     networks: [core]
+    mem_limit: 512m
+    pids_limit: 128
     entrypoint: ['node', 'node_modules/@mygronext/db/dist/cli.js']
     command: ['all']
     volumes:

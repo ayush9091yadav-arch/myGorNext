@@ -34,12 +34,12 @@ then lives in the same secret store and is never logged.
 The response is signed with the provisioning HMAC scheme (`docs/provisioning-contract.md`, `signature.ts`), with its
 own key (never the provisioning key).
 
-| Header                  | Value                                                                     |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `X-Catalogue-Key-Id`    | The id of the key used, for example `k1`.                                 |
-| `X-Catalogue-Timestamp` | Unix seconds as a decimal string. It must be within ±300 s of the worker. |
-| `X-Catalogue-Event-Id`  | A UUID (v4), new for every response.                                      |
-| `X-Catalogue-Signature` | base64 of HMAC-SHA256 over the signing string below.                      |
+| Header                  | Value                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `X-Catalogue-Key-Id`    | The id of the key used, for example `k1`.                                                                                                                              |
+| `X-Catalogue-Timestamp` | Unix seconds as a decimal string. It must be within ±300 s of the worker.                                                                                              |
+| `X-Catalogue-Event-Id`  | A UUID (v4). Planned: the request's own `X-Catalogue-Event-Id`, echoed (the worker checks it when `FEED_REQUIRE_EVENT_ECHO` is on; until then a new UUID is accepted). |
+| `X-Catalogue-Signature` | base64 of HMAC-SHA256 over the signing string below.                                                                                                                   |
 
 Signing string: `keyId + "\n" + timestamp + "\n" + eventId + "\n" + rawBody` (the body bytes as sent).
 
