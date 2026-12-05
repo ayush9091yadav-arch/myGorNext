@@ -71,7 +71,7 @@ export type OtpRequestBody = z.infer<typeof OtpRequestBody>;
 export const OtpRequestResponse = z.object({
   resendAfterSeconds: z.number().int().positive(),
   codeLength: z.number().int().positive(),
-  flowToken: z.string().optional(),
+  flowToken: z.string().max(256).optional(),
 });
 export type OtpRequestResponse = z.infer<typeof OtpRequestResponse>;
 
@@ -98,14 +98,14 @@ export const LoginStep = z.discriminatedUnion('next', [
   z.object({
     next: z.literal('done'),
     firm: FirmChoice,
-    token: z.string().optional(),
-    deviceToken: z.string().optional(),
+    token: z.string().max(256).optional(),
+    deviceToken: z.string().max(256).optional(),
   }),
 ]);
 export type LoginStep = z.infer<typeof LoginStep>;
 
 export const LoginCompleteBody = z.strictObject({
-  acceptPrivacyVersion: z.string().optional(),
+  acceptPrivacyVersion: z.string().max(256).optional(),
   firmId: z.uuid().optional(),
 });
 export type LoginCompleteBody = z.infer<typeof LoginCompleteBody>;
@@ -182,7 +182,7 @@ export type SwitchFirmBody = z.infer<typeof SwitchFirmBody>;
 export const SwitchFirmResponse = z.object({
   firm: FirmChoice,
   role: Role,
-  token: z.string().optional(),
+  token: z.string().max(256).optional(),
 });
 export type SwitchFirmResponse = z.infer<typeof SwitchFirmResponse>;
 
