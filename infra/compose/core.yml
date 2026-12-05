@@ -88,6 +88,57 @@ services:
       timeout: 3s
       retries: 5
 
+  # Transaction pooling for the DMZ API's request pools only (docs/connection-pooler.md). The
+  # API's LISTEN, the worker, migrate and backups use Postgres (5432) directly. TLS both ways
+  # with the private CA: pgbouncer.crt/.key (owned by uid 70, the image's user, mode 0600) carry
+  # "pgbouncer" and CORE_DB_HOST in their SAN (infra/tls/make-certs.sh --pgbouncer).
+  pgbouncer:
+    <<: *hardening
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
+    user: '70:70'
+    networks: [core]
+    # max_client_conn 2000 needs more than the default 1024 file descriptors.
+    ulimits:
+      nofile: { soft: 8192, hard: 8192 }
+    ports:
+      - '${CORE_VM_ADDR:?set CORE_VM_ADDR}:6432:6432' # the core VM address, DMZ API only
+    # portal_pooler's own password on the tmpfs only; the API roles' SCRAM verifiers come from
+    # Postgres (auth_query, packages/db/sql/001_pooler.sql), never from a file.
+    entrypoint:
+      [
+        'sh',
+        '-c',
+        'umask 077; printf ''"portal_pooler" "%s"\n'' "$$PORTAL_POOLER_PASSWORD" > /tmp/userlist.txt; exec pgbouncer /etc/pgbouncer/pgbouncer.ini',
+      ]
+    environment:
+      PORTAL_POOLER_PASSWORD: ${PORTAL_POOLER_PASSWORD:?set PORTAL_POOLER_PASSWORD}
+    volumes:
+      - ../pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./tls/pgbouncer.crt:/tls/pgbouncer.crt:ro
+      - ./tls/pgbouncer.key:/tls/pgbouncer.key:ro # owned by uid 70, mode 0600
+      - ./tls/ca.crt:/tls/ca.crt:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-q',
+          '-h',
+          '127.0.0.1',
+          '-p',
+          '6432',
+          '-d',
+          'pgbouncer',
+          '-U',
+          'portal_pooler',
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   # Worker-private queue; the API never enqueues jobs, so nothing crosses the VM boundary (Ruling 34).
   redis:
     <<: *hardening
@@ -311,6 +362,8 @@ services:
       PORTAL_API_PASSWORD: ${PORTAL_API_PASSWORD:?set PORTAL_API_PASSWORD}
       PORTAL_AUTH_PASSWORD: ${PORTAL_AUTH_PASSWORD:?set PORTAL_AUTH_PASSWORD}
       PORTAL_SYNC_PASSWORD: ${PORTAL_SYNC_PASSWORD:?set PORTAL_SYNC_PASSWORD}
+      # PgBouncer's auth_query login (portal_pooler); bootstrap gives it LOGIN and this password.
+      PORTAL_POOLER_PASSWORD: ${PORTAL_POOLER_PASSWORD:?set PORTAL_POOLER_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy

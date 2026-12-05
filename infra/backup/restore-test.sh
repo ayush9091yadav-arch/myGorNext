@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Restore drill: decrypt a backup into a throwaway postgres:19.0 container, restore it with its
-# owners and grants (the four portal roles created empty, NOLOGIN), then run restore-check.sh
+# owners and grants (the portal roles and portal_pooler created empty, NOLOGIN), then run restore-check.sh
 # (migrations, forced RLS, grants, a no-firm read as portal_api). Ruling 166.
 # Usage: restore-test.sh <file.dump.age> <age-identity-file> [restore-check options]
 set -euo pipefail
@@ -25,8 +25,9 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 
-# Owners, policies and grants name the four portal roles; they must exist for pg_restore.
-for r in portal_owner portal_api portal_auth portal_sync; do
+# Owners, policies and grants name the portal roles (and portal_pooler: the pgbouncer schema's
+# grant); they must exist for pg_restore.
+for r in portal_owner portal_api portal_auth portal_sync portal_pooler; do
   docker exec "$name" psql -U postgres -d restore -qc "create role $r nologin"
 done
 docker exec "$name" psql -U postgres -d restore -qc "alter role portal_sync bypassrls"

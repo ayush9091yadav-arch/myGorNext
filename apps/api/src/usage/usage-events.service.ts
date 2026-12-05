@@ -180,24 +180,37 @@ export class UsageEvents implements OnModuleDestroy {
 
   private async insertRows(rows: UsageRow[]): Promise<void> {
     this.pool ??= this.makePool();
-    await this.pool.query(
-      `INSERT INTO analytics.event (occurred_at, firm_id, person_id, device_id, client, kind,
+    const c = await this.pool.connect();
+    let ok = false;
+    try {
+      // The 2 s limit per transaction, not as a startup parameter: PgBouncer (transaction
+      // pooling, docs/connection-pooler.md) refuses unknown startup parameters.
+      await c.query('BEGIN');
+      await c.query(`SET LOCAL statement_timeout = '2s'`);
+      await c.query(
+        `INSERT INTO analytics.event (occurred_at, firm_id, person_id, device_id, client, kind,
          subject_type, subject_id, props, request_id)
        SELECT * FROM unnest($1::timestamptz[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[],
          $6::text[], $7::text[], $8::text[], $9::jsonb[], $10::text[])`,
-      [
-        rows.map((r) => r.occurredAt),
-        rows.map((r) => r.firmId),
-        rows.map((r) => r.personId),
-        rows.map((r) => r.deviceId),
-        rows.map((r) => r.client),
-        rows.map((r) => r.kind),
-        rows.map((r) => r.subjectType),
-        rows.map((r) => r.subjectId),
-        rows.map((r) => JSON.stringify(r.props)),
-        rows.map((r) => r.requestId),
-      ],
-    );
+        [
+          rows.map((r) => r.occurredAt),
+          rows.map((r) => r.firmId),
+          rows.map((r) => r.personId),
+          rows.map((r) => r.deviceId),
+          rows.map((r) => r.client),
+          rows.map((r) => r.kind),
+          rows.map((r) => r.subjectType),
+          rows.map((r) => r.subjectId),
+          rows.map((r) => JSON.stringify(r.props)),
+          rows.map((r) => r.requestId),
+        ],
+      );
+      await c.query('COMMIT');
+      ok = true;
+    } finally {
+      if (!ok) await c.query('ROLLBACK').catch(() => undefined);
+      c.release(!ok);
+    }
   }
 
   private makePool(): pg.Pool {
@@ -205,7 +218,6 @@ export class UsageEvents implements OnModuleDestroy {
       connectionString: this.cfg.databaseUrlApi,
       max: 1,
       connectionTimeoutMillis: 1000,
-      statement_timeout: 2000,
       idleTimeoutMillis: 30_000,
     });
     p.on('error', (err) => this.log.warn({ reason: err.constructor.name }, 'usage pool error'));

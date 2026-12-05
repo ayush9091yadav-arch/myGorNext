@@ -32,6 +32,7 @@ export function testConfig(over: Record<string, string> = {}): AppConfig {
     PORTAL_ORIGINS: `${ORIGIN},https://other.gronext.in`,
     DATABASE_URL_API: e['DATABASE_URL_API'],
     DATABASE_URL_AUTH: e['DATABASE_URL_AUTH'],
+    DATABASE_URL_AUTH_DIRECT: e['DATABASE_URL_AUTH_DIRECT'],
     REDIS_URL: e['REDIS_URL'],
     ...over,
   });
