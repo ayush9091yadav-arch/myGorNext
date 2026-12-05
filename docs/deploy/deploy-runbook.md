@@ -320,4 +320,8 @@ VMs (rollback runbook).
    the verifier it looked up ([connection pooler](../connection-pooler.md#authentication)).
 6. DMZ VM: `DMZ up -d --wait`, then the checks of step 5 and the smoke test of step 10.
 
+nginx's per-IP request limits ship in `infra/nginx/portal.conf.template` (`nginx-ip-limits.md`). On
+the single-host R440 the template is the rewritten copy, so re-run `make-nginx-template.sh` (or
+`setup-r440.sh`) and recreate the `nginx` container for any release that changes it.
+
 If a check fails, use the rollback runbook, section 2.

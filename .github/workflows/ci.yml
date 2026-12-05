@@ -196,6 +196,8 @@ jobs:
           docker build -f apps/web/Dockerfile --build-arg WEB_BUILD=check --build-arg MYGRONEXT_TAG="$MYGRONEXT_TAG" -t "mygronext-web:$MYGRONEXT_TAG" .
       - name: Compose checks
         run: infra/test/compose.test.sh
+      - name: Per-IP request limits (nginx)
+        run: infra/test/nginx-limits.sh
       - name: Backup and restore round trip
         run: infra/test/backup-roundtrip.sh
       - name: PgBouncer production config (TLS both hops, SCRAM auth_query)
