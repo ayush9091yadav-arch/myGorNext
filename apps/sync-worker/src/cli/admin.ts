@@ -48,6 +48,9 @@ import type { PushSender, PushTarget } from '../notify/push-sender.js';
  *                                                    ([{ "image", "headline", "group" }]), in
  *                                                    place of the bundled art
  *   pnpm admin brand-art:clear <kit>                 back to the bundled art (the row stays)
+ *   pnpm admin whatsapp-alerts:stop <mobile>         switches message alerts off for one WhatsApp
+ *   pnpm admin whatsapp-alerts:start <mobile>        number, or on again (Ruling 531: no webhook;
+ *                                                    the person asks by an issue)
  *   pnpm admin push:test <mobile> [--title <t>] [--body <b>]
  *                                                    sends one test push to every device of the
  *                                                    person with this phone number (server side;
@@ -108,6 +111,8 @@ const USAGE = `usage:
   admin brand-art:list
   admin brand-art:set <kit> [--logo <url>] [--slides <file.json>]
   admin brand-art:clear <kit>
+  admin whatsapp-alerts:stop <mobile>
+  admin whatsapp-alerts:start <mobile>
   admin push:test <mobile> [--title <t>] [--body <b>]
   admin otp:pause [--minutes N]
   admin otp:resume
@@ -188,6 +193,19 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
         if (!known || !IndianMobile.safeParse(digits).success)
           throw new UsageError('number:unlock needs a 10-digit Indian mobile');
         return await numberUnlock(deps, toE164(digits));
+      }
+      case 'whatsapp-alerts:stop':
+      case 'whatsapp-alerts:start': {
+        only(p, 1);
+        const raw = p.pos[0] as string;
+        const digits = normaliseMobile(raw);
+        const all = raw.replace(/\D/g, '');
+        if (
+          ![digits, `91${digits}`, `0${digits}`].includes(all) ||
+          !IndianMobile.safeParse(digits).success
+        )
+          throw new UsageError(`${cmd} needs a 10-digit Indian mobile`);
+        return await whatsappAlerts(deps, toE164(digits), cmd === 'whatsapp-alerts:stop');
       }
       case 'push:test': {
         only(p, 1, ['title', 'body']);
@@ -463,6 +481,39 @@ async function personUnblock(deps: AdminDeps, personRef: string): Promise<number
   deps.log.info(
     { personRef, personId: result.id, hadAdminBlock: result.hadAdminBlock },
     'admin block lifted; Sales Connect status applies',
+  );
+  return 0;
+}
+
+/**
+ * Ruling 531: staff switch message alerts off (`stop`) or on (`start`) for one WhatsApp number,
+ * the same state the retired Meta webhook set (core.wa_stop, honoured by the sender). Through
+ * core.staff_set_wa_stop (portal_sync has no table access). Repeating a command changes nothing
+ * and is still audited. Audit and logs carry the last 4 digits only.
+ */
+async function whatsappAlerts(deps: AdminDeps, mobile: string, stop: boolean): Promise<number> {
+  const now = deps.now();
+  const mobileLast4 = mobile.slice(-4);
+  const changed = await inTx(deps.db, async (tx) => {
+    const r = await tx.query<{ changed: boolean }>(
+      'SELECT core.staff_set_wa_stop($1, $2) AS changed',
+      [mobile, stop],
+    );
+    const c = r.rows[0]?.changed === true;
+    await audit(tx, now, stop ? 'admin.whatsapp_alerts_stop' : 'admin.whatsapp_alerts_start', {
+      mobileLast4,
+      changed: c,
+    });
+    return c;
+  });
+  deps.log.warn(
+    { mobileLast4, stop, changed },
+    stop ? 'message alerts switched off' : 'message alerts switched on',
+  );
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  write(
+    `${stop ? 'Message alerts are off' : 'Message alerts are on'} for ...${mobileLast4}` +
+      `${changed ? '' : ' (no change: already so)'}.\n`,
   );
   return 0;
 }

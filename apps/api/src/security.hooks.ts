@@ -1,5 +1,4 @@
 import { CSRF_HEADER } from '@mygronext/shared';
-import { WHATSAPP_WEBHOOK_ROUTE } from './notifications/whatsapp-webhook.controller.js';
 import type { FastifyInstance } from 'fastify';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -47,10 +46,6 @@ export function registerSecurityHooks(fastify: FastifyInstance, origins: readonl
     // Every unsafe method, whatever the path: the router decodes percent-escapes
     // (/%761/x is /v1/x), so a path prefix test here would be bypassable.
     if (SAFE_METHODS.has(req.method)) return;
-    // Ruling 193: Meta's webhook POST carries no CSRF header and no cookie; it is checked by its
-    // signature instead. Matched by the router's own route (not the raw path), without cookies.
-    if (!hasCookies && req.routeOptions.url === WHATSAPP_WEBHOOK_ROUTE && req.method === 'POST')
-      return;
     const origin = req.headers.origin;
     const originOk =
       origin === undefined ? !hasCookies : typeof origin === 'string' && allowed.has(origin);

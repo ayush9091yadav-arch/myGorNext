@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { CSRF_HEADER } from '@mygronext/shared';
 import { LOGIN_COOKIE, SESSION_COOKIE, toE164 } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -297,71 +297,29 @@ describe('OTP login: guessing, replaying and borrowing codes', () => {
   });
 });
 
-describe('WhatsApp webhook: forged events', () => {
-  const SECRET = 'webhook-app-secret-0123456789';
-  const PHONE_ID = '1234567890';
-  const hookEnv = {
-    PILOT_READ_ONLY: 'false',
-    WA_WEBHOOK_APP_SECRET: SECRET,
-    WA_WEBHOOK_VERIFY_TOKEN: 'verify-token-abcdefghijkl',
-    NOTIFY_WA_PHONE_NUMBER_ID: PHONE_ID,
-  };
-  const body = (from: string, text: string, at = Math.floor(Date.now() / 1000)) =>
-    JSON.stringify({
-      object: 'whatsapp_business_account',
-      entry: [
-        {
-          changes: [
-            {
-              value: {
-                metadata: { phone_number_id: PHONE_ID },
-                messages: [{ from, timestamp: String(at), type: 'text', text: { body: text } }],
-              },
-            },
-          ],
-        },
-      ],
-    });
-  const sign = (b: string, secret = SECRET) =>
-    'sha256=' + createHmac('sha256', secret).update(b).digest('hex');
-  const stopped = async (mobile: string) =>
-    (await seed.sync.query('SELECT 1 FROM core.wa_stop WHERE mobile = $1', [mobile])).rowCount;
-
-  it("a forged STOP (no signature, a wrong secret, a signature for another body) cannot switch off a partner's messages", async () => {
-    const hook = await makeApp(hookEnv);
+describe('no WhatsApp webhook (Ruling 531)', () => {
+  it('a forged STOP to the old path is a plain 404 and changes nothing', async () => {
+    const app = await makeApp();
     const from = `9198${String(Date.now() % 1e8).padStart(8, '0')}`;
     try {
-      const b = body(from, 'STOP');
-      const post = (headers: Record<string, string>, payload = b) =>
-        hook.inject({
+      const b = JSON.stringify({
+        entry: [{ changes: [{ value: { messages: [{ from, text: { body: 'STOP' } }] } }] }],
+      });
+      for (const headers of [{}, { 'x-hub-signature-256': 'sha256=00' }]) {
+        const r = await app.inject({
           method: 'POST',
           url: '/v1/public/whatsapp',
-          headers: { 'content-type': 'application/json', ...headers },
-          payload,
+          headers: { 'content-type': 'application/json', [CSRF_HEADER]: '1', ...headers },
+          payload: b,
         });
-      const forged = [
-        await post({}),
-        await post({ 'x-hub-signature-256': '' }),
-        await post({ 'x-hub-signature-256': sign(b, 'guessed-secret') }),
-        await post({ 'x-hub-signature-256': sign(body(from, 'START')) }),
-        await post({ 'x-hub-signature-256': sign(b).replace('sha256=', 'sha1=') }),
-        await post({ 'x-hub-signature-256': sign(b).toUpperCase() }),
-        // signed body, then a byte changed in transit
-        await post({ 'x-hub-signature-256': sign(b) }, b.replace('STOP', 'STOP ')),
-      ];
-      for (const r of forged) expect(r.statusCode).toBe(404);
-      expect(await stopped(`+${from}`)).toBe(0);
-      // positive control: Meta's real signature is taken
-      expect((await post({ 'x-hub-signature-256': sign(b) })).statusCode).toBe(200);
-      expect(await stopped(`+${from}`)).toBe(1);
-      // replay of an old, validly signed START (older than the STOP) does not undo the STOP
-      const old = body(from, 'START', Math.floor(Date.now() / 1000) - 3600);
-      expect((await post({ 'x-hub-signature-256': sign(old) }, old)).statusCode).toBe(200);
-      expect(await stopped(`+${from}`)).toBe(1);
+        expect(r.statusCode).toBe(404);
+      }
+      expect(
+        (await seed.sync.query('SELECT 1 FROM core.wa_stop WHERE mobile = $1', [`+${from}`]))
+          .rowCount,
+      ).toBe(0);
     } finally {
-      await seed.admin.query('DELETE FROM core.wa_stop WHERE mobile = $1', [`+${from}`]);
-      await seed.admin.query('DELETE FROM core.wa_keyword_seen WHERE mobile = $1', [`+${from}`]);
-      await hook.close();
+      await app.close();
     }
   });
 });

@@ -22,7 +22,11 @@ function serviceEnv(file: string, service: string): Map<string, string> {
 
 const DMZ = '../../../infra/compose/dmz.yml';
 /** Read by the API but never set in production compose (Ruling 163). */
-const NOT_IN_COMPOSE: string[] = [];
+const NOT_IN_COMPOSE: string[] = [
+  // Ruling 531: read only so the API refuses to start with them; compose no longer passes them.
+  'WA_WEBHOOK_APP_SECRET',
+  'WA_WEBHOOK_VERIFY_TOKEN',
+];
 
 describe('dmz.yml passes every API setting (plan 5 code I3, Ruling 163)', () => {
   const env = serviceEnv(DMZ, 'api');
