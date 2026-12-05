@@ -92,7 +92,7 @@ The restore never writes over the live database (Ruling 166). Do it in this orde
 3. **Restore into a new database and check it:**
    ```sh
    CORE up -d --wait postgres
-   CORE run --rm migrate bootstrap          # only on a new cluster: creates the four roles
+   CORE run --rm migrate bootstrap          # only on a new cluster: creates the portal roles + portal_pooler
    /opt/mygronext/infra/backup/pg-restore.sh <backup.dump.age> <identity> mygronext-core-postgres-1 mygronext_restored
    ```
    This prints `restore check ok ... restored into mygronext_restored`. The check covers the
