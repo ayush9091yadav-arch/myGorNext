@@ -54,9 +54,16 @@ services:
       NODE_ENV: production
       PORT: '3000'
       PORTAL_ORIGINS: ${PORTAL_ORIGINS:?set PORTAL_ORIGINS}
-      # Ruling 153: TLS with the private CA; CORE_DB_HOST must be a name or IP in the server cert.
-      DATABASE_URL_API: postgres://portal_api:${PORTAL_API_PASSWORD:?set PORTAL_API_PASSWORD}@${CORE_DB_HOST:?set CORE_DB_HOST}:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
-      DATABASE_URL_AUTH: postgres://portal_auth:${PORTAL_AUTH_PASSWORD:?set PORTAL_AUTH_PASSWORD}@${CORE_DB_HOST:?set CORE_DB_HOST}:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      # Ruling 153: TLS with the private CA; CORE_DB_HOST must be a name or IP in the server cert
+      # AND in PgBouncer's certificate (docs/connection-pooler.md).
+      # The two request pools go through PgBouncer on the core VM (6432, transaction pooling).
+      DATABASE_URL_API: postgres://portal_api:${PORTAL_API_PASSWORD:?set PORTAL_API_PASSWORD}@${CORE_DB_HOST:?set CORE_DB_HOST}:6432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      DATABASE_URL_AUTH: postgres://portal_auth:${PORTAL_AUTH_PASSWORD:?set PORTAL_AUTH_PASSWORD}@${CORE_DB_HOST:?set CORE_DB_HOST}:6432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      # The revocation LISTEN: one direct Postgres session per replica (never PgBouncer).
+      DATABASE_URL_AUTH_DIRECT: postgres://portal_auth:${PORTAL_AUTH_PASSWORD:?set PORTAL_AUTH_PASSWORD}@${CORE_DB_HOST:?set CORE_DB_HOST}:5432/mygronext?sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt
+      # Client slots per replica behind PgBouncer (its server side is capped at 50 in total).
+      DATABASE_POOL_MAX_API: ${DATABASE_POOL_MAX_API:-40}
+      DATABASE_POOL_MAX_AUTH: ${DATABASE_POOL_MAX_AUTH:-20}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
       # Set by Cloudflare at the edge; nginx is reachable only through the tunnel.
       TRUST_PROXY_HEADER: cf-connecting-ip

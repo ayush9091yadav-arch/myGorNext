@@ -4,19 +4,20 @@ Deploy skeleton for myGroNext. Nothing here is applied to a live server by the r
 
 > **Two layouts.** `compose/dmz.yml`, `compose/core.yml` and `env/` describe the repository's original **two-VM plan**. **Production runs on one host, the R440 (`10.0.0.3`)**, from a separate deploy kit that lives on the server in `/srv/mygronext/deploy` (`compose.r440.yml`, `dc.sh`, `setup-r440.sh`, `firewall-r440.sh`, `gen-keys.sh`, `backup/`) and is **not in this repository**. Live procedures are in [docs/operations](../docs/operations/README.md). The images, `nginx/`, `postgres/`, `tls/` and `backup/` scripts here are shared by both layouts. Where this page says `core VM`, `docker compose -f infra/compose/core.yml` or `core.env`, read `the R440`, `./dc.sh` (in `/srv/mygronext/deploy`) and `/srv/mygronext/config/r440.env`.
 
-| Path                             | What                                                                                                                     |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `dev/compose.yml`                | Local Postgres 19.12 + Redis 8 (`pnpm db:up`)                                                                            |
-| `compose/dmz.yml`                | DMZ VM: nginx (`mygronext-web`), `api` (4 replicas), Redis. No SAP settings.                                             |
-| `compose/core.yml`               | Core VM: Postgres (TLS only), Redis, `sync-worker` (the only SAP client), `check-config` and `migrate` (profile `tools`) |
-| `env/{dmz,core}.env.example`     | Every setting of each VM, with OWNER placeholders (copy outside git, 0600)                                               |
-| `nginx/portal.conf.template`     | Baked into the web image: `/v1` proxy (`/v1/ready` hidden), CSP, HSTS, 1 MB body limit                                   |
-| `postgres/pg_hba.conf.template`  | `hostssl` per role: API roles from `DMZ_CIDR`, core roles from `CORE_DOCKER_SUBNET`, the rest rejected                   |
-| `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                                    |
-| `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)                               |
-| `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units                     |
-| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167), `pdf-store.yml` (MinIO over TLS, Ruling 292)   |
-| `pdf-store/minio-init.sh`        | MinIO stand-in for Inkwell's PDF bucket (development, rehearsal only): bucket, put-only writer, get+list reader          |
+| Path                             | What                                                                                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dev/compose.yml`                | Local Postgres 19.12 + PgBouncer + Redis 8 (`pnpm db:up`)                                                                                        |
+| `pgbouncer/pgbouncer.ini`        | Production PgBouncer: transaction pooling for the API, TLS both ways (`docs/connection-pooler.md`)                                               |
+| `compose/dmz.yml`                | DMZ VM: nginx (`mygronext-web`), `api` (4 replicas), Redis. No SAP settings.                                                                     |
+| `compose/core.yml`               | Core VM: Postgres (TLS only), Redis, `sync-worker` (the only SAP client), `check-config` and `migrate` (profile `tools`)                         |
+| `env/{dmz,core}.env.example`     | Every setting of each VM, with OWNER placeholders (copy outside git, 0600)                                                                       |
+| `nginx/portal.conf.template`     | Baked into the web image: `/v1` proxy (`/v1/ready` hidden), CSP, HSTS, 1 MB body limit, per-IP request limits (`docs/deploy/nginx-ip-limits.md`) |
+| `postgres/pg_hba.conf.template`  | `hostssl` per role: API roles from `DMZ_CIDR`, core roles from `CORE_DOCKER_SUBNET`, the rest rejected                                           |
+| `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                                                            |
+| `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)                                                       |
+| `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units                                             |
+| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167), `pdf-store.yml` (MinIO over TLS, Ruling 292)                           |
+| `pdf-store/minio-init.sh`        | MinIO stand-in for Inkwell's PDF bucket (development, rehearsal only): bucket, put-only writer, get+list reader                                  |
 
 The live procedure (single host) is in `docs/operations/`. The two-VM plan's deploy documents are in `docs/deploy/`: `deploy-runbook.md`, `rollback-runbook.md`, `go-live-checklist.md`, and the rehearsal record.
 

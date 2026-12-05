@@ -3,7 +3,7 @@
 # database on the core Postgres container, keeping owners and grants, then run restore-check.sh.
 # It never writes into an existing database; switching the portal to the restored copy is a
 # separate, deliberate step (docs/deploy/rollback-runbook.md, "Restore from a backup").
-# The four portal roles must exist (run the migrate service's `bootstrap` first on a new cluster).
+# The portal roles (and portal_pooler, PgBouncer's lookup login) must exist (run the migrate service's `bootstrap` first on a new cluster).
 # Usage: pg-restore.sh <file.dump.age> <age-identity-file> <postgres-container> <new-db-name> [restore-check options]
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -18,7 +18,7 @@ q() { docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d post
 
 [ -z "$(q "select 1 from pg_database where datname = '$target'")" ] ||
   { echo "refusing: database $target already exists" >&2; exit 1; }
-for r in portal_owner portal_api portal_auth portal_sync; do
+for r in portal_owner portal_api portal_auth portal_sync portal_pooler; do
   [ "$(q "select count(*) from pg_roles where rolname = '$r'")" = "1" ] ||
     { echo "role $r is missing: run the migrate service's bootstrap first" >&2; exit 1; }
 done

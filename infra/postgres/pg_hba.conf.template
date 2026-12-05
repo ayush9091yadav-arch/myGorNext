@@ -8,6 +8,8 @@
 local     all        postgres                            trust
 
 # DMZ API roles: only their own role, only from the DMZ network (the DMZ VM's address after NAT).
+# The request pools come through PgBouncer (below); the DMZ rules stay for the API's direct
+# revocation LISTEN (DATABASE_URL_AUTH_DIRECT) and for running without the pooler.
 hostssl   mygronext  portal_api    ${DMZ_CIDR}            scram-sha-256
 hostssl   mygronext  portal_auth   ${DMZ_CIDR}            scram-sha-256
 
@@ -17,6 +19,11 @@ hostssl   mygronext  portal_auth   ${DMZ_CIDR}            scram-sha-256
 hostssl   mygronext  portal_sync   ${CORE_DOCKER_SUBNET}  scram-sha-256
 hostssl   mygronext  portal_owner  ${CORE_DOCKER_SUBNET}  scram-sha-256
 hostssl   mygronext  postgres      ${CORE_DOCKER_SUBNET}  scram-sha-256
+# PgBouncer (core compose network): its lookup login and the two pooled API roles it logs in as
+# (SCRAM pass-through of the API's own credentials, docs/connection-pooler.md).
+hostssl   mygronext  portal_pooler ${CORE_DOCKER_SUBNET}  scram-sha-256
+hostssl   mygronext  portal_api    ${CORE_DOCKER_SUBNET}  scram-sha-256
+hostssl   mygronext  portal_auth   ${CORE_DOCKER_SUBNET}  scram-sha-256
 
 # Everything else, including non-TLS from the allowed ranges, is refused.
 host      all  all  0.0.0.0/0  reject

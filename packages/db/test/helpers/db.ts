@@ -19,7 +19,7 @@ export function devEnv(): Record<string, string> {
   return { ...out, ...(process.env as Record<string, string>) };
 }
 
-export type RoleKey = 'ADMIN' | 'OWNER' | 'API' | 'AUTH' | 'SYNC';
+export type RoleKey = 'ADMIN' | 'OWNER' | 'API' | 'AUTH' | 'AUTH_DIRECT' | 'SYNC';
 
 /** A connected client for one database role. */
 export async function connectAs(role: RoleKey): Promise<pg.Client> {
@@ -28,7 +28,9 @@ export async function connectAs(role: RoleKey): Promise<pg.Client> {
   return c;
 }
 
-const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'SYNC'].map((r) => `DATABASE_URL_${r}`);
+const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'AUTH_DIRECT', 'SYNC'].map(
+  (r) => `DATABASE_URL_${r}`,
+);
 
 /**
  * Point every DATABASE_URL_* of this test file at its own database, `mygronext_test_<name>`,

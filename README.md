@@ -11,7 +11,7 @@ Needs Node 26 (`.nvmrc`), pnpm 10 (`npm install -g pnpm@10`) and Docker.
 ```
 pnpm install
 cp infra/dev/.env.example infra/dev/.env   # dev-only placeholder values, git-ignored
-pnpm db:up                                 # Postgres 19 + Redis 8 on 127.0.0.1
+pnpm db:up                                 # Postgres 19 + PgBouncer + Redis 8 on 127.0.0.1
 set -a; . infra/dev/.env; set +a           # sets NODE_ENV=development; without it the production checks apply
 pnpm --filter @mygronext/db migrate        # bootstrap roles, then migrate
 pnpm build

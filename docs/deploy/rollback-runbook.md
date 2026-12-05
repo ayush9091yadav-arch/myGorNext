@@ -60,6 +60,26 @@ Check:
 
 The local rehearsal runs this switch, there and back (phase C of `infra/rehearsal/run.sh`).
 
+### Rolling back past the connection pooler
+
+A release from before PgBouncer does not know `DATABASE_URL_AUTH_DIRECT`. Its API would run the
+revocation LISTEN through PgBouncer, and that fails without any error. Larger pools sent
+straight to Postgres would also pass `max_connections`. So when `<prev>` is older than the
+pooler, restore the previous `infra/` as well, or at least `dmz.yml` and `core.yml`:
+
+- The API's URLs go back to port 5432.
+- `DATABASE_POOL_MAX_*` is removed.
+
+Then run `DMZ up -d --wait`, and `CORE stop pgbouncer` (it may stay stopped). The roles stay as
+they are: `portal_pooler` is harmless when unused. See
+[connection pooler](../connection-pooler.md).
+
+To take only PgBouncer out of the path and keep the new release:
+
+- Point `DATABASE_URL_API` and `DATABASE_URL_AUTH` at Postgres (port 5432).
+- Set `DATABASE_POOL_MAX_API=10` and `DATABASE_POOL_MAX_AUTH=10`.
+- Run `DMZ up -d --wait`.
+
 ## 3. Roll back a settings change
 
 Restore the previous env file from the copy taken before the edit. Keep one dated copy:
@@ -76,7 +96,7 @@ The restore never writes over the live database (Ruling 166). Do it in this orde
 3. **Restore into a new database and check it:**
    ```sh
    CORE up -d --wait postgres
-   CORE run --rm migrate bootstrap          # only on a new cluster: creates the four roles
+   CORE run --rm migrate bootstrap          # only on a new cluster: creates the portal roles + portal_pooler
    /opt/mygronext/infra/backup/pg-restore.sh <backup.dump.age> <identity> mygronext-core-postgres-1 mygronext_restored
    ```
    This prints `restore check ok ... restored into mygronext_restored`. The check covers the
