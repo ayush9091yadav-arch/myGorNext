@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -372,5 +374,31 @@ describe('review P0 62: look-ahead reads are marked', () => {
     await apiGetConditional('/catalogue/products/x', Schema);
     expect(headersOf(1).get('x-prefetch')).toBeNull();
     expect(headersOf(1).get('if-none-match')).toBeNull();
+  });
+});
+
+describe('nginx per-IP 429', () => {
+  const template = readFileSync(
+    resolve(process.cwd(), '../../infra/nginx/portal.conf.template'),
+    'utf8',
+  );
+  const bodies = [...template.matchAll(/return 429 '(\{.*\})';/g)].map((m) =>
+    (m[1] ?? '').replace('$request_id', '0123456789abcdef0123456789abcdef'),
+  );
+
+  it.each([0, 1, 2])('body %i is a rate_limited error, and keeps the session', async (i) => {
+    const { apiGet, setOnUnauthenticated } = await load('https://my.gronext.in');
+    secure.set('sid', 'sid-1');
+    const hook = vi.fn();
+    setOnUnauthenticated(hook);
+    fetchMock.mockResolvedValue(
+      new Response(bodies[i], { status: 429, headers: { 'content-type': 'application/json' } }),
+    );
+    await expect(apiGet('/catalogue/items', Schema)).rejects.toMatchObject({
+      code: 'rate_limited',
+      status: 429,
+    });
+    expect(secure.get('sid')).toBe('sid-1');
+    expect(hook).not.toHaveBeenCalled();
   });
 });

@@ -109,6 +109,12 @@ if docker run --rm --read-only --tmpfs /tmp \
   fail "nginx must refuse to start with a bad SLIDES_CDN_ORIGIN"
 fi
 
+# Per-IP limits: the template rendered inside the built web image passes nginx -t, with the zones.
+docker run --rm --read-only --tmpfs /tmp --tmpfs '/etc/nginx/conf.d:uid=101,gid=101,mode=0755' --cap-drop ALL \
+  -e SLIDES_CDN_ORIGIN= -e NGINX_ENVSUBST_FILTER='^SLIDES_CDN_ORIGIN$' "$web" nginx -t >/dev/null 2>&1 ||
+  fail "the web image's nginx config fails nginx -t"
+grep -q 'limit_req_zone \$binary_remote_addr zone=mgn_login' infra/nginx/portal.conf.template || fail "nginx: login limit zone missing"
+
 for img in mygronext-api mygronext-sync-worker; do
   user=$(docker image inspect "$img:$MYGRONEXT_TAG" --format '{{.Config.User}}')
   [ "$user" = "node" ] || fail "$img runs as '$user', expected node"
