@@ -79,6 +79,45 @@ describe('security', () => {
     expect(ApiErrorBody.parse(res.json()).error.code).toBe('not_found');
   });
 
+  it('a protected route with a body and no credential is 401 before the body is read', async () => {
+    const h = { [CSRF_HEADER]: '1', origin: ORIGIN, 'content-type': 'application/json' };
+    // 5 MB: over every limit but the issues one; a 413/400 here would mean the body was read first
+    const big = JSON.stringify({ photos: 'x'.repeat(5_000_000) });
+    for (const url of [
+      '/v1/orders/00000000-0000-4000-8000-000000000001/issues',
+      '/v1/orders',
+      '/v1/events',
+    ]) {
+      const res = await app.inject({ method: 'POST', url, headers: h, payload: big });
+      expect(res.statusCode, url).toBe(401);
+      expect(ApiErrorBody.parse(res.json()).error.code).toBe('unauthenticated');
+    }
+    // 1 MB of broken JSON would be 400 if parsed
+    const junk = await app.inject({
+      method: 'POST',
+      url: '/v1/orders',
+      headers: h,
+      payload: '{oops',
+    });
+    expect(junk.statusCode).toBe(401);
+    // a credential, valid or not, gets past this check (the guard judges it later)
+    const bearer = await app.inject({
+      method: 'POST',
+      url: '/v1/orders',
+      headers: { ...h, authorization: 'Bearer nope' },
+      payload: '{oops',
+    });
+    expect(bearer.statusCode).toBe(400);
+  });
+
+  it('the login routes still take a body without a credential', async () => {
+    const h = { [CSRF_HEADER]: '1', origin: ORIGIN, 'content-type': 'application/json' };
+    for (const url of ['/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/complete']) {
+      const res = await app.inject({ method: 'POST', url, headers: h, payload: '{}' });
+      expect(res.json().error.message, url).not.toBe('Authentication required');
+    }
+  });
+
   it('malformed JSON and oversize bodies map to the envelope', async () => {
     const h = { [CSRF_HEADER]: '1', origin: ORIGIN, 'content-type': 'application/json' };
     const bad = await app.inject({ method: 'POST', url: '/v1/x', headers: h, payload: '{oops' });
