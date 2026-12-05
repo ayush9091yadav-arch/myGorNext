@@ -17,8 +17,9 @@
  * large) raises a severity-2 `pdf_mismatch` alert, at most once per document per day; anything
  * else (not in the manifest yet, not uploaded yet, missing from the store, a read error) is
  * skipped quietly and retried next run. A manifest key that can never be read counts as a
- * mismatch. A manifest that cannot be read raises a severity-2 `pdf_source_failing` alert, at
- * most once a day (Ruling 288), and the firm's run stops there (retried next run).
+ * mismatch. A manifest that cannot be read stops the firm's run there (retried next run); when
+ * reads have failed with no good read for SOURCE_ALERT_AFTER_MS, a severity-2 `pdf_source_failing`
+ * alert is raised, at most once a day (Rulings 288 and 297: a short network drop is not an alert).
  *
  * Logs and alerts carry ids only: never a partner name, card code, GSTIN, number or amount.
  */
@@ -39,6 +40,15 @@ import {
 
 export { MAX_PDF_BYTES };
 const ALERT_REPEAT_HOURS = 24;
+/** Ruling 297: the source must keep failing this long, with no good read, before the alert. */
+export const SOURCE_ALERT_AFTER_MS = 30 * 60_000;
+/** When the current run of failed manifest reads began (this process); null after a good read. */
+let sourceFailingSince: number | null = null;
+
+/** Tests only: forget the current run of failed reads. */
+export function resetSourceFailureStreak(): void {
+  sourceFailingSince = null;
+}
 /** Ruling 293: newer uploads of already published documents read per firm and run. */
 export const MAX_RECHECKS_PER_RUN = 25;
 const MANIFEST_TYPE: Readonly<Record<number, ManifestRow['type']>> = { 13: 'INV', 14: 'CN' };
@@ -123,9 +133,14 @@ export async function publishFirmPdfs(
       } catch (err) {
         // Ruling 288: a source that cannot be read (key, network, bucket, TLS) would leave every
         // document "PDF not available yet" with only a log line; operations hear of it daily.
-        await alertSourceFailing(pool, now, err);
+        // Ruling 297: only once it has failed for SOURCE_ALERT_AFTER_MS with no good read between.
+        sourceFailingSince ??= now.getTime();
+        if (now.getTime() - sourceFailingSince >= SOURCE_ALERT_AFTER_MS) {
+          await alertSourceFailing(pool, now, err);
+        }
         throw err;
       }
+      sourceFailingSince = null;
       rows = new Map(read.map((r) => [`${r.type}:${r.docEntry}`, r]));
       manifests.set(fy, rows);
     }

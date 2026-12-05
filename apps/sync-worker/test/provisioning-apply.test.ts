@@ -46,12 +46,13 @@ const ref = () => `PU-${String(++refN).padStart(5, '0')}-${randomUUID().slice(0,
 
 async function apply(
   ev: ProvisioningEvent,
-  o: { eventId?: string; now?: Date; sap?: FirmSap } = {},
+  o: { eventId?: string; now?: Date; sap?: FirmSap; holdHours?: number } = {},
 ): Promise<ApplyResult> {
   const c = await sync.connect();
   try {
     return await applyEvent(c, o.eventId ?? randomUUID(), ev, o.now ?? new Date(), {
       keyId: 'k1',
+      ...(o.holdHours !== undefined && { holdHours: o.holdHours }),
       ...(o.sap !== undefined && { sap: o.sap }),
     });
   } finally {
@@ -230,6 +231,20 @@ describe('applyEvent: new users', () => {
     const now = new Date();
     expect(await jobs().applyDueChanges(new Date(now.getTime() + 23 * HOUR))).toBe(0);
     expect(await jobs().applyDueChanges(new Date(now.getTime() + 24 * HOUR + 60_000))).toBe(1);
+    expect(await memberships(r)).toEqual([{ card_code: f, role: 'owner', status: 'active' }]);
+  });
+
+  it('PROVISIONING_HOLD_HOURS=0 (owner 05-12-2026): a second Owner is applied and written by the next job run', async () => {
+    const f = await firm();
+    await owner(f);
+    const r = ref();
+    const now = new Date();
+    const res = await apply(
+      upsert(r, 1, { memberships: [{ cardCode: f, role: 'owner', status: 'active' }] }),
+      { now, holdHours: 0 },
+    );
+    expect(res.outcome).toBe('applied');
+    expect(await jobs().applyDueChanges(new Date(now.getTime() + 1000))).toBe(1);
     expect(await memberships(r)).toEqual([{ card_code: f, role: 'owner', status: 'active' }]);
   });
 

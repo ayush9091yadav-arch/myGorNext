@@ -3960,3 +3960,7 @@ store code.
 - **Why.** Some brand offers are agreed with named stores only.
 - **Deploy.** myGroNext first (the feed schema is strict), then Sales Connect starts sending `onlyStores`. Undo: stop
   sending the field; the migration is additive.
+
+- **05-12-2026 (owner):** the 24-hour provisioning hold (new Owner on a store with users, unblock, contact change) is removed on live: `PROVISIONING_HOLD_HOURS=0`. The Credit Head's approval in Sales Connect is the check; notices to the person and Owners still go out. The hold can be switched back on with the setting.
+
+297. **`pdf_source_failing` waits for 30 minutes of failed reads (amends 288).** A failed manifest read stops that firm's run as before, but the alert is raised only when reads have kept failing for 30 minutes (`SOURCE_ALERT_AFTER_MS`) with no good read in between; still at most once a day. Why: on 06-12-2026 a network drop of about 15 seconds failed one read at 01:11 and paged the owner, while the next run was fine. The window is kept in the worker's memory, so a restart starts it again. Undo: set `SOURCE_ALERT_AFTER_MS` to 0.

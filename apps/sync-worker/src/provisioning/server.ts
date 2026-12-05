@@ -22,7 +22,7 @@ export interface ProvisioningServerDeps {
   /** Xcelerate's source addresses (PROVISIONING_ALLOWED_IPS). */
   allowedIps: string[];
   log: Logger;
-  limits: { dailyNewUsers: number; dailyContactChanges: number };
+  limits: { dailyNewUsers: number; dailyContactChanges: number; holdHours?: number };
   now?: () => number;
   /** Serve https with this certificate and key (TLS 1.2+); absent: plain http as before. */
   tls?: ProvisioningTls;

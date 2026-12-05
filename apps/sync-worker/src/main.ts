@@ -160,6 +160,7 @@ async function main(): Promise<void> {
     limits: {
       dailyNewUsers: config.provisioning.dailyNewUsers,
       dailyContactChanges: config.provisioning.dailyContactChanges,
+      holdHours: config.provisioning.holdHours,
     },
     ...(config.provisioning.tls !== undefined && {
       tls: loadProvisioningTls(config.provisioning.tls.certFile, config.provisioning.tls.keyFile),
