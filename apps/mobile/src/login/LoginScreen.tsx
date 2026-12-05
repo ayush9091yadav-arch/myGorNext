@@ -22,7 +22,12 @@ import {
   type LoginCompleteBody,
   type LoginWait,
 } from '@mygronext/shared';
-import { complete as completeLogin, resetFlow, type ScreenStep } from '../auth/login-api';
+import {
+  complete as completeLogin,
+  resetFlow,
+  retryPendingRevoke,
+  type ScreenStep,
+} from '../auth/login-api';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { fontFamily, ink, TARGET } from '../theme';
 import { Bar } from './Bar';
@@ -37,6 +42,7 @@ import { PrivacyStep } from './PrivacyStep';
 import { ShowcaseMore, ShowcaseTop } from './Showcase';
 import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
 import { useCallUrl } from '../contact';
+import { useProtectedScreen } from '../security/protect';
 
 /** A step's content, rising in when it appears (the screen change; native driver). */
 function Enter({ reduced, children }: { reduced: boolean; children: ReactNode }) {
@@ -67,6 +73,13 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   const [keyboard, setKeyboard] = useState(0);
 
   useEffect(() => () => resetFlow(), []);
+  // Security review L2: the sign-in (number, code) is out of screenshots and the recents list;
+  // block only, there is no session to report a screenshot with.
+  useProtectedScreen('home', false);
+  // Security review L5: send the server revoke of a log out that was done offline.
+  useEffect(() => {
+    void retryPendingRevoke();
+  }, []);
 
   // Design C1 / Ruling 434: the scene gives its room to the form while the keyboard is up, so
   // "Get code" stays above the number pad (iOS's number pad has no return key).

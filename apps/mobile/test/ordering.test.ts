@@ -352,7 +352,7 @@ describe('the ordering stack and screenshot protection (Ruling 264)', () => {
       expect(protectedScreenFor('account', 'report', undefined, n)).toBe(n);
     }
     // without an ordering screen nothing changes
-    expect(protectedScreenFor('home', 'notifications', undefined)).toBeNull();
+    expect(protectedScreenFor('home', 'notifications', undefined)).toBe('home');
     expect(protectedScreenFor('home', null, undefined, null)).toBe('home');
     const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
     expect(home).toMatch(/orderTop \? orderCaptureScreen\(orderTop\) : null/);

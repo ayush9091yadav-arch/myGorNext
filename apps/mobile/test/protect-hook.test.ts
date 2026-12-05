@@ -21,6 +21,20 @@ vi.mock('../src/api/client', () => ({ apiPost: vi.fn(() => Promise.resolve(undef
 const { useProtectedScreen } = await import('../src/security/protect');
 
 describe('useProtectedScreen (Ruling 220)', () => {
+  it('L2: audit=false blocks capture but registers no screenshot report', () => {
+    effects.length = 0;
+    cap.addScreenshotListener.mockClear();
+    cap.preventScreenCaptureAsync.mockClear();
+    useProtectedScreen('home', false);
+    const [block, listen] = effects;
+    block!.fn();
+    listen!.fn();
+    expect(cap.preventScreenCaptureAsync).toHaveBeenCalledTimes(1);
+    expect(cap.addScreenshotListener).not.toHaveBeenCalled();
+    effects.length = 0;
+    cap.preventScreenCaptureAsync.mockClear();
+  });
+
   it('keeps the block on between two protected screens; only the listener follows the name', () => {
     useProtectedScreen('home');
     useProtectedScreen('shop');

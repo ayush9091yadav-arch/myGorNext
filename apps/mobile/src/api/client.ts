@@ -200,6 +200,32 @@ async function exchange<T>(
   return etag ? { value: parsed.data, etag } : { value: parsed.data };
 }
 
+/**
+ * Security review L5: end one session on the server with its own bearer, outside the signed-in
+ * state (a log out done offline). 'done' when the server ended it or it was already gone (any
+ * 4xx); 'retry' on a network error or a 5xx. Never touches the session now in the store.
+ */
+export async function revokeBearer(token: string): Promise<'done' | 'retry'> {
+  const headers = new Headers({
+    accept: 'application/json',
+    authorization: `Bearer ${token}`,
+    [CSRF_HEADER]: '1',
+    'content-type': 'application/json',
+    ...appHeaders(),
+  });
+  try {
+    const res = await fetch(`${BASE}/auth/logout`, {
+      method: 'POST',
+      headers,
+      body: '{}',
+      credentials: 'omit',
+    });
+    return res.status >= 500 ? 'retry' : 'done';
+  } catch {
+    return 'retry';
+  }
+}
+
 export const apiGet = <T>(path: string, schema: z.ZodType<T>): Promise<T> =>
   request('GET', path, schema);
 
