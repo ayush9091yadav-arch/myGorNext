@@ -211,6 +211,7 @@ describe('GET /v1/letters/:id/files/:fileId', () => {
     expect(view.statusCode).toBe(200);
     expect(view.rawPayload.equals(PDF)).toBe(true);
     expect(view.headers['content-type']).toBe('application/pdf');
+    expect(view.headers['x-content-type-options']).toBe('nosniff');
     expect(view.headers['content-disposition']).toBe('inline; filename="Letter a.pdf"');
     expect(view.headers['cache-control']).toBe('no-store');
     expect(view.headers['content-security-policy']).toBe("frame-ancestors 'self'");
