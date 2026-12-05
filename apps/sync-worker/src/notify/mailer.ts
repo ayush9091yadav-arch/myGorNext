@@ -5,13 +5,22 @@ export interface Mailer {
   send(to: string[], subject: string, text: string): Promise<void>;
 }
 
+/** Seconds-long limits on connect, greeting and idle socket (resilience L3). */
+export const SMTP_TIMEOUT_MS = 20_000;
+
 /** SMTP through nodemailer; `url` is e.g. `smtps://user:pass@host:465`. */
 export class SmtpMailer implements Mailer {
   private readonly transport: ReturnType<typeof createTransport>;
   private readonly from: string;
 
   constructor(opts: { url: string; from: string }) {
-    this.transport = createTransport(opts.url);
+    this.transport = createTransport({
+      url: opts.url,
+      // A dead mail server must not hold a send (and the alert run behind it) for minutes.
+      connectionTimeout: SMTP_TIMEOUT_MS,
+      greetingTimeout: SMTP_TIMEOUT_MS,
+      socketTimeout: SMTP_TIMEOUT_MS,
+    });
     this.from = opts.from;
   }
 

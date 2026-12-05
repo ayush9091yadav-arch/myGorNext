@@ -157,6 +157,21 @@ const alerts = async () =>
   ).rows;
 
 describe('IssuePushJob', () => {
+  it('Ruling 525: a report of a demo store is never sent and stays pending; a real one goes', async () => {
+    const demoId = await issue();
+    const realFirm = firmId;
+    await admin.query('UPDATE core.firm SET demo = true WHERE id = $1', [realFirm]);
+    try {
+      expect(await job().runOnce()).toEqual({ outcome: 'ok', sent: 0, refused: 0, retry: 0 });
+      expect(received).toHaveLength(0);
+      expect(await row(demoId)).toMatchObject({ push_state: 'pending', push_tries: 0 });
+    } finally {
+      await admin.query('UPDATE core.firm SET demo = false WHERE id = $1', [realFirm]);
+    }
+    expect(await job().runOnce()).toEqual({ outcome: 'ok', sent: 1, refused: 0, retry: 0 });
+    expect((await row(demoId)).push_state).toBe('sent');
+  });
+
   it('sends one signed body with type, text, firm and user only; an ack marks it sent', async () => {
     const id = await issue();
     expect(await job().runOnce()).toEqual({ outcome: 'ok', sent: 1, refused: 0, retry: 0 });

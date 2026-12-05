@@ -191,6 +191,25 @@ const fake = () => new FakeAccountDeletionChannel('test');
 const alerts = async (code: string) =>
   (await admin.query('SELECT detail FROM audit.alert WHERE code = $1', [code])).rows;
 
+describe('demo stores (Ruling 525)', () => {
+  it('a request whose firms are all demo is never sent; a mixed one still goes', async () => {
+    const demo = await seedPerson({ withOrder: false });
+    await admin.query('UPDATE core.firm SET demo = true WHERE id IN ($1, $2)', [
+      demo.firmA,
+      demo.firmB,
+    ]);
+    const mixed = await seedPerson({ withOrder: false });
+    await admin.query('UPDATE core.firm SET demo = true WHERE id = $1', [mixed.firmA]);
+    const demoId = await insertRequest(demo);
+    const mixedId = await insertRequest(mixed);
+    const ch = fake();
+    expect(await pushJob(ch).runOnce()).toMatchObject({ outcome: 'ok', sent: 1 });
+    expect(ch.recent(10).map((r) => r.id)).toEqual([mixedId]);
+    expect(await row(demoId)).toMatchObject({ push_state: 'pending', push_tries: 0 });
+    expect(await row(mixedId)).toMatchObject({ push_state: 'sent' });
+  });
+});
+
 describe('the contract and its golden vector', () => {
   const doc = readFileSync(
     new URL('../../../docs/account-deletion-contract.md', import.meta.url),

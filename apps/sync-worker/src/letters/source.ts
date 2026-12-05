@@ -16,6 +16,7 @@ import {
   fetchSignedFeed,
   parseJson,
   readCapped,
+  eventIdMatches,
   requestSignature,
 } from '../catalogue/source.js';
 
@@ -104,10 +105,11 @@ export class HttpLettersSource implements LettersSource {
     u.searchParams.set('v', '1');
     u.searchParams.set('letter', code);
     u.searchParams.set('file', sha256);
+    const signed = requestSignature(this.o.keys, this.now);
     const res = await this.fetch(u.href, {
       method: 'GET',
       redirect: 'error',
-      headers: { accept: 'application/octet-stream', ...requestSignature(this.o.keys, this.now) },
+      headers: { accept: 'application/octet-stream', ...signed },
       signal: AbortSignal.timeout(FILE_TIMEOUT_MS),
     });
     if (res.status !== 200) {
@@ -133,6 +135,8 @@ export class HttpLettersSource implements LettersSource {
       this.now(),
     );
     if (!verdict.ok) throw new LetterFileRefused(verdict.reason);
+    if (!eventIdMatches(signed, h('x-catalogue-event-id')))
+      throw new LetterFileRefused('event_mismatch');
     return body;
   }
 }
