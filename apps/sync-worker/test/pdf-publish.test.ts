@@ -9,7 +9,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { SapAccountRows } from '../src/account/queries.js';
 import type { AccountSource } from '../src/account/sap-source.js';
 import { pdfMatches, pdfText } from '../src/account/pdf-check.js';
-import { MAX_RECHECKS_PER_RUN, publishFirmPdfs } from '../src/account/pdf-publish.js';
+import {
+  MAX_RECHECKS_PER_RUN,
+  publishFirmPdfs,
+  resetSourceFailureStreak,
+  SOURCE_ALERT_AFTER_MS,
+} from '../src/account/pdf-publish.js';
 import {
   financialYear,
   FsPdfSource,
@@ -54,6 +59,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   lines.length = 0;
+  resetSourceFailureStreak();
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = mkdtempSync(join(tmpdir(), 'mygronext-pdf-'));
   await admin.query(
@@ -492,7 +498,7 @@ describe('publishFirmPdfs', () => {
     ]);
   });
 
-  it('a manifest that cannot be read raises pdf_source_failing at most once a day (Ruling 288)', async () => {
+  it('pdf_source_failing waits for 30 minutes of failed reads, then at most once a day (Rulings 288, 297)', async () => {
     const f = await firm();
     await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
     class AccessDenied extends Error {
@@ -503,17 +509,44 @@ describe('publishFirmPdfs', () => {
       size: () => Promise.reject(new Error('not called')),
       get: () => Promise.reject(new Error('not called')),
     };
-    await expect(publishFirmPdfs(deps(down), f.id)).rejects.toThrow();
-    await expect(publishFirmPdfs(deps(down), f.id)).rejects.toThrow();
+    const at = (iso: string) => ({ ...deps(down), now: () => new Date(iso) });
+    // a short drop: failed reads for under 30 minutes raise nothing
+    await expect(publishFirmPdfs(at('2026-11-20T06:00:00Z'), f.id)).rejects.toThrow();
+    await expect(publishFirmPdfs(at('2026-11-20T06:15:00Z'), f.id)).rejects.toThrow();
+    expect(await alerts()).toEqual([]);
+    // still failing 30 minutes after the first failure: one alert, the error class only
+    await expect(publishFirmPdfs(at('2026-11-20T06:30:00Z'), f.id)).rejects.toThrow();
+    await expect(publishFirmPdfs(at('2026-11-20T06:45:00Z'), f.id)).rejects.toThrow();
     expect(await alerts()).toEqual([
       { severity: 2, code: 'pdf_source_failing', detail: { reason: 'AccessDenied' } },
     ]);
-    const later = { ...deps(down), now: () => new Date('2026-11-21T07:00:00Z') };
-    await expect(publishFirmPdfs(later, f.id)).rejects.toThrow();
+    // a day later, still failing: once more
+    await expect(publishFirmPdfs(at('2026-11-21T07:00:00Z'), f.id)).rejects.toThrow();
     expect((await alerts()).map((a) => a.code)).toEqual([
       'pdf_source_failing',
       'pdf_source_failing',
     ]);
+  });
+
+  it('a good manifest read ends the run of failures (Ruling 297)', async () => {
+    const f = await firm();
+    await doc(f.id, { docEntry: 11, number: '5001', date: '2026-05-10' });
+    let up = false;
+    const flaky: PdfSource = {
+      manifest: () => (up ? Promise.resolve([]) : Promise.reject(new TypeError('fetch failed'))),
+      size: () => Promise.reject(new Error('not called')),
+      get: () => Promise.reject(new Error('not called')),
+    };
+    const at = (iso: string) => ({ ...deps(flaky), now: () => new Date(iso) });
+    await expect(publishFirmPdfs(at('2026-11-20T06:00:00Z'), f.id)).rejects.toThrow();
+    up = true;
+    await publishFirmPdfs(at('2026-11-20T06:15:00Z'), f.id);
+    up = false;
+    // 31 minutes after the first failure, but the run began again at 06:20
+    await expect(publishFirmPdfs(at('2026-11-20T06:20:00Z'), f.id)).rejects.toThrow();
+    await expect(publishFirmPdfs(at('2026-11-20T06:31:00Z'), f.id)).rejects.toThrow();
+    expect(await alerts()).toEqual([]);
+    expect(SOURCE_ALERT_AFTER_MS).toBe(30 * 60_000);
   });
 
   it('publishes through S3PdfSource end to end (a path-style S3 stand-in over the same layout)', async () => {

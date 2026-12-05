@@ -146,7 +146,7 @@ Inkwell's or Sales Connect's key.
 - The manifest is read once per financial year with a pending document and reused for 60 s,
   then revalidated by ETag. A PDF's size is HEADed before it is read; both caps are checked on
   Content-Length and again while streaming.
-- A manifest that cannot be read raises `pdf_source_failing` (severity 2, at most once a day).
+- A manifest that cannot be read for 30 minutes, with no good read between, raises `pdf_source_failing` (severity 2, at most once a day; Ruling 297). A shorter drop raises nothing.
 - **Re-rendered copies** (Ruling 293). Inkwell renders a document again under the same key when
   SAP changes (an IRN added after the grace period, an edit after posting) and sets a new
   `uploaded_at`. The portal stores `uploaded_at` with each published copy; when the manifest names
