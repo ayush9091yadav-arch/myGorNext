@@ -318,7 +318,8 @@ VMs (rollback runbook).
 1. Build, test and rehearse the new images (step 1), and load them on both VMs.
 2. Take a backup: `sudo systemctl start mygronext-backup.service`.
 3. Copy the new `infra/` to `/opt/mygronext/infra` on both VMs. Keep `compose/tls/` and
-   `postgres/pg_hba.conf` (render `pg_hba.conf` again only when its template changed).
+   `postgres/pg_hba.conf` (render `pg_hba.conf` again only when its template changed, with `>` into
+   the same file: it is mounted as a single file, and `sed -i` or `mv` leaves Postgres on the old one).
 4. Copy each env file (`sudo cp -p core.env core.env.<date>`), set `MYGRONEXT_TAG=<tag>` and any new
    setting of the release, then run both `check-config` commands of step 3.
 5. Core VM: `CORE run --rm migrate`, `CORE run --rm migrate status`, then `CORE up -d --wait`.

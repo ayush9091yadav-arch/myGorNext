@@ -80,7 +80,10 @@ The API code follows these rules. Keep them in new code that uses `apiPool` or `
   `infra/tls/make-certs.sh --pgbouncer <ca-dir> <names…>`. Its SAN always includes `pgbouncer`.
   PgBouncer connects to Postgres with `server_tls_sslmode = verify-full`.
 - `pg_hba`: `portal_pooler`, `portal_api` and `portal_auth` from the core compose network
-  (`infra/postgres/pg_hba.conf.template`).
+  (`infra/postgres/pg_hba.conf.template`). `pg_hba.conf` is mounted as a single file: change it
+  in place (`cat new > pg_hba.conf`, or render with `>`), then `select pg_reload_conf()`. `sed -i`
+  or `mv` writes a new file the running container never sees (it keeps the old one until Postgres
+  restarts); check with `pg_hba_file_rules`.
 - API settings: `DATABASE_URL_API` and `DATABASE_URL_AUTH` point at PgBouncer.
   `DATABASE_URL_AUTH_DIRECT` points at Postgres (required). `DATABASE_POOL_MAX_API` and
   `DATABASE_POOL_MAX_AUTH` set the client slots per process (default 10; compose uses 40 and 20).
