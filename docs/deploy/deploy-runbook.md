@@ -162,6 +162,9 @@ every later change of an env file.
 CORE up -d --wait postgres redis
 CORE run --rm migrate             # bootstrap (roles, passwords) + every migration, as portal_owner
 CORE run --rm migrate status      # -> "migrations: N applied, 0 pending"
+# Migration 083 (performance indexes, docs/performance.md) builds six indexes in one transaction and
+# takes a SHARE lock per table for the build (reads continue, writes wait): run it while the account
+# sync is idle; at 5,000 stores / 4 M documents the largest build took about 15 s.
 CORE up -d --wait pgbouncer sync-worker
 CORE ps                           # every service "healthy"
 ```
