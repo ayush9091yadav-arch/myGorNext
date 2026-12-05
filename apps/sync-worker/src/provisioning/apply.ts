@@ -34,6 +34,12 @@ export interface ApplyOptions {
   dailyNewUsers?: number;
   dailyContactChanges?: number;
   /**
+   * Hours a held change waits (PROVISIONING_HOLD_HOURS, default 24). 0 (owner 05-12-2026): the
+   * change is due at once, the event answers `applied`, and the held_changes job (every minute)
+   * writes it.
+   */
+  holdHours?: number;
+  /**
    * Read-only SAP. With it, a store that has no core.firm row yet is activated automatically
    * (owner 04-12-2026); without it, such a store is quarantined `firm_not_activated`.
    */
@@ -97,7 +103,7 @@ class Run {
   ) {}
 
   get effectiveAt(): string {
-    return new Date(this.now.getTime() + HOLD_MS).toISOString();
+    return new Date(this.now.getTime() + this.opts.holdHours * 3_600_000).toISOString();
   }
 
   notice(
@@ -170,6 +176,7 @@ export async function applyEvent(
   const run = new Run(db, eventId, now, {
     dailyNewUsers: 10,
     dailyContactChanges: 3,
+    holdHours: HOLD_MS / 3_600_000,
     ...opts,
   });
   await db.query('BEGIN');
@@ -494,7 +501,12 @@ async function createPerson(
   const firmIds = ev.memberships.map((m) => firmOf(m.cardCode).id);
   if (firmIds.length > 0) run.notice(id, 'user_added', firmIds, false, false);
   await run.audit('provisioning.user_upsert', { personRef: ev.personRef, personId: id, changes });
-  return { outcome: held > 0 ? 'held' : 'applied', changes, blocks: 0, personRef: ev.personRef };
+  return {
+    outcome: held > 0 && run.opts.holdHours > 0 ? 'held' : 'applied',
+    changes,
+    blocks: 0,
+    personRef: ev.personRef,
+  };
 }
 
 async function hold(run: Run, personRef: string, change: HeldChange): Promise<void> {
@@ -674,7 +686,7 @@ async function updatePerson(
     heldChanges: newHolds.length + keep.size,
   });
   return {
-    outcome: newHolds.length + keep.size > 0 ? 'held' : 'applied',
+    outcome: newHolds.length + keep.size > 0 && run.opts.holdHours > 0 ? 'held' : 'applied',
     changes,
     blocks,
     personRef: ev.personRef,

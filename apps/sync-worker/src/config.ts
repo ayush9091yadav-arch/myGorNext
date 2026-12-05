@@ -105,6 +105,14 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(0).default(3),
   ),
+  /**
+   * Owner 05-12-2026: hours a new Owner on a store that has users, an unblock or a contact change
+   * waits before it applies. 0 = applies at once (the Credit Head's approval is the check).
+   */
+  PROVISIONING_HOLD_HOURS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(0).max(24).default(24),
+  ),
   DIGEST_EMAILS: list,
   /**
    * Ruling 391: real login codes in 24 h before new-device sign-in pauses for everyone
@@ -488,6 +496,7 @@ export interface SyncConfig {
     keys: Map<string, Buffer>;
     dailyNewUsers: number;
     dailyContactChanges: number;
+    holdHours: number;
     /** https when both files are set (PROVISIONING_TLS_*); plain http when absent. */
     tls?: { certFile: string; keyFile: string };
   };
@@ -1260,6 +1269,7 @@ export function loadConfig(
       keys: parseKeys(e.PROVISIONING_KEYS ?? ''),
       dailyNewUsers: e.PROVISIONING_DAILY_NEW_USERS,
       dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
+      holdHours: e.PROVISIONING_HOLD_HOURS,
       ...(e.PROVISIONING_TLS_CERT_FILE !== undefined &&
         e.PROVISIONING_TLS_KEY_FILE !== undefined && {
           tls: { certFile: e.PROVISIONING_TLS_CERT_FILE, keyFile: e.PROVISIONING_TLS_KEY_FILE },

@@ -20,12 +20,12 @@ Nobody signs up on their own. A person can only sign in if GroNext approved them
 
 The four roles are:
 
-| Role | What they can do |
-| --- | --- |
-| Owner | Everything, including prices, orders, letters and PDFs. |
-| Purchaser | Prices, orders, letters, PDFs and outstanding. |
-| Accounts | Outstanding, invoices, credit notes and receipts, with PDFs. No prices, no orders. |
-| Viewer | Look at products, outstanding and documents. No prices, no PDFs, no orders. |
+| Role      | What they can do                                                                   |
+| --------- | ---------------------------------------------------------------------------------- |
+| Owner     | Everything, including prices, orders, letters and PDFs.                            |
+| Purchaser | Prices, orders, letters, PDFs and outstanding.                                     |
+| Accounts  | Outstanding, invoices, credit notes and receipts, with PDFs. No prices, no orders. |
+| Viewer    | Look at products, outstanding and documents. No prices, no PDFs, no orders.        |
 
 All roles can read the announcement bar, see their GroNext team and report a problem.
 
@@ -35,34 +35,36 @@ Mobile numbers must be Indian: ten digits starting with 6, 7, 8 or 9. A person c
 
 myGroNext applies some changes at once and holds others for 24 hours on purpose. The hold is a safety net against someone adding themselves to a store.
 
-| You do this in Sales Connect | What myGroNext does |
-| --- | --- |
-| Approve a new person | Works at once. Owners are told. No more than 10 new people in 24 hours (see the reasons below). |
-| Change a role (not to Owner), add a non-Owner role at a store | At once. |
-| Add an Owner, or change a role to Owner | Held 24 hours. The person and the store's other Owners are told. The very first Owner of a brand new store is the only exception: that works at once. |
-| Take away an Owner role | At once. The person and the Owners are told. |
-| Change a mobile number or email | The person is signed out everywhere at once and their trusted devices are removed. The new number starts working after 24 hours. The old number and email are told. No more than 3 changes in 24 hours. |
-| Block a person or a store membership | At once. |
-| Unblock a person or a store membership | Held 24 hours. The person and the Owners are told. |
-| Leave a store out of a person's list | Treated as blocked for that store. |
-| Log out everywhere | Every session ends at once. Trusted devices stay. |
-| Unlock myGroNext login | The number's sign-in lock is lifted at once. Audited with who pressed it. |
+**Since 05-12-2026 the hold is switched off on the live server** (owner's decision; setting `PROVISIONING_HOLD_HOURS=0`): held changes below apply within a minute instead of 24 hours. The person and the store's Owners are still told. IT can switch the hold back on.
+
+| You do this in Sales Connect                                  | What myGroNext does                                                                                                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Approve a new person                                          | Works at once. Owners are told. No more than 10 new people in 24 hours (see the reasons below).                                                                                                         |
+| Change a role (not to Owner), add a non-Owner role at a store | At once.                                                                                                                                                                                                |
+| Add an Owner, or change a role to Owner                       | Held 24 hours. The person and the store's other Owners are told. The very first Owner of a brand new store is the only exception: that works at once.                                                   |
+| Take away an Owner role                                       | At once. The person and the Owners are told.                                                                                                                                                            |
+| Change a mobile number or email                               | The person is signed out everywhere at once and their trusted devices are removed. The new number starts working after 24 hours. The old number and email are told. No more than 3 changes in 24 hours. |
+| Block a person or a store membership                          | At once.                                                                                                                                                                                                |
+| Unblock a person or a store membership                        | Held 24 hours. The person and the Owners are told.                                                                                                                                                      |
+| Leave a store out of a person's list                          | Treated as blocked for that store.                                                                                                                                                                      |
+| Log out everywhere                                            | Every session ends at once. Trusted devices stay.                                                                                                                                                       |
+| Unlock myGroNext login                                        | The number's sign-in lock is lifted at once. Audited with who pressed it.                                                                                                                               |
 
 ## 3. Statuses and what to do
 
 Each message Sales Connect sends comes back with one answer. You see it as the status of the sent change.
 
-| Status | Meaning | What to do |
-| --- | --- | --- |
-| Delivered / applied | Done. | Nothing. |
-| Held | Accepted. Part of it waits 24 hours. | Wait. If it was a mistake, send a new correction: a newer message replaces an older held one. |
-| Duplicate | myGroNext had already done this exact message. | Nothing. |
-| Quarantined | A safety rule stopped it. The reason is shown. | Read the reason in section 4, fix the cause, then use **Resend current state**. |
-| Rejected: stale | The message was older than one myGroNext already applied. | Use **Resend current state**. |
-| Rejected: unknown person | A logout or unlock for someone myGroNext has never seen. | Send the person's approval first. |
-| Rejected: erased | The person's login was deleted after an approved deletion request. | Never retry. The same human needs a new Partner User. |
-| Failed (not retried) | The message was refused for a technical reason (bad signature, wrong source address, too large). | Tell IT. Block changes still reach myGroNext through the 15-minute backup list once IT fixes the cause. |
-| Waiting / retrying | myGroNext did not answer (for example SAP was down). Sales Connect tries again by itself with the same message. | Wait. If it stays this way for hours, tell IT. |
+| Status                   | Meaning                                                                                                         | What to do                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Delivered / applied      | Done.                                                                                                           | Nothing.                                                                                                |
+| Held                     | Accepted. Part of it waits 24 hours.                                                                            | Wait. If it was a mistake, send a new correction: a newer message replaces an older held one.           |
+| Duplicate                | myGroNext had already done this exact message.                                                                  | Nothing.                                                                                                |
+| Quarantined              | A safety rule stopped it. The reason is shown.                                                                  | Read the reason in section 4, fix the cause, then use **Resend current state**.                         |
+| Rejected: stale          | The message was older than one myGroNext already applied.                                                       | Use **Resend current state**.                                                                           |
+| Rejected: unknown person | A logout or unlock for someone myGroNext has never seen.                                                        | Send the person's approval first.                                                                       |
+| Rejected: erased         | The person's login was deleted after an approved deletion request.                                              | Never retry. The same human needs a new Partner User.                                                   |
+| Failed (not retried)     | The message was refused for a technical reason (bad signature, wrong source address, too large).                | Tell IT. Block changes still reach myGroNext through the 15-minute backup list once IT fixes the cause. |
+| Waiting / retrying       | myGroNext did not answer (for example SAP was down). Sales Connect tries again by itself with the same message. | Wait. If it stays this way for hours, tell IT.                                                          |
 
 A quarantine does not use up anything. After you fix the cause, **Resend current state** sends the person's whole current state again. There is no release button on the myGroNext side.
 
@@ -70,15 +72,15 @@ A quarantine does not use up anything. After you fix the cause, **Resend current
 
 These are every reason myGroNext can give. Each is a fixed code.
 
-| Reason | What it means | What to do |
-| --- | --- | --- |
-| `firm_unknown_in_sap` | The store code is not a customer in SAP. | Check the code for typos. Check the customer exists in SAP and is a customer, not a vendor. Fix it in the Partner User, then **Resend current state**. |
-| `firm_not_activated` | The store is switched off on purpose, or it sits in a GroNext internal group (109 or 110). A store that was switched off is never switched on again by itself. | If it is an internal account, it cannot be a store. If a real store was switched off by mistake, ask IT to activate it, then **Resend current state**. |
-| `firm_groups_differ` | The person's stores are in different SAP customer groups. | Give the person only stores of one group. Create another Partner User for the other group. |
-| `second_approval_required` | More than 3 active stores and the second approval tick is off. | Get the second approval, then **Resend current state**. |
-| `mobile_in_use` | This mobile number already belongs to another person (or is waiting in another person's held change). | Find who has the number. Free it up or use a different number. |
-| `new_user_cap` | More than 10 new people were approved within 24 hours. | Wait for a new day, then **Resend current state**. If this was a real bulk onboarding, tell IT first. |
-| `contact_change_cap` | More than 3 mobile or email changes for this person in 24 hours. | Wait for a new day, then **Resend current state**. Repeated changes are a warning sign: check the person is genuine. |
+| Reason                     | What it means                                                                                                                                                  | What to do                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `firm_unknown_in_sap`      | The store code is not a customer in SAP.                                                                                                                       | Check the code for typos. Check the customer exists in SAP and is a customer, not a vendor. Fix it in the Partner User, then **Resend current state**. |
+| `firm_not_activated`       | The store is switched off on purpose, or it sits in a GroNext internal group (109 or 110). A store that was switched off is never switched on again by itself. | If it is an internal account, it cannot be a store. If a real store was switched off by mistake, ask IT to activate it, then **Resend current state**. |
+| `firm_groups_differ`       | The person's stores are in different SAP customer groups.                                                                                                      | Give the person only stores of one group. Create another Partner User for the other group.                                                             |
+| `second_approval_required` | More than 3 active stores and the second approval tick is off.                                                                                                 | Get the second approval, then **Resend current state**.                                                                                                |
+| `mobile_in_use`            | This mobile number already belongs to another person (or is waiting in another person's held change).                                                          | Find who has the number. Free it up or use a different number.                                                                                         |
+| `new_user_cap`             | More than 10 new people were approved within 24 hours.                                                                                                         | Wait for a new day, then **Resend current state**. If this was a real bulk onboarding, tell IT first.                                                  |
+| `contact_change_cap`       | More than 3 mobile or email changes for this person in 24 hours.                                                                                               | Wait for a new day, then **Resend current state**. Repeated changes are a warning sign: check the person is genuine.                                   |
 
 Other alerts about provisioning that IT may mention (staff action is small):
 
@@ -195,12 +197,12 @@ A Sales Connect report or list that shows which items have no price or no photo 
 
 Stores send a report from You, Report a problem. It reaches Sales Connect as a **Partner Issue** (source "Partner portal") within about 30 seconds.
 
-| Type | Goes to |
-| --- | --- |
-| Ledger mismatch, Document missing | Credit Head |
-| Delivery | Back office |
-| Login, Privacy request | System Manager |
-| Other | The head of the store's category (IT first if several) |
+| Type                              | Goes to                                                |
+| --------------------------------- | ------------------------------------------------------ |
+| Ledger mismatch, Document missing | Credit Head                                            |
+| Delivery                          | Back office                                            |
+| Login, Privacy request            | System Manager                                         |
+| Other                             | The head of the store's category (IT first if several) |
 
 Category heads get a read-only copy. A report with no reply or change for 2 working days goes to the System Manager. The store is promised a reply within one working day (privacy requests are acknowledged within one working day).
 
@@ -222,15 +224,15 @@ If Sales Connect cannot be reached for more than 30 minutes, the reviewer sign-i
 
 ## 14. When a store phones you
 
-| They say | Look at |
-| --- | --- |
-| "I get no code" | [Troubleshooting](troubleshooting.md), sign-in table. Check the number on the Partner User. Check the Partner User is approved. |
-| "It says number locked" | Press **Unlock myGroNext login** on their Partner User, or wait (15 minutes, then 1 hour, then 4 hours). |
-| "I changed my number" | Section 2. The new number works after 24 hours. |
-| "Wrong store shows" | Use the store switcher at the top of Home. If the store is not listed, check the Partner User's stores. |
-| "I am blocked" | Check the Partner User and the store status. An unblock takes 24 hours to apply. |
-| "I cannot see prices" | Prices show to Owners and Purchasers only. |
-| "My new Owner cannot get in" | An added Owner is held 24 hours. |
+| They say                     | Look at                                                                                                                         |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| "I get no code"              | [Troubleshooting](troubleshooting.md), sign-in table. Check the number on the Partner User. Check the Partner User is approved. |
+| "It says number locked"      | Press **Unlock myGroNext login** on their Partner User, or wait (15 minutes, then 1 hour, then 4 hours).                        |
+| "I changed my number"        | Section 2. The new number works after 24 hours.                                                                                 |
+| "Wrong store shows"          | Use the store switcher at the top of Home. If the store is not listed, check the Partner User's stores.                         |
+| "I am blocked"               | Check the Partner User and the store status. An unblock takes 24 hours to apply.                                                |
+| "I cannot see prices"        | Prices show to Owners and Purchasers only.                                                                                      |
+| "My new Owner cannot get in" | An added Owner is held 24 hours.                                                                                                |
 
 ## Related
 

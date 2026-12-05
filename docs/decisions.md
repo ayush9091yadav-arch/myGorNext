@@ -3960,3 +3960,5 @@ store code.
 - **Why.** Some brand offers are agreed with named stores only.
 - **Deploy.** myGroNext first (the feed schema is strict), then Sales Connect starts sending `onlyStores`. Undo: stop
   sending the field; the migration is additive.
+
+- **05-12-2026 (owner):** the 24-hour provisioning hold (new Owner on a store with users, unblock, contact change) is removed on live: `PROVISIONING_HOLD_HOURS=0`. The Credit Head's approval in Sales Connect is the check; notices to the person and Owners still go out. The hold can be switched back on with the setting.
