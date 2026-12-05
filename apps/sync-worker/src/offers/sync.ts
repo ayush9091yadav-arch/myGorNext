@@ -246,18 +246,20 @@ export class OffersSync {
       const ids = await c.query<{ id: string; code: string; ord: number }>(
         `INSERT INTO catalogue.offer_line (offer_id, ord, applies_to, group_code, upi_cashback,
            upi_note, card_cashback, card_cashback_pct, card_label, emi_type, emi_tenures, banks,
-           min_bill, slab_cashback, max_amount, benefit_text, line_from, line_to, partner_only)
+           min_bill, slab_cashback, max_amount, benefit_text, line_from, line_to, partner_only,
+           selected_only)
          SELECT o.id, v.ord, v.applies_to, v.group_code, v.upi_cashback, v.upi_note,
                 v.card_cashback, v.card_cashback_pct, v.card_label, v.emi_type, v.emi_tenures,
                 v.banks, v.min_bill, v.slab_cashback, v.max_amount, v.benefit_text, v.line_from,
-                v.line_to, v.partner_only
+                v.line_to, v.partner_only, v.selected_only
            FROM unnest($1::text[], $2::smallint[], $3::text[], $4::text[], $5::numeric[],
                        $6::text[], $7::numeric[], $8::numeric[], $9::text[], $10::text[],
                        $11::text[], $12::text[], $13::numeric[], $14::numeric[], $15::numeric[],
-                       $16::text[], $17::date[], $18::date[], $19::boolean[])
+                       $16::text[], $17::date[], $18::date[], $19::boolean[], $20::boolean[])
                 AS v(code, ord, applies_to, group_code, upi_cashback, upi_note, card_cashback,
                      card_cashback_pct, card_label, emi_type, emi_tenures, banks, min_bill,
-                     slab_cashback, max_amount, benefit_text, line_from, line_to, partner_only)
+                     slab_cashback, max_amount, benefit_text, line_from, line_to, partner_only,
+                     selected_only)
            JOIN catalogue.offer o ON o.code = v.code
          RETURNING id, (SELECT code FROM catalogue.offer WHERE id = offer_id) AS code, ord`,
         [
@@ -280,6 +282,7 @@ export class OffersSync {
           L.map((x) => x.l.lineFrom),
           L.map((x) => x.l.lineTo),
           L.map((x) => x.l.showToCustomers === false),
+          L.map((x) => (x.l.onlyStores ?? []).length > 0),
         ],
       );
       const lineId = new Map(ids.rows.map((r) => [`${r.code}\n${r.ord}`, r.id]));
@@ -289,6 +292,19 @@ export class OffersSync {
           item,
         })),
       );
+      // Per-store targeting: the store card codes a line is limited to (deduped); replaced whole.
+      const LS = L.flatMap((x) =>
+        [...new Set(x.l.onlyStores ?? [])].map((card) => ({
+          line: lineId.get(`${x.code}\n${x.ord}`) ?? '',
+          card,
+        })),
+      );
+      if (LS.length > 0)
+        await c.query(
+          `INSERT INTO catalogue.offer_line_store (line_id, card_code)
+           SELECT * FROM unnest($1::uuid[], $2::text[])`,
+          [LS.map((x) => x.line), LS.map((x) => x.card)],
+        );
       if (LI.length > 0)
         await c.query(
           `INSERT INTO catalogue.offer_line_item (line_id, item_code)

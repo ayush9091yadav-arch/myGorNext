@@ -251,7 +251,7 @@ export class NotificationDeriver {
            SELECT ev.* FROM ev JOIN seen USING (event_key)
             WHERE NOT CASE ev.kind WHEN 'offer' THEN $5::boolean ELSE $9::boolean END),
          firms AS (
-           SELECT f.id, t.buys,
+           SELECT f.id, f.card_code, t.buys,
                   (SELECT count(*) FROM dealer.notification n
                     WHERE n.firm_id = f.id AND n.kind = 'launch'
                       AND n.created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Kolkata'))::int
@@ -267,7 +267,25 @@ export class NotificationDeriver {
                     AS nth,
                   f.launches_today
              FROM new JOIN firms f
-               ON f.buys IS NULL OR cardinality(f.buys) = 0 OR new.category = ANY(f.buys))
+               ON (f.buys IS NULL OR cardinality(f.buys) = 0 OR new.category = ANY(f.buys))
+              -- per-store targeting: an offer is notified only to a store that may see a line of it
+              AND (new.kind <> 'offer' OR EXISTS (
+                SELECT 1 FROM catalogue.offer xo
+                  JOIN catalogue.offer_line l ON l.offer_id = xo.id
+                  JOIN catalogue.brand xb ON xb.code = xo.brand_code
+                  JOIN catalogue.item i ON i.brand_id = xb.id
+                  JOIN catalogue.item_group g ON g.id = i.group_id
+                 WHERE xo.code = new.ref
+                   AND (NOT l.selected_only OR EXISTS (
+                         SELECT 1 FROM catalogue.offer_line_store ls
+                          WHERE ls.line_id = l.id AND ls.card_code = f.card_code))
+                   AND (l.line_from IS NULL OR (l.line_from <= $1::date AND l.line_to >= $1::date))
+                   AND CASE l.applies_to
+                         WHEN 'brand' THEN true
+                         WHEN 'group' THEN g.code = l.group_code
+                         ELSE EXISTS (SELECT 1 FROM catalogue.offer_line_item li
+                                       WHERE li.line_id = l.id AND li.item_code = i.code)
+                       END)))
          INSERT INTO dealer.notification (firm_id, kind, event_key, ref, brand, name, category,
                                           doc_date, created_at)
          SELECT firm_id, kind, event_key, ref, brand, name, category, doc_date, $4 FROM pairs

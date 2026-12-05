@@ -524,6 +524,8 @@ export const catalogueOfferLine = catalogue.table(
     lineTo: date('line_to'),
     // 064: a line the customer explainer and share card never show (owner 28-11-2026).
     partnerOnly: boolean('partner_only').notNull().default(false),
+    // 084: the line is limited to the stores in offer_line_store.
+    selectedOnly: boolean('selected_only').notNull().default(false),
   },
   (t) => [unique().on(t.offerId, t.ord), index('offer_line_group_idx').on(t.groupCode)],
 );
@@ -539,6 +541,21 @@ export const catalogueOfferLineItem = catalogue.table(
   (t) => [
     primaryKey({ columns: [t.lineId, t.itemCode] }),
     index('offer_line_item_code_idx').on(t.itemCode),
+  ],
+);
+
+/** 084: the stores (card codes) a line is limited to; a line with no row here is for every store. */
+export const catalogueOfferLineStore = catalogue.table(
+  'offer_line_store',
+  {
+    lineId: uuid('line_id')
+      .notNull()
+      .references(() => catalogueOfferLine.id, { onDelete: 'cascade' }),
+    cardCode: text('card_code').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.lineId, t.cardCode] }),
+    index('offer_line_store_code_idx').on(t.cardCode),
   ],
 );
 

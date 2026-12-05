@@ -3947,3 +3947,16 @@ erase-keeps-the-STOP rule (Ruling in migration 077) and the old tables and funct
 - **Deploy.** Remove `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` (and `NOTIFY_WA_PHONE_NUMBER_ID`,
   which only the API webhook used) from the DMZ compose and env; a non-empty webhook value makes
   the API refuse to start. Migration 081 is additive.
+
+## Ruling 532 (owner 05-12-2026): offer lines can be limited to selected stores
+
+A brand offer line may carry `onlyStores` (store card codes) in the offers feed (docs/offers-contract.md). The sync
+worker stores it (`catalogue.offer_line_store`, `offer_line.selected_only`, migration 084) and replaces it on every run.
+The API shows a store only the lines that are for every store or that name it; an offer with no visible line for a
+store is not returned, not counted (lists, brands, categories, Home rail, hero, product badges and filters), not
+announced by notification, and is 404 on its own page. Clients get `selectedOnly: true` on such a line and never any
+store code.
+
+- **Why.** Some brand offers are agreed with named stores only.
+- **Deploy.** myGroNext first (the feed schema is strict), then Sales Connect starts sending `onlyStores`. Undo: stop
+  sending the field; the migration is additive.

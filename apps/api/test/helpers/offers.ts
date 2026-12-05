@@ -22,6 +22,8 @@ export interface SeedLine {
   benefitText?: string | null;
   lineFrom?: string | null;
   lineTo?: string | null;
+  /** Per-store targeting: card codes the line is limited to (absent = every store). */
+  onlyStores?: string[];
 }
 
 export interface SeedOffer {
@@ -62,8 +64,8 @@ export class OfferSeed {
       const line = await this.c.query<{ id: string }>(
         `INSERT INTO catalogue.offer_line (offer_id, ord, applies_to, group_code, upi_cashback,
            card_cashback, card_cashback_pct, card_label, emi_type, emi_tenures, banks, min_bill,
-           slab_cashback, max_amount, benefit_text, line_from, line_to)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+           slab_cashback, max_amount, benefit_text, line_from, line_to, selected_only)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          RETURNING id`,
         [
           id,
@@ -83,8 +85,14 @@ export class OfferSeed {
           l.benefitText ?? null,
           l.lineFrom ?? null,
           l.lineTo ?? null,
+          (l.onlyStores ?? []).length > 0,
         ],
       );
+      for (const card of l.onlyStores ?? [])
+        await this.c.query(
+          'INSERT INTO catalogue.offer_line_store (line_id, card_code) VALUES ($1, $2)',
+          [line.rows[0]?.id, card],
+        );
       for (const code of l.items ?? [])
         await this.c.query(
           'INSERT INTO catalogue.offer_line_item (line_id, item_code) VALUES ($1, $2)',

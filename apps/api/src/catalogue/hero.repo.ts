@@ -15,7 +15,7 @@ import {
 } from '@mygronext/shared';
 import type { DealerTx } from '../scope/dealer-db.service.js';
 import { type CardRow, cardColumns } from './catalogue.repo.js';
-import { coverSql, liveBundleSql } from './offers.repo.js';
+import { coverSql, liveBundleSql, offerForStoreSql } from './offers.repo.js';
 
 /*
  * The Home hero reads (Ruling 407): managed banners (content.home_banner, the same for every
@@ -142,7 +142,8 @@ async function resolve(tx: DealerTx, b: BannerRow, today: string): Promise<HomeB
   if (target === null) return `the target ${b.target} is not in the catalogue`;
   if (target.type === 'offer') {
     const o = await tx.query(
-      `SELECT 1 FROM catalogue.offer WHERE id = $1 AND valid_from <= $2::date AND valid_to >= $2::date`,
+      `SELECT 1 FROM catalogue.offer o WHERE o.id = $1 AND o.valid_from <= $2::date
+          AND o.valid_to >= $2::date AND ${offerForStoreSql('o')}`,
       [target.id, today],
     );
     if (o.rowCount === 0) return 'the offer is not live';
@@ -383,7 +384,8 @@ export async function heroFacts(
         await tx.query<{ count: number; brands: number }>(
           `SELECT count(*)::int AS count, count(DISTINCT o.brand_code)::int AS brands
              FROM catalogue.offer o JOIN catalogue.brand b ON b.code = o.brand_code
-            WHERE o.valid_from <= $1::date AND o.valid_to >= $1::date`,
+            WHERE o.valid_from <= $1::date AND o.valid_to >= $1::date
+              AND ${offerForStoreSql('o')}`,
           [today],
         )
       ).rows[0]
