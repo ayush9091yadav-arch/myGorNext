@@ -106,19 +106,51 @@ and once approved in Sales Connect they are always shown to partners.
 
 Each line:
 
-| Field                                                                 | Source                              | Rule                                                                                                                                                           |
-| --------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `appliesTo`                                                           | `applies_to`                        | `items`, `group` or `brand` ("All items of brand").                                                                                                            |
-| `items`                                                               | Item rows resolved by Sales Connect | Item codes the line covers (model match of `printed_code`, hand-picked items, a `series` filter resolved to items). Non-empty only for `items`; at most 2,000. |
-| `group`                                                               | `item_group`                        | The item group code; set only for `group` (a group line with a `series` is sent as `items`).                                                                   |
-| `upiCashback`, `cardCashback`, `minBill`, `slabCashback`, `maxAmount` | the currency fields                 | Whole rupees ≥ 0 or `null`.                                                                                                                                    |
-| `cardCashbackPct`                                                     | `card_cashback_pct`                 | 0-100 or `null`.                                                                                                                                               |
-| `cardLabel`, `upiNote`, `emiTenures`, `banks`, `benefitText`          | the text fields                     | Plain text (≤ 80 / 140 / 60 / 300 / 300) or `null`.                                                                                                            |
-| `emiType`                                                             | `emi_type`                          | `no_cost`, `low_cost` or `null` ("Not available" is sent as `null`).                                                                                           |
-| `lineFrom` / `lineTo`                                                 | `line_from` / `line_to`             | Both or neither; inside the offer's dates.                                                                                                                     |
-| `showToCustomers` / `showToPartners`                                  | `show_to_customers` / `show_to_partners` | Owner 28-11-2026: the line's two ticks, both on by default; `true`, `false` or absent (= `true`). `showToPartners: false` lines are dropped by the portal; `showToCustomers: false` lines are shown to the partner only, never in the customer explainer or share card. |
+| Field                                                                 | Source                                   | Rule                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appliesTo`                                                           | `applies_to`                             | `items`, `group` or `brand` ("All items of brand").                                                                                                                                                                                                                                                                                                |
+| `items`                                                               | Item rows resolved by Sales Connect      | Item codes the line covers (model match of `printed_code`, hand-picked items, a `series` filter resolved to items). Non-empty only for `items`; at most 2,000.                                                                                                                                                                                     |
+| `group`                                                               | `item_group`                             | The item group code; set only for `group` (a group line with a `series` is sent as `items`).                                                                                                                                                                                                                                                       |
+| `upiCashback`, `cardCashback`, `minBill`, `slabCashback`, `maxAmount` | the currency fields                      | Whole rupees ≥ 0 or `null`.                                                                                                                                                                                                                                                                                                                        |
+| `cardCashbackPct`                                                     | `card_cashback_pct`                      | 0-100 or `null`.                                                                                                                                                                                                                                                                                                                                   |
+| `cardLabel`, `upiNote`, `emiTenures`, `banks`, `benefitText`          | the text fields                          | Plain text (≤ 80 / 140 / 60 / 300 / 300) or `null`.                                                                                                                                                                                                                                                                                                |
+| `emiType`                                                             | `emi_type`                               | `no_cost`, `low_cost` or `null` ("Not available" is sent as `null`).                                                                                                                                                                                                                                                                               |
+| `lineFrom` / `lineTo`                                                 | `line_from` / `line_to`                  | Both or neither; inside the offer's dates.                                                                                                                                                                                                                                                                                                         |
+| `showToCustomers` / `showToPartners`                                  | `show_to_customers` / `show_to_partners` | Owner 28-11-2026: the line's two ticks, both on by default; `true`, `false` or absent (= `true`). `showToPartners: false` lines are dropped by the portal; `showToCustomers: false` lines are shown to the partner only, never in the customer explainer or share card.                                                                            |
+| `onlyStores`                                                          | the line's store list (Sales Connect)    | Optional (the version stays 1, Ruling 532). An array of 1-5,000 store card codes (the SAP business-partner code the store has in myGroNext, 1-32 characters of letters, digits, `.`, `_`, `-`) or `null` / absent = every store. Duplicates are fine (the portal drops them). An empty array, a bad code or more than 5,000 rejects the whole run. |
 
 A line must carry at least one benefit (a cashback, a percentage, an EMI type or a benefit text).
+
+#### Lines for selected stores (`onlyStores`)
+
+A line with `onlyStores` is shown only to the stores whose card code is in the list. Every other store behaves as if
+the line did not exist: an offer with no line left for a store is not listed for it, is not counted in its badges,
+brand and category counts, Home rail, hero or product filters, is not announced to it by a notification, and its page
+is "not found". A line without `onlyStores` (or `null`) is for every store, exactly as before. The portal only compares
+the codes; it does not check that a code belongs to a known store (a code that matches no store simply shows the line
+to nobody).
+
+```json
+{
+  "appliesTo": "brand",
+  "items": [],
+  "group": null,
+  "benefitText": "Extra 1% for selected stores",
+  "cardCashback": null,
+  "emiType": null,
+  "onlyStores": ["C00138", "C00201"],
+  "...": "the other line fields"
+}
+```
+
+What the app gets: the line, with `selectedOnly: true` when it is for selected stores (shown as "For selected stores").
+**No client ever receives the list or any other store's code.** The list is stored in `catalogue.offer_line_store`
+(only the sync worker reads and writes it; the API asks `catalogue.store_line_ids()`, which answers for the store of
+the request only).
+
+**Compatibility and order of release.** The schema is strict, so a feed carrying `onlyStores` is rejected as a bad shape
+by a portal that does not know the field. **Deploy myGroNext (this change, migration 084) before Sales Connect starts
+sending `onlyStores`.** A feed without the field works the same before and after.
 
 ### Bundles
 
@@ -190,4 +222,5 @@ rejects the whole run before the schema is checked.
   every item of the brand, worked out when read (decision 121).
 - When the last good offers run is more than 24 hours old, no offer and no bundle is shown anywhere (decision 123).
 - A bundle with an add-on that is not `IT`, `CE` or `SDA` is never shown (Rulings 279 and 280, above).
+- A line limited to selected stores (`onlyStores`) is shown only to those stores (above).
 - Every offer carries "<Brand>'s offer. <Brand>'s terms and dates apply." and no GroNext promise (decision 120).

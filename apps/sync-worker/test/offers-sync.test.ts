@@ -29,7 +29,7 @@ afterAll(async () => {
 beforeEach(async () => {
   lines.length = 0;
   await admin.query(
-    `TRUNCATE catalogue.offer, catalogue.offer_line, catalogue.offer_line_item, catalogue.bundle,
+    `TRUNCATE catalogue.offer, catalogue.offer_line, catalogue.offer_line_item, catalogue.offer_line_store, catalogue.bundle,
               catalogue.bundle_add_on, catalogue.offer_sync_state, audit.alert CASCADE`,
   );
 });
@@ -247,6 +247,62 @@ describe('OffersSync', () => {
       { benefit_text: 'Dealer payout', partner_only: true, ord: 0 },
       { benefit_text: 'For everyone', partner_only: false, ord: 1 },
     ]);
+  });
+
+  it('onlyStores is stored per line (deduped), replaced on every run, and null or absent means every store', async () => {
+    const s = setup(
+      feed([
+        offer('BO-1', {
+          lines: [
+            line({ benefitText: 'Everyone' }),
+            line({ benefitText: 'Null list', onlyStores: null }),
+            line({ benefitText: 'Selected', onlyStores: ['C00138', 'C00201', 'C00138'] }),
+          ],
+        }),
+      ]),
+    );
+    await s.run();
+    const stores = async () =>
+      (
+        await admin.query<{ benefit_text: string; selected_only: boolean; card: string | null }>(
+          `SELECT l.benefit_text, l.selected_only, s.card_code AS card
+             FROM catalogue.offer_line l
+             LEFT JOIN catalogue.offer_line_store s ON s.line_id = l.id
+            ORDER BY l.ord, s.card_code`,
+        )
+      ).rows;
+    expect(await stores()).toEqual([
+      { benefit_text: 'Everyone', selected_only: false, card: null },
+      { benefit_text: 'Null list', selected_only: false, card: null },
+      { benefit_text: 'Selected', selected_only: true, card: 'C00138' },
+      { benefit_text: 'Selected', selected_only: true, card: 'C00201' },
+    ]);
+    // a re-run with a changed list replaces it; a line that is now for everyone loses its rows
+    s.source.value = feed([
+      offer('BO-1', {
+        lines: [
+          line({ benefitText: 'Everyone', onlyStores: ['C00999'] }),
+          line({ benefitText: 'Null list' }),
+          line({ benefitText: 'Selected' }),
+        ],
+      }),
+    ]);
+    await s.run();
+    expect(await stores()).toEqual([
+      { benefit_text: 'Everyone', selected_only: true, card: 'C00999' },
+      { benefit_text: 'Null list', selected_only: false, card: null },
+      { benefit_text: 'Selected', selected_only: false, card: null },
+    ]);
+  });
+
+  it('a bad onlyStores (a bad code, more than 5000, an empty list) rejects the whole run', async () => {
+    const s = setup(feed([offer('BO-1', { lines: [line({ onlyStores: ['C00138'] })] })]));
+    await s.run();
+    for (const bad of [['bad code!'], [], Array.from({ length: 5001 }, (_, i) => `C${i}`)]) {
+      s.source.value = feed([offer('BO-2', { lines: [line({ onlyStores: bad })] })]);
+      expect(await s.run()).toEqual({ outcome: 'rejected', reason: 'bad_shape' });
+    }
+    expect(await codes('offer')).toEqual(['BO-1']);
   });
 
   it("a brand offer's scheme and promise wording is allowed; GroNext's own texts still refuse it (Rulings 337, 338)", async () => {

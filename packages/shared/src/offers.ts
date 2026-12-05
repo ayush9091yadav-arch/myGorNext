@@ -63,6 +63,8 @@ export const OFFER_LIMITS = {
   lines: 100,
   /** Item codes one line may name. */
   lineItems: 2000,
+  /** Store card codes one line may be limited to (`onlyStores`). */
+  lineStores: 5000,
   /** Add-ons of one bundle. */
   addOns: 5,
 } as const;
@@ -144,6 +146,12 @@ export const BANNED_OFFER_WORDS =
 
 const FeedCode = z.string().min(1).max(64);
 const feedText = (max: number) => z.string().min(1).max(max);
+/** A store's card code, as in core.firm.card_code (SAP business-partner code, e.g. C00138). */
+export const FeedStoreCode = z
+  .string()
+  .min(1)
+  .max(32)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
 /** Whole rupees from the Brand Offer's currency fields; null when the field is empty. */
 const FeedRupees = z.number().int().min(0).max(100_000_000).nullable();
 
@@ -171,6 +179,8 @@ export const FeedOfferLine = z
     /** Owner 28-11: the line's two ticks in Sales Connect, both on by default (absent = on). */
     showToCustomers: z.boolean().optional(),
     showToPartners: z.boolean().optional(),
+    /** Only these stores (card codes) see the line; null or absent = every store. Never sent on. */
+    onlyStores: z.array(FeedStoreCode).min(1).max(OFFER_LIMITS.lineStores).nullable().optional(),
   })
   .superRefine((l, ctx) => {
     if ((l.appliesTo === 'items') !== l.items.length > 0)
@@ -298,6 +308,8 @@ export const OfferBenefit = z.object({
   /** Owner 28-11: "Show to customers" unticked in Sales Connect: the partner sees it, the
    *  customer explainer and share card never do. Absent = shown to customers. */
   partnerOnly: z.literal(true).optional(),
+  /** The line is for selected stores only (this store is one of them). Never the list itself. */
+  selectedOnly: z.literal(true).optional(),
 });
 export type OfferBenefit = z.infer<typeof OfferBenefit>;
 

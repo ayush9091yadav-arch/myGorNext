@@ -278,6 +278,21 @@ describe('offers (decisions 120, 124, Ruling 128)', () => {
     expect(viewer).toContain('Prices are not shown on this login');
   });
 
+  it('a line for selected stores is tagged; other lines are not', () => {
+    const [l0] = full.lines;
+    const two: Offer = {
+      ...full,
+      lines: [l0!, { ...l0!, cardLabel: 'Axis credit cards', selectedOnly: true }],
+    };
+    const text = textOf(
+      render(os.OfferView, { o: two, products, role: 'owner', nav: { open: vi.fn() } }),
+    );
+    expect(text.split('For selected stores')).toHaveLength(2);
+    expect(
+      textOf(render(os.OfferView, { o: full, products, role: 'owner', nav: { open: vi.fn() } })),
+    ).not.toContain('For selected stores');
+  });
+
   const data = (offers: OfferCard[]): OffersResponse['data'] => ({
     offers,
     brands: [

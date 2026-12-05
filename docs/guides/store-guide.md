@@ -86,7 +86,7 @@ The product page shows photos, the key specs and the offers on that product.
 
 ## 7. Offers and schemes
 
-- **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear.
+- **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear. Some offer lines are only for selected stores; they are marked "For selected stores", and you see them only if your store is one of them.
 - **Letters** (You, Letters) are GroNext's own scheme letters, price changes, launches and policies, and the brands' letters. Only Owners and Purchasers see them. You can open and download the files. Letters that ended stay under "Older" for 12 months.
 
 ## 8. Cart and order requests
