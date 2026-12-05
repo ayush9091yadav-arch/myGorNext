@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@mygronext/config": "workspace:*",
-    "@playwright/test": "1.49.1",
+    "@playwright/test": "1.65.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.10.0",
     "@testing-library/react": "16.3.3",

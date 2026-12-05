@@ -40,6 +40,31 @@ ALTER ROLE portal_auth SET idle_in_transaction_session_timeout = '10s';
 -- The lookup is one indexed catalogue read.
 ALTER ROLE portal_pooler SET statement_timeout = '2s';
 
+-- Connection caps (security audit 05-12, M2). Postgres max_connections = 100 (3 reserved for
+-- superusers). One runaway role must not starve the others, so each login role has its own cap,
+-- re-asserted on every run like the attributes above (docs/connection-pooler.md "Sizing"):
+--   portal_api    55  PgBouncer max_db_connections 50 is shared with portal_auth; 5 spare for a
+--                     reserve-pool burst (reserve_pool_size 5).
+--   portal_auth   60  the same pooled share (<= 50) plus one direct LISTEN session per API
+--                     replica (4 today) with room to scale replicas.
+--   portal_sync   15  worker: main pool 4 + OTP pool 2 + LISTEN 1 + admin CLI / one-off tools.
+--   portal_owner   5  migrations and the admin CLI, occasional.
+--   portal_pooler  3  PgBouncer's auth_query lookups only.
+ALTER ROLE portal_api    CONNECTION LIMIT 55;
+ALTER ROLE portal_auth   CONNECTION LIMIT 60;
+ALTER ROLE portal_sync   CONNECTION LIMIT 15;
+ALTER ROLE portal_owner  CONNECTION LIMIT 5;
+ALTER ROLE portal_pooler CONNECTION LIMIT 3;
+
+-- Time caps for the two back-end roles (audit L6). Generous: the longest worker statements
+-- are catalogue and account refreshes, which run well under a minute today; migrations by
+-- portal_owner may build indexes. A forgotten open transaction still cannot pin a connection
+-- (and its locks / vacuum horizon) forever.
+ALTER ROLE portal_sync  SET statement_timeout = '10min';
+ALTER ROLE portal_sync  SET idle_in_transaction_session_timeout = '5min';
+ALTER ROLE portal_owner SET statement_timeout = '30min';
+ALTER ROLE portal_owner SET idle_in_transaction_session_timeout = '5min';
+
 -- Database privileges: nobody gets CONNECT/TEMP through PUBLIC.
 -- TEMP only for portal_owner and portal_sync, never for api/auth.
 DO $$

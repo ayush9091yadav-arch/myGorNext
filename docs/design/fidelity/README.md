@@ -14,7 +14,7 @@ The spec lives at `apps/web/e2e/login-fidelity.spec.ts`.
 
 ## Run it
 
-The host has no Chromium, so the spec runs in the Playwright image `mcr.microsoft.com/playwright:v1.49.1-noble`:
+The host has no Chromium, so the spec runs in the Playwright image `mcr.microsoft.com/playwright:v1.65.1-noble`:
 
 ```sh
 pnpm --filter @mygronext/web fidelity:docker            # all web states

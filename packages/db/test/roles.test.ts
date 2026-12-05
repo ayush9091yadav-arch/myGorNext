@@ -220,6 +220,45 @@ describe('database roles', () => {
     expect(res.rows[0]?.ok).toBe(false);
   });
 
+  it('every login role has its sized connection limit, repaired on rerun', async () => {
+    const want = {
+      portal_api: 55,
+      portal_auth: 60,
+      portal_sync: 15,
+      portal_owner: 5,
+      portal_pooler: 3,
+    };
+    const read = async () =>
+      new Map(
+        (
+          await admin.query<{ rolname: string; rolconnlimit: number }>(
+            'SELECT rolname, rolconnlimit FROM pg_roles WHERE rolname = ANY($1)',
+            [Object.keys(want)],
+          )
+        ).rows.map((r) => [r.rolname, r.rolconnlimit]),
+      );
+    expect(Object.fromEntries(await read())).toEqual(want);
+    await admin.query('ALTER ROLE portal_api CONNECTION LIMIT -1');
+    await admin.query('ALTER ROLE portal_sync CONNECTION LIMIT 200');
+    await bootstrap(adminUrl);
+    expect(Object.fromEntries(await read())).toEqual(want);
+  });
+
+  it('portal_sync and portal_owner have statement and idle-in-transaction timeouts', async () => {
+    expect(rows.get('portal_sync')?.rolconfig).toContain('statement_timeout=10min');
+    expect(rows.get('portal_sync')?.rolconfig).toContain(
+      'idle_in_transaction_session_timeout=5min',
+    );
+    expect(rows.get('portal_owner')?.rolconfig).toContain('statement_timeout=30min');
+    expect(rows.get('portal_owner')?.rolconfig).toContain(
+      'idle_in_transaction_session_timeout=5min',
+    );
+    await withClient(env['DATABASE_URL_SYNC'] ?? '', async (c) => {
+      const res = await c.query<{ statement_timeout: string }>('SHOW statement_timeout');
+      expect(res.rows[0]?.statement_timeout).toBe('10min');
+    });
+  });
+
   it('bootstrap is idempotent and repairs drift', async () => {
     // ROLE_DRIFT_LOCK is held exclusively for this file (above): no other suite runs now.
     await admin.query('ALTER ROLE portal_api BYPASSRLS CREATEROLE CREATEDB REPLICATION');

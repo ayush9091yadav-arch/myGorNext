@@ -23,7 +23,9 @@ The live procedure (single host) is in `docs/operations/`. The two-VM plan's dep
 
 ## Images
 
-Build from the repo root. Bases are pinned by digest; our images carry a release tag (Ruling 162).
+Build from the repo root. Bases are pinned by digest; our images carry a release tag (Ruling 162). Bump a base only to a build that is at least two weeks old, and re-scan it (Trivy) before the release. The api and worker runtime stages have no npm, npx, corepack or yarn.
+
+**Resource caps (security audit 05-12-2026).** Every service in `compose/core.yml` and `compose/dmz.yml` has `mem_limit` and `pids_limit` (postgres 4g/512, pgbouncer 256m/64, core Redis 512m/64, worker 1g/256, tools 512m/128, nginx 256m/128, each API replica 768m/256, DMZ Redis 512m/64); `compose.test.sh` fails when one is missing. Both Redis instances run `--maxmemory 256mb --maxmemory-policy noeviction`: the DMZ one holds sessions, rate counters and locks (evicting one would sign someone out or lift a limit) and the core one holds BullMQ queues (which require `noeviction`); at the cap Redis refuses writes and the API fails closed, so alert on `used_memory`. Postgres also runs `log_error_verbosity=terse`. The R440 deploy kit (`compose.r440.yml`, not in this repository) must carry the same settings.
 
 ```sh
 tag=$(date +%Y%m%d)-$(git rev-parse --short HEAD)

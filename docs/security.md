@@ -171,7 +171,7 @@ Business records (orders, invoices, payments) are kept because they belong to th
 - **Login codes are never logged**, by the API or the worker. Locally they are read from the dev inbox only.
 - Feed and push failures log the reason and ids, never keys, signatures or bodies. Alerts carry codes and ids, not values.
 - The `audit.event` table holds who did what and when by id (login, document download, admin command, provisioning, abroad use, screenshot report), never names, numbers or document amounts. Admin commands log the last four digits of a number.
-- Postgres logs no statements and no parameters in production (`log_statement=none`, parameter length 0).
+- Postgres logs no statements and no parameters in production (`log_statement=none`, parameter length 0), and `log_error_verbosity=terse` keeps the DETAIL, CONTEXT and QUERY lines (which can quote values) out of error entries.
 
 ## Supply chain
 
@@ -181,7 +181,7 @@ CI (`.github/workflows/ci.yml`) runs on every pull request:
 - **Code scan**: `semgrep scan --error` with the TypeScript, Node.js and secrets rule sets, image pinned by digest.
 - **Dependency audit**: `pnpm audit --prod --audit-level=high`. One advisory (picomatch, used only by Expo build tooling, not shipped) is ignored with a review date of 31-01-2027.
 - **Tests and gates**: lint, typecheck, unit and integration tests, the route-coverage gate (every non-public route needs a leak test and a role test), the compose drift tests, a backup and restore round trip, and the docs checks.
-- Actions and base images are pinned by commit or digest; Dependabot proposes updates weekly. Lockfile installs are frozen.
+- Actions and base images are pinned by commit or digest; Dependabot proposes updates weekly. Lockfile installs are frozen, and pnpm refuses releases younger than 7 days (see `docs/developer/testing-and-ci.md`).
 - The GitHub Free plan cannot enforce branch protection on a private repository, so "merge only on green" and review are a team rule, not a GitHub rule.
 
 ## Related
