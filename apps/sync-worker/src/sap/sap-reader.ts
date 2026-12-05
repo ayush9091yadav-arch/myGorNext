@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import sql from 'mssql';
 import type { Logger } from 'pino';
 import { assertReadOnlySql } from './sql-guard.js';
@@ -32,6 +33,14 @@ export interface SapConnectionConfig {
   trustServerCertificate: boolean;
 }
 
+/**
+ * TLS name sent when SAP_SQL_HOST is an IP address. Node refuses an IP as the TLS server name
+ * (ERR_INVALID_ARG_VALUE "Setting the TLS ServerName to an IP address is not permitted"), and
+ * tedious sends the host as the name unless options.serverName is set, so an IP host could never
+ * connect. With SAP_SQL_TRUST_SERVER_CERT=false the certificate must then be valid for this name.
+ */
+export const SAP_TLS_NAME_FOR_IP = 'sap-sql';
+
 export function sapPoolConfig(c: SapConnectionConfig): sql.config {
   return {
     server: c.host,
@@ -45,6 +54,7 @@ export function sapPoolConfig(c: SapConnectionConfig): sql.config {
       encrypt: true,
       trustServerCertificate: c.trustServerCertificate,
       appName: 'mygronext-sync',
+      ...(isIP(c.host) !== 0 && { serverName: SAP_TLS_NAME_FOR_IP }),
     },
   };
 }
