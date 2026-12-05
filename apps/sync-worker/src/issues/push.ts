@@ -6,6 +6,8 @@
  * - An ack (200 or 409, signed, same id) marks the row `sent` with Sales Connect's reference.
  * - A 400, 413 or 422 (the body itself is refused), or a body the portal cannot build, marks it
  *   `refused` (never sent again).
+ * - A demo firm's report (core.firm.demo, the store-review firm; Ruling 525) is never sent: it stays
+ *   pending and local, like its orders.
  * - Anything else (another 4xx, a 5xx, a network error, an answer that is not a good signed ack)
  *   is tried again after 1, 5, 30, then every 60 minutes; from the 6th failed try
  *   `issue_push_failing` is raised once a day. After GIVE_UP_AFTER_TRIES (about a week) the row
@@ -87,7 +89,7 @@ export class IssuePushJob {
          FROM dealer.partner_issue p
          JOIN core.firm f ON f.id = p.firm_id
          JOIN auth.person pe ON pe.id = p.person_id
-        WHERE p.push_state = 'pending' AND p.next_push_at <= $1
+        WHERE p.push_state = 'pending' AND p.next_push_at <= $1 AND NOT f.demo
         ORDER BY p.created_at, p.id
         LIMIT $2`,
       [now, BATCH],

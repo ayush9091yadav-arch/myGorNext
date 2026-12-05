@@ -521,3 +521,15 @@ export class Seeder {
     await Promise.all([this.sync.end(), this.admin.end()]);
   }
 }
+
+/**
+ * Forgets every per-session search budget (the 30 a minute of finding M3), for a test that runs
+ * far more searches than a person would in a minute.
+ */
+export async function clearSearchBuckets(app: NestFastifyApplication): Promise<void> {
+  const redis = app.get(Infra).redis;
+  for (const prefix of ['rate:sess:search:', 'rate:sess:suggest:']) {
+    const keys = await redis.keys(`${prefix}*`);
+    if (keys.length > 0) await redis.del(...keys);
+  }
+}

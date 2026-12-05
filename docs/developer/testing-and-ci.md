@@ -96,12 +96,7 @@ flowchart TD
 
 ### Audit exception
 
-`pnpm audit --prod --audit-level=high` runs in CI. One advisory is ignored through `pnpm.auditConfig.ignoreGhsas` in the root `package.json`:
-
-- GHSA-fc5q-39xc-vjpf (picomatch ReDoS, no patched release). Reached only via `apps/mobile > expo > @expo/cli`: build tooling, not shipped runtime code.
-- Review by 2027-01-31: drop the ignore if a fixed picomatch is available, otherwise re-justify (Ruling 29).
-
-Nothing else is ignored.
+`pnpm audit --prod --audit-level=high` runs in CI. Nothing is ignored (Ruling 29): the one advisory that used to be listed in `pnpm.auditConfig.ignoreGhsas` was withdrawn upstream and the setting was removed. If you must ignore one in future, add it with a reason and a review date here.
 
 ### Docs checks
 
@@ -113,7 +108,11 @@ Run the first two locally before you push; both need only Node.
 
 ### Dependabot
 
-`.github/dependabot.yml` checks GitHub Actions, the api and worker Dockerfiles, and the compose files weekly.
+`.github/dependabot.yml` checks GitHub Actions, the api, worker and web Dockerfiles, and the compose files weekly. Every entry has a 7-day `cooldown`, so a brand-new release is not proposed until it has been out a week.
+
+### pnpm supply-chain settings
+
+`pnpm-workspace.yaml` sets `minimumReleaseAge: 10080` (pnpm will not resolve a release younger than 7 days), `blockExoticSubdeps: true` (sub-dependencies only from the registry) and `trustPolicy: no-downgrade` (refuse a release with weaker publish provenance than an earlier one). They apply when a dependency is added or updated; `pnpm install --frozen-lockfile` is unaffected. If a security fix is newer than 7 days, add it to `minimumReleaseAgeExclude` in the same file with a comment, and remove it later.
 
 ## Pull request template and ownership
 

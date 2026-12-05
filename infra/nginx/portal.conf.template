@@ -32,6 +32,11 @@ limit_conn_status 429;
 limit_req_log_level warn;
 limit_conn_log_level warn;
 
+# Privacy: the access log carries the path ($uri) and never the query string, so a store's search
+# words (?q=...) and the other filters do not land in the logs. Not $request (it holds the query).
+log_format mgn_main '$remote_addr [$time_local] "$request_method $uri" $status $body_bytes_sent '
+                    '$request_time rid=$request_id';
+
 map $uri $portal_cache {
     ~^/v1/                                              "";
     ~^/assets/                                          "public, max-age=31536000, immutable";
@@ -44,6 +49,8 @@ server {
     server_name _;
     server_tokens off;
     client_max_body_size 1m;
+    # The image's default log file is a link to its standard output.
+    access_log /var/log/nginx/access.log mgn_main;
 
     # Ruling 455: the web's own text files go compressed (about 70 % smaller). JSON is not in the
     # list, so API replies are never compressed here (BREACH: a reply that mixes a secret with what
@@ -59,7 +66,7 @@ server {
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     # img-src: the portal, blob: (the Share card is drawn in the browser and shown from a blob: URL; without it the card is a broken image) and data: (inline icons in the CSS, e.g. the select arrows), and the login-slide CDN (SLIDES_CDN_ORIGIN, Task 12c), filled in at
     # start by the image's envsubst step (compose NGINX_ENVSUBST_FILTER passes only that one).
-    add_header Content-Security-Policy "default-src 'self'; img-src 'self' blob: data: ${SLIDES_CDN_ORIGIN}; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' blob: data: ${SLIDES_CDN_ORIGIN}; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;
 
@@ -155,8 +162,22 @@ server {
         proxy_read_timeout 15s;
     }
 
-    # The public pages the sign-in screen loads (contact number, slides, app-update manifest). The
-    # WhatsApp webhook (/v1/public/whatsapp) and update downloads stay under the general limit.
+    # The public pages the sign-in screen loads (contact number, slides, app-update manifest) and
+    # the app-update downloads (resilience L7: a streamed file per call, so not the general limit).
+    # A download is by a 43-character content hash; one update is a handful of files, so it gets a
+    # bigger burst than the pages, on the same per-address zone.
+    location ~ "^/v1/public/app-updates/assets/[A-Za-z0-9_-]{43}$" {
+        limit_req zone=mgn_public burst=120 nodelay;
+        error_page 429 = @limited_public;
+        resolver 127.0.0.11 valid=10s;
+        set $api http://api:3000;
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header cf-connecting-ip $http_cf_connecting_ip;
+        proxy_read_timeout 15s;
+    }
+
     location ~ ^/v1/public/(contact|login-slides|app-updates/manifest)$ {
         limit_req zone=mgn_public burst=30 nodelay;
         error_page 429 = @limited_public;

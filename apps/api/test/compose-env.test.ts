@@ -26,6 +26,8 @@ const NOT_IN_COMPOSE: string[] = [
   // Ruling 531: read only so the API refuses to start with them; compose no longer passes them.
   'WA_WEBHOOK_APP_SECRET',
   'WA_WEBHOOK_VERIFY_TOKEN',
+  // Optional: the default (loopback and private ranges) covers nginx on its Docker network.
+  'TRUSTED_PROXY_CIDRS',
 ];
 
 describe('dmz.yml passes every API setting (plan 5 code I3, Ruling 163)', () => {

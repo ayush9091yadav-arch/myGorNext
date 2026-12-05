@@ -21,15 +21,25 @@ export const EVENTS_RATE_LIMIT = 12;
  * default limit is unchanged; a look-ahead over this limit is simply refused (the apps ignore it).
  */
 export const PREFETCH_RATE_LIMIT = 60;
+/**
+ * Finding M3: a product search is the one expensive read (a match over the whole catalogue plus
+ * three facet counts), so it also spends its own per-session bucket, on top of the default one.
+ * Words still being typed (`suggest=1`) have their own, larger bucket so the search box never
+ * spends the budget of a real search.
+ */
+export const SEARCH_RATE_LIMIT = 30;
+export const SUGGEST_RATE_LIMIT = 60;
 const WINDOW_SECONDS = 60;
 
 /** Which per-session counter a route spends (set with @RateBucket; default 'default'). */
-export type RateBucketName = 'default' | 'photos' | 'events' | 'prefetch';
+export type RateBucketName = 'default' | 'photos' | 'events' | 'prefetch' | 'search' | 'suggest';
 const BUCKETS: Readonly<Record<RateBucketName, { prefix: string; limit: number }>> = {
   default: { prefix: 'rate:sess:', limit: SESSION_RATE_LIMIT },
   photos: { prefix: 'rate:sess:photo:', limit: PHOTO_RATE_LIMIT },
   events: { prefix: 'rate:sess:events:', limit: EVENTS_RATE_LIMIT },
   prefetch: { prefix: 'rate:sess:prefetch:', limit: PREFETCH_RATE_LIMIT },
+  search: { prefix: 'rate:sess:search:', limit: SEARCH_RATE_LIMIT },
+  suggest: { prefix: 'rate:sess:suggest:', limit: SUGGEST_RATE_LIMIT },
 };
 
 /**
@@ -45,9 +55,18 @@ export class SessionRate {
     sidHash: string,
     bucket: RateBucketName = 'default',
   ): Promise<{ ok: boolean; retryAfterSeconds: number }> {
-    const { prefix, limit } = BUCKETS[bucket];
-    return fixedWindowHit(this.infra.redis, `${prefix}${sidHash}`, limit, WINDOW_SECONDS);
+    return bucketHit(this.infra.redis, sidHash, bucket);
   }
+}
+
+/** One hit on a session's named bucket (used directly by routes that spend a second bucket). */
+export function bucketHit(
+  redis: Redis,
+  sidHash: string,
+  bucket: RateBucketName,
+): Promise<{ ok: boolean; retryAfterSeconds: number }> {
+  const { prefix, limit } = BUCKETS[bucket];
+  return fixedWindowHit(redis, `${prefix}${sidHash}`, limit, WINDOW_SECONDS);
 }
 
 /**

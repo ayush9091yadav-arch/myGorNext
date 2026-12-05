@@ -1,5 +1,6 @@
 import { CSRF_HEADER } from '@mygronext/shared';
 import type { FastifyInstance } from 'fastify';
+import { CLEAR_SESSION_COOKIE } from './auth/session.guard.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -13,6 +14,16 @@ export function hasPortalCookie(header: string | undefined): boolean {
   if (header === undefined) return false;
   return header.split(';').some((pair) => /^__host-/i.test(pair.trim()));
 }
+
+/**
+ * The only unsafe (body-carrying) routes that are open without a credential: the login flow.
+ * Compared with the route pattern the router matched, so percent-escapes cannot slip past it.
+ */
+const PUBLIC_BODY_ROUTES: ReadonlySet<string> = new Set([
+  '/v1/auth/otp/request',
+  '/v1/auth/otp/verify',
+  '/v1/auth/complete',
+]);
 
 /**
  * Request id, no-store, and CSRF checks. Register after helmet.
@@ -53,6 +64,23 @@ export function registerSecurityHooks(fastify: FastifyInstance, origins: readonl
       await reply.code(403).send({
         error: { code: 'csrf_failed', message: 'CSRF check failed', requestId: String(req.id) },
       });
+      return;
     }
+    // Findings L1/L3: a protected route with a body must show some credential (a portal cookie or
+    // an Authorization header; not validated here, the guard does that) before the body is read.
+    // Without one the answer is 401 now, so an anonymous client cannot make the API parse a
+    // 1 MB (5.4 MB on issues) body. The login flow is open and unaffected.
+    if (hasCookies || req.headers.authorization !== undefined) return;
+    // The matched route pattern (undefined for an unknown path: that is a 404, nothing to protect).
+    const route = req.routeOptions.url;
+    if (route === undefined || PUBLIC_BODY_ROUTES.has(route)) return;
+    // Same answer as the session guard's 401 (it clears the session cookie too).
+    await reply.code(401).header('set-cookie', CLEAR_SESSION_COOKIE).send({
+      error: {
+        code: 'unauthenticated',
+        message: 'Authentication required',
+        requestId: String(req.id),
+      },
+    });
   });
 }

@@ -100,6 +100,18 @@ Postgres has 100 connections. 3 are reserved for the superuser, which leaves 97:
 | migrate / backup / admin psql              | ~5                                                                         |
 | Headroom                                   | ~30                                                                        |
 
+**Per-role connection limits** (`ALTER ROLE ... CONNECTION LIMIT`, set by `bootstrap()` in `packages/db/sql/000_roles.sql` on every deploy, so one runaway role cannot use up all 97 slots):
+
+| Role            | Limit | Why                                                                                                                      |
+| --------------- | ----- | ------------------------------------------------------------------------------------------------------------------------ |
+| `portal_api`    | 55    | Shares PgBouncer's 50 with `portal_auth`; 5 spare for a reserve-pool burst.                                              |
+| `portal_auth`   | 60    | The pooled share (at most 50) plus one direct LISTEN session per API replica (4 today) and room to add replicas.         |
+| `portal_sync`   | 15    | Worker main pool 4, OTP pool 2, its LISTEN 1, admin CLI and one-off tools.                                               |
+| `portal_owner`  | 5     | Migrations and the admin CLI, occasional.                                                                                |
+| `portal_pooler` | 3     | PgBouncer's `auth_query` lookups only; PgBouncer itself is capped at 2 for this user (`[users]` `max_user_connections`). |
+
+If you add API replicas beyond about 8, or a worker pool, raise `portal_auth` / `portal_sync` in the same change. A role at its limit is refused with `too many connections for role`.
+
 - **Server side.** 20 per role is ample for short OLTP transactions: about 2–4 times the CPU
   cores. More connections than that only add contention. The load test below reaches about
   3,000 requests/s with 20.

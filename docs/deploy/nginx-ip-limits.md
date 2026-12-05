@@ -11,7 +11,8 @@ and `apps/mobile/test/client.test.ts`.
 | Zone / where                                                                              | Limit per IP             | Why this number                                                                                                                                                                                                                                  |
 | ----------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Sign-in: `/v1/auth/otp/request`, `/otp/verify`, `/complete` (`mgn_login`)                 | 20 per minute, burst 20  | One sign-in is about 3 calls, so 20 + 20 is about 13 people signing in at once from one shared office or carrier address, then 6 more a minute. Far above a person; far below a script. Turnstile and the per-number limits do the precise work. |
-| Public pages: `/v1/public/contact`, `login-slides`, `app-updates/manifest` (`mgn_public`) | 60 per minute, burst 30  | Loaded once per sign-in screen or app start. The WhatsApp webhook (`/v1/public/whatsapp`, Meta addresses) and update downloads are not in this zone.                                                                                             |
+| Public pages: `/v1/public/contact`, `login-slides`, `app-updates/manifest` (`mgn_public`) | 60 per minute, burst 30  | Loaded once per sign-in screen or app start. There is no WhatsApp webhook any more (removed in PR #42).                                                                                                                                          |
+| App-update downloads: `/v1/public/app-updates/assets/<43-character hash>` (`mgn_public`)  | 60 per minute, burst 120 | Each is a streamed file, so not the general zone. An update is a handful of files, so the burst is larger than for the pages; the same per-address count is shared with the public pages.                                                        |
 | Everything else under `/v1/` (`mgn_api`)                                                  | 50 per second, burst 200 | A busy office of 50 phones on one NAT address, each loading a catalogue page of photos, stays well under this. A script flooding the API does not.                                                                                               |
 | Document/letter PDFs and order-help posts (`mgn_files`)                                   | 2 per second, burst 10   | Heavy (a PDF render, a 5 MB body). A person opens one at a time; the API also has its own download limit.                                                                                                                                        |
 | Requests in flight (`mgn_conn`)                                                           | 100 per IP               | In flight, not per minute: requests last milliseconds, so this only trips on a flood of held-open connections.                                                                                                                                   |
@@ -19,6 +20,10 @@ and `apps/mobile/test/client.test.ts`.
 Burst is `nodelay`: the burst is served at once, then the rate applies, so a page that fires many calls
 at once is never slowed, only refused when an address keeps going. Zones are 10 MB each (about 160 000
 addresses). `/nginx-health` and `/v1/ready` are never limited.
+
+## The access log
+
+`log_format mgn_main` writes the address, method, **path** (`$uri`), status, bytes, time and request id, never the query string, so search words and filters are not logged. Use the request id (`rid=`) to match a line with an API log. nginx's error log still prints the full request line when a limit refuses a request.
 
 ## The address that is counted
 
