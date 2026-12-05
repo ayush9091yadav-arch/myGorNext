@@ -7,6 +7,8 @@ import {
   country,
   deviceLabel,
   ipKeys,
+  trustedPeerFrom,
+  parseCidr,
   sessionKindFor,
 } from '../src/auth/request-context.js';
 import { UA } from './helpers/ua.js';
@@ -44,6 +46,40 @@ describe('request context', () => {
     // canonical form compresses the longest zero run, leftmost on a tie (RFC 5952)
     expect(ipKeys('2001:0:0:1::').ipKey).toBe('2001:0:0:1::/64');
     expect(ipKeys('2001:0:1:0::').netKey).toBe('2001:0:1::/48');
+  });
+
+  it('a proxy header from an untrusted TCP peer is ignored (client IP, country, city)', () => {
+    const h = { 'cf-connecting-ip': '198.51.100.7', 'cf-ipcountry': 'IN', 'cf-ipcity': 'Surat' };
+    // the default list: loopback + RFC 1918 + IPv6 loopback/ULA
+    for (const peer of [
+      '127.0.0.1',
+      '10.1.2.3',
+      '172.30.0.5',
+      '192.168.1.9',
+      '::1',
+      'fd12::1',
+      '::ffff:172.30.0.5',
+    ])
+      expect(clientIp(req(h, peer), 'cf-connecting-ip'), peer).toBe('198.51.100.7');
+    for (const peer of ['203.0.113.9', '172.32.0.1', '11.0.0.1', '2001:db8::1', 'fe80::1'])
+      expect(clientIp(req(h, peer), 'cf-connecting-ip'), peer).toBe(peer);
+    expect(country(req(h, '203.0.113.9'), 'cf-ipcountry')).toBeNull();
+    expect(city(req(h, '203.0.113.9'), 'cf-ipcity')).toBeNull();
+    expect(country(req(h, '172.30.0.5'), 'cf-ipcountry')).toBe('IN');
+    expect(city(req(h, '172.30.0.5'), 'cf-ipcity')).toBe('Surat');
+  });
+
+  it('a configured proxy list replaces the default', () => {
+    const only = trustedPeerFrom(['203.0.113.0/24', '2001:db8::/32', '198.18.0.1']);
+    const h = { 'cf-connecting-ip': '198.51.100.7' };
+    expect(clientIp(req(h, '203.0.113.9'), 'cf-connecting-ip', only)).toBe('198.51.100.7');
+    expect(clientIp(req(h, '2001:db8::5'), 'cf-connecting-ip', only)).toBe('198.51.100.7');
+    expect(clientIp(req(h, '198.18.0.1'), 'cf-connecting-ip', only)).toBe('198.51.100.7');
+    expect(clientIp(req(h, '10.0.0.1'), 'cf-connecting-ip', only)).toBe('10.0.0.1');
+    expect(parseCidr('10.0.0.0/33')).toBeNull();
+    expect(parseCidr('nonsense')).toBeNull();
+    expect(parseCidr('10.0.0.0/8/1')).toBeNull();
+    expect(parseCidr('fc00::/7')).not.toBeNull();
   });
 
   it('clientIp reads the trusted header only when configured, else the socket address', () => {

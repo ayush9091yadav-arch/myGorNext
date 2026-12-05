@@ -77,9 +77,9 @@ export class LoginController {
 
   private ctx(req: FastifyRequest): LoginContext {
     return {
-      ip: clientIp(req, this.cfg.trustProxyHeader),
-      country: country(req, this.cfg.countryHeader),
-      city: city(req, this.cfg.cityHeader),
+      ip: clientIp(req, this.cfg.trustProxyHeader, this.cfg.trustedPeer),
+      country: country(req, this.cfg.countryHeader, this.cfg.trustedPeer),
+      city: city(req, this.cfg.cityHeader, this.cfg.trustedPeer),
       userAgent: single(req.headers['user-agent']),
       requestId: String(req.id),
     };

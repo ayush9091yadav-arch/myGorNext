@@ -9,6 +9,12 @@ import {
   isProduction,
   redisUrlProblem,
 } from './prod-checks.js';
+import {
+  DEFAULT_TRUSTED_PROXY_CIDRS,
+  parseCidr,
+  trustedPeerFrom,
+  type TrustedPeer,
+} from './auth/request-context.js';
 import { parseReviewCodeHash } from './auth/review-code.js';
 
 const origins = z
@@ -79,6 +85,12 @@ const Env = z.object({
   REDIS_URL: z.string().min(1),
   /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Required in production. */
   TRUST_PROXY_HEADER: optionalText,
+  /**
+   * Comma-separated CIDRs (or single IPs) of the proxies whose TRUST_PROXY_HEADER, COUNTRY_HEADER
+   * and CITY_HEADER are believed; a request from any other TCP peer has them ignored. Empty =
+   * loopback, RFC 1918 and IPv6 loopback/ULA.
+   */
+  TRUSTED_PROXY_CIDRS: optionalText,
   /** Edge header with the client's ISO country (e.g. cf-ipcountry). Required in production. */
   COUNTRY_HEADER: optionalText,
   /** Edge header with the client's city, for the device list (e.g. cf-ipcity). */
@@ -211,6 +223,8 @@ export interface AppConfig {
   poolMax: { api: number; auth: number };
   redisUrl: string;
   trustProxyHeader: string | undefined;
+  /** True when the TCP peer is a proxy whose edge headers are believed (TRUSTED_PROXY_CIDRS). */
+  trustedPeer: TrustedPeer;
   countryHeader?: string;
   cityHeader?: string;
   turnstile: { mode: 'cloudflare' | 'fake'; secret?: string; hostnames: string[] };
@@ -345,6 +359,16 @@ export function loadConfig(
             message: `${key} is required in production`,
           });
     }
+    if (v.TRUSTED_PROXY_CIDRS !== undefined) {
+      const entries = v.TRUSTED_PROXY_CIDRS.split(',').map((x) => x.trim());
+      const bad = entries.find((x) => parseCidr(x) === null);
+      if (bad !== undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TRUSTED_PROXY_CIDRS'],
+          message: `not an IP or CIDR: ${bad === '' ? '(empty entry)' : bad}`,
+        });
+    }
     // The Cloudflare verifier cannot work without these, in any environment: fail at start-up.
     if (v.TURNSTILE_MODE === 'cloudflare') {
       if (v.TURNSTILE_SECRET === undefined)
@@ -370,6 +394,7 @@ export function loadConfig(
     poolMax: { api: e.DATABASE_POOL_MAX_API, auth: e.DATABASE_POOL_MAX_AUTH },
     redisUrl: e.REDIS_URL,
     trustProxyHeader: e.TRUST_PROXY_HEADER?.toLowerCase(),
+    trustedPeer: trustedPeerFrom(e.TRUSTED_PROXY_CIDRS?.split(',') ?? DEFAULT_TRUSTED_PROXY_CIDRS),
     ...(e.COUNTRY_HEADER !== undefined && { countryHeader: e.COUNTRY_HEADER.toLowerCase() }),
     ...(e.CITY_HEADER !== undefined && { cityHeader: e.CITY_HEADER.toLowerCase() }),
     turnstile: {
