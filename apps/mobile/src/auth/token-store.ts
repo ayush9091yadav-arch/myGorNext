@@ -14,6 +14,8 @@ const SESSION = 'sid';
 const DEVICE = 'tdid';
 const OFFLINE_KEY = 'ock';
 const CONTACT = 'gronext-contact';
+/** Security review L5: a session whose server revoke could not be sent (logged out offline). */
+const PENDING_REVOKE = 'prv';
 
 async function read(key: string): Promise<string | null> {
   try {
@@ -43,5 +45,9 @@ export const tokenStore = {
   getContactPhone: (): Promise<string | null> => read(CONTACT),
   setContactPhone: (p: string): Promise<void> => SecureStore.setItemAsync(CONTACT, p, OPTS),
   clearContactPhone: (): Promise<void> => SecureStore.deleteItemAsync(CONTACT, OPTS),
+  /** The bearer of a session logged out on the phone whose server revoke is still to be sent. */
+  getPendingRevoke: (): Promise<string | null> => read(PENDING_REVOKE),
+  setPendingRevoke: (t: string): Promise<void> => SecureStore.setItemAsync(PENDING_REVOKE, t, OPTS),
+  clearPendingRevoke: (): Promise<void> => SecureStore.deleteItemAsync(PENDING_REVOKE, OPTS),
   clearOfflineKey: (): Promise<void> => SecureStore.deleteItemAsync(OFFLINE_KEY, OPTS),
 };

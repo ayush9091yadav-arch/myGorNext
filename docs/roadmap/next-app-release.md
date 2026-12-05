@@ -10,6 +10,7 @@ Who this is for: the owner, developers and the operator. Nothing on this page is
 | 2   | App attestation                                | Yes                                        | Planned                                            |
 | 3   | Device-bound login                             | Yes (same build as 2)                      | Planned                                            |
 | 4   | WhatsApp alerts opt-out                        | No                                         | In place: no webhook; staff use an admin command   |
+| 5   | Certificate pinning                            | Yes (config only, no native code)          | Design only, optional                              |
 
 ## 1. Notification permission popup and no Alerts block
 
@@ -53,3 +54,11 @@ See [WhatsApp](../operations/whatsapp.md) and [Security](../security.md#no-inbou
 - [Security](../security.md)
 - [Push contract](../push-contract.md)
 - [Operations](../operations/README.md)
+
+## Certificate pinning (design note, review M1)
+
+- **Status:** design only, nothing built. Optional: Android already ignores user-installed certificate authorities for apps targeting API 24 and above, which removes most of the practical risk.
+- **Pin the CA roots, never the leaf.** The front (Cloudflare) rotates leaf and intermediate certificates, so pin the public-key hash (SPKI) of two CA roots, plus at least one backup pin, so a rotation never locks every phone out.
+- **Android:** a config plugin writes `res/xml/network_security_config.xml` with a `<pin-set>` for `my.gronext.in` (two root pins, one backup, an expiry date) and sets `android:networkSecurityConfig` in the manifest. No native code.
+- **iOS:** a config plugin adds `NSAppTransportSecurity` > `NSPinnedDomains` in `Info.plist` for `my.gronext.in` with `NSPinnedCAIdentities` (same SPKI hashes, includes subdomains). No native code.
+- **Risks:** a wrong or expired pin breaks every installed phone until a store update, and an OTA cannot fix it (the pins are native). Ship it first to the staging channel build, keep the backup pin, and note the pin expiry in the release checklist.

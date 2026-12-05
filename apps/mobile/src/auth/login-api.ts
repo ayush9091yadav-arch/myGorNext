@@ -8,7 +8,7 @@ import {
   type LoginCompleteBody,
 } from '@mygronext/shared';
 import { z } from 'zod';
-import { ApiError, request } from '../api/client';
+import { ApiError, request, revokeBearer } from '../api/client';
 import { tokenStore } from './token-store';
 
 /**
@@ -70,18 +70,33 @@ export function resetFlow(): void {
 }
 
 /**
- * Log out of this phone. Done only when the server ended the session (2xx) or it was already
- * gone (401); on a network error or 5xx the token stays and the caller says so, because the
- * session would still be alive on the server.
+ * Log out of this phone (security review L5). The phone is always signed out at once: the
+ * session token goes from the secure store whether or not the server could be reached. When the
+ * server revoke fails (offline, 5xx) the old bearer is kept in the secure store only to send
+ * that revoke later (`retryPendingRevoke`); the server session also expires on its own.
  */
 export async function logout(): Promise<boolean> {
+  const sid = await tokenStore.getSession();
+  let ended = true;
   try {
     await request('POST', '/auth/logout', z.unknown(), {});
   } catch (err) {
-    if (!(err instanceof ApiError && err.status === 401)) return false;
+    ended = err instanceof ApiError && err.status === 401;
   }
-  await tokenStore.clear();
+  if (!ended && sid) await tokenStore.setPendingRevoke(sid).catch(() => undefined);
+  await tokenStore.clear().catch(() => undefined);
   return true;
+}
+
+/** Send a revoke queued by an offline log out; never throws. Call when the app may be online. */
+export async function retryPendingRevoke(): Promise<void> {
+  try {
+    const t = await tokenStore.getPendingRevoke();
+    if (!t) return;
+    if ((await revokeBearer(t)) === 'done') await tokenStore.clearPendingRevoke();
+  } catch {
+    // try again next time
+  }
 }
 
 /**

@@ -186,7 +186,7 @@ Alerts go to the security team by WhatsApp (template `security_alert`) and email
 
 **Person erased after deletion.** A later message for them is rejected `erased`. Create a new Partner User.
 
-**Screenshots.** On the phone app screens with figures block screenshots, and the app records that one was taken. Nothing is shown to the person.
+**Screenshots.** On the phone app screens with figures (and the sign-in and Notifications) block screenshots, and the app records that one was taken. Nothing is shown to the person.
 
 ## Related
 

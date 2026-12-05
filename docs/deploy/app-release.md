@@ -47,6 +47,8 @@ Nothing here can ship until the owner has the company Apple and Google developer
 
 `runtimeVersion` is the app version: an OTA only reaches builds of the same version. Any change to native modules, permissions or the app config needs a new store build and a version raise (`version` in `app.config.ts`).
 
+**Security rule (review 05-12, M2): any security fix in JavaScript raises the app `version` (and so the `runtimeVersion`) in the same release.** Update signatures cover the manifest, but they carry no expiry. A signed old bundle with a known hole stays installable on phones of its own `runtimeVersion` for ever. The policy is `{ policy: 'appVersion' }` in `app.config.ts`, so the runtime version is always the app version: raising `version` is what makes the policy true. Phones that still hold the old version never receive the fixed bundle by OTA. They must update from the store, and `MIN_APP_VERSION` (426 `app_upgrade_required`) stops serving the old builds. An old signed bundle can no longer be applied to a new build, because its `runtimeVersion` does not match. Keep the OTA signing key offline (`scripts/ota-publish.ts` refuses a key inside the repository).
+
 Build settings (environment of the build, never committed):
 
 - `API_BASE_URL`, `OTA_UPDATES_URL` (the manifest address, e.g. `https://my.gronext.in/v1/public/app-updates/manifest`, https only), `OTA_CERTIFICATE_PATH`.
@@ -136,7 +138,7 @@ rsync -rt --include '*/' --include current.json --exclude '*' "$OTA_OUT_DIR"/upd
 Version 0.2.0 is the first build that can carry push. Push is built in only with `APP_PUSH=on`. Without it the build has no notifications plugin and blocks `POST_NOTIFICATIONS`, `WAKE_LOCK` and `com.google.android.c2dm.permission.RECEIVE`. Every build blocks `RECEIVE_BOOT_COMPLETED` (the app schedules no local notification), the launcher-badge permissions and the install-referrer permission (Ruling 335).
 
 - `APP_PUSH=on`: adds `expo-notifications` (white notification icon, channel `alerts`, the iOS `aps-environment` entitlement: `production` for preview and production builds), `extra.push`, and unblocks `POST_NOTIFICATIONS` only.
-- `GOOGLE_SERVICES_FILE`: Firebase's `google-services.json` for the Android app `in.gronext.my`, by absolute path outside the repository. Required for a preview or production build with `APP_PUSH=on`; refused without it.
+- `GOOGLE_SERVICES_FILE`: Firebase's `google-services.json` for the Android app `in.gronext.my`, by absolute path outside the repository. It is wired in only while `expo prebuild` runs (`apps/mobile/plugins/google-services.ts`), so the path is not written into the app's embedded config (review L1). Required for a preview or production build with `APP_PUSH=on`; refused without it.
 - The app sends the phone's own token (FCM on Android, APNs on iPhone) to the API; the worker sends straight to Google and Apple. No Expo push token and no Expo account are involved (Ruling 512).
 - iPhone: the App ID `in.gronext.my` needs the Push Notifications capability; Xcode's automatic signing then makes a provisioning profile with it. The APNs `.p8` key is for the worker (`docs/push-contract.md`), not for the build.
 - Permission check before submitting (Ruling 335): `aapt2 dump permissions` on the release APK must list only:

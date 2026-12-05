@@ -74,7 +74,8 @@ describe('protected screens (Ruling 220)', async () => {
   const { protectedScreenFor } = await import('../src/security/screens');
   it('protects every screen with amounts or prices, and nothing else', () => {
     expect(protectedScreenFor('home', null, undefined)).toBe('home');
-    expect(protectedScreenFor('home', 'notifications', undefined)).toBeNull();
+    expect(protectedScreenFor('home', 'notifications', undefined)).toBe('home'); // L2
+    expect(protectedScreenFor('account', 'report', undefined)).toBeNull();
     expect(protectedScreenFor('shop', null, 'shop')).toBe('shop');
     expect(protectedScreenFor('shop', null, 'products')).toBe('shop');
     expect(protectedScreenFor('shop', null, 'bought')).toBe('shop');

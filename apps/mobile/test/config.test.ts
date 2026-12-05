@@ -464,7 +464,14 @@ describe('push build (plan 15, Rulings 323, 328, 329)', () => {
         },
       ]);
       expect(c.extra?.['push']).toBe(true);
-      expect(c.android?.googleServicesFile).toBe(file);
+      // Security review L1: the path never sits in the config that is embedded in the app ...
+      expect(c.android?.googleServicesFile).toBeUndefined();
+      expect(JSON.stringify(c)).not.toContain(file);
+      // ... it is wired by prebuild mods (copy, classpath, Gradle plugin) instead.
+      const mods = (c as { mods?: Record<string, Record<string, unknown>> }).mods?.['android'];
+      expect(mods?.['dangerous']).toBeTypeOf('function');
+      expect(mods?.['projectBuildGradle']).toBeTypeOf('function');
+      expect(mods?.['appBuildGradle']).toBeTypeOf('function');
       const off = new Set(cfg.android?.blockedPermissions);
       const on = new Set(c.android?.blockedPermissions);
       // Ruling 335: push unblocks exactly what FCM needs, nothing else.
