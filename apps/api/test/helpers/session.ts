@@ -97,7 +97,9 @@ export interface SeedOpenItem {
 /** Shared by every test file using the dev DB; the db package's roles test takes it exclusively. */
 export { ROLE_DRIFT_LOCK };
 
-const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'SYNC'].map((r) => `DATABASE_URL_${r}`);
+const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'AUTH_DIRECT', 'SYNC'].map(
+  (r) => `DATABASE_URL_${r}`,
+);
 
 /**
  * Points every DATABASE_URL_* of this test file at its own database, `mygronext_test_<name>`

@@ -550,7 +550,7 @@ describe('person_changed notification', () => {
     ids: string[] = [personId],
     expected = 1,
   ): Promise<string[]> {
-    const l = mk('DATABASE_URL_AUTH');
+    const l = mk('DATABASE_URL_AUTH_DIRECT');
     await l.connect();
     const got: string[] = [];
     l.on('notification', (m) => {

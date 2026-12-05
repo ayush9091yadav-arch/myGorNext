@@ -1,5 +1,7 @@
 # Notifications contract (plan 10)
 
+> **Status and layout (4 December 2026).** The in-app notification centre and push are on the R440. WhatsApp message alerts are **off** there (`NOTIFY_WHATSAPP=off`, `PILOT_READ_ONLY=true`, no notification number, no webhook). Where this page says `core.env` it means the worker's settings and `dmz.env` the API's; on the R440 both are the one file `/srv/mygronext/config/r440.env`. Setup and what to do about templates: [WhatsApp](operations/whatsapp.md).
+
 Rulings 183-197 in `docs/decisions.md`. The in-app notification centre is on in the pilot. Message
 alerts (WhatsApp, and the optional e-mail copy) are **off** in the pilot and refused while
 `PILOT_READ_ONLY=true`.
@@ -68,7 +70,6 @@ Events come only from data the syncs already hold. There are no new SAP reads.
 | `GET /v1/notifications/count`       | `{ data: { unread } }`, capped at 99. The bell asks every 60 s while the page is visible.                                                                                                                                                                                                        |
 | `POST /v1/notifications/read`       | `{ ids: [...] }` (1-50) or `{ all: true }`, for the caller only. Answers the new count.                                                                                                                                                                                                          |
 | `GET`/`PUT /v1/notifications/prefs` | The groups this role can have, which are on, and the quiet hours. Answers 404 unless `NOTIFY_MESSAGES_ENABLED=true` or push is offered (plan 15). The Order updates group (`orders`, push only) is listed only while push is offered; a save keeps a group that is not shown at its saved value. |
-| `GET`/`POST /v1/public/whatsapp`    | The Meta webhook (section 4). Answers 404 unless it is set.                                                                                                                                                                                                                                      |
 
 A notice is `{ id, kind, title, body, at, read, link }`. `link` is one of:
 
@@ -150,33 +151,30 @@ pass (Ruling 204).
 
 The nightly invoice e-mail from Sales Connect stays as it is (Ruling 194).
 
-## 4. STOP webhook (Ruling 193)
+## 4. Stopping WhatsApp alerts (Ruling 531, was the STOP webhook of Ruling 193)
 
-These API settings (`dmz.env`) must all be set together, and are refused while
-`PILOT_READ_ONLY=true`:
+myGroNext has **no inbound WhatsApp endpoint**: there is no `/v1/public/whatsapp`, no Meta
+callback URL and no webhook secret. The API refuses to start if `WA_WEBHOOK_APP_SECRET` or
+`WA_WEBHOOK_VERIFY_TOKEN` is still set in its environment (dmz.yml no longer passes them; remove them from
+any compose file and env file), so a stale setting is noticed. In Meta, the notification
+number needs no callback.
 
-- `WA_WEBHOOK_APP_SECRET`
-- `WA_WEBHOOK_VERIFY_TOKEN` (16 characters or more)
-- `NOTIFY_WA_PHONE_NUMBER_ID`
+A person who wants WhatsApp alerts stopped asks in an issue. Staff procedure:
 
-In Meta, set the callback URL to `https://my.gronext.in/v1/public/whatsapp` and subscribe to
-`messages`.
+1. Check who the request comes from (the issue is from the signed-in person).
+2. On the core VM, in the worker container: `pnpm admin whatsapp-alerts:stop <mobile>` (10 digits,
+   `+91...` or `0...`). To switch them on again: `pnpm admin whatsapp-alerts:start <mobile>`.
+3. Answer the issue. Each run writes an `admin.whatsapp_alerts_stop` or
+   `admin.whatsapp_alerts_start` audit row (last 4 digits only); running it twice changes nothing.
 
-- **`GET`** answers `hub.challenge` when `hub.verify_token` matches.
-- **`POST`**:
-  - The request needs a valid `X-Hub-Signature-256` (HMAC-SHA256 over the exact body with the app
-    secret); without one it answers 404. The CSRF header is not needed on this one route.
-  - Only events for the notification number count.
-  - A message that is just `STOP`, `UNSUBSCRIBE` or `Stop promotions` (any case) stops every
-    message alert to that number. `START` resumes them.
-  - Both are recorded through `core.record_wa_keyword` (as `portal_auth`) in `core.wa_stop`.
-  - **Message order (Ruling 199).** Meta sends an event again when it was not answered, late and in
-    any order. Each keyword goes in with the message's own `timestamp` and counts only when it is
-    newer than the last one applied for that number, so a late or replayed `START` never undoes a
-    `STOP` (at the same second, `STOP` wins). A message with no time, a time over 10 minutes ahead
-    or over 8 days old is ignored. The last time per number is kept for 8 days
-    (`core.wa_keyword_seen`, migration 026).
-  - The answer is always 200 `{ ok: true }`, and nothing of the message is logged.
+- The command calls `core.staff_set_wa_stop` (migration 081, as `portal_sync`), which sets the same
+  state the webhook set: `core.wa_stop`. The sender still honours it through `core.wa_stopped`
+  (every message alert to that number is skipped, as before; the in-app bell is not affected).
+  A `start` also lifts a stop that an account erase moved to the hashed list.
+- Latest staff action wins; there is no message-order rule any more (Ruling 199 applied to the
+  webhook only).
+- `core.record_wa_keyword` and `core.wa_keyword_seen` (migrations 026, 077) stay in the database,
+  unused by the API.
 - OTP and security messages use the OTP number and are not affected.
 
 ## 5. Retention (Ruling 196)

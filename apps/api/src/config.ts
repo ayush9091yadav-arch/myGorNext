@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
+  directUrlProblem,
   type FileReadable,
   fileReadable,
   isProduction,
@@ -50,12 +51,31 @@ const rupees = (def: number) =>
     z.coerce.number().int().min(1).max(100_000_000).default(def),
   );
 
+/** A pool size, 1 to 200; empty = 10. */
+const poolMax = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  z.coerce.number().int().min(1).max(200).default(10),
+);
+
 const Env = z.object({
   NODE_ENV: z.string().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   PORTAL_ORIGINS: origins,
   DATABASE_URL_API: z.string().min(1),
   DATABASE_URL_AUTH: z.string().min(1),
+  /**
+   * The revocation LISTEN (person-version cache) needs its own Postgres session: a direct URL,
+   * never the transaction-pooling PgBouncer that DATABASE_URL_API/AUTH may point at
+   * (docs/connection-pooler.md). Same role as DATABASE_URL_AUTH (portal_auth).
+   */
+  DATABASE_URL_AUTH_DIRECT: z.string().min(1),
+  /**
+   * Connections per API process in each request pool. 10 (the default) when the pools reach
+   * Postgres directly; behind PgBouncer they are cheap client slots, and the compose files raise
+   * them (docs/connection-pooler.md "Sizing").
+   */
+  DATABASE_POOL_MAX_API: poolMax,
+  DATABASE_POOL_MAX_AUTH: poolMax,
   REDIS_URL: z.string().min(1),
   /** Header carrying the client IP behind the proxy (e.g. cf-connecting-ip). Required in production. */
   TRUST_PROXY_HEADER: optionalText,
@@ -96,12 +116,11 @@ const Env = z.object({
     z.enum(['true', 'false']).default('false'),
   ),
   /**
-   * Ruling 193: the Meta webhook for STOP and START (`/v1/public/whatsapp`). All three or none;
-   * refused while PILOT_READ_ONLY is true. The phone number id is the NOTIFICATION number's.
+   * Ruling 531: there is no inbound WhatsApp endpoint. These two names are still read only so a
+   * stale env file is refused at start (see the check below); they do nothing.
    */
   WA_WEBHOOK_APP_SECRET: optionalText,
   WA_WEBHOOK_VERIFY_TOKEN: optionalText,
-  NOTIFY_WA_PHONE_NUMBER_ID: optionalText,
   /**
    * Ruling 225: the oldest app build the API still serves (plain x.y.z). An older
    * `X-App-Version`, or a bearer without the header, gets 426 app_upgrade_required. `0.0.0`
@@ -186,6 +205,10 @@ export interface AppConfig {
   portalOrigins: string[];
   databaseUrlApi: string;
   databaseUrlAuth: string;
+  /** Direct (never pooled) URL for the revocation LISTEN, role portal_auth. */
+  databaseUrlAuthDirect: string;
+  /** Client connections per process in the api and auth request pools. */
+  poolMax: { api: number; auth: number };
   redisUrl: string;
   trustProxyHeader: string | undefined;
   countryHeader?: string;
@@ -214,15 +237,7 @@ export interface AppConfig {
    * when set, it works only while the Sales Connect switch is on (auth.review_login_open).
    */
   reviewLogin?: { phone: string; codeHash: string };
-  /** Ruling 193: the Meta webhook; absent = the route answers 404. */
-  whatsappWebhook?: { appSecret: string; verifyToken: string; phoneNumberId: string };
 }
-
-const WEBHOOK_KEYS = [
-  'WA_WEBHOOK_APP_SECRET',
-  'WA_WEBHOOK_VERIFY_TOKEN',
-  'NOTIFY_WA_PHONE_NUMBER_ID',
-] as const;
 
 export function loadConfig(
   env: Record<string, string | undefined>,
@@ -239,6 +254,9 @@ export function loadConfig(
       if (problem !== null)
         ctx.addIssue({ code: 'custom', path: ['PORTAL_ORIGINS'], message: problem });
     }
+    const direct = directUrlProblem('DATABASE_URL_AUTH_DIRECT', v.DATABASE_URL_AUTH_DIRECT);
+    if (direct !== null)
+      ctx.addIssue({ code: 'custom', path: ['DATABASE_URL_AUTH_DIRECT'], message: direct });
     if (v.APP_UPDATES_DIR !== undefined && !isAbsolute(v.APP_UPDATES_DIR))
       ctx.addIssue({
         code: 'custom',
@@ -263,40 +281,13 @@ export function loadConfig(
         path: ['NOTIFY_MESSAGES_ENABLED'],
         message: 'NOTIFY_MESSAGES_ENABLED is refused while PILOT_READ_ONLY is true',
       });
-    const hooks = WEBHOOK_KEYS.filter((k) => v[k] !== undefined);
-    if (hooks.length > 0) {
-      if (v.PILOT_READ_ONLY === 'true')
+    for (const k of ['WA_WEBHOOK_APP_SECRET', 'WA_WEBHOOK_VERIFY_TOKEN'] as const)
+      if (v[k] !== undefined)
         ctx.addIssue({
           code: 'custom',
-          path: [hooks[0] ?? 'WA_WEBHOOK_APP_SECRET'],
-          message: 'the WhatsApp webhook is refused while PILOT_READ_ONLY is true',
+          path: [k],
+          message: `${k} is no longer used (Ruling 531: no WhatsApp webhook); remove it from the env file`,
         });
-      for (const k of WEBHOOK_KEYS)
-        if (v[k] === undefined)
-          ctx.addIssue({
-            code: 'custom',
-            path: [k],
-            message: `${k} is required when the WhatsApp webhook is set`,
-          });
-      for (const k of ['WA_WEBHOOK_APP_SECRET', 'WA_WEBHOOK_VERIFY_TOKEN'] as const) {
-        const value = v[k];
-        if (value !== undefined && (value.length < 16 || /^(dev|test|change)/i.test(value)))
-          ctx.addIssue({
-            code: 'custom',
-            path: [k],
-            message: `${k} must be at least 16 characters and not a placeholder`,
-          });
-      }
-      if (
-        v.NOTIFY_WA_PHONE_NUMBER_ID !== undefined &&
-        !/^\d{5,20}$/.test(v.NOTIFY_WA_PHONE_NUMBER_ID)
-      )
-        ctx.addIssue({
-          code: 'custom',
-          path: ['NOTIFY_WA_PHONE_NUMBER_ID'],
-          message: 'NOTIFY_WA_PHONE_NUMBER_ID must be the digits of a phone number id',
-        });
-    }
     // Ruling 525: both or neither; a half-set pair refuses to start (never a silent half-on).
     const phone = v.REVIEW_LOGIN_PHONE;
     const hash = v.REVIEW_LOGIN_CODE_HASH;
@@ -329,6 +320,7 @@ export function loadConfig(
       for (const [key, url, role] of [
         ['DATABASE_URL_API', v.DATABASE_URL_API, 'portal_api'],
         ['DATABASE_URL_AUTH', v.DATABASE_URL_AUTH, 'portal_auth'],
+        ['DATABASE_URL_AUTH_DIRECT', v.DATABASE_URL_AUTH_DIRECT, 'portal_auth'],
       ] as const) {
         const problem = databaseUrlProblem(key, url, role, readable);
         if (problem !== null) ctx.addIssue({ code: 'custom', path: [key], message: problem });
@@ -374,6 +366,8 @@ export function loadConfig(
     portalOrigins: e.PORTAL_ORIGINS,
     databaseUrlApi: e.DATABASE_URL_API,
     databaseUrlAuth: e.DATABASE_URL_AUTH,
+    databaseUrlAuthDirect: e.DATABASE_URL_AUTH_DIRECT,
+    poolMax: { api: e.DATABASE_POOL_MAX_API, auth: e.DATABASE_POOL_MAX_AUTH },
     redisUrl: e.REDIS_URL,
     trustProxyHeader: e.TRUST_PROXY_HEADER?.toLowerCase(),
     ...(e.COUNTRY_HEADER !== undefined && { countryHeader: e.COUNTRY_HEADER.toLowerCase() }),
@@ -405,15 +399,6 @@ export function loadConfig(
     ...(e.REVIEW_LOGIN_PHONE !== undefined &&
       e.REVIEW_LOGIN_CODE_HASH !== undefined && {
         reviewLogin: { phone: e.REVIEW_LOGIN_PHONE, codeHash: e.REVIEW_LOGIN_CODE_HASH },
-      }),
-    ...(e.WA_WEBHOOK_APP_SECRET !== undefined &&
-      e.WA_WEBHOOK_VERIFY_TOKEN !== undefined &&
-      e.NOTIFY_WA_PHONE_NUMBER_ID !== undefined && {
-        whatsappWebhook: {
-          appSecret: e.WA_WEBHOOK_APP_SECRET,
-          verifyToken: e.WA_WEBHOOK_VERIFY_TOKEN,
-          phoneNumberId: e.NOTIFY_WA_PHONE_NUMBER_ID,
-        },
       }),
   };
 }

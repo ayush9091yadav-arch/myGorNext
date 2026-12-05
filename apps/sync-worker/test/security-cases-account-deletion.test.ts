@@ -503,8 +503,8 @@ describe('erase: what is left behind', () => {
 
   it('the full mobile number is in no table after the erase (WhatsApp STOP list, quarantined provisioning events; finding M2 fixed)', async () => {
     const s = await seedPerson();
-    // The person once replied STOP on WhatsApp (the webhook records it with the full number) ...
-    await admin.query(`SELECT core.record_wa_keyword($1, true, now())`, [s.mobile]);
+    // The person once asked staff to stop WhatsApp alerts (stored with the full number) ...
+    await admin.query(`SELECT core.staff_set_wa_stop($1, true)`, [s.mobile]);
     // ... and one of Sales Connect's user events for them was quarantined (the whole event is kept).
     await admin.query(
       `INSERT INTO provisioning.quarantine (event_id, reason, body)
@@ -525,7 +525,7 @@ describe('erase: what is left behind', () => {
   it("an erased person's WhatsApp STOP still holds for the number (kept as a keyed hash), and START lifts it", async () => {
     const s = await seedPerson();
     const other = await seedPerson();
-    await admin.query(`SELECT core.record_wa_keyword($1, true, now() - interval '1 minute')`, [
+    await admin.query(`SELECT core.staff_set_wa_stop($1, true)`, [
       s.mobile,
     ]);
     const ch = fake();
@@ -543,8 +543,8 @@ describe('erase: what is left behind', () => {
     await expect(sync.query('SELECT core.wa_number_hmac($1)', [s.mobile])).rejects.toThrow(
       /permission/,
     );
-    // a START from the number lifts the opt-out again
-    await admin.query(`SELECT core.record_wa_keyword($1, false, now())`, [s.mobile]);
+    // staff switching alerts on again lifts the opt-out
+    await admin.query(`SELECT core.staff_set_wa_stop($1, false)`, [s.mobile]);
     expect(await stopped(s.mobile)).toBe(false);
   });
 

@@ -30,7 +30,6 @@ import {
   messageParamsProblem,
   notificationText,
   quietEndsAt,
-  waKeyword,
 } from '../src/index.js';
 
 const ROLES = Role.options;
@@ -451,15 +450,5 @@ describe('API shapes', () => {
     expect(Me.parse({ ...base, features: { deliveries: false, push: true } }).features.push).toBe(
       true,
     );
-  });
-});
-
-describe('STOP keywords (Ruling 193)', () => {
-  it('stop, unsubscribe and the stop-promotions button; start resumes', () => {
-    for (const t of ['STOP', 'stop', ' Stop ', 'UNSUBSCRIBE', 'Stop promotions'])
-      expect(waKeyword(t)).toBe('stop');
-    expect(waKeyword('START')).toBe('start');
-    for (const t of ['stop it', 'please stop', 'hello', '', 'STOPPED'])
-      expect(waKeyword(t)).toBeNull();
   });
 });

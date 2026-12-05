@@ -20,6 +20,54 @@ services:
       timeout: 3s
       retries: 30
 
+  # The API's request pools go through PgBouncer (transaction pooling), as in production
+  # (docs/connection-pooler.md). DATABASE_URL_API/AUTH use port PGBOUNCER_PORT; the revocation
+  # LISTEN (DATABASE_URL_AUTH_DIRECT), the worker, migrations and tests' admin use Postgres.
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    # max_client_conn 2000 needs more than the default 1024 file descriptors.
+    ulimits:
+      nofile: { soft: 8192, hard: 8192 }
+    # portal_pooler's password only, on the tmpfs; the API roles' verifiers come from auth_query.
+    entrypoint:
+      [
+        'sh',
+        '-c',
+        'umask 077; printf ''"portal_pooler" "%s"\n'' "$$PORTAL_POOLER_PASSWORD" > /tmp/userlist.txt; exec pgbouncer /etc/pgbouncer/pgbouncer.ini',
+      ]
+    environment:
+      PORTAL_POOLER_PASSWORD: ${PORTAL_POOLER_PASSWORD}
+    ports:
+      - '127.0.0.1:${PGBOUNCER_PORT:-6432}:6432'
+    volumes:
+      - ./pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-q',
+          '-h',
+          '127.0.0.1',
+          '-p',
+          '6432',
+          '-d',
+          'pgbouncer',
+          '-U',
+          'portal_pooler',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   redis:
     image: redis:8
     restart: unless-stopped

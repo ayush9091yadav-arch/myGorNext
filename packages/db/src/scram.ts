@@ -14,3 +14,17 @@ export function scramVerifier(password: string, salt: Buffer = randomBytes(16)):
   const serverKey = createHmac('sha256', salted).update('Server Key').digest();
   return `SCRAM-SHA-256$${ITERATIONS}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
+
+/**
+ * True when `verifier` (as stored in pg_authid) was made from `password`. bootstrap() keeps a
+ * matching verifier instead of writing a new salt on every deploy: PgBouncer's SCRAM
+ * pass-through (docs/connection-pooler.md) caches the verifier it looked up, and a fresh salt
+ * under it would fail the API's next server logins until PgBouncer restarts.
+ */
+export function scramMatches(password: string, verifier: string | null): boolean {
+  const m = /^SCRAM-SHA-256\$(\d+):([A-Za-z0-9+/=]+)\$([A-Za-z0-9+/=]+):([A-Za-z0-9+/=]+)$/.exec(
+    verifier ?? '',
+  );
+  if (m === null || Number(m[1]) !== ITERATIONS) return false;
+  return scramVerifier(password, Buffer.from(m[2] ?? '', 'base64')) === verifier;
+}

@@ -1,0 +1,55 @@
+# Planned for the next app release
+
+Who this is for: the owner, developers and the operator. Nothing on this page is live unless it says so. It describes work planned for after both the App Store and Google Play have approved version 1.0.x.
+
+## Summary
+
+| #   | Item                                           | Needs a new native build and store review? | Status                                             |
+| --- | ---------------------------------------------- | ------------------------------------------ | -------------------------------------------------- |
+| 1   | Notification permission popup, no Alerts block | No: JavaScript only, can ship by OTA       | Built on branch `feat/push-prompt-no-alerts`, held |
+| 2   | App attestation                                | Yes                                        | Planned                                            |
+| 3   | Device-bound login                             | Yes (same build as 2)                      | Planned                                            |
+| 4   | WhatsApp alerts opt-out                        | No                                         | In place: no webhook; staff use an admin command   |
+
+## 1. Notification permission popup and no Alerts block
+
+- On the first open, the app asks for permission to send notifications, with a short explanation in front of the system popup.
+- The "Alerts" settings block in the app is removed.
+- Built on the local branch `feat/push-prompt-no-alerts` and held. It is JavaScript only, so it can ship as an over-the-air update (see [Mobile app release](../operations/mobile-release.md)) without a store review.
+- Docs to update when it ships: [Store guide](../guides/store-guide.md) (notifications), [push contract](../push-contract.md).
+
+## 2. App attestation
+
+- **What:** Apple App Attest and Google Play Integrity. The API accepts requests only from the genuine, unmodified app on a real device.
+- **Why:** CORS and the `Origin` check only protect browsers. A script can copy any header (see [Security](../security.md#what-protects-browsers-and-what-does-not)). Attestation is the control against non-browser callers.
+- **How it ships:** a new native build and a store review. First in **observe-only** mode (the API records whether each request would have passed, and refuses nothing). When the numbers show real users pass, switch to **enforce**.
+- **Old builds:** `MIN_APP_VERSION` is how the API stops serving older builds once enforcement is on (426 `app_upgrade_required`).
+
+## 3. Device-bound login
+
+- **What:** at login the app creates a key pair that never leaves the phone (Secure Enclave on iPhone, Keystore on Android). Every request is signed with it.
+- **Why:** a copied session token is useless on another device.
+- **How it ships:** in the same native build as item 2, and in the same observe-first, then enforce order.
+
+## 4. WhatsApp alerts opt-out (no webhook)
+
+There will be no WhatsApp webhook endpoint at all; the owner decided against it, and the old optional route is being removed (branch `chore/remove-whatsapp-webhook`). Instead:
+
+- A store that wants no more WhatsApp alerts raises an issue (Report a problem, or tells its GroNext contact).
+- Staff stop alerts with the sync-worker admin command `whatsapp-alerts stop <mobile>`, and resume them with `whatsapp-alerts start <mobile>`.
+
+See [WhatsApp](../operations/whatsapp.md) and [Security](../security.md#no-inbound-webhook-from-meta-by-design).
+
+## Server hardening (not tied to an app release)
+
+- **nginx per-IP rate limits** in front of the API, as a second layer after the limits in the API itself.
+- **Cloudflare in front** with its web application firewall, and the R440 ports 80 and 443 open only to Cloudflare's address ranges.
+- **PgBouncer** connection pooler. Planned: work on the branch `feat/pgbouncer`, not on main, not live.
+- **Database performance work.** Planned: work on the branch `feat/db-perf`, not on main, not live.
+
+## Related
+
+- [Mobile app release](../operations/mobile-release.md)
+- [Security](../security.md)
+- [Push contract](../push-contract.md)
+- [Operations](../operations/README.md)

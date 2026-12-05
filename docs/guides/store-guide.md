@@ -1,0 +1,172 @@
+# Store guide: using myGroNext
+
+Who this is for: people who work at a GroNext store and use the myGroNext app or website. No IT knowledge needed.
+
+myGroNext shows your store's products, offers, invoices, credit notes, receipts and outstanding, and your GroNext team's phone number. If your store's orders feature is on, you can also send order requests.
+
+Language: the app and website are in English only today.
+
+## 1. Before you start
+
+You need a login from GroNext. Ask your GroNext salesperson. They give GroNext your name, mobile number and role. You can only sign in with that exact mobile number. It must be an Indian number.
+
+Your role decides what you see:
+
+| Role | Prices | Orders | Letters | Invoice and credit note PDFs |
+| --- | --- | --- | --- | --- |
+| Owner | Yes | Yes | Yes | Yes |
+| Purchaser | Yes | Yes | Yes | Yes |
+| Accounts | No | No | No | Yes |
+| Viewer | No | No | No | No |
+
+Everyone can see products, offers, outstanding, documents, notifications, the GroNext team card, and Report a problem. If you see "Prices are not shown on this login", your role does not include prices.
+
+Stock is never shown to stores.
+
+## 2. Install
+
+**iPhone and iPad.** Install myGroNext from the App Store (search "myGroNext"). If the app is not in the store yet, use the website below.
+
+**Android.** Install myGroNext from Google Play (search "myGroNext"). If it is not there yet, use the website.
+
+**Website, no install.** Open `my.gronext.in` in your browser. To keep it on your phone like an app, use your browser's "Add to Home Screen". On an iPhone or iPad you must do this before the website can send you notifications.
+
+The app and website work the same way. On a computer the website signs you out sooner (see section 12).
+
+## 3. Sign in
+
+1. Open myGroNext.
+2. Type your 10-digit mobile number. Do not type +91.
+3. Tap **Get code**. On the website a short security check may run first.
+4. GroNext sends a 6-digit code to you on WhatsApp. It is good for 5 minutes. Type it in.
+5. You get 3 tries per code. After 3 wrong tries, ask for a new code. You can ask again after 60 seconds.
+6. First time only: read the privacy notice and tap **I agree**.
+7. If you work for more than one store, pick the store (**Choose a store**).
+8. Home opens.
+
+Rules to know:
+
+- GroNext will never ask for your code on a call. Never give it to anyone.
+- You get at most 10 codes a day.
+- After several wrong tries the number is locked for 15 minutes, then 1 hour, then 4 hours. Wait, or call GroNext to unlock it.
+- Sign-in works only from India. If you are already signed in on a phone you used before, it keeps working when you travel.
+- "No code yet?" means this number may not be registered. Contact the GroNext team.
+
+New devices: when you sign in on a new phone or computer, your other devices show "New login on ...". Tap **Not you? Log it out** if it was not you. The app remembers up to 3 devices for you.
+
+## 4. Home
+
+Home shows, from the top:
+
+- The store you are working for ("Ordering for" or "Showing"). Tap it to switch store if you have more than one.
+- The announcement bar: one short line from GroNext, such as a cut-off time. You can close it.
+- Banners, categories and product rows, such as new products and bestsellers.
+- Your outstanding, and what is overdue.
+- Your GroNext team: who to call for IT, CE and SDA.
+
+At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You**.
+
+## 5. Search
+
+1. Tap **Shop**, then the search box.
+2. Type a word, brand or model, for example `i5 16gb 512`. Spelling mistakes are fixed for you.
+3. If the app fixed your spelling, it says "Showing results for ...". Tap "Search instead for ..." to search exactly what you typed.
+4. Use filters and sorting. Sorting and filtering by price work only while prices are up to date.
+5. Tap the heart on a product to keep it in your **Wish List** (You, Wish List).
+
+## 6. A product page and prices
+
+The product page shows photos, the key specs and the offers on that product.
+
+- Prices include GST. They are shown only to Owners and Purchasers.
+- **Price on request**: GroNext has no price set for this product. Tap **Ask the price** to call GroNext. You cannot add it to a cart.
+- **Prices are being updated**: GroNext's prices have not refreshed for over a day. Try again in a while.
+- A picture labelled "Similar product photo" is not this exact product.
+- Tap Share to make a card you can send to your customer.
+
+## 7. Offers and schemes
+
+- **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear.
+- **Letters** (You, Letters) are GroNext's own scheme letters, price changes, launches and policies, and the brands' letters. Only Owners and Purchasers see them. You can open and download the files. Letters that ended stay under "Older" for 12 months.
+
+## 8. Cart and order requests
+
+This feature can be off. If you do not see a **Cart** tab, it is off for your store or your role. Only Owners and Purchasers can order.
+
+1. On a product, add it to the cart. You can keep up to 40 products. You can **Save for later**.
+2. Open **Cart**. Check lines and prices. Tap **Proceed to order**.
+3. Choose **Delivery to my shop** (and an address), or pick up from a branch (choose branch, day, time and who collects).
+4. Add remarks (up to 300 characters) and your own reference, for example your PO number.
+5. Tap **Send order request**.
+
+You send a request. GroNext checks it and confirms. Open **You, Your Orders** to follow it. The steps are: Received, Partially approved, Approved, Order confirmed, On hold, Billed in part, Billed, Dispatched, Delivered, Ready for pickup, Collected, Cancelled, Declined by GroNext, or Not received by GroNext. A change can take up to 5 minutes to show. Nothing is paid in the app.
+
+Limits: 20 orders a person a day. One order and one day's total also have a rupee limit. If you reach a limit, the app says so and asks you to contact GroNext.
+
+Until the order is billed you can ask to **cancel** or **change** it (up to 3 requests). If something is wrong with a delivered order (missing, damaged or wrong item, delay, invoice price), use **Order help** on the order.
+
+You need an internet connection to send an order. Orders are never queued for later.
+
+## 9. Invoices, credit notes, receipts and outstanding
+
+- **You, Outstanding**: what is due and what is overdue, and how to pay.
+- **You, Documents**: invoices (IN), credit notes (CN, including returns GR) and receipts (RCT). Use the date filter. Tap a line for details.
+- **PDF**: Owners, Accounts and Purchasers get the exact PDF GroNext prints. If it says "PDF not available yet", it is still being prepared. Try again later. Receipts have no PDF. You can download 60 PDFs an hour.
+- Figures refresh about every 15 minutes. "Your account figures are being refreshed" means they are over a day old. "Your account is being set up" means your store is new.
+
+## 10. Delivery status
+
+On an invoice you can see Invoiced, Dispatched, Out for delivery and Delivered, with transporter, vehicle number, LR number and e-way bill when GroNext has them. This feature can be off.
+
+## 11. Notifications and settings
+
+- The bell on Home and the Notifications list show new invoices, credit notes, receipts, dispatches, deliveries, order updates, offers, launches, letters and messages from GroNext.
+- **You, Message settings** (when shown; the app calls this page "Message settings"): choose which groups you get: Invoices and credit notes, Payments received, Customer offers, New launches, Deliveries, Order updates. Offers and launches stay off until you turn them on. Set quiet hours (India time) so notices wait. Turn "Show amounts in notifications" on or off.
+- **Notifications on this phone**: switch push on. If it says notifications are off in your phone's settings, tap **Open settings** and allow them.
+- Reply STOP to a GroNext WhatsApp message to stop messages.
+
+## 12. Devices and signing out
+
+**You, Devices** lists where you are signed in. Tap **Log out this device**, or **Log out all devices** (you will need a new code everywhere).
+
+The phone app keeps you signed in for up to 7 days of not using it, and at most 30 days. On a computer the website signs you out after 2 hours of not using it, and at most 12 hours.
+
+## 13. Your account, your team, and contacting GroNext
+
+- **You** shows your store, role, Orders, Outstanding, Documents, Wish List and Letters.
+- **Your GroNext team**: the salesperson for each category if GroNext has set it, otherwise the GroNext desk. Tap **Call** to ring. GroNext's single contact button is **Call GroNext**.
+- Staff phone numbers are never shown. Only desk numbers.
+
+## 14. Report a problem
+
+1. **You, Report a problem**.
+2. Choose: Ledger mismatch, Document missing, Delivery, Login, Privacy request or Other.
+3. Write at least 10 and at most 1,000 characters. Plain text only.
+4. Send. GroNext replies within one working day. You see Open, In progress or Resolved.
+
+You can send 5 reports a day. If you reach the limit, call the GroNext team.
+
+## 15. Delete my account
+
+1. **You, Delete my account** (or `my.gronext.in/delete-account`).
+2. Read what is deleted (your login, number, name, devices, settings, cart, wish list, saved searches, notifications) and what is kept (your store's orders, invoices, payments and documents).
+3. Optionally say why. Confirm with a code sent on WhatsApp.
+4. GroNext checks. It is usually done within 30 days. You can keep using the app and you can cancel until GroNext decides.
+5. If approved, your login is erased and you are signed out. A new login needs a new request to GroNext.
+
+## 16. Updates
+
+The app updates through the store. Small updates can arrive by themselves. If it says **Update myGroNext**, this version is too old: tap **Open App Store** or **Open Play Store**. The website updates by itself.
+
+## 17. If the phone is offline
+
+The app shows saved copies of your catalogue, cart, outstanding and documents with "You're offline". You cannot send orders until you reconnect.
+
+## Related
+
+- [Troubleshooting](troubleshooting.md)
+- [Staff guide](staff-guide.md)
+- [Order request contract](../order-request-contract.md)
+- [Offers contract](../offers-contract.md)
+- [Letters contract](../letters-contract.md)
+- [Account deletion contract](../account-deletion-contract.md)

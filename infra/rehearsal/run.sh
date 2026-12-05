@@ -92,7 +92,7 @@ pass "fresh-install bootstrap + migrations (migrate service, superuser over TLS 
 pass "migrate is idempotent (second run)"
 status="$("${C[@]}" --profile tools run --rm migrate status 2>&1)" || fail "migrate status: $status"
 pass "migrate status: $(grep -o 'migrations: .*' <<<"$status")"
-"${C[@]}" up -d --wait sync-worker >/dev/null 2>&1 || { "${C[@]}" logs sync-worker | tail -20 >>"$log"; fail "sync-worker healthy"; }
+"${C[@]}" up -d --wait pgbouncer sync-worker >/dev/null 2>&1 || { "${C[@]}" logs sync-worker | tail -20 >>"$log"; fail "sync-worker healthy"; }
 pass "sync-worker healthy in production mode"
 "${D[@]}" up -d --wait >/dev/null 2>&1 || { "${D[@]}" logs api | tail -20 >>"$log"; fail "dmz stack healthy"; }
 pass "nginx (web image) + 4 api replicas + redis healthy in production mode"
@@ -164,6 +164,7 @@ NODE_ENV=production
 PORTAL_ORIGINS=https://my.gronext.in
 DATABASE_URL_API=$(u portal_api "$PORTAL_API_PASSWORD" 'sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt')
 DATABASE_URL_AUTH=$(u portal_auth "$PORTAL_AUTH_PASSWORD" 'sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt')
+DATABASE_URL_AUTH_DIRECT=$(u portal_auth "$PORTAL_AUTH_PASSWORD" 'sslmode=verify-full&sslrootcert=/etc/mygronext/tls/ca.crt')
 REDIS_URL=redis://:$REDIS_PASSWORD@redis:6379
 TRUST_PROXY_HEADER=cf-connecting-ip
 COUNTRY_HEADER=cf-ipcountry

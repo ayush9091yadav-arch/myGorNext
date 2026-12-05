@@ -1,0 +1,386 @@
+# Architecture
+
+Who this is for: developers and the technical operator. It explains how the parts fit, where data flows, and what each database role may do.
+
+## Which layout is current
+
+Production today is **one host, the Dell R440**, running one Docker Compose project (`mygronext`). The compose file for it, `compose.r440.yml`, and its scripts (`dc.sh`, `setup-r440.sh`, `firewall-r440.sh`, `gen-keys.sh`, `make-nginx-template.sh`, backup scripts) live in `/srv/mygronext/deploy` on the server. They are **not in this repository** (not verified whether they are copied anywhere else). The environment file is `/srv/mygronext/config/r440.env`.
+
+The repository ships a two-VM layout instead (`infra/compose/dmz.yml` for a DMZ VM, `infra/compose/core.yml` for a core VM, with cloudflared in front). `infra/README.md` and `docs/deploy/deploy-runbook.md` describe that layout, which is the original design of 16-11-2026 and the one the rehearsal was run against. It is a valid way to deploy; it is not what runs today. Both use the same images and the same application code.
+
+| Aspect            | R440 single host (current)                                                                                           | DMZ + core VMs (in the repo)                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Edge              | Traefik v3 on ports 80 and 443, Let's Encrypt (HTTP-01), DNS only, no Cloudflare proxy. FortiGate forwards 80 and 443 with NAT off so client IPs arrive unchanged | cloudflared tunnel, no open inbound port |
+| Web               | nginx (the `mygronext-web` image) behind Traefik                                                                      | nginx on the DMZ VM                                                           |
+| API replicas      | 2                                                                                                                    | 4                                                                             |
+| Redis             | `redis-api` (on the `app` network) and `redis-core` (on the `db` network)                                            | one on each VM                                                                |
+| Postgres          | one container, TLS, `internal` Docker network, no published port                                                      | on the core VM, TLS, reachable from the DMZ by `pg_hba` rule                   |
+| Worker            | `sync-worker` on the `db` and `egress` networks; the only container allowed to reach SAP and Sales Connect (a host firewall rule blocks the API and edge networks from opening new LAN connections) | on the core VM |
+| Client IP header  | nginx sets `x-client-ip` from Traefik's address (`TRUST_PROXY_HEADER=x-client-ip`)                                     | `cf-connecting-ip` from Cloudflare                                            |
+| Country header    | nginx sets `x-client-country` to the constant `IN` (there is no country source), so the India-only checks cannot see a foreign country there | `cf-ipcountry` from Cloudflare |
+| HSTS              | set by Traefik                                                                                                       | set by nginx                                                                  |
+
+The R440 nginx template is derived from `infra/nginx/portal.conf.template` by `make-nginx-template.sh` (it drops the Cloudflare header pass-through and nginx's HSTS, and adds the two headers above).
+
+The rest of this page describes the code, which is the same in both.
+
+## Component overview
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    W[Web / PWA]
+    M[Android and iPhone app]
+  end
+  subgraph Edge
+    T[Traefik or cloudflared]
+    N[nginx + static web]
+  end
+  subgraph App["app network"]
+    A[API x2 to x4<br/>NestJS + Fastify]
+    RA[(redis-api<br/>sessions, counters)]
+  end
+  subgraph Core["db network"]
+    PG[(PostgreSQL 19<br/>TLS, RLS)]
+    RC[(redis-core)]
+    SW[sync-worker<br/>timers + receivers]
+  end
+  subgraph External
+    SAP[(SAP Business One<br/>SQL Server, read-only)]
+    SC[Sales Connect<br/>Xcelerate]
+    S3[(S3: Inkwell PDFs)]
+    WA[Meta WhatsApp Cloud API]
+    PUSH[FCM, APNs, Web Push]
+    CF[Cloudflare Turnstile]
+  end
+  W --> T
+  M --> T
+  T --> N
+  N -->|/v1| A
+  A --> RA
+  A -->|portal_api, portal_auth| PG
+  SW -->|portal_sync| PG
+  SW --> RC
+  SW -->|SELECT only| SAP
+  SC <-->|signed feeds and pushes, https| SW
+  SW --> S3
+  SW --> WA
+  SW --> PUSH
+  A -->|siteverify| CF
+```
+
+Rules the layout enforces:
+
+- The API never talks to SAP, Sales Connect, S3, WhatsApp or the push services. It only reads and writes Postgres and its own Redis.
+- The worker is the only SAP client (`apps/sync-worker/src/sap/sap-reader.ts`, one SELECT per call, `sql-guard.ts` rejects anything else). Nothing enqueues from the API to the worker: they talk through Postgres tables (outboxes, `NOTIFY`) only (Ruling 34).
+- Sales Connect never calls into the API. It posts to the worker's provisioning receiver and the worker pulls everything else.
+- Internet-facing parts hold no SAP settings.
+
+The BullMQ queue `sync` (`apps/sync-worker/src/queues.ts`) is created at start, but **no job is defined on it**. Every schedule below runs as an in-process timer (`apps/sync-worker/src/schedule.ts`).
+
+## Data flows
+
+### Catalogue and offers
+
+```mermaid
+sequenceDiagram
+  participant SC as Sales Connect
+  participant W as sync-worker
+  participant DB as Postgres
+  participant P as API
+  W->>SC: GET catalogue feed (signed, empty body) every 30 min
+  SC-->>W: signed JSON (brands, groups, items, photo URLs)
+  W->>W: verify signature, schema, stock-key scan, shrink guard
+  W->>SC: fetch photos from the one allowed photo host
+  W->>DB: replace catalogue.* in one run (advisory lock)
+  W->>SC: offers, letters, pickup feeds (right after, same keys)
+  Note over W,DB: bestseller rank after each run
+  P->>DB: read as portal_api (catalogue.* has no RLS; prices via dealer.*)
+```
+
+Details: `docs/catalogue-contract.md`, `docs/offers-contract.md`, `docs/letters-contract.md`. A run is all or nothing. Stock is never in the feed.
+
+### Account data (SAP)
+
+```mermaid
+sequenceDiagram
+  participant W as sync-worker
+  participant SAP as SAP (SELECT only)
+  participant S3 as S3 (Inkwell)
+  participant SC as Sales Connect
+  participant DB as Postgres
+  loop every 15 min, per active store
+    W->>SAP: change probe (incremental) or full read
+    SAP-->>W: invoices, credit notes, receipts, journal lines, open items
+    W->>DB: dealer.account, document, open_item, ledger_line
+    W->>S3: manifest and PDFs (own read-only key)
+    W->>DB: dealer.document_pdf (checked, stored as bytes)
+    W->>SC: delivery states (if DELIVERY_SOURCE=http)
+  end
+```
+
+The first run of each IST day is always a full refresh (`ACCOUNT_SYNC_MODE=incremental`). Every table carries `synced_at`; the API turns the oldest one into the "as of" time. SAP groups 109 and 110 (internal) are never synced. Bestsellers (SAP units per item over 30 days) are read every 6 hours.
+
+### Provisioning (who may log in)
+
+```mermaid
+sequenceDiagram
+  participant Staff as Sales Connect staff
+  participant SC as Sales Connect
+  participant R as Worker receiver :4102
+  participant SAP as SAP
+  participant DB as Postgres
+  Staff->>SC: Partner User Request, approved by Credit Head or System Manager
+  SC->>R: POST /provisioning/v1/events (https, HMAC, allowed IP)
+  R->>R: verify key id, timestamp, signature, seq
+  alt store unknown to myGroNext
+    R->>SAP: read customer (one SELECT)
+    R->>DB: activate store (audit provisioning.firm_auto_activate)
+  end
+  R->>DB: person, memberships, event log (idempotent by event id)
+  Note over R,DB: not in SAP: quarantine firm_unknown_in_sap<br/>internal group: firm_not_activated
+```
+
+See `docs/provisioning-contract.md`. A new Owner, a changed mobile or email, and an unblock are held 24 hours with a notice to the old contact (`provisioning.held_change`, applied by the `held_changes` job). Daily limits cap new users and contact changes (`PROVISIONING_DAILY_NEW_USERS`, `PROVISIONING_DAILY_CONTACT_CHANGES`). A blocked store (`active = false`) is never reactivated by auto-activation. The receiver is on the worker's fixed address and published on the host LAN address only, never through the edge.
+
+### Login
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant DB as Postgres
+  participant R as Redis
+  participant W as worker
+  participant WA as WhatsApp
+  C->>A: POST /v1/auth/otp (mobile + Turnstile token)
+  A->>A: verify Turnstile (siteverify, action otp_request)
+  A->>DB: auth.request_otp (limits, number lock, spray breaker)
+  A->>R: login-flow key (flow secret hash)
+  DB-->>W: NOTIFY otp_send (poll every 2 s as fallback)
+  W->>DB: auth.claim_otp_sends, auth.set_otp_code (stores HMAC only)
+  W->>WA: template gn_login_code
+  C->>A: POST verify (mobile + code)
+  A->>DB: auth.verify_otp_login
+  A->>R: login-ticket (600 s)
+  C->>A: complete (privacy, firm choice)
+  A->>R: session (hash of sid), person and device sets
+  A-->>C: __Host-sid cookie (web) or token in body (app)
+```
+
+The plain code exists only in the worker's memory and in the WhatsApp call. Limits and lock rules are in [Security](security.md).
+
+### Push, OTA, order requests, PDFs
+
+```mermaid
+flowchart TB
+  subgraph Push
+    D[notify derive every 5 min] --> O[(core.notify_message outbox)]
+    O --> NM[notify_messages every 30 s] --> F[FCM / APNs / VAPID web push]
+  end
+  subgraph OTA
+    OF[Owner's offline machine<br/>signs update] -->|copied by hand| UD[APP_UPDATES_DIR read-only]
+    UD --> API1[API /v1/public/app-updates] --> PH[Phone checks signature]
+  end
+  subgraph Orders
+    CART[Cart, order request] --> OB[(dealer.order_request outbox)]
+    OB -->|order_push 30 s| SC1[Sales Connect SOA]
+    SC1 -->|status pull 5 min| ST[dealer.order_*]
+  end
+  subgraph PDFs
+    INK[Inkwell hourly] --> S3B[(S3 bucket)]
+    S3B -->|worker, after account sync| DP[(dealer.document_pdf)]
+    DP --> API2[API /v1/documents/:id/pdf] --> USER[Store, rate limited]
+  end
+```
+
+- **Push** is direct FCM and APNs for the app and VAPID Web Push for browsers. No Expo or EAS service. Off unless `NOTIFY_PUSH`/`WEB_PUSH` (worker) and `PUSH_APP`/`PUSH_WEB` (API) are on. The worker writes a heartbeat every minute so the API knows the sender is alive. Contract: `docs/push-contract.md`.
+- **OTA**: the update bundle is signed offline with GroNext's own key. The server holds only the public certificate side and the signed files, and never signs. See `docs/deploy/app-release.md`.
+- **Order requests**: a request is never a sale; Sales Connect approves it and a person punches it in SAP. Contract: `docs/order-request-contract.md`. Self-pickup, change requests and "help with this order" share the same signed channel.
+- **PDFs**: the API serves the stored bytes (`dealer.document_pdf`), never S3. Contract: `docs/pdf-store-contract.md`.
+
+Other channels follow the same pattern (signed `X-Portal-*` or `X-Catalogue-*` headers, HMAC-SHA256, one key set per channel): partner reports (`ISSUE_PUSH`), account deletion (`ACCOUNT_DELETION`), team, announcements, settings, broadcasts, contact and affinity feeds.
+
+## Databases, schemas and roles
+
+One database (`mygronext`). Four login roles, none a superuser (`packages/db/sql/000_roles.sql`, re-run on every bootstrap, so drift is repaired):
+
+| Role           | Used by                          | RLS            | Timeouts                                          | May do                                                                                                                                  |
+| -------------- | -------------------------------- | -------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `portal_owner` | migration runner only            | bound (FORCE)  | none                                              | Owns every object and runs migrations. Never used by a service.                                                                         |
+| `portal_api`   | API, the "dealer" pool           | bound          | `statement_timeout` 5 s, idle-in-transaction 10 s | SELECT on `dealer.*` and `catalogue.*`; INSERT or UPDATE only on named per-person tables (cart, wishlist, recent views and searches, notification reads, letter reads, price views, order issue photos, usage events, push amounts); INSERT audit events and alerts. Cannot read `core.firm`, `auth.*` or `otp.*`. |
+| `portal_auth`  | API, the "auth" pool             | bound          | `statement_timeout` 5 s, idle-in-transaction 10 s | Read `auth.person`, `auth.membership`, `core.firm`; column-level updates (last login, privacy version, device usage); insert and delete trusted devices; call the OTP functions (`auth.request_otp`, `auth.verify_otp`, ...); insert outbox rows, audit events and alerts. No access to the `otp` schema except through those functions. |
+| `portal_sync`  | sync worker, admin CLI, backups (URL mode) | **BYPASSRLS** | none                                              | SELECT, INSERT, UPDATE, DELETE on `core`, `dealer`, `auth`, `catalogue`, `provisioning`, `content`; claim and send OTP codes through functions; insert (never read) audit events; purge. No TRUNCATE. |
+
+Passwords are SCRAM verifiers set by `bootstrap()`. `pg_hba` allows each role only from its own host (`infra/postgres/pg_hba.conf.template`, `hostssl`, everything else rejected). In production the services refuse database URLs without `sslmode=verify-full` and the private CA, and refuse shipped or short passwords (`apps/api/src/prod-checks.ts`).
+
+Schemas:
+
+| Schema        | Holds                                                                                                                                       | RLS                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `auth`        | `person`, `membership`, `trusted_device`, `login_control` (pause switch, daily cap, cache epoch), `message_outbox`, `push_subscription`, `deletion_request`; the OTP and review-login functions | none (person-level)      |
+| `otp`         | `secret` (HMAC key), `challenge`, `request_log`, `fail_log`, `number_lock`, `burnt_code`, `lock_log`, `network_pause`. pgcrypto lives here.  | none; reachable only through `SECURITY DEFINER` functions |
+| `core`        | `firm` (`card_code`, `group_key`, `active`, `demo`), account sync state, notification outbox and state, WhatsApp opt-outs, push channel     | none (no financial data) |
+| `dealer`      | Everything per store: account, ledger lines, open items, documents and lines, PDFs, delivery state, price views, bought items, cart, orders, notifications, team card, partner issues, wishlist, letters and announcements per store | **forced**, per `firm_id` |
+| `catalogue`   | Brands, groups, items, photos, offers and bundles, letters, announcements, affinity, bestsellers, settings, search misses. Same for every store. | none                     |
+| `content`     | Login slides, home banners, brand art, hero art                                                                                             | none                     |
+| `provisioning`| `event` (idempotency), `held_change`, `quarantine`, `admin_block`, `membership_block`, `person_seq`                                         | none                     |
+| `analytics`   | `event` (usage events)                                                                                                                      | insert-only policy for the API |
+| `audit`       | `event` (append-only: ids and codes, no personal data), `alert`                                                                             | none                     |
+
+`dealer.credit_snapshot` has no credit-limit column on purpose. The full table list is in `packages/db/migrations/`; migrations are numbered and immutable after merge (see [migrations](developer/migrations.md)). The SQL is the source of truth; `packages/db/src/schema.ts` mirrors it.
+
+```mermaid
+flowchart LR
+  subgraph roles
+    API[portal_api]
+    AUTH[portal_auth]
+    SYNC[portal_sync BYPASSRLS]
+  end
+  API -->|SELECT, RLS-filtered| DEALER[(dealer.*)]
+  API -->|SELECT| CAT[(catalogue.*)]
+  AUTH -->|read, column updates| AU[(auth.person, membership, trusted_device)]
+  AUTH -->|functions only| OTP[(otp.*)]
+  SYNC -->|read and write| DEALER
+  SYNC -->|read and write| CAT
+  SYNC -->|read and write| AU
+  SYNC -->|read and write| PROV[(provisioning.*)]
+  SYNC -->|functions| OTP
+```
+
+## Row-level security and the transaction pattern
+
+Every per-store table has `ENABLE` and `FORCE ROW LEVEL SECURITY` and one policy:
+
+```sql
+USING (firm_id = nullif(pg_catalog.current_setting('app.dealer_id', true), '')::uuid)
+```
+
+A missing or empty key gives zero rows, and a non-uuid value raises. There is no `TO` clause, so it binds every role without `BYPASSRLS` (the owner included).
+
+The API sets the key in `DealerDb.run` (`apps/api/src/scope/dealer-db.service.ts`):
+
+```mermaid
+sequenceDiagram
+  participant H as Route handler
+  participant D as DealerDb.run
+  participant PG as Postgres (portal_api)
+  H->>D: run(session, fn)
+  D->>PG: BEGIN (or REPEATABLE READ READ ONLY for a snapshot)
+  D->>PG: SELECT set_config('app.dealer_id', session.firmId, true)
+  D->>PG: fn(tx): queries
+  D->>PG: COMMIT
+  D->>PG: SELECT current_setting('app.dealer_id', true)
+  Note over D,PG: not empty? the connection is destroyed, not returned to the pool
+```
+
+Points that matter:
+
+- The firm id comes from the server-side session, never from the request.
+- `set_config(..., true)` is transaction-local, so the key vanishes at COMMIT or ROLLBACK even on a pooled connection. After each run the service checks the key is empty and destroys the connection if not (Ruling 17).
+- A catalogue guard test asserts the exact policy expression, no extra permissive policy and no materialised view in `dealer`. A two-store leak test runs against every non-public route; the API test gate fails if a route lacks one.
+- `portal_sync` has `BYPASSRLS` because it writes for every store. That is why only the worker may hold it, and why it never runs on an internet-facing host.
+- A new per-store table must add the policy and a test; see [coding rules](developer/coding-rules.md).
+
+## Redis
+
+Redis is used by the API for sessions and short-lived counters, and by nothing else. It holds no business data. (An older note said "only rate counters"; the code also keeps sessions and login tickets there.) `redis-api` runs with append-only persistence and a password. The worker's own Redis (`redis-core`) is used only for its health ping and the empty BullMQ queue; no Redis traffic crosses to the API's Redis.
+
+Keys, all from code in `apps/api/src`:
+
+| Key                                  | Holds                                                              | Lifetime                                  | Code                                |
+| ------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------- | ----------------------------------- |
+| `sess:<sha256(sid)>`                 | Session JSON (person, store, role, person version, device, browser family, country, transport) | Idle 2 h / absolute 12 h (computer); idle 7 d / absolute 30 d (phone) | `auth/session.store.ts` |
+| `person-sess:<personId>`, `device-sess:<deviceId>` | Sets of that person's or device's session keys, so a block or logout ends them all at once | up to 30 days        | `auth/session.store.ts`             |
+| `login-flow:<sha256(flow)>`          | Which client (web or app) started a login                          | 600 s                                     | `auth/login-ticket.store.ts`        |
+| `login-ticket:<sha256(flow)>`        | What a verified code proved (person, device, version), read once   | 600 s                                     | `auth/login-ticket.store.ts`        |
+| `rate:sess:<sid hash>` and `:photo:`, `:events:`, `:prefetch:` | Per-session request counters: 120 per minute (default), 600 (photos), 12 (usage events), 60 (look-ahead) | 60 s fixed window | `auth/session-rate.ts` |
+| `dl:p:<person>:<hour>`, `dl:f:<store>:<IST day>` | PDF download counters: 60 per person per hour, 300 per store per day | about an hour / 25 h; `:alerted` flag     | `account/download-limit.ts`         |
+| `abroad:audit:<device>:<country>`, `abroad:alert:<device>` | "Already recorded" flags for use outside India: one audit event an hour, one notice per 24 h | 1 h / 24 h | `auth/abroad-use.ts` |
+| `cache:seen:<sid hash>`              | Which admin "clear cache" round this session has done              | 40 days                                   | `me/me.controller.ts`               |
+| `rate:shot:<sid hash>`               | Screenshot report budget: 20 per hour                               | 1 h                                       | `me/me.controller.ts`               |
+| `searchmiss:<person>:<day>`          | New zero-result queries one person may add: 50 a day               | 2 days                                    | `catalogue/catalogue.controller.ts` |
+| `acctdel-flow:<person>`              | The pending "delete my account" code flow                          | 600 s                                     | `account-deletion/account-deletion.service.ts` |
+| `push-unknown-host`                  | At most one alert a day for an unknown push endpoint host          | 24 h                                      | `push/push.controller.ts`           |
+
+Only a hash of the session id or flow secret is ever a key; the raw value stays in the cookie or the app. The session store is single-node Redis only (its Lua scripts touch keys not passed in `KEYS`). If Redis is down, `/v1/ready` fails and requests that need a session fail closed.
+
+The login code, its attempts and the locks are **not** in Redis; they are in Postgres (`otp` schema).
+
+## Search
+
+Catalogue search is Postgres only (`apps/api/src/catalogue/catalogue.repo.ts`, Ruling 108):
+
+- Each item has a normalised `search` text (name, model, part number, brand, group, category) with a `pg_trgm` GIN index (`catalogue.item_search_trgm_idx`, migration 019). The extension is installed in the `catalogue` schema.
+- A query is lower-cased and split into at most 6 tokens. Every token must match the item's text, so model fragments such as "i5 16gb 512" work. Ranking: an exact model or part hit first, then trigram word similarity, then newest.
+- Dealer synonyms expand a word ("fridge", "tab"); a word naming a group or brand ranks that group or brand first.
+- Typos: only when a search finds nothing, each word of 4 or more letters without a digit is replaced by the most similar word (similarity of at least 0.4) from group and brand names, the synonym list and the items' own words, and the corrected search runs. The answer says it was corrected. The method is deterministic, so "show more" pages the same way.
+- Zero-result queries are logged as text only (at most 5000 distinct a day, 50 new ones per person a day) in `catalogue.search_miss`.
+- Sort keys are an allow-list; there is no sort by popularity or availability.
+
+**Why no Elasticsearch.** No ruling records this as a decision, so this reasoning is inferred from the design: the list is a few thousand items copied whole into Postgres on every run; the search must apply the same per-store visibility, role and price rules as every other read, in the same transaction; one more service would be one more thing to run, back up and secure on a single server for a four-person team; and trigram search in Postgres already does the tolerant matching needed. Revisit only if the list grows by orders of magnitude.
+
+## Worker schedule
+
+All timers are in `apps/sync-worker/src/main.ts`; helpers in `schedule.ts`. `every` never runs a job twice at once and logs failures; `dailyAtIst` runs at a fixed India time. Jobs marked "at start" also run once when the worker starts.
+
+| Job                      | When                          | What                                                                                          | Runs when                                  |
+| ------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| OTP dispatcher           | on `NOTIFY otp_send`, poll 2 s | Claims pending login codes, stores the HMAC, sends on WhatsApp                               | always                                     |
+| `message_outbox`         | 5 s                           | Login alerts and account notices (WhatsApp, e-mail)                                           | always                                     |
+| `alerts`                 | 10 s                          | Sends `audit.alert` rows to `ALERT_MOBILES` and `ALERT_EMAILS`                                | always                                     |
+| `held_changes`           | 60 s                          | Applies due held provisioning changes                                                         | always                                     |
+| `status_list_watchdog`   | 5 min                         | Alerts when Sales Connect has not sent its status list                                        | always                                     |
+| `push_heartbeat`         | 60 s (and at start)           | Tells the API which push channels are on                                                      | always                                     |
+| `notify_derive`          | 5 min (and at start)          | Turns what the syncs wrote into in-app notices                                                | always                                     |
+| `account_sync`           | 15 min (and at start)         | SAP account data, PDFs, delivery states                                                       | `ACCOUNT_SYNC_ENABLED=true`                |
+| `catalogue_sync`         | 30 min (and at start)         | Catalogue feed, then offers, letters, letter reads, pickup settings, bestseller rank          | `CATALOGUE_SOURCE` not `off`               |
+| `bestseller_sync`        | 6 h (and at start)            | SAP units sold per item, 30 days                                                              | account sync and catalogue both on         |
+| `team_sync`              | 15 min (and at start)         | Team contacts and issue statuses                                                              | `TEAM_FEED_URL` set                        |
+| `affinity_sync`          | 6 h (and at start)            | "Frequently bought together"                                                                  | `AFFINITY_FEED_URL` set                    |
+| `announcements_sync`     | 5 min (and at start)          | The announcement bar                                                                          | `ANNOUNCEMENTS_FEED_URL` set               |
+| `settings_sync`          | 5 min (and at start)          | Notification settings                                                                         | `SETTINGS_FEED_URL` set                    |
+| `broadcasts_sync`        | 2 min (and at start)          | Broadcast messages                                                                            | `BROADCASTS_FEED_URL` set                  |
+| `contact_sync`           | 5 min (and at start)          | The one GroNext contact number and the reviewer switch                                        | `CONTACT_FEED_URL` set                     |
+| `notify_messages`        | 30 s                          | Sends WhatsApp, e-mail and push alerts from the outbox                                        | any alert channel on                       |
+| `issue_push`             | 30 s                          | Partner reports to Sales Connect                                                              | `ISSUE_PUSH` not `off`                     |
+| `order_push`, `order_issue_push` | 30 s                  | Order requests and order-help requests to Sales Connect                                       | `ORDER_PUSH` not `off` (help needs its URLs) |
+| `order_status`, `order_issue_status` | 5 min             | Pull order and help status                                                                    | same                                       |
+| `account_deletion_push`  | 30 s                          | Deletion requests to Sales Connect                                                            | `ACCOUNT_DELETION` not `off`               |
+| `account_deletion_status`| 5 min                         | Pull decisions; an approval erases the person                                                 | same                                       |
+| `purge_login_records`    | daily 03:00 IST               | OTP records 24 h, devices unused 90 days, sent outbox 30 days, owner-loss log 30 days         | always                                     |
+| `purge_resolved_issues`  | daily 03:15 IST               | Resolved partner reports older than `ISSUE_RETENTION_DAYS` (default 730)                      | always                                     |
+| `purge_old_orders`       | daily 03:20 IST               | Order requests 3 years after sent                                                             | always                                     |
+| `purge_usage_events`     | daily 03:25 IST               | Usage events older than `USAGE_RETENTION_MONTHS` (default 24)                                 | always                                     |
+| `purge_notifications`    | daily 03:30 IST               | Notices after 90 days, finished messages after 30, push subscriptions unused 90 days          | always                                     |
+| `provisioning_digest`    | daily 08:00 IST               | E-mail digest of provisioning activity to `DIGEST_EMAILS`                                     | always                                     |
+
+The provisioning receiver (port 4102, `PROVISIONING_PORT`) and the health server run alongside. The worker also reads `OTP_GLOBAL_DAILY_CAP` at start and writes it to `auth.login_control`. Each sync takes an advisory lock, so a second process cannot overlap.
+
+## Health endpoints
+
+| Where                                   | Path                      | Answers                                                                                      |
+| --------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------- |
+| API                                     | `GET /v1/health`          | `{status: ok}` if the process is up. Used by the container healthcheck. Exempt from the app-version check. |
+| API                                     | `GET /v1/ready`           | 200 only if `portal_api` and `portal_auth` can `SELECT 1` and Redis answers PING, each within 2 s; else 503 `not_ready`. nginx returns 404 for it on the public side, so it is for the host only. |
+| nginx                                   | `GET /nginx-health`       | `ok`. Container healthcheck.                                                                 |
+| Worker                                  | `GET /health` on `127.0.0.1:SYNC_HEALTH_PORT` (3001 in compose) | `{status, redis, db}`. Bound to loopback only. In development it also serves `/dev/*` inboxes for fake providers. |
+| Traefik (R440)                          | `ping` on 8082           | Inside the container only, not published.                                                    |
+
+Alerts and logs: see [monitoring and alerts](operations/monitoring-and-alerts.md) and [logs and audit](operations/logs-and-audit.md).
+
+## Planned, not live
+
+A PgBouncer pooler and a round of database performance work were planned. No branch for either is on the remote at the time of writing, so neither is described here as part of the system.
+
+## Related
+
+- [Overview](overview.md)
+- [Security](security.md)
+- [Infrastructure README](../infra/README.md)
+- [Deploy runbook](deploy/deploy-runbook.md)
+- [Provisioning contract](provisioning-contract.md)
+- [Catalogue contract](catalogue-contract.md)
+- [Decisions](decisions.md)
+- [Migrations guide](developer/migrations.md)
+- [Original architecture design (history)](specs/2026-11-16-partner-portal-architecture-design.md)

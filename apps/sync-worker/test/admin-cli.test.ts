@@ -801,3 +801,37 @@ describe('brand-art:set, brand-art:clear, brand-art:list (Ruling 423)', () => {
     );
   });
 });
+
+describe('whatsapp-alerts:stop / :start (Ruling 531)', () => {
+  const stopped = async (m: string) =>
+    (await admin.query('SELECT 1 FROM core.wa_stop WHERE mobile = $1', [m])).rowCount === 1;
+  const sender = async (m: string) =>
+    (await sync.query<{ s: boolean }>('SELECT core.wa_stopped($1) AS s', [m])).rows[0]?.s;
+
+  it('stops and restarts alerts for one number, audited with the last 4 digits only', async () => {
+    const mobile = testMobile();
+    expect(await run(['whatsapp-alerts:stop', `${mobile.slice(3, 8)} ${mobile.slice(8)}`])).toBe(0);
+    expect(await stopped(mobile)).toBe(true);
+    expect(await sender(mobile)).toBe(true);
+    expect(await run(['whatsapp-alerts:stop', mobile])).toBe(0);
+    expect(await run(['whatsapp-alerts:start', `0${mobile.slice(3)}`])).toBe(0);
+    expect(await stopped(mobile)).toBe(false);
+    expect(await sender(mobile)).toBe(false);
+    expect((await audits('admin.whatsapp_alerts_stop')).map((a) => a.detail)).toEqual([
+      { mobileLast4: mobile.slice(-4), changed: true },
+      { mobileLast4: mobile.slice(-4), changed: false },
+    ]);
+    expect((await audits('admin.whatsapp_alerts_start'))[0]?.detail).toEqual({
+      mobileLast4: mobile.slice(-4),
+      changed: true,
+    });
+    expect(lines.join('\n')).not.toContain(mobile.slice(3));
+  });
+
+  it('refuses anything that is not an Indian mobile (exit 2, nothing written)', async () => {
+    for (const bad of ['12345', '5876543210', '+1 415 555 0100'])
+      expect(await run(['whatsapp-alerts:stop', bad])).toBe(2);
+    expect(await run(['whatsapp-alerts:start'])).toBe(2);
+    expect((await admin.query('SELECT 1 FROM audit.event')).rowCount).toBe(0);
+  });
+});
