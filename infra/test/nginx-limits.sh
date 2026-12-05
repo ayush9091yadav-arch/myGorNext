@@ -102,10 +102,19 @@ check_layout() { # label template header-name
     [ "$c" = 200 ] && ok=$((ok + 1))
   done
   [ "$ok" -ge 30 ] && [ "$ok" -le 36 ] || fail "$label: public limit let $ok of 120 through"
-  # Webhook and update downloads are not under the public limit.
+  # A webhook path stays under the general limit.
   for i in $(seq 1 60); do
     [ "$(code -H "$hdr: 203.0.113.14" "http://$ip:8080/v1/public/whatsapp")" = 200 ] || fail "$label: webhook limited"
   done
+  # App-update downloads (resilience L7) are under the public zone: 60 a minute, burst 120.
+  asset="http://$ip:8080/v1/public/app-updates/assets/$(printf 'A%.0s' $(seq 1 43))"
+  ok=0
+  for _ in $(seq 1 200); do
+    c="$(code -H "$hdr: 203.0.113.16" "$asset")"
+    [ "$c" = 200 ] && ok=$((ok + 1))
+  done
+  [ "$ok" -ge 120 ] && [ "$ok" -le 126 ] || fail "$label: update downloads let $ok of 200 through"
+  curl -s -i -H "$hdr: 203.0.113.16" "$asset" | grep -qi '^retry-after: 30' || fail "$label: update download refusal is not the public 429"
   # Downloads: 2 a second and a burst of 10.
   ok=0
   for _ in $(seq 1 30); do
@@ -116,6 +125,15 @@ check_layout() { # label template header-name
   # Health is never limited and /v1/ready stays hidden.
   for _ in $(seq 1 150); do [ "$(code "http://$ip:8080/nginx-health")" = 200 ] || fail "$label: health limited"; done
   [ "$(code "http://$ip:8080/v1/ready")" = 404 ] || fail "$label: /v1/ready exposed"
+  # The security header the web sends on every page.
+  curl -sI "http://$ip:8080/" | grep -i '^content-security-policy:' | grep -q 'upgrade-insecure-requests' ||
+    fail "$label: the web CSP lacks upgrade-insecure-requests"
+  # Privacy: the access log has the path and no query string (search words must not be logged).
+  [ "$(code -H "$hdr: 203.0.113.17" "http://$ip:8080/v1/catalogue/products?q=zzsecretwordzz&brand=x")" = 200 ] ||
+    fail "$label: search request failed"
+  docker logs "mgn-web-$label-$$" > "$work/web.log" 2>&1
+  grep -q 'GET /v1/catalogue/products" 200' "$work/web.log" || { tail -3 "$work/web.log" >&2; fail "$label: access log line missing or not in the privacy format"; }
+  ! grep -q 'zzsecretwordzz' "$work/web.log" || fail "$label: a search word reached the access log"
   # The refusal is logged at warn level.
   docker logs "mgn-web-$label-$$" > "$work/web.log" 2>&1
   grep -q '\[warn\].*limiting requests' "$work/web.log" || { grep -i limit "$work/web.log" | head -3 >&2; fail "$label: no warn log line for a refusal"; }

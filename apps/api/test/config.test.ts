@@ -193,6 +193,19 @@ describe('loadConfig login settings', () => {
     expect(loadConfig({ ...prod, CITY_HEADER: 'CF-IPCity' }).cityHeader).toBe('cf-ipcity');
   });
 
+  it('TRUSTED_PROXY_CIDRS defaults to loopback and private ranges, and is validated', () => {
+    const def = loadConfig(prod).trustedPeer;
+    for (const ip of ['127.0.0.1', '10.0.0.4', '172.30.1.2', '192.168.0.1', '::1', 'fd00::2'])
+      expect(def(ip), ip).toBe(true);
+    for (const ip of ['198.51.100.1', '172.32.0.1', '2001:db8::1']) expect(def(ip), ip).toBe(false);
+    const own = loadConfig({ ...prod, TRUSTED_PROXY_CIDRS: ' 198.51.100.0/24 , 2001:db8::/32' });
+    expect(own.trustedPeer('198.51.100.9')).toBe(true);
+    expect(own.trustedPeer('10.0.0.4')).toBe(false);
+    expect(loadConfig({ ...prod, TRUSTED_PROXY_CIDRS: '' }).trustedPeer('10.0.0.4')).toBe(true);
+    for (const bad of ['10.0.0.0/40', 'proxy.example', '10.0.0.0/8,,'])
+      expect(() => loadConfig({ ...prod, TRUSTED_PROXY_CIDRS: bad }), bad).toThrow();
+  });
+
   it.each(['TRUST_PROXY_HEADER', 'COUNTRY_HEADER', 'TURNSTILE_SECRET', 'TURNSTILE_HOSTNAMES'])(
     'production without %s is refused',
     (key) => {

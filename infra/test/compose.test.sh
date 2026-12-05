@@ -23,6 +23,8 @@ if grep -nE '^ +image: .*minio|^  (minio|pdf-store)[a-z-]*:' infra/compose/dmz.y
 grep -q 'PDF_SOURCE: ${PDF_SOURCE:?' infra/compose/core.yml || fail "core.yml must require PDF_SOURCE"
 grep -q 'replicas: 4' infra/compose/dmz.yml || fail "api must run 4 replicas"
 grep -qE 'location = /v1/ready \{' infra/nginx/portal.conf.template || fail "nginx must hide /v1/ready"
+grep -qE '^log_format mgn_main .*\$uri' infra/nginx/portal.conf.template || fail "nginx access log must use the query-free log_format"
+grep -qE 'upgrade-insecure-requests' infra/nginx/portal.conf.template || fail "nginx CSP must upgrade insecure requests"
 
 # Ruling 162: no floating tags. Third-party images are pinned by digest, ours by release tag.
 for f in infra/compose/dmz.yml infra/compose/core.yml; do

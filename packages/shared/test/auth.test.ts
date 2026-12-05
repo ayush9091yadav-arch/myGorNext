@@ -18,6 +18,7 @@ import {
   OtpRequestBody,
   OtpRequestResponse,
   OtpVerifyBody,
+  SwitchFirmResponse,
   PRIVACY_NOTICE,
   PrivacyNotice,
   Role,
@@ -164,5 +165,25 @@ describe('login contracts', () => {
     expect(LoginSlides.safeParse({ slides: [{ ...one, order: 0 }] }).success).toBe(false);
     expect(LoginSlides.safeParse({ slides: [{ ...one, order: 6 }] }).success).toBe(false);
     expect(LoginSlides.safeParse({ slides: [{ ...one, alt: '' }] }).success).toBe(false);
+  });
+});
+
+describe('login body strings are bounded (audit 05-12-2026, L2)', () => {
+  test('refuses a privacy version, token or device token over 256 characters', () => {
+    const long = 'x'.repeat(257);
+    expect(LoginCompleteBody.safeParse({ acceptPrivacyVersion: long }).success).toBe(false);
+    expect(LoginCompleteBody.safeParse({ acceptPrivacyVersion: 'x'.repeat(256) }).success).toBe(
+      true,
+    );
+    expect(
+      OtpRequestResponse.safeParse({ resendAfterSeconds: 30, codeLength: 6, flowToken: long })
+        .success,
+    ).toBe(false);
+    const done = { next: 'done', firm: { id: crypto.randomUUID(), name: 'S' } };
+    expect(LoginStep.safeParse({ ...done, token: long }).success).toBe(false);
+    expect(LoginStep.safeParse({ ...done, deviceToken: long }).success).toBe(false);
+    expect(
+      SwitchFirmResponse.safeParse({ firm: done.firm, role: 'owner', token: long }).success,
+    ).toBe(false);
   });
 });

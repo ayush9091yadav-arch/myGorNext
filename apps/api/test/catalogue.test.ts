@@ -6,7 +6,13 @@ import { SEARCH_MISS_PERSON_DAY_CAP } from '../src/catalogue/catalogue.controlle
 import { containsPattern, searchTerms } from '../src/catalogue/catalogue.repo.js';
 import { makeApp } from './helpers.js';
 import { CatalogueSeed, type SeedItem } from './helpers/catalogue.js';
-import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
+import {
+  CHROME_UA,
+  clearSearchBuckets,
+  loginAs,
+  Seeder,
+  useIsolatedDatabase,
+} from './helpers/session.js';
 
 // Fixed clock: 2026-11-20 11:30 IST (today 2026-11-20; "new" = created after 2026-09-21).
 // Every brand, product, model and price is synthetic.
@@ -780,8 +786,10 @@ describe('GET /v1/catalogue/products', () => {
     const miss = (cred: string, q: string) =>
       get(cred, `/v1/catalogue/products?q=${encodeURIComponent(q)}`);
     try {
-      for (let n = 0; n < SEARCH_MISS_PERSON_DAY_CAP; n++)
+      for (let n = 0; n < SEARCH_MISS_PERSON_DAY_CAP; n++) {
+        if (n % 20 === 0) await clearSearchBuckets(app);
         expect((await miss(s, word(n))).statusCode).toBe(200);
+      }
       const res = await miss(s, 'pm over yy');
       expect(res.statusCode).toBe(200);
       expect(body(res).data['total']).toBe(0);

@@ -966,7 +966,8 @@ describe('response headers, CORS and the client address', () => {
   });
 
   it('a spoofed X-Forwarded-For or X-Real-IP never changes the client address used for rate limits', () => {
-    const req = (headers: Record<string, string>) => ({ headers, ip: '203.0.113.9' });
+    // the peer is the proxy (a private address): only then is the edge's header read
+    const req = (headers: Record<string, string>, ip = '10.0.0.5') => ({ headers, ip });
     const spoof = {
       'x-forwarded-for': '1.2.3.4',
       'x-real-ip': '1.2.3.4',
@@ -974,14 +975,16 @@ describe('response headers, CORS and the client address', () => {
       'true-client-ip': '1.2.3.4',
     };
     // no trusted header configured: the socket address, whatever the client sends
-    expect(clientIp(req({ ...spoof, 'cf-connecting-ip': '1.2.3.4' }), undefined)).toBe(
-      '203.0.113.9',
-    );
+    expect(clientIp(req({ ...spoof, 'cf-connecting-ip': '1.2.3.4' }), undefined)).toBe('10.0.0.5');
+    // the header from a peer that is not a proxy (a client reaching the API directly) is ignored
+    expect(
+      clientIp(req({ 'cf-connecting-ip': '1.2.3.4' }, '203.0.113.9'), 'cf-connecting-ip'),
+    ).toBe('203.0.113.9');
     // the edge's header is trusted, and only that one
     expect(
       clientIp(req({ ...spoof, 'cf-connecting-ip': '198.51.100.7' }), 'cf-connecting-ip'),
     ).toBe('198.51.100.7');
-    expect(clientIp(req(spoof), 'cf-connecting-ip')).toBe('203.0.113.9');
+    expect(clientIp(req(spoof), 'cf-connecting-ip')).toBe('10.0.0.5');
     // garbage in the trusted header falls back to the socket, never to attacker text
     for (const junk of [
       '',
@@ -991,7 +994,7 @@ describe('response headers, CORS and the client address', () => {
       '<script>',
       'a'.repeat(5000),
     ])
-      expect(clientIp(req({ 'cf-connecting-ip': junk }), 'cf-connecting-ip')).toBe('203.0.113.9');
+      expect(clientIp(req({ 'cf-connecting-ip': junk }), 'cf-connecting-ip')).toBe('10.0.0.5');
   });
 
   it('errors never show internals: no stack trace, SQL, file path or version in any error body', async () => {

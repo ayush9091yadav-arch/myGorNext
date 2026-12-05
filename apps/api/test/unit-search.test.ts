@@ -1,8 +1,14 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { makeApp } from './helpers.js';
 import { CatalogueSeed, type SeedItem } from './helpers/catalogue.js';
-import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
+import {
+  CHROME_UA,
+  loginAs,
+  clearSearchBuckets,
+  Seeder,
+  useIsolatedDatabase,
+} from './helpers/session.js';
 
 // Ruling 436 (owner 25-11-2026: "7kg is 7.0kg", "I want 7.0kg also and 7kg also"): a figure with
 // a unit is one search word however SAP's name or the dealer writes it. Names are shaped like the
@@ -76,6 +82,7 @@ beforeAll(async () => {
   await seed.membership(p, firm, 'viewer');
   cred = await loginAs(app, { personId: p, firmId: firm, role: 'viewer', kind: 'pc' });
 });
+beforeEach(() => clearSearchBuckets(app));
 afterAll(async () => {
   await app.close();
   await cat.clear();
