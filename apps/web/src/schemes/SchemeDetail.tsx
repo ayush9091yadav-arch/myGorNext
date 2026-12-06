@@ -16,6 +16,7 @@ import {
   schemeCardView,
   schemeCountdown,
   schemeIcon,
+  schemePhotosOf,
   schemeRupees,
   schemeShoppable,
   schemeStats,
@@ -31,6 +32,7 @@ import { Icon, type IconName } from '../account/icons';
 import { Skeleton, cx } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { Photo, ProductCard, productGlyph } from '../catalogue/ProductCard';
+import { SchemeGallery } from './SchemePhotos';
 import './scheme-detail.css';
 
 /**
@@ -161,6 +163,7 @@ function Hero({ d, v }: { d: SchemeDetail; v: View }) {
       className={cx('mod sch-hero2', d.status !== 'active' && 'is-quiet')}
       aria-labelledby="t-scheme"
     >
+      <SchemeGallery photos={schemePhotosOf(d)} title={d.title} />
       <div className="sch-band">
         <span className="sch-band-art" aria-hidden="true">
           <Icon name={icon} size={120} />

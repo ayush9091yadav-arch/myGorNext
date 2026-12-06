@@ -300,3 +300,233 @@
     white-space: normal;
   }
 }
+
+/* ---------------- scheme photos (posters staff attach; 06-12-2026) ---------------- */
+/* A scheme without a photo renders none of this: no box, no gap. */
+.sch-thumb {
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-surface-2);
+}
+.sch-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* list card: a small picture on the left */
+.sch-card.has-thumb {
+  min-height: 104px;
+  padding-left: calc(14px + 76px + 12px);
+}
+.sch-card-thumb {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 76px;
+  height: 76px;
+  border: 1px solid var(--color-border);
+}
+/* Home card: the first photo across the top, whole (never cropped) */
+.sch-card.has-top {
+  padding-top: 0;
+  overflow: hidden;
+}
+.sch-card-top {
+  margin: 0 -36px 6px -14px;
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+/* pop-up: the poster in place of the icon */
+.sch-pop-photo {
+  justify-self: center;
+  width: min(100%, 300px);
+  max-height: 34vh;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--color-border);
+}
+
+/* scheme page: the large photo above the title */
+.sch-gal {
+  display: grid;
+  margin: 0;
+  background: var(--color-surface);
+}
+.sch-gal-stage {
+  position: relative;
+  aspect-ratio: var(--sch-ratio, 1.6);
+  max-height: min(56vh, 440px);
+  width: 100%;
+  background: var(--color-surface-2);
+}
+.sch-gal-rail {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.sch-gal-rail::-webkit-scrollbar {
+  display: none;
+}
+.sch-gal-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.sch-gal-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sch-gal-slide:focus-visible {
+  outline: 3px solid var(--color-focus, #007185);
+  outline-offset: -3px;
+}
+.sch-gal-nav {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sch-gal-nav {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    translate: 0 -50%;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .sch-gal-nav.is-prev {
+    left: 12px;
+  }
+  .sch-gal-nav.is-next {
+    right: 12px;
+  }
+  .sch-gal-nav:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+.sch-dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0 0;
+}
+.sch-dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.sch-dot::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+.sch-dot.is-on::after {
+  background: var(--color-text);
+}
+.sch-gal-cap {
+  margin: 0;
+  padding: 6px var(--gut, 16px) 12px;
+  color: var(--color-text-2);
+  font-size: 14px;
+  text-align: center;
+}
+.sch-gal:not(:has(.sch-dots)) .sch-gal-cap {
+  padding-top: 10px;
+}
+
+/* the full-screen viewer (a dark neutral stage; the picture is the only colour) */
+.sch-view {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: rgb(15 17 17 / 0.97);
+  color: #fff;
+}
+.sch-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px 16px;
+}
+.sch-view-count {
+  font-size: 14px;
+  opacity: 0.85;
+}
+.sch-view-x,
+.sch-view-nav {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  cursor: pointer;
+}
+.sch-view-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+.sch-view-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.sch-view-nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+.sch-view-nav.is-prev {
+  left: 12px;
+}
+.sch-view-nav.is-next {
+  right: 12px;
+}
+.sch-view-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.sch-view-cap {
+  margin: 0;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  font-size: 15px;
+  text-align: center;
+}
+@media (max-width: 767px) {
+  .sch-view-nav {
+    display: none;
+  }
+}

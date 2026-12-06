@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { Icon } from '../account/icons';
 import { apiGet, apiPost } from '../api/client';
 import { markPushAsked, pushAskDue, turnOn } from '../push/push';
+import { SchemeThumb } from '../schemes/SchemePhotos';
 import { fontFamily, r, t, TARGET } from '../theme';
 
 /**
@@ -73,9 +74,13 @@ export function SchemePopupView({
 }) {
   return (
     <View style={s.sheet} accessibilityViewIsModal>
-      <View style={s.popIc}>
-        <Icon name="percent" size={26} color={t.ink900} />
-      </View>
+      {popup.photo ? (
+        <SchemeThumb photo={popup.photo} size="full" style={s.popPhoto} />
+      ) : (
+        <View style={s.popIc}>
+          <Icon name="percent" size={26} color={t.ink900} />
+        </View>
+      )}
       <Text style={s.popTitle} accessibilityRole="header">
         {popup.title}
       </Text>
@@ -244,6 +249,14 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: t.amber100,
+  },
+  popPhoto: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 320,
+    aspectRatio: 16 / 10,
+    borderWidth: 1,
+    borderColor: t.line300,
   },
   popTitle: {
     textAlign: 'center',

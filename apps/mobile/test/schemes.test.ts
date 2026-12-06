@@ -77,6 +77,7 @@ const sc = await import('../src/schemes/SchemesScreen');
 const sd = await import('../src/schemes/SchemeDetail');
 const prompts = await import('../src/prompts/AppOpenPrompts');
 const push = await import('../src/push/push');
+const photos = await import('../src/schemes/SchemePhotos');
 
 interface El {
   type: unknown;
@@ -498,5 +499,122 @@ describe('the scheme screen v2 (owner 04-12-2026)', () => {
     expect(code).not.toMatch(/\bchoose\b|\bfirm\b|portal|\bnlc\b/i);
     // one full-width page: no pane split
     expect(code).not.toMatch(/TWO_PANES|SplitView/);
+  });
+});
+
+describe('scheme photos (06-12-2026)', () => {
+  const ph = (n: number, caption: string | null = null) => ({
+    id: `00000000-0000-4000-8000-00000000000${n}`,
+    caption,
+    w: 1200,
+    h: 800,
+  });
+  const H = { Authorization: 'Bearer x' };
+  const gallery = (list: ReturnType<typeof ph>[], index = 0, o: object = {}) =>
+    render(photos.GalleryView, {
+      photos: list,
+      title: 'LED TV',
+      index,
+      width: 390,
+      headers: H,
+      onLayoutWidth: () => undefined,
+      onPage: () => undefined,
+      onOpen: () => undefined,
+      onDot: () => undefined,
+      ...o,
+    });
+  const uris = (tree: unknown) =>
+    all(tree)
+      .filter((e) => e.type === 'Image')
+      .map((e) => (e.props['source'] as { uri: string }).uri);
+
+  it('a thumbnail asks the scoped photo route with the session headers; nothing without a photo or a session', () => {
+    const tree = render(photos.SchemeThumbView, { photo: ph(1), headers: H });
+    const img = all(tree).find((e) => e.type === 'Image')!;
+    expect(img.props['source']).toMatchObject({
+      uri: 'https://my.gronext.in/v1/schemes/photos/00000000-0000-4000-8000-000000000001?size=thumb',
+      headers: H,
+    });
+    expect(render(photos.SchemeThumbView, { photo: null, headers: H })).toBeNull();
+    expect(render(photos.SchemeThumbView, { photo: undefined, headers: H })).toBeNull();
+    expect(render(photos.SchemeThumbView, { photo: ph(1), headers: null })).toBeNull();
+  });
+
+  it('the gallery shows N photos, a dot for each, the caption of the current one; a tap opens it', () => {
+    const open = vi.fn();
+    const tree = gallery([ph(1, 'First'), ph(2, 'Second'), ph(3)], 1, { onOpen: open });
+    expect(uris(tree)).toHaveLength(3);
+    expect(uris(tree)[0]).toContain(
+      '/v1/schemes/photos/00000000-0000-4000-8000-000000000001?size=full',
+    );
+    const tabs = all(tree).filter((e) => e.props['accessibilityRole'] === 'tab');
+    expect(tabs.map((x) => x.props['accessibilityLabel'])).toEqual([
+      'Photo 1 of 3',
+      'Photo 2 of 3',
+      'Photo 3 of 3',
+    ]);
+    expect(
+      tabs.map((x) => (x.props['accessibilityState'] as { selected: boolean }).selected),
+    ).toEqual([false, true, false]);
+    expect(textOf(tree)).toBe('Second');
+    const pics = all(tree).filter((e) => e.props['accessibilityRole'] === 'imagebutton');
+    expect(pics).toHaveLength(3);
+    (pics[2]?.props['onPress'] as () => void)();
+    expect(open).toHaveBeenCalledWith(2);
+  });
+
+  it('one photo: no dots; with a caption it sits under the photo; no photos: nothing at all', () => {
+    const one = gallery([ph(1, 'Winter poster')]);
+    expect(all(one).filter((e) => e.props['accessibilityRole'] === 'tab')).toHaveLength(0);
+    expect(textOf(one)).toBe('Winter poster');
+    expect(textOf(gallery([ph(1)]))).toBe('');
+    expect(gallery([])).toBeNull();
+  });
+
+  it('a list card with photos carries a thumbnail; Home asks for the first photo across the top; none: no picture', () => {
+    const open = () => undefined;
+    const raw = (c: SchemeCard, photo?: 'thumb' | 'top') =>
+      all(sc.SchemeCardRow({ card: c, onOpen: open, ...(photo ? { photo } : {}) })).filter(
+        (e) => e.type === photos.SchemeThumb,
+      );
+    const withPhotos = card({ photos: [ph(1), ph(2)] });
+    const list = raw(withPhotos);
+    expect(list).toHaveLength(1);
+    expect(list[0]?.props['size']).toBe('thumb');
+    expect((list[0]?.props['photo'] as { id: string }).id).toBe(ph(1).id);
+    expect(raw(withPhotos, 'top')[0]?.props['size']).toBe('full');
+    expect(raw(card())).toHaveLength(0);
+    expect(raw(card({ photos: [] }), 'top')).toHaveLength(0);
+  });
+
+  it('the pop-up shows the first photo in place of the icon; without one the icon stays', () => {
+    const base: SchemePopup = {
+      id: 'SCH-A~m1',
+      kind: 'milestone',
+      schemeCode: 'SCH-A',
+      schemeTitle: 'LED TV',
+      title: 'Reward reached',
+      body: 'LED TV.',
+      link: { page: 'scheme', code: 'SCH-A' },
+    };
+    const call = (p: SchemePopup) =>
+      all(prompts.SchemePopupView({ popup: p, onOpen: () => undefined, onClose: () => undefined }));
+    expect(
+      call({ ...base, photo: ph(1) }).filter((e) => e.type === photos.SchemeThumb),
+    ).toHaveLength(1);
+    expect(call(base).filter((e) => e.type === photos.SchemeThumb)).toHaveLength(0);
+    expect(
+      call({ ...base, photo: null }).filter((e) => e.type === photos.SchemeThumb),
+    ).toHaveLength(0);
+  });
+
+  it('the scheme page puts the gallery above the title band, and the viewer has a close button and a pinch', () => {
+    const code = src('schemes/SchemeDetail.tsx');
+    expect(code.indexOf('<SchemeGallery')).toBeGreaterThan(0);
+    expect(code.indexOf('<SchemeGallery')).toBeLessThan(code.indexOf('<Band style={m.band}>'));
+    const v = src('schemes/SchemePhotos.tsx');
+    expect(v).toMatch(/accessibilityLabel="Close photo"/);
+    expect(v).toMatch(/touchDist\(ts\)/);
+    expect(v).toMatch(/MAX_ZOOM/);
   });
 });

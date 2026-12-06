@@ -6,6 +6,7 @@ import {
   homeSchemes,
   maySeeSchemes,
   schemeCardView,
+  schemePhotosOf,
   type SchemeCard,
 } from '@mygronext/shared';
 import { Band, EdgeScroll } from '../ui/Bleed';
@@ -20,6 +21,7 @@ import { SkeletonListRows } from '../ui/Skeleton';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { recordUsage } from '../usage';
 import { SchemeScreen } from './SchemeDetail';
+import { SchemeThumb } from './SchemePhotos';
 
 /** The bar of a scheme card (nothing when the scheme has no bar). */
 export function SchemeBar({ value, label }: { value: number | null; label: string }) {
@@ -42,39 +44,53 @@ export function SchemeCardRow({
   card,
   onOpen,
   first = false,
+  photo = 'thumb',
 }: {
   card: SchemeCard;
   onOpen: (code: string) => void;
   first?: boolean;
+  /** `thumb`: a small picture on the left (the list); `top`: the first photo across the top (Home). */
+  photo?: 'thumb' | 'top';
 }) {
   const v = schemeCardView(card);
+  const pic = schemePhotosOf(card)[0];
+  const top = pic !== undefined && photo === 'top';
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={v.label}
       onPress={() => onOpen(v.code)}
-      style={[c.card, !first && c.cardSep]}
+      style={[c.card, !first && c.cardSep, top && c.cardTop]}
     >
-      <View style={c.main}>
-        <View style={c.top}>
-          <Text style={c.title}>{v.title}</Text>
-          {v.pill && (
-            <View style={c.pill}>
-              <Text style={c.pillText}>{v.pill}</Text>
-            </View>
-          )}
+      {pic !== undefined && (
+        <SchemeThumb
+          photo={pic}
+          size={top ? 'full' : 'thumb'}
+          style={top ? c.picTop : c.picThumb}
+        />
+      )}
+      <View style={top ? c.topRow : c.rowFlex}>
+        <View style={c.main}>
+          <View style={c.top}>
+            <Text style={c.title}>{v.title}</Text>
+            {v.pill && (
+              <View style={c.pill}>
+                <Text style={c.pillText}>{v.pill}</Text>
+              </View>
+            )}
+          </View>
+          <Text style={c.headline}>{v.headline}</Text>
+          <SchemeBar value={v.bar} label={v.title} />
+          {v.gap && <Text style={c.gap}>{v.gap}</Text>}
+          {v.earned && <Text style={c.earned}>{v.earned}</Text>}
+          {v.reward && <Text style={c.reward}>{v.reward}</Text>}
+          <View style={c.foot}>
+            <Text style={c.footText}>{v.validity}</Text>
+            {v.daysLeft && <Text style={[c.footText, v.urgent && c.urgent]}>{v.daysLeft}</Text>}
+          </View>
         </View>
-        <Text style={c.headline}>{v.headline}</Text>
-        <SchemeBar value={v.bar} label={v.title} />
-        {v.gap && <Text style={c.gap}>{v.gap}</Text>}
-        {v.earned && <Text style={c.earned}>{v.earned}</Text>}
-        {v.reward && <Text style={c.reward}>{v.reward}</Text>}
-        <View style={c.foot}>
-          <Text style={c.footText}>{v.validity}</Text>
-          {v.daysLeft && <Text style={[c.footText, v.urgent && c.urgent]}>{v.daysLeft}</Text>}
-        </View>
+        <Icon name="chevron" size={16} color={t.ink600} />
       </View>
-      <Icon name="chevron" size={16} color={t.ink600} />
     </Pressable>
   );
 }
@@ -101,7 +117,7 @@ export function HomeSchemes({
         onLink={onAll}
       />
       {cards.map((x, i) => (
-        <SchemeCardRow key={x.code} card={x} onOpen={onOpen} first={i === 0} />
+        <SchemeCardRow key={x.code} card={x} onOpen={onOpen} first={i === 0} photo="top" />
       ))}
     </Band>
   );
@@ -202,6 +218,11 @@ export { SchemeScreen };
 export const c = StyleSheet.create({
   chipBand: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  cardTop: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
+  rowFlex: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  picThumb: { width: 72, height: 72, borderWidth: 1, borderColor: t.line300 },
+  picTop: { width: '100%', aspectRatio: 16 / 9, borderWidth: 1, borderColor: t.line300 },
   cardSep: { borderTopWidth: 1, borderTopColor: t.line200 },
   main: { flex: 1, gap: 6 },
   top: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },

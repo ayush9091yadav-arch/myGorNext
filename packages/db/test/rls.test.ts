@@ -280,6 +280,13 @@ describe('non-dealer firm tables guard', () => {
       ],
       api: ['SELECT'],
     },
+    'catalogue.scheme_photo': {
+      why: 'a scheme photo is visible exactly when the session firm has the scheme (its own progress row)',
+      policies: [
+        'scheme_scope:*:public:existsselect1fromdealer.scheme_progresspwherep.scheme_id=scheme_photo.scheme_id:-',
+      ],
+      api: ['SELECT'],
+    },
   };
   const squeeze = (e: string | null) =>
     e === null

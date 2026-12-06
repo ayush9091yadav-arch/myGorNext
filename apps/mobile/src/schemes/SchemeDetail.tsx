@@ -28,6 +28,7 @@ import {
   schemeCardView,
   schemeCountdown,
   schemeIcon,
+  schemePhotosOf,
   schemeRupees,
   schemeShoppable,
   schemeStats,
@@ -52,6 +53,7 @@ import { SkeletonListRows } from '../ui/Skeleton';
 import { Photo, ProductTile, productGlyph, u } from '../shop/ui';
 import { fontFamily, hero, r, t, TARGET } from '../theme';
 import { recordUsage } from '../usage';
+import { SchemeGallery } from './SchemePhotos';
 
 /**
  * The scheme screen, v2 (owner 04-12-2026: "opening a scheme page should be very nice, it looks
@@ -310,6 +312,7 @@ export function Hero({ d }: { d: SchemeDetail }) {
   const quiet = d.status !== 'active';
   return (
     <View style={m.heroCard}>
+      <SchemeGallery photos={schemePhotosOf(d)} title={d.title} />
       <Band style={m.band}>
         <Wash tone={tone} id={`hb${tone}`} />
         {quiet && <View style={[StyleSheet.absoluteFill, m.bandQuiet]} />}

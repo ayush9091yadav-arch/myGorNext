@@ -654,7 +654,9 @@ export function Home({ me }: { me: Me }) {
       )}
       {me.newDevice && <NewLoginBanner device={me.newDevice} reload={reload} />}
       {/* owner 04-12-2026: the first open asks about notifications; else the one scheme pop-up */}
-      <AppOpenPrompts me={me} onScheme={openScheme} />
+      <PhotoAuth.Provider value={photoAuth}>
+        <AppOpenPrompts me={me} onScheme={openScheme} />
+      </PhotoAuth.Provider>
       <PhotoAuth.Provider value={photoAuth}>
         <nav.Provider value={nav.root}>
           <OrderingContext.Provider value={ordering}>

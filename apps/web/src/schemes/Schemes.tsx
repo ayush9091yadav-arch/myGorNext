@@ -13,6 +13,7 @@ import {
   daysLeftText,
   homeSchemes,
   maySeeSchemes,
+  schemePhotosOf,
   popupSeenPath,
   schemeCardView,
   type SchemeCard,
@@ -26,6 +27,7 @@ import { SectionHeader, Skeleton, cx } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { SchemeProgress } from '../catalogue/SchemeProgress';
 import { SchemeDetailView } from './SchemeDetail';
+import { SchemeThumb } from './SchemePhotos';
 import { useMe } from '../session';
 import { recordUsage } from '../usage';
 import { z } from 'zod';
@@ -50,15 +52,32 @@ function Bar({ value, label }: { value: number | null; label: string }) {
 }
 
 /** One scheme as a card: title, what it gives, the bar, the next step, earned, reward, days left. */
-export function SchemeCardItem({ card }: { card: SchemeCard }) {
+export function SchemeCardItem({
+  card,
+  photo = 'thumb',
+}: {
+  card: SchemeCard;
+  /** `thumb`: a small picture on the left (the list); `top`: the first photo across the top (Home). */
+  photo?: 'thumb' | 'top';
+}) {
   const v = schemeCardView(card);
+  const first = schemePhotosOf(card)[0];
   return (
     <li className="sch-card-li">
       <a
-        className={cx('sch-card', v.status !== 'active' && 'is-quiet')}
+        className={cx(
+          'sch-card',
+          v.status !== 'active' && 'is-quiet',
+          first && (photo === 'top' ? 'has-top' : 'has-thumb'),
+        )}
         href={`#scheme/${v.code}`}
         aria-label={v.label}
       >
+        <SchemeThumb
+          photo={first}
+          className={photo === 'top' ? 'sch-card-top' : 'sch-card-thumb'}
+          size={photo === 'top' ? 'full' : 'thumb'}
+        />
         <span className="sch-top">
           <span className="sch-title">{v.title}</span>
           {v.pill && <span className="sch-pill">{v.pill}</span>}
@@ -96,7 +115,7 @@ export function HomeSchemes() {
       />
       <ul className="sch-grid">
         {cards.map((c) => (
-          <SchemeCardItem key={c.code} card={c} />
+          <SchemeCardItem key={c.code} card={c} photo="top" />
         ))}
       </ul>
     </section>
@@ -294,9 +313,13 @@ export function SchemePopupHost() {
         aria-labelledby="sch-pop-t"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="sch-pop-ic" aria-hidden="true">
-          <Icon name="percent" size={28} />
-        </span>
+        {popup.photo ? (
+          <SchemeThumb photo={popup.photo} className="sch-pop-photo" size="full" />
+        ) : (
+          <span className="sch-pop-ic" aria-hidden="true">
+            <Icon name="percent" size={28} />
+          </span>
+        )}
         <h2 id="sch-pop-t" className="sch-pop-title">
           {popup.title}
         </h2>

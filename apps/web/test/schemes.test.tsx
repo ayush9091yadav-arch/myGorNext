@@ -755,3 +755,133 @@ describe('notices open their page (scheme and broadcast kinds)', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Scheme SCH-A' })).toBeNull();
   });
 });
+
+describe('scheme photos (06-12-2026)', () => {
+  const ph = (n: number, caption: string | null = null) => ({
+    id: `00000000-0000-4000-8000-00000000000${n}`,
+    caption,
+    w: 1200,
+    h: 800,
+  });
+
+  it('the scheme page shows the photo above the title; one photo has no dots, its caption sits under it', async () => {
+    f.api({
+      'GET /schemes/SCH-A?page=1&pageSize=24': [
+        detail('SCH-A', { photos: [ph(1, 'Winter poster')] }),
+      ],
+    });
+    await open('#scheme/SCH-A');
+    const title = await screen.findByRole('heading', { level: 1, name: 'Scheme SCH-A' });
+    const fig = screen.getByRole('figure', { name: 'Scheme SCH-A photos' });
+    // above the title
+    expect(fig.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const img = within(fig).getByRole('img', { name: 'Winter poster' });
+    expect(img.getAttribute('src')).toBe(
+      '/v1/schemes/photos/00000000-0000-4000-8000-000000000001?size=full',
+    );
+    expect(within(fig).getByText('Winter poster').tagName).toBe('FIGCAPTION');
+    expect(within(fig).queryByRole('group', { name: 'Choose a photo' })).toBeNull();
+  });
+
+  it('three photos: a carousel with three dots; a dot moves the caption; a tap opens the full-screen viewer', async () => {
+    f.api({
+      'GET /schemes/SCH-A?page=1&pageSize=24': [
+        detail('SCH-A', { photos: [ph(1, 'First'), ph(2, 'Second'), ph(3)] }),
+      ],
+    });
+    const user = await open('#scheme/SCH-A');
+    const fig = await screen.findByRole('figure', { name: 'Scheme SCH-A photos' });
+    expect(within(fig).getAllByRole('img')).toHaveLength(3);
+    const dots = within(within(fig).getByRole('group', { name: 'Choose a photo' })).getAllByRole(
+      'button',
+    );
+    expect(dots).toHaveLength(3);
+    expect(dots[0]).toHaveAttribute('aria-current', 'true');
+    expect(within(fig).getByText('First').tagName).toBe('FIGCAPTION');
+    await user.click(dots[1]!);
+    expect(within(fig).getByText('Second').tagName).toBe('FIGCAPTION');
+    await user.click(within(fig).getByRole('button', { name: 'Open Photo 2 of 3 full screen' }));
+    const dialog = screen.getByRole('dialog', { name: 'Scheme SCH-A, Photo 2 of 3' });
+    expect(within(dialog).getByRole('img', { name: 'Second' })).toBeVisible();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('dialog', { name: 'Scheme SCH-A, Photo 3 of 3' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('no photos: no figure and no empty box on the page, the list or Home', async () => {
+    f.api({
+      'GET /schemes/SCH-A?page=1&pageSize=24': [detail('SCH-A', { photos: [] })],
+    });
+    await open('#scheme/SCH-A');
+    await screen.findByRole('heading', { level: 1, name: 'Scheme SCH-A' });
+    expect(screen.queryByRole('figure')).toBeNull();
+    expect(document.querySelector('.sch-gal, .sch-thumb')).toBeNull();
+    cleanup();
+    // an older API sends no `photos` at all
+    f.api({ 'GET /schemes?tab=active': [list([scheme('SCH-A')])] });
+    await open('');
+    await screen.findByRole('region', { name: 'Schemes for you' });
+    expect(document.querySelector('.sch-thumb, .has-thumb, .has-top')).toBeNull();
+  });
+
+  it('the list card has a small thumbnail on the left; the Home card has the first photo on top', async () => {
+    f.api({
+      'GET /schemes?tab=active': [
+        list([scheme('SCH-A', { photos: [ph(1), ph(2)] }), scheme('SCH-B')]),
+      ],
+    });
+    await open('');
+    const home = await screen.findByRole('region', { name: 'Schemes for you' });
+    const imgs = home.querySelectorAll('.sch-card-top img');
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('src')).toBe(
+      '/v1/schemes/photos/00000000-0000-4000-8000-000000000001?size=full',
+    );
+    expect(home.querySelectorAll('.has-top')).toHaveLength(1);
+    cleanup();
+    f.api({
+      'GET /schemes?tab=active': [list([scheme('SCH-A', { photos: [ph(1)] }), scheme('SCH-B')])],
+    });
+    await open('#schemes');
+    await screen.findByRole('heading', { level: 1, name: 'Schemes' });
+    const thumbs = document.querySelectorAll('.sch-card-thumb img');
+    expect(thumbs).toHaveLength(1);
+    expect(thumbs[0]!.getAttribute('src')).toBe(
+      '/v1/schemes/photos/00000000-0000-4000-8000-000000000001?size=thumb',
+    );
+  });
+
+  it('the pop-up shows the first photo in place of the icon, and no box without one', async () => {
+    f.api({
+      'GET /schemes/popups': [
+        ok({
+          data: {
+            popup: {
+              id: 'SCH-A~m1',
+              kind: 'milestone',
+              schemeCode: 'SCH-A',
+              schemeTitle: 'Scheme SCH-A',
+              title: 'Reward reached',
+              body: 'Scheme SCH-A.',
+              link: { page: 'scheme', code: 'SCH-A' },
+              photo: ph(1),
+            },
+          },
+          asOf: AS_OF,
+        }),
+      ],
+    });
+    await open('');
+    const dialog = await screen.findByRole('dialog', { name: 'Reward reached' });
+    expect(dialog.querySelector('.sch-pop-photo img')).not.toBeNull();
+    expect(dialog.querySelector('.sch-pop-ic')).toBeNull();
+    cleanup();
+    resetPopupGate();
+    f.api({ 'GET /schemes/popups': [popup()] });
+    await open('');
+    const plain = await screen.findByRole('dialog', { name: 'Reward reached' });
+    expect(plain.querySelector('.sch-pop-photo')).toBeNull();
+    expect(plain.querySelector('.sch-pop-ic')).not.toBeNull();
+  });
+});

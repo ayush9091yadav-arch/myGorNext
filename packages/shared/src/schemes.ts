@@ -766,3 +766,26 @@ export const SCHEME_NOTICE_TITLE: Readonly<Record<SchemeNoticeEvent, string>> = 
   confirmed: 'Reward confirmed by GroNext',
   ending: 'Scheme ending soon',
 };
+
+// ---------------------------------------------------------------- photos (06-12)
+
+/** The address of a scheme photo (relative to the API base): the wide copy or the thumbnail. */
+export const schemePhotoPath = (id: string, size: 'thumb' | 'full'): string =>
+  `/schemes/photos/${encodeURIComponent(id)}?size=${size}`;
+
+/**
+ * The shape a photo box takes from its picture: width over height kept between 4:5 and 2:1, so a
+ * tall poster does not push the page down and a wide banner is not a thin strip. The picture is
+ * always shown whole (contained), never cropped.
+ */
+export function schemePhotoRatio(p: { w: number; h: number } | undefined): number {
+  if (p === undefined || p.w < 1 || p.h < 1) return 16 / 10;
+  return Math.min(2, Math.max(0.8, p.w / p.h));
+}
+
+/** The photos of a card, always an array (an older API sends none). */
+export const schemePhotosOf = (c: { photos?: SchemePhoto[] | undefined }): SchemePhoto[] =>
+  c.photos ?? [];
+
+/** "Photo 2 of 3" for the dots and the viewer. */
+export const schemePhotoLabel = (i: number, n: number): string => `Photo ${i + 1} of ${n}`;
