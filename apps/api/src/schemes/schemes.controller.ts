@@ -21,19 +21,22 @@ import {
   Param,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import { type Clock, CLOCK } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
-import { RequirePermission } from '../scope/permission.decorator.js';
+import { RateBucket, RequirePermission } from '../scope/permission.decorator.js';
 import {
   SCHEMES_STALE_AFTER_MS,
   cartHints,
   listSchemes,
   nextPopup,
   schemeDetail,
+  schemePhotoBytes,
   schemeVisible,
   schemesAsOf,
   schemesForItem,
@@ -43,6 +46,7 @@ import {
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Scheme not found' });
 const CODE = /^[A-Za-z0-9._-]{1,40}$/;
 const ItemCode = z.string().min(1).max(64);
+const PhotoQuery = z.strictObject({ size: z.enum(['thumb', 'full']).optional() });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface Read {
@@ -65,6 +69,7 @@ interface Read {
  *   POST /v1/schemes/popups/:id/seen    the pop-up was shown / dismissed (per person)
  *   POST /v1/schemes/cart-hint          banner words with the cart counted (stored cart, or `lines`)
  *   GET  /v1/schemes/for-item/:code     live schemes naming this product (product page chip)
+ *   GET  /v1/schemes/photos/:id?size   a scheme photo (webp), only for a scheme the firm has
  *   GET  /v1/schemes/:code?page&pageSize   detail: terms, slabs, ledger, items (paged)
  */
 @Controller('schemes')
@@ -157,6 +162,35 @@ export class SchemesController {
       return { r, schemes: r.live && item !== '' ? await schemesForItem(tx, item, r.today) : [] };
     });
     return SchemesForItemResponse.parse({ data: { schemes }, asOf: r.asOf.toISOString() });
+  }
+
+  /**
+   * A scheme photo (the sync's WebP copy, never a Sales Connect link): signed-in price roles only,
+   * and only for a scheme this firm has (RLS on its progress), else 404. The id changes when the
+   * picture does, so a private year-long cache is safe; nothing per firm is in the bytes.
+   */
+  @Get('photos/:id')
+  @RequirePermission('catalogue.price')
+  @RateBucket('photos')
+  async photo(
+    @CurrentSession() s: SessionData,
+    @Param('id') id: string,
+    @Query() raw: Record<string, unknown> | undefined,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<Buffer> {
+    const q = PhotoQuery.safeParse({ ...raw });
+    if (!q.success)
+      throw new BadRequestException({ code: 'bad_query', message: 'Invalid photo size' });
+    if (!UUID.test(id)) throw notFound();
+    const bytes = await this.read(s, async (tx, r) =>
+      r.live ? schemePhotoBytes(tx, id, q.data.size ?? 'thumb', r.today) : null,
+    );
+    if (bytes === null) throw notFound();
+    void reply
+      .header('content-type', 'image/webp')
+      .header('cache-control', 'private, max-age=31536000, immutable')
+      .header('x-content-type-options', 'nosniff');
+    return bytes;
   }
 
   @Get(':code')

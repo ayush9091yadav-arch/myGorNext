@@ -76,6 +76,23 @@ export const FeedSchemeLimit = z.strictObject({
   counts: z.enum(['units', 'orders']).default('units'),
 });
 
+/** Photos staff attach to a scheme (change 14, 06-12): at most this many per scheme. */
+export const SCHEME_PHOTOS_MAX = 6;
+/** The feed's photo address, a path on the Sales Connect server (the worker adds its own host). */
+export const SCHEME_PHOTO_PATH =
+  /^\/api\/method\/sales_connect\.portal\.scheme_photo\?v=1&scheme=[A-Za-z0-9._-]{1,64}&photo=[0-9a-f]{64}$/;
+
+export const FeedSchemePhoto = z.strictObject({
+  id: z.string().regex(/^[0-9a-f]{16}$/),
+  caption: nul(z.string().min(1).max(140)),
+  order: z.number().int().min(1).max(SCHEME_PHOTOS_MAX),
+  url: z.string().regex(SCHEME_PHOTO_PATH),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  width: z.number().int().min(1).max(100_000),
+  height: z.number().int().min(1).max(100_000),
+});
+export type FeedSchemePhoto = z.infer<typeof FeedSchemePhoto>;
+
 export const FeedScheme = z
   .strictObject({
     code: Code,
@@ -97,8 +114,12 @@ export const FeedScheme = z
     items: z.array(z.string().min(1).max(64)).max(SCHEME_ITEMS_MAX),
     slabs: z.array(FeedSchemeSlab).max(50),
     limit: FeedSchemeLimit.default({ scope: 'none', qty: null, counts: 'units' }),
+    /** Posters / creatives (06-12). An older Sales Connect omits it: no photos. */
+    photos: z.array(FeedSchemePhoto).max(SCHEME_PHOTOS_MAX).default([]),
   })
   .superRefine((s, ctx) => {
+    if (new Set(s.photos.map((p) => p.sha256)).size !== s.photos.length)
+      ctx.addIssue({ code: 'custom', message: 'duplicate photo', path: ['photos'] });
     const bad = (message: string) => ctx.addIssue({ code: 'custom', message, path: ['slabs'] });
     if (s.valid_to < s.valid_from)
       ctx.addIssue({ code: 'custom', message: 'valid_to before valid_from', path: ['valid_to'] });
@@ -530,6 +551,15 @@ export const SchemeProgressView = z.object({
 });
 export type SchemeProgressView = z.infer<typeof SchemeProgressView>;
 
+/** A photo of a scheme: fetch it at `/v1/schemes/photos/:id?size=thumb|full` (signed-in, scoped). */
+export const SchemePhoto = z.object({
+  id: z.uuid(),
+  caption: z.string().nullable(),
+  w: z.number().int(),
+  h: z.number().int(),
+});
+export type SchemePhoto = z.infer<typeof SchemePhoto>;
+
 export const SchemeCard = z.object({
   code: z.string(),
   title: z.string(),
@@ -544,6 +574,8 @@ export const SchemeCard = z.object({
   daysLeft: z.number().int().nullable(),
   headline: z.string(),
   progress: SchemeProgressView,
+  /** Posters in display order; absent (older API) or empty: none. */
+  photos: z.array(SchemePhoto).optional(),
 });
 export type SchemeCard = z.infer<typeof SchemeCard>;
 
@@ -630,6 +662,8 @@ export const SchemePopup = z.object({
   body: z.string(),
   /** The page the button opens: the scheme's detail. */
   link: z.object({ page: z.literal('scheme'), code: z.string() }),
+  /** The scheme's first photo, when it has one. */
+  photo: SchemePhoto.nullable().optional(),
 });
 export type SchemePopup = z.infer<typeof SchemePopup>;
 export const SchemePopupsResponse = withAsOf(z.object({ popup: SchemePopup.nullable() }));

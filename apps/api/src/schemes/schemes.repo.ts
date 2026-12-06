@@ -7,6 +7,7 @@ import {
   type SchemeItemView,
   type SchemeKind,
   type SchemeLedgerLine,
+  type SchemePhoto,
   type SchemePopup,
   type SchemeProgressFacts,
   type SchemeRewardChoice,
@@ -132,6 +133,51 @@ async function slabsOf(tx: DealerTx, ids: string[]): Promise<Map<string, SchemeS
   return out;
 }
 
+/**
+ * The photos of these schemes, in display order, as the card shows them (id, caption, size of the
+ * wide copy). catalogue.scheme_photo is under RLS through the firm's own scheme progress, so only
+ * a scheme this firm has can ever give a photo here.
+ */
+async function photosOf(tx: DealerTx, ids: string[]): Promise<Map<string, SchemePhoto[]>> {
+  const out = new Map<string, SchemePhoto[]>();
+  if (ids.length === 0) return out;
+  const r = await tx.query<{
+    scheme_id: string;
+    id: string;
+    caption: string | null;
+    width: number;
+    height: number;
+  }>(
+    `SELECT scheme_id, id, caption, width, height FROM catalogue.scheme_photo
+      WHERE scheme_id = ANY($1::uuid[]) ORDER BY scheme_id, ord, sha256`,
+    [ids],
+  );
+  for (const x of r.rows) {
+    const list = out.get(x.scheme_id) ?? [];
+    list.push({ id: x.id, caption: x.caption, w: x.width, h: x.height });
+    out.set(x.scheme_id, list);
+  }
+  return out;
+}
+
+/** One photo's bytes (wide or thumb) when this firm has its scheme (RLS), else null. */
+export async function schemePhotoBytes(
+  tx: DealerTx,
+  id: string,
+  size: 'thumb' | 'full',
+  today: string,
+): Promise<Buffer | null> {
+  const col = size === 'full' ? 'p.full_webp' : 'p.thumb_webp';
+  const r = await tx.query<{ bytes: Buffer }>(
+    `SELECT ${col} AS bytes FROM catalogue.scheme_photo p
+       JOIN catalogue.scheme s ON s.id = p.scheme_id
+      WHERE p.id = $1 AND s.valid_from <= $2::date
+        AND EXISTS (SELECT 1 FROM dealer.scheme_progress g WHERE g.scheme_id = p.scheme_id)`,
+    [id, today],
+  );
+  return r.rows[0]?.bytes ?? null;
+}
+
 const factsOf = (r: Row, slabs: SchemeSlabFacts[]): SchemeFacts => ({
   kind: r.kind,
   slabs,
@@ -150,7 +196,12 @@ const progressFactsOf = (r: Row): SchemeProgressFacts => ({
 const statusOf = (r: Row, today: string): 'active' | 'paused' | 'ended' =>
   r.valid_to < today ? 'ended' : r.status;
 
-function cardOf(r: Row, slabs: SchemeSlabFacts[], today: string): SchemeCard {
+function cardOf(
+  r: Row,
+  slabs: SchemeSlabFacts[],
+  today: string,
+  photos: SchemePhoto[] = [],
+): SchemeCard {
   const facts = factsOf(r, slabs);
   const status = statusOf(r, today);
   const goal = schemeGoal(facts, progressFactsOf(r));
@@ -167,6 +218,7 @@ function cardOf(r: Row, slabs: SchemeSlabFacts[], today: string): SchemeCard {
     validTo: r.valid_to,
     daysLeft: status === 'ended' ? null : schemeDaysLeft(r.valid_to, today),
     headline: schemeHeadline(facts),
+    photos,
     progress: {
       units: r.units,
       value: r.value,
@@ -212,7 +264,11 @@ export async function listSchemes(
     tx,
     r.rows.map((x) => x.id),
   );
-  const cards = r.rows.map((x) => cardOf(x, slabs.get(x.id) ?? [], today));
+  const photos = await photosOf(
+    tx,
+    r.rows.map((x) => x.id),
+  );
+  const cards = r.rows.map((x) => cardOf(x, slabs.get(x.id) ?? [], today, photos.get(x.id)));
   if (tab === 'ended')
     return cards.sort((a, b) => b.validTo.localeCompare(a.validTo) || a.code.localeCompare(b.code));
   const rank = (c: SchemeCard) => (c.status === 'active' ? 0 : 1);
@@ -239,7 +295,7 @@ export async function schemeDetail(
   const row = r.rows[0];
   if (row === undefined) return null;
   const slabFacts = (await slabsOf(tx, [row.id])).get(row.id) ?? [];
-  const card = cardOf(row, slabFacts, today);
+  const card = cardOf(row, slabFacts, today, (await photosOf(tx, [row.id])).get(row.id));
   const slabs: SchemeSlabView[] = slabFacts.map((s, i) => ({
     label: slabLabel(row.kind, s),
     reward: slabReward(row.kind, s),
@@ -479,6 +535,10 @@ export async function nextPopup(
     tx,
     r.rows.map((x) => x.id),
   );
+  const photos = await photosOf(
+    tx,
+    r.rows.map((x) => x.id),
+  );
   const day = today.replaceAll('-', '');
 
   type Cand = { rank: number; order: string; popup: SchemePopup };
@@ -509,6 +569,7 @@ export async function nextPopup(
         reward,
       }),
       link: { page: 'scheme', code: x.code },
+      photo: photos.get(x.id)?.[0] ?? null,
     });
     if (m > 0 && m > (maxMilestone.get(x.code) ?? 0))
       // newest progress first

@@ -48,8 +48,10 @@ import {
 } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
+import { createHash } from 'node:crypto';
+import { PhotoRejected, reencode } from '../catalogue/photos.js';
 import { FeedRejected } from '../catalogue/source.js';
-import type { SchemesSource } from './source.js';
+import { SchemePhotoRefused, type SchemesSource } from './source.js';
 
 const LOCK_KEY = 'schemes_sync';
 const ALERT_REPEAT_HOURS = 24;
@@ -60,6 +62,8 @@ const STALE_ALERT_HOURS = 2;
 /** The shrink guard: an empty list is refused when the last run kept at least this many. */
 const SHRINK_MIN_SCHEMES = 5;
 const CHUNK = 2000;
+/** At most this many photos are fetched in one run; the rest follow on the next (15 minutes). */
+const PHOTOS_PER_RUN = 60;
 
 export type SchemesRun =
   | { outcome: 'ok'; schemes: number; progress: number; refused: number; notices: number }
@@ -124,6 +128,17 @@ function cleanScheme(s: FeedScheme): FeedScheme | null {
       free_item_name: x.free_item_name === null ? null : c(x.free_item_name),
       reward_text: x.reward_text === null ? null : c(x.reward_text),
     })),
+    // A caption the plain-text rule refuses is shown as no caption; the picture stays.
+    photos: s.photos.map((p) => {
+      const caption = p.caption === null ? null : c(p.caption);
+      return {
+        ...p,
+        caption:
+          caption === '' || (caption !== null && schemeTextProblem(caption) !== null)
+            ? null
+            : caption,
+      };
+    }),
   };
 }
 
@@ -208,6 +223,8 @@ export class SchemesSync {
       return this.reject(now, 'shrunk');
 
     const out = await this.write(c, now, today, schemes, feed.progress);
+    // The photos follow the committed run: a photo that cannot be had never blocks the schemes.
+    await this.syncPhotos(c, now, schemes);
     if (refused.length > 0)
       await this.alert(now, 'schemes_text_refused', { codes: refused.slice(0, MAX_ALERT_CODES) });
     this.deps.log.info(
@@ -228,6 +245,79 @@ export class SchemesSync {
       refused: refused.length,
       notices: out.notices,
     };
+  }
+
+  /**
+   * Scheme photos: keep exactly what the feed lists. A photo held under the same SHA-256 is never
+   * fetched again (only its caption and order are refreshed); a new one is fetched through the
+   * signed source, checked against the SHA-256 the feed named, re-encoded as WebP (wide + thumb,
+   * as catalogue photos) and stored; one the feed no longer lists is deleted. A photo that is
+   * refused or cannot be fetched is skipped (a `scheme_photo_refused` alert, codes only) and
+   * retried by the next run; it never fails the schemes.
+   */
+  private async syncPhotos(c: pg.PoolClient, now: Date, schemes: FeedScheme[]): Promise<void> {
+    const held = await c.query<{ code: string; sha256: string }>(
+      `SELECT s.code, p.sha256 FROM catalogue.scheme_photo p
+         JOIN catalogue.scheme s ON s.id = p.scheme_id`,
+    );
+    const have = new Set(held.rows.map((r) => `${r.code}\n${r.sha256}`));
+    const refused = new Set<string>();
+    let fetched = 0;
+    for (const s of schemes) {
+      for (const p of s.photos) {
+        const key = `${s.code}\n${p.sha256}`;
+        if (have.has(key)) {
+          await c.query(
+            `UPDATE catalogue.scheme_photo SET ord = $3, caption = $4
+              WHERE scheme_id = (SELECT id FROM catalogue.scheme WHERE code = $1) AND sha256 = $2
+                AND (ord <> $3 OR caption IS DISTINCT FROM $4)`,
+            [s.code, p.sha256, p.order, p.caption],
+          );
+          continue;
+        }
+        if (fetched >= PHOTOS_PER_RUN) continue;
+        fetched += 1;
+        try {
+          const bytes = await this.deps.source.photo(s.code, p.sha256);
+          if (createHash('sha256').update(bytes).digest('hex') !== p.sha256)
+            throw new SchemePhotoRefused('sha_mismatch');
+          const img = await reencode(bytes);
+          await c.query(
+            `INSERT INTO catalogue.scheme_photo (scheme_id, ord, sha256, caption, width, height,
+                                                 full_webp, thumb_webp, fetched_at)
+             SELECT id, $2, $3, $4, $5, $6, $7, $8, $9 FROM catalogue.scheme WHERE code = $1
+             ON CONFLICT (scheme_id, sha256) DO UPDATE SET ord = EXCLUDED.ord,
+               caption = EXCLUDED.caption`,
+            [s.code, p.order, p.sha256, p.caption, img.width, img.height, img.full, img.thumb, now],
+          );
+        } catch (err) {
+          if (err instanceof SchemePhotoRefused || err instanceof PhotoRejected)
+            refused.add(s.code);
+          else
+            this.deps.log.warn(
+              {
+                job: 'schemes_sync',
+                scheme: s.code,
+                reason: err instanceof Error ? err.name : 'unknown',
+              },
+              'scheme photo not fetched',
+            );
+        }
+      }
+    }
+    // Gone from the feed (removed, or replaced under a new SHA-256).
+    const pairs = schemes.flatMap((s) => s.photos.map((p) => ({ code: s.code, sha: p.sha256 })));
+    await c.query(
+      `DELETE FROM catalogue.scheme_photo p USING catalogue.scheme s
+        WHERE s.id = p.scheme_id
+          AND NOT EXISTS (SELECT 1 FROM unnest($1::text[], $2::text[]) AS v(code, sha)
+                           WHERE v.code = s.code AND v.sha = p.sha256)`,
+      [pairs.map((x) => x.code), pairs.map((x) => x.sha)],
+    );
+    if (refused.size > 0)
+      await this.alert(now, 'scheme_photo_refused', {
+        codes: [...refused].slice(0, MAX_ALERT_CODES),
+      });
   }
 
   private async lastCount(c: pg.PoolClient): Promise<number> {

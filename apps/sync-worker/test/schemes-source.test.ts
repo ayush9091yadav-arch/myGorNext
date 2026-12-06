@@ -88,3 +88,58 @@ describe('HttpSchemesSource', () => {
     await expect(source(gone).feed()).rejects.toBeInstanceOf(FeedRejected);
   });
 });
+
+describe('scheme photos from the source', () => {
+  const SHA = 'a'.repeat(64);
+  const http = (fetch: typeof globalThis.fetch) =>
+    new HttpSchemesSource({
+      url: 'https://sc.example.test/api/method/sales_connect.portal.schemes_feed',
+      keys: KEYS,
+      fetch,
+    });
+
+  it('asks the feed host for the contract path, signed, and checks the answer signature over the bytes', async () => {
+    const bytes = Buffer.from('abcd');
+    const asked: { url: string; init: RequestInit }[] = [];
+    const good: typeof fetch = (u, init) => {
+      asked.push({ url: String(u), init: init ?? {} });
+      return Promise.resolve(new Response(bytes, { status: 200, headers: signed('abcd') }));
+    };
+    const got = await http(good).photo('S1', SHA);
+    expect(got.equals(bytes)).toBe(true);
+    const u = new URL(asked[0]!.url);
+    expect(u.origin).toBe('https://sc.example.test');
+    expect(u.pathname).toBe('/api/method/sales_connect.portal.scheme_photo');
+    expect(u.searchParams.get('v')).toBe('1');
+    expect(u.searchParams.get('scheme')).toBe('S1');
+    expect(u.searchParams.get('photo')).toBe(SHA);
+    expect(asked[0]!.init.redirect).toBe('error');
+    const h = new Headers(asked[0]!.init.headers);
+    expect(
+      verifySignature(
+        {
+          keyId: h.get('x-catalogue-key-id') ?? '',
+          timestamp: h.get('x-catalogue-timestamp') ?? '',
+          eventId: h.get('x-catalogue-event-id') ?? '',
+          signature: h.get('x-catalogue-signature') ?? '',
+        },
+        Buffer.alloc(0),
+        KEYS,
+        Date.now(),
+      ).ok,
+    ).toBe(true);
+  });
+
+  it('refuses a bad signature, a 404, a bad reference, and passes a 5xx as unavailable', async () => {
+    const bytes = Buffer.from('xyz');
+    const wrong: typeof fetch = () =>
+      Promise.resolve(new Response(bytes, { status: 200, headers: signed('other', {}) }));
+    await expect(http(wrong).photo('S1', SHA)).rejects.toThrow(/scheme photo refused/);
+    const missing: typeof fetch = () => Promise.resolve(new Response(null, { status: 404 }));
+    await expect(http(missing).photo('S1', SHA)).rejects.toThrow(/http_404/);
+    const down: typeof fetch = () => Promise.resolve(new Response(null, { status: 503 }));
+    await expect(http(down).photo('S1', SHA)).rejects.toBeInstanceOf(SourceUnavailable);
+    await expect(http(missing).photo('../x', SHA)).rejects.toThrow(/bad_ref/);
+    await expect(http(missing).photo('S1', 'zz')).rejects.toThrow(/bad_ref/);
+  });
+});

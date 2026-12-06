@@ -8,6 +8,7 @@ import {
   istToday,
   type Role,
 } from '@mygronext/shared';
+import pg from 'pg';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { makeApp, ORIGIN } from './helpers.js';
@@ -936,5 +937,112 @@ describe('the notification centre', () => {
       (await get(w.cred)).json().data.items.filter((i: { kind: string }) => i.kind === 'scheme'),
     ).toEqual([]);
     await seed.sync.query(`DELETE FROM dealer.notification WHERE kind = 'scheme'`);
+  });
+});
+
+describe('scheme photos', () => {
+  const bytesOf = (tag: string) => Buffer.from(`RIFF0000WEBP${tag}`);
+  async function photo(schemeCode: string, ord: number, caption: string | null, tagText: string) {
+    const r = await seed.sync.query<{ id: string }>(
+      `INSERT INTO catalogue.scheme_photo (scheme_id, ord, sha256, caption, width, height, full_webp, thumb_webp)
+       SELECT s.id, $2, $3, $4, 1200, 800, $5, $6 FROM catalogue.scheme s WHERE s.code = $1 RETURNING id`,
+      [
+        schemeCode,
+        ord,
+        Buffer.from(`${schemeCode}${ord}${tagText}`).toString('hex').padEnd(64, '0').slice(0, 64),
+        caption,
+        bytesOf(`full-${tagText}`),
+        bytesOf(`thumb-${tagText}`),
+      ],
+    );
+    return r.rows[0]!.id;
+  }
+
+  it('the list, the detail and the pop-up carry the photos in order (id, caption, w, h); no photo gives []', async () => {
+    await scheme({ code: code('PH1') });
+    await scheme({ code: code('PH0') });
+    await progress(firmA, code('PH1'));
+    await progress(firmA, code('PH0'));
+    const second = await photo(code('PH1'), 2, null, 'b');
+    const first = await photo(code('PH1'), 1, 'Winter poster', 'a');
+    const w = await who();
+    const cards = await list(w.cred);
+    expect(cards.find((c) => c.code === code('PH1'))!.photos).toEqual([
+      { id: first, caption: 'Winter poster', w: 1200, h: 800 },
+      { id: second, caption: null, w: 1200, h: 800 },
+    ]);
+    expect(cards.find((c) => c.code === code('PH0'))!.photos).toEqual([]);
+    const d = SchemeResponse.parse(
+      (await call('GET', `/v1/schemes/${code('PH1')}`, w.cred)).json(),
+    );
+    expect(d.data.photos?.map((p) => p.id)).toEqual([first, second]);
+    // the intro pop-up of a scheme with photos carries the first one
+    await seed.sync.query(`DELETE FROM catalogue.scheme WHERE code = $1`, [code('PH0')]);
+    expect((await popup(w.cred))?.photo).toEqual({
+      id: first,
+      caption: 'Winter poster',
+      w: 1200,
+      h: 800,
+    });
+  });
+
+  it('serves the bytes (thumb by default, full on request) with a private immutable cache', async () => {
+    await scheme({ code: code('PH2') });
+    await progress(firmA, code('PH2'));
+    const id = await photo(code('PH2'), 1, null, 'c');
+    const w = await who();
+    const t = await call('GET', `/v1/schemes/photos/${id}`, w.cred);
+    expect(t.statusCode).toBe(200);
+    expect(t.headers['content-type']).toBe('image/webp');
+    expect(t.headers['cache-control']).toContain('immutable');
+    expect(t.rawPayload.equals(bytesOf('thumb-c'))).toBe(true);
+    const f = await call('GET', `/v1/schemes/photos/${id}?size=full`, w.cred);
+    expect(f.rawPayload.equals(bytesOf('full-c'))).toBe(true);
+    expect((await call('GET', `/v1/schemes/photos/${id}?size=huge`, w.cred)).statusCode).toBe(400);
+    expect((await call('GET', `/v1/schemes/photos/not-a-uuid`, w.cred)).statusCode).toBe(404);
+    expect((await call('GET', `/v1/schemes/photos/${randomUUID()}`, w.cred)).statusCode).toBe(404);
+  });
+
+  it('two-dealer leak: another firm gets 404 for the photo and never sees it listed', async () => {
+    await scheme({ code: code('PH3') });
+    await progress(firmA, code('PH3'));
+    const id = await photo(code('PH3'), 1, 'Only for A', 'd');
+    const a = await who('owner', firmA);
+    const b = await who('owner', firmB);
+    expect((await call('GET', `/v1/schemes/photos/${id}`, a.cred)).statusCode).toBe(200);
+    expect((await call('GET', `/v1/schemes/photos/${id}`, b.cred)).statusCode).toBe(404);
+    expect(await list(b.cred)).toEqual([]);
+    expect((await call('GET', `/v1/schemes/${code('PH3')}`, b.cred)).statusCode).toBe(404);
+    // the database itself refuses it to a session without the scheme
+    const url = new URL(process.env['DATABASE_URL_API'] ?? '');
+    url.pathname = '/mygronext_test_schemes_api';
+    const db = new pg.Client({ connectionString: url.toString() });
+    await db.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query(`SELECT set_config('app.dealer_id', $1, true)`, [firmB]);
+      expect(
+        (await db.query(`SELECT 1 FROM catalogue.scheme_photo WHERE id = $1`, [id])).rowCount,
+      ).toBe(0);
+      await db.query(`SELECT set_config('app.dealer_id', $1, true)`, [firmA]);
+      expect(
+        (await db.query(`SELECT 1 FROM catalogue.scheme_photo WHERE id = $1`, [id])).rowCount,
+      ).toBe(1);
+      await db.query('ROLLBACK');
+    } finally {
+      await db.end();
+    }
+  });
+
+  it('role: a viewer (no price access) and no session cannot read a photo; stale schemes hide it', async () => {
+    await scheme({ code: code('PH4') });
+    await progress(firmA, code('PH4'));
+    const id = await photo(code('PH4'), 1, null, 'e');
+    const v = await who('viewer');
+    expect((await call('GET', `/v1/schemes/photos/${id}`, v.cred)).statusCode).toBe(403);
+    expect((await call('GET', `/v1/schemes/photos/${id}`, null)).statusCode).toBe(401);
+    const o = await who();
+    await synced(new Date(clock - 26 * 3_600_000));
+    expect((await call('GET', `/v1/schemes/photos/${id}`, o.cred)).statusCode).toBe(404);
   });
 });

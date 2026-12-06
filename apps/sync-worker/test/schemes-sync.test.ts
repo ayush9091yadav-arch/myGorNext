@@ -60,6 +60,9 @@ class MemorySource implements SchemesSource {
     if (this.error) return Promise.reject(this.error);
     return Promise.resolve(structuredClone(this.value));
   }
+  photo(): Promise<Buffer> {
+    return Promise.reject(new Error('no photos in this test'));
+  }
 }
 
 const slab = (o: Partial<FeedSchemeSlab> = {}): FeedSchemeSlab => ({
@@ -90,6 +93,7 @@ const buyX = (code: string, o: Partial<FeedScheme> = {}): FeedScheme => ({
   items: ['I-1', 'I-2'],
   slabs: [slab({ block_size: 6, free_qty: 1, free_item_code: 'I-1', free_item_name: 'TV 32' })],
   limit: { scope: 'none', qty: null, counts: 'units' },
+  photos: [],
   ...o,
 });
 const support = (code: string, o: Partial<FeedScheme> = {}): FeedScheme =>
