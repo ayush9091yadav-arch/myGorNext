@@ -8,6 +8,7 @@ import {
   SchemesForItemResponse,
   SchemesResponse,
   cartHintFor,
+  cartHintView,
   createPopupGate,
   daysLeftText,
   homeSchemes,
@@ -244,9 +245,9 @@ export function CartSchemeBanner({ signature }: { signature: string }) {
   return (
     <SchemeProgress
       scheme={{
-        title: hint.text,
+        title: cartHintView(hint).title,
         progress: hint.fraction,
-        sub: hint.title,
+        sub: cartHintView(hint).sub,
         href: `#scheme/${hint.schemeCode}`,
       }}
     />

@@ -351,7 +351,7 @@ export async function schemesForItem(
         title: x.title,
         kind: x.kind,
         headline,
-        chipText: goal.text ?? headline,
+        chipText: goal.title ?? headline,
         fraction: goal.fraction,
         daysLeft: schemeDaysLeft(x.valid_to, today),
       } satisfies SchemeChip;
@@ -433,6 +433,8 @@ export async function cartHints(
       title: x.title,
       kind: x.kind,
       text,
+      shortText: goal.title ?? text,
+      note: goal.note,
       earnsNow: goal.earnsNow,
       fraction: goal.fraction,
       gapUnits: goal.gapUnits,

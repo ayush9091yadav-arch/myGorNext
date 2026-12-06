@@ -557,6 +557,77 @@ describe('the product page and the cart', () => {
     expect(f.sent('POST', '/schemes/cart-hint')[0]?.body).toEqual({});
   });
 
+  it('the cart banner shows the short earned line and the counting note, on a phone too', async () => {
+    const line = {
+      id: '6f000000-0000-4000-8000-000000000001',
+      product: {
+        id: PID(1),
+        name: 'Nimbus Book 1',
+        brand: 'Nimbus',
+        model: 'NB-1',
+        category: 'IT',
+        photo: null,
+      },
+      units: 2,
+      unitPriceInclGst: '53245.00',
+      lineTotalInclGst: '106490.00',
+      priceWas: null,
+      bundle: null,
+      problem: null,
+    };
+    f.api({
+      'GET /cart': [
+        ok({
+          data: { lines: [line], units: 2, totalInclGst: '106490.00', ready: true, saved: [] },
+          asOf: AS_OF,
+        }),
+      ],
+      'POST /schemes/cart-hint': [
+        ok({
+          data: {
+            hints: [
+              {
+                schemeCode: 'SCH-A',
+                title: 'Scheme SCH-A',
+                kind: 'buy_x_get_y',
+                text: 'Your cart earns 1 free LED TV (6 in cart + 2 already counted). Add 4 more for the next 1 free',
+                shortText: '1 free LED TV earned \u00b7 add 4 more for the next',
+                note: '8 counted (2 from earlier bills)',
+                earnsNow: 'Your cart earns 1 free LED TV',
+                fraction: 0.3333,
+                gapUnits: 4,
+                gapValue: null,
+                cartUnits: 2,
+              },
+            ],
+          },
+          asOf: AS_OF,
+        }),
+      ],
+    });
+    // a phone-wide window: the slot is in the same Cart total card (no layout hides it)
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: /max-width:\s*(\d+)px/.test(q)
+        ? 390 <= Number(/max-width:\s*(\d+)px/.exec(q)![1])
+        : false,
+      media: q,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      onchange: null,
+      dispatchEvent: () => false,
+    }));
+    await open('#cart');
+    const total = await screen.findByRole('complementary', { name: 'Cart total' });
+    const banner = await within(total).findByRole('link', {
+      name: /1 free LED TV earned · add 4 more for the next/,
+    });
+    expect(banner).toHaveAttribute('href', '#scheme/SCH-A');
+    expect(within(banner).getByText(/8 counted \(2 from earlier bills\)/)).toBeVisible();
+    expect(f.sent('POST', '/schemes/cart-hint')[0]?.body).toEqual({});
+  });
+
   it('a failed hint shows no banner and no error', async () => {
     const line = {
       id: '6f000000-0000-4000-8000-000000000001',

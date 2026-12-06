@@ -334,6 +334,13 @@ export interface SchemeGoal {
   text: string | null;
   /** What this cart earns now ("Your cart earns 1 free"); null when nothing. */
   earnsNow: string | null;
+  /**
+   * The short banner/chip line, the one wording for the cart banner and the product chip:
+   * "1 free LED TV earned · add 4 more for the next" / "Add 4 more for 1 free".
+   */
+  title: string | null;
+  /** The counting note under it: "8 counted (2 from earlier bills)"; null when there is none. */
+  note: string | null;
   /** Free pieces/blocks (buy_x_get_y) the cart completes. */
   blocksFromCart: number;
 }
@@ -350,7 +357,28 @@ export function schemeGoal(
   p: SchemeProgressFacts,
   cart: { units: number; value: number } = { units: 0, value: 0 },
 ): SchemeGoal {
+  const g = goalOf(sc, p, cart);
+  return { ...g, title: g.title ?? g.text };
+}
+
+/** "LED TV 43\" Full HD Smart" -> "LED TV": the leading words up to the first size or model. */
+export function shortItemName(name: string): string {
+  const words: string[] = [];
+  for (const w of name.trim().split(/\s+/)) {
+    if (/[0-9"\u201d]/.test(w)) break;
+    words.push(w);
+  }
+  return words.slice(0, 3).join(' ');
+}
+
+function goalOf(
+  sc: SchemeFacts,
+  p: SchemeProgressFacts,
+  cart: { units: number; value: number },
+): SchemeGoal {
   const none: SchemeGoal = {
+    title: null,
+    note: null,
     gapUnits: null,
     gapValue: null,
     fraction: null,
@@ -384,6 +412,12 @@ export function schemeGoal(
     const counted =
       carried > 0 && blocks > 0 ? ` (${cart.units} in cart + ${carried} already counted)` : '';
     const earns = blocks > 0 ? `Your cart earns ${give(blocks)}` : null;
+    const short = (n: number) => {
+      const item = s.freeItemName !== null ? shortItemName(s.freeItemName) : '';
+      return s.freeQty !== null
+        ? `${n * s.freeQty} free${item === '' ? '' : ` ${item}`}`
+        : `${schemeRupees(n * (s.cnAmount ?? 0))} CN`;
+    };
     const reward = s.freeQty !== null ? `${s.freeQty} free` : `${schemeRupees(s.cnAmount ?? 0)} CN`;
     const next = `Add ${after} more for ${blocks > 0 ? `the next ${reward}` : reward}`;
     return {
@@ -391,6 +425,11 @@ export function schemeGoal(
       gapValue: null,
       fraction: clamp01((B - after) / B),
       text: earns === null ? next : `${earns}${counted}. ${next}`,
+      title: blocks > 0 ? `${short(blocks)} earned \u00b7 add ${after} more for the next` : next,
+      note:
+        blocks > 0 && carried > 0
+          ? `${cart.units + carried} counted (${carried} from earlier bills)`
+          : null,
       earnsNow: earns,
       blocksFromCart: blocks,
     };
@@ -439,6 +478,8 @@ export function schemeGoal(
     gapValue: byValue ? gap : null,
     fraction: clamp01(total / next.t),
     text: `${earns !== null ? `${earns}. ` : ''}${more}: ${give}`,
+    title: null,
+    note: null,
     earnsNow: earns,
     blocksFromCart: 0,
   };
@@ -613,6 +654,10 @@ export const SchemeCartHint = z.object({
   kind: SchemeKind,
   /** The banner words, cart included. */
   text: z.string(),
+  /** The short title of the banner (the one wording with the product chip); old apps use `text`. */
+  shortText: z.string().optional(),
+  /** "8 counted (2 from earlier bills)"; absent when there is none. */
+  note: z.string().nullable().optional(),
   /** "Your cart earns 1 free"; null when it earns nothing new. */
   earnsNow: z.string().nullable(),
   /** 0..1 with this cart included; null for flat price support. */

@@ -5,6 +5,7 @@ import {
   SchemeCartHintResponse,
   SchemesForItemResponse,
   cartHintFor,
+  cartHintView,
   daysLeftText,
   maySeeSchemes,
   type Role,
@@ -71,7 +72,11 @@ export function CartSchemeBanner({
   return (
     <View style={{ marginTop: 10 }}>
       <SchemeProgress
-        scheme={{ title: hint.text, progress: hint.fraction, sub: hint.title }}
+        scheme={{
+          title: cartHintView(hint).title,
+          progress: hint.fraction,
+          sub: cartHintView(hint).sub,
+        }}
         onOpen={onOpen ? () => onOpen(hint.schemeCode) : undefined}
       />
     </View>

@@ -189,6 +189,14 @@ export function cartHintFor(hints: readonly SchemeCartHint[]): SchemeCartHint | 
   )[0]!;
 }
 
+/** The cart banner's words: the short title, and the scheme title with the counting note. */
+export function cartHintView(h: SchemeCartHint): { title: string; sub: string } {
+  return {
+    title: h.shortText ?? h.text,
+    sub: [h.title, h.note].filter((x): x is string => !!x).join(' \u00b7 '),
+  };
+}
+
 /** The scheme slot's progress (SchemeProgress component): title, bar, sub-line. */
 export function schemeSlot(c: { title: string; fraction: number | null; text: string }): {
   title: string;

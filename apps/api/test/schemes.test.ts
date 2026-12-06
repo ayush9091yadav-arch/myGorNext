@@ -641,6 +641,8 @@ describe('POST /v1/schemes/cart-hint', () => {
     expect(h[0]?.text).toBe(
       'Your cart earns 1 free 32" TV (5 in cart + 2 already counted). Add 5 more for the next 1 free',
     );
+    expect(h[0]?.shortText).toBe('1 free earned \u00b7 add 5 more for the next');
+    expect(h[0]?.note).toBe('7 counted (2 from earlier bills)');
   });
 
   it('value targets count the cart at catalogue prices; unknown products count for nothing', async () => {

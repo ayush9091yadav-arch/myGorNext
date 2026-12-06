@@ -16,6 +16,7 @@ import {
   schemeDaysLeft,
   schemeForbiddenKeysIn,
   schemeGoal,
+  shortItemName,
   schemeHeadline,
   schemeMilestone,
   schemePopupId,
@@ -287,6 +288,15 @@ describe('schemeGoal: what is left, with the cart', () => {
     expect(six).toMatchObject({ blocksFromCart: 1, gapUnits: 4, fraction: 2 / 6 });
     expect(six.text).toBe(
       'Your cart earns 1 free 32" TV (6 in cart + 2 already counted). Add 4 more for the next 1 free',
+    );
+    // the short title and the counting note (the cart banner and the chip use these)
+    expect(six.title).toBe('1 free earned \u00b7 add 4 more for the next');
+    expect(shortItemName('LED TV 43" Full HD Smart')).toBe('LED TV');
+    expect(shortItemName('Washing Machine 7kg')).toBe('Washing Machine');
+    expect(shortItemName('32" TV')).toBe('');
+    expect(six.note).toBe('8 counted (2 from earlier bills)');
+    expect(schemeGoal(buy6, P({ units: 2, nextGapUnits: 4 }), { units: 2, value: 0 }).title).toBe(
+      'Add 2 more for 1 free',
     );
     // nothing carried over: a plain cart of 6 earns 1 free and needs 6 more, no brackets
     const clean = schemeGoal(buy6, P({ units: 0 }), { units: 6, value: 0 });
