@@ -3915,3 +3915,17 @@ Deliveries card does not count them as awaiting) and an order's delivery step. A
 
 - **Why.** Old invoices are long delivered but the feed never reports them. Undo: set
   `DELIVERED_BEFORE` back to a date before the oldest invoice (or remove the three SQL clauses).
+
+## Scheme photos (06-12-2026): posters staff attach to a scheme are shown to the stores
+
+Sales Connect's schemes feed carries `photos` per scheme (feed change 14, contract `v` still 1). The worker fetches each
+new SHA-256 once through the signed download, re-encodes it as WebP (wide and thumbnail) and keeps only those; the API
+serves them at `/v1/schemes/photos/:id` to the stores that have the scheme (row-level security on
+`catalogue.scheme_photo`, migration 083). The scheme page shows the photo above the title (swipe and dots for several,
+full-screen pinch viewer), the list a thumbnail, the Home card and the pop-up the first photo; a scheme with no photo
+looks exactly as before. Details: `docs/schemes-contract.md` (the document, step 9 of the sync, "Photos on the screens").
+
+- **Why a copy, not a link.** Same rule as the catalogue photos and the letters: stores never reach Sales Connect, and
+  the bytes we serve are bytes we produced (no metadata, bounded size).
+- **Undo.** Drop `photos` from the strict schema is not needed (it defaults to `[]`); delete the rows of
+  `catalogue.scheme_photo` and the screens fall back to the no-photo layout by themselves.

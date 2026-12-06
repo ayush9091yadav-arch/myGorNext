@@ -48,17 +48,20 @@ export function SchemeThumbView({
   headers,
   size = 'thumb',
   style,
+  fit = false,
   onError,
 }: {
   photo: SchemePhoto | null | undefined;
   headers: Headers;
   size?: 'thumb' | 'full';
   style?: StyleProp<ViewStyle>;
+  /** The box takes the picture's own shape (4:5 to 2:1), so a wide poster has no grey bars. */
+  fit?: boolean;
   onError?: () => void;
 }) {
   if (!photo || !headers) return null;
   return (
-    <View style={[g.thumb, style]}>
+    <View style={[g.thumb, style, fit && { aspectRatio: schemePhotoRatio(photo) }]}>
       <Image
         source={source(photo.id, size, headers)}
         style={g.fill}
@@ -75,6 +78,7 @@ export function SchemeThumb(p: {
   photo: SchemePhoto | null | undefined;
   size?: 'thumb' | 'full';
   style?: StyleProp<ViewStyle>;
+  fit?: boolean;
 }) {
   const headers = useContext(PhotoAuth);
   const [failed, setFailed] = useState(false);
@@ -363,7 +367,7 @@ const g = StyleSheet.create({
     lineHeight: 20,
     color: t.ink700,
   },
-  view: { flex: 1, backgroundColor: 'rgba(15,17,17,0.97)' },
+  view: { flex: 1, backgroundColor: '#0F1111' },
   viewBar: {
     flexDirection: 'row',
     alignItems: 'center',

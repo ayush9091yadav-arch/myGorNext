@@ -66,6 +66,7 @@ export function SchemeCardRow({
         <SchemeThumb
           photo={pic}
           size={top ? 'full' : 'thumb'}
+          fit={top}
           style={top ? c.picTop : c.picThumb}
         />
       )}
@@ -222,7 +223,7 @@ export const c = StyleSheet.create({
   rowFlex: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   picThumb: { width: 72, height: 72, borderWidth: 1, borderColor: t.line300 },
-  picTop: { width: '100%', aspectRatio: 16 / 9, borderWidth: 1, borderColor: t.line300 },
+  picTop: { width: '100%', borderWidth: 1, borderColor: t.line300 },
   cardSep: { borderTopWidth: 1, borderTopColor: t.line200 },
   main: { flex: 1, gap: 6 },
   top: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },

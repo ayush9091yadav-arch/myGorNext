@@ -14,7 +14,6 @@ const T0 = new Date('2026-12-06T06:00:00.000Z');
 let sync: pg.Pool;
 let admin: pg.Pool;
 let release: () => Promise<void>;
-let firmA: string;
 const tag = `SPH${Date.now().toString(36)}`;
 const cardA = `${tag}-A`;
 const log = createLogger({ write: () => undefined }, 'debug');
@@ -34,11 +33,10 @@ beforeEach(async () => {
     `TRUNCATE catalogue.scheme, catalogue.scheme_sync_state, dealer.scheme_seen, audit.alert CASCADE`,
   );
   await admin.query(`DELETE FROM core.firm WHERE card_code = $1`, [cardA]);
-  const f = await admin.query<{ id: string }>(
-    `INSERT INTO core.firm (card_code, name, group_key, active) VALUES ($1, 'Firm A', $1, true) RETURNING id`,
+  await admin.query(
+    `INSERT INTO core.firm (card_code, name, group_key, active) VALUES ($1, 'Firm A', $1, true) `,
     [cardA],
   );
-  firmA = f.rows[0]!.id;
 });
 
 const png = (color: string) =>

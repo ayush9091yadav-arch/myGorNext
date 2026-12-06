@@ -75,7 +75,7 @@ export function SchemePopupView({
   return (
     <View style={s.sheet} accessibilityViewIsModal>
       {popup.photo ? (
-        <SchemeThumb photo={popup.photo} size="full" style={s.popPhoto} />
+        <SchemeThumb photo={popup.photo} size="full" fit style={s.popPhoto} />
       ) : (
         <View style={s.popIc}>
           <Icon name="percent" size={26} color={t.ink900} />
@@ -254,7 +254,6 @@ const s = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
     maxWidth: 320,
-    aspectRatio: 16 / 10,
     borderWidth: 1,
     borderColor: t.line300,
   },

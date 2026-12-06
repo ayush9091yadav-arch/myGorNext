@@ -43,7 +43,12 @@ Every object is strict: an unknown field anywhere rejects the whole run. Wire na
       "block_size": 6, "free_qty": 1, "free_item_code": "I0005513", "free_item_name": "32\" TV",
       "reward_options": ["cn", "free", "trip"], "cn_amount": 12000, "reward_text": "1 free 32\" TV or ₹12,000 CN"
     }],
-    "limit": {"scope": "none | per_partner | per_partner_product", "qty": 1}
+    "limit": {"scope": "none | per_partner | per_partner_product", "qty": 1},
+    "photos": [{
+      "id": "3fa9c2d1b07e46aa", "caption": "Winter offer poster", "order": 1,
+      "url": "/api/method/sales_connect.portal.scheme_photo?v=1&scheme=SCH-2026-0042&photo=<sha256>",
+      "sha256": "<64 hex>", "width": 1600, "height": 1000
+    }]
   }],
   "progress": [{
     "card_code": "C00123", "scheme_code": "SCH-2026-0042",
@@ -74,6 +79,13 @@ Field rules (beyond the types):
 - `limit` is `{scope, qty, counts}`; `counts` is `units` or `orders` (optional, default `units` for old feeds): what `qty`
   counts. Sales Connect's engine applies the limit (its `next_gap_units`, blocks and rewards already reflect it), so
   myGroNext shows it as given (`limit.counts` in the API) and **never** applies it to a count again.
+- `photos` (06-12, `reports/2026-12-04-scheme-feed-contract-changes.md` change 14): the posters staff attach to a scheme,
+  at most 6, in display order; `[]` or absent (an older Sales Connect) means none. **Contract `v` stays 1.** Each is
+  `{id, caption, order, url, sha256, width, height}`: `id` the first 16 hex characters of `sha256`; `caption` 1-140 plain
+  characters or null; `order` 1-6; `url` a **path** on the Sales Connect server
+  (`/api/method/sales_connect.portal.scheme_photo?v=1&scheme=<code>&photo=<sha256>`, never a host or a public link);
+  `sha256` of the file's bytes; `width`/`height` whole pixels. The schema is strict inside a photo too (an unknown key or
+  a `url` that is not that path rejects the run), and a repeated `sha256` in one scheme rejects it.
 - Active and Paused schemes are sent whatever their dates; the Active / Ended tabs go by the dates. A Closed scheme is
   never sent. `progress` covers only eligible (firm, scheme) pairs of myGroNext firms; a firm with an eligible scheme and
   nothing bought has a row of zeros.
@@ -97,6 +109,25 @@ Field rules (beyond the types):
    replace ledger lines, delete what the feed no longer lists, write the notices, then the sync state. Progress is kept
    only for schemes that have started (an upcoming scheme is invisible).
 8. Data older than 24 hours (no good run) is hidden by the API.
+9. **Scheme photos**, after the transaction above has committed (a photo that cannot be had never blocks the schemes):
+   - A photo already held under the same `sha256` for that scheme is **never fetched again**; only its caption and order
+     are refreshed.
+   - A new one is downloaded with `GET <feed host>/api/method/sales_connect.portal.scheme_photo?v=1&scheme=<code>&photo=<sha256>`
+     (the worker builds the address from the feed's own host; the `url` in the feed is checked and not followed). The
+     request is signed like the feed (the catalogue keys, `X-Catalogue-*` headers over an empty body, redirects are
+     errors) and the answer (raw bytes, `application/octet-stream`) is signed over the bytes with the request's key; the
+     worker verifies that signature exactly as it does for a letter file (`HttpSchemesSource.photo`), then the bytes'
+     SHA-256 against the feed's `sha256`, then re-encodes them as the catalogue photos are (`reencode`: JPEG, PNG or WebP
+     by the first bytes, strict decode, no metadata) into a **wide** WebP (1200 px at most) and a **thumbnail** (400 px).
+     The original bytes are not kept. At most 5 MB per file and 60 downloads per run (the rest follow in 15 minutes).
+   - A photo that is refused (404, bad signature, SHA mismatch, not an image, too large) is skipped, stays absent, is
+     retried by the next run, and raises one `scheme_photo_refused` alert a day (scheme codes only). A caption the plain-text
+     rule refuses is stored as no caption; the picture stays.
+   - A photo the feed no longer lists is deleted (also when it was replaced under a new `sha256`); a scheme that leaves the
+     feed takes its photos with it (`ON DELETE CASCADE`).
+   - Storage: `catalogue.scheme_photo` (migration `083_scheme_photos.sql`): `scheme_id`, `ord`, `sha256`, `caption`,
+     `width`, `height`, `full_webp`, `thumb_webp`, unique `(scheme_id, sha256)`. A row exists only once its bytes are held.
+   - In development and test, `FixtureSchemesSource.photo` reads `<fixture dir>/scheme-photos/<sha256>`.
 
 ## Notices (in-app and push)
 
@@ -141,3 +172,24 @@ None on the first (baseline) run, except `ending`. Pushes follow the notificatio
   `--status-ok` bar. No scheme text is bold-green or hard-coded.
 - The old v1 "Rewards" slab list (label and reward, which read the same for a flat price support) no longer
   exists; the v2 scheme page shows the support once.
+
+## Photos on the screens (06-12-2026)
+
+- API: every scheme card (`GET /v1/schemes`), the detail (`GET /v1/schemes/:code`) and the pop-up carry `photos`
+  (`[{id, caption, w, h}]`, display order; the pop-up carries `photo`, the first one or null). `id` is the photo's own
+  id; `w`/`h` are the pixels of the wide copy. An older API sends none, and the apps read a missing list as none.
+- `GET /v1/schemes/photos/:id?size=thumb|full` (default `thumb`; `catalogue.price` roles; its own `photos` rate bucket)
+  answers the WebP bytes with `cache-control: private, max-age=31536000, immutable` (an id never changes its picture).
+  **Scope:** the photo is read through the firm's own scheme progress, so a store gets 404 for the photo of a scheme it
+  does not have, and also when the schemes are older than 24 hours. The database enforces the same:
+  `catalogue.scheme_photo` has forced row-level security (`scheme_scope`: the session firm has a `dealer.scheme_progress`
+  row for the scheme).
+- Scheme page (web and app): a large photo at the top, above the title band. Two or more are a swipeable row with dots
+  (arrows on a computer); the caption of the photo in view sits under it. A tap opens a full-screen viewer (a dark
+  neutral stage, the picture contained): pinch with two fingers, drag a zoomed picture, double tap to zoom in and out,
+  swipe sideways to the next one; a computer also has the wheel, arrows and Esc. The box takes the first photo's shape
+  (4:5 to 2:1) and the picture is never cropped.
+- Schemes list: a 72-76 px thumbnail on the left of the card. Home card: the first photo across the top of the card.
+  New-scheme pop-up: the first photo in place of the icon.
+- A scheme with no photo renders none of this: no box, no gap, no chevron change; its page and cards are exactly what
+  they were.

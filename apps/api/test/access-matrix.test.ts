@@ -136,6 +136,7 @@ const SCHEMES: Readonly<Record<string, Cell>> = {
   'POST /v1/schemes/popups/:id/seen': PRICE,
   'POST /v1/schemes/cart-hint': PRICE,
   'GET /v1/schemes/for-item/:code': PRICE,
+  'GET /v1/schemes/photos/:id': PRICE,
   'GET /v1/schemes/:code': PRICE,
 };
 

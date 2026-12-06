@@ -467,7 +467,7 @@
   z-index: 90;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  background: rgb(15 17 17 / 0.97);
+  background: #0f1111;
   color: #fff;
 }
 .sch-view-bar {

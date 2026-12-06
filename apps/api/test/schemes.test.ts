@@ -940,7 +940,7 @@ describe('the notification centre', () => {
   });
 });
 
-describe('scheme photos', () => {
+describe('GET /v1/schemes/photos/:id', () => {
   const bytesOf = (tag: string) => Buffer.from(`RIFF0000WEBP${tag}`);
   async function photo(schemeCode: string, ord: number, caption: string | null, tagText: string) {
     const r = await seed.sync.query<{ id: string }>(

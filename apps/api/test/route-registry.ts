@@ -327,6 +327,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
       "two-dealer leak: the product chip lists only the session firm's live schemes for the product",
     roleTest: 'role: only owner and purchaser read the product chip',
   },
+  'GET /v1/schemes/photos/:id': {
+    leakTest: 'two-dealer leak: another firm gets 404 for the photo and never sees it listed',
+    roleTest:
+      'role: a viewer (no price access) and no session cannot read a photo; stale schemes hide it',
+  },
   'GET /v1/schemes/:code': {
     leakTest: 'two-dealer leak: a scheme detail never shows another firm ledger or progress',
     roleTest: 'role: only owner and purchaser read a scheme detail',

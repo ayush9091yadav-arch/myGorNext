@@ -812,6 +812,7 @@ export function devSchemes(today: string, feed: Feed): SchemesFeed {
     category: null,
     letter_url: null,
     limit: { scope: 'none' as const, qty: null, counts: 'units' as const },
+    photos: [],
   };
   const laptops = pool('AURELON', 'LAPTOP');
   const tvs = pool(null, 'LED-TV');
