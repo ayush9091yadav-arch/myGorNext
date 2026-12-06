@@ -29,6 +29,7 @@ let seed: Seeder;
 let firmA: string;
 let firmB: string;
 let items: Map<string, string>;
+let lap1Photo: string;
 
 type Who = { id: string; cred: string; firm: string; role: Role };
 
@@ -244,6 +245,7 @@ beforeAll(async () => {
       nlc: 50_000,
     })),
   );
+  lap1Photo = await cat.photo(items.get('LAP-1')!, 0, 'scheme-photo');
   firmA = await seed.firm();
   firmB = await seed.firm();
 });
@@ -496,7 +498,10 @@ describe('GET /v1/schemes/:code', () => {
       code: 'LAP-1',
       brand: 'Synthobrand',
       model: 'M-1',
+      // the product's own photo, as the catalogue's cards give it; none: null
+      photo: { id: lap1Photo },
     });
+    expect(d.items.items[1]!.photo).toBeNull();
     const p2 = SchemeResponse.parse(
       (await call('GET', `/v1/schemes/${code('FULL')}?page=2&pageSize=2`, w.cred)).json(),
     ).data;
@@ -633,7 +638,9 @@ describe('POST /v1/schemes/cart-hint', () => {
       earnsNow: 'Your cart earns 1 free 32" TV',
       gapUnits: 5,
     });
-    expect(h[0]?.text).toBe('Your cart earns 1 free 32" TV. Add 5 more for 1 free');
+    expect(h[0]?.text).toBe(
+      'Your cart earns 1 free 32" TV (5 in cart + 2 already counted). Add 5 more for the next 1 free',
+    );
   });
 
   it('value targets count the cart at catalogue prices; unknown products count for nothing', async () => {

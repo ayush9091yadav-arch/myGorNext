@@ -127,3 +127,17 @@ None on the first (baseline) run, except `ending`. Pushes follow the notificatio
   a scheme pop-up never follows it in the same open.
 - The app's JavaScript is version 1.0.2 over the installed 1.0.1 binary: `runtimeVersion` is pinned to `1.0.1`
   (`NATIVE_RUNTIME_VERSION` in `apps/mobile/app.config.ts`), and `scripts/ota-publish.ts` uses that runtime for the update.
+
+## Polish 06-12-2026
+
+- `GET /v1/schemes/:code` items carry `photo` (the product's own first photo, `{ id }`, `{ id, weak: true }` when
+  it fails the catalogue's photo test, `null` when none; same rule as the catalogue cards). The "See all" rows of
+  What to buy show it as a 56 px thumbnail; a product with no photo shows the app's usual category glyph.
+- Cart banner copy (Buy X get Y): when units already counted from earlier invoices make the cart complete a block,
+  the text says so: "Your cart earns 1 free LED TV (6 in cart + 2 already counted). Add 4 more for the next
+  1 free". The next-reward gap counts from the units already counted, so it is not "every 6 from the cart".
+- The scheme slot (cart banner, product page line) uses the app's own type (14 px regular title, 13 px muted
+  sub-line), the link colour `--link` (underlined only under the pointer, as every other link) and the
+  `--status-ok` bar. No scheme text is bold-green or hard-coded.
+- The old v1 "Rewards" slab list (label and reward, which read the same for a flat price support) no longer
+  exists; the v2 scheme page shows the support once.

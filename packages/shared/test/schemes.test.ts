@@ -279,7 +279,18 @@ describe('schemeGoal: what is left, with the cart', () => {
       earnsNow: 'Your cart earns 1 free 32" TV',
       gapUnits: 6,
     });
-    expect(done.text).toBe('Your cart earns 1 free 32" TV. Add 6 more for 1 free');
+    expect(done.text).toBe(
+      'Your cart earns 1 free 32" TV (4 in cart + 2 already counted). Add 6 more for the next 1 free',
+    );
+    // the owner's case: 6 in the cart, 2 already counted: 1 free earned, 4 more for the next
+    const six = schemeGoal(buy6, P({ units: 2, nextGapUnits: 4 }), { units: 6, value: 0 });
+    expect(six).toMatchObject({ blocksFromCart: 1, gapUnits: 4, fraction: 2 / 6 });
+    expect(six.text).toBe(
+      'Your cart earns 1 free 32" TV (6 in cart + 2 already counted). Add 4 more for the next 1 free',
+    );
+    // nothing carried over: a plain cart of 6 earns 1 free and needs 6 more, no brackets
+    const clean = schemeGoal(buy6, P({ units: 0 }), { units: 6, value: 0 });
+    expect(clean.text).toBe('Your cart earns 1 free 32" TV. Add 6 more for the next 1 free');
     const two = schemeGoal(buy6, p, { units: 11, value: 0 });
     expect(two).toMatchObject({ blocksFromCart: 2, gapUnits: 5 });
   });
@@ -300,7 +311,7 @@ describe('schemeGoal: what is left, with the cart', () => {
     expect(schemeHeadline(cn)).toBe('Buy 5, earn ₹3,000 CN');
     expect(schemeGoal(cn, P({ units: 3, nextGapUnits: 2 })).text).toBe('Add 2 more for ₹3,000 CN');
     expect(schemeGoal(cn, P({ units: 3, nextGapUnits: 2 }), { units: 7, value: 0 }).text).toBe(
-      'Your cart earns ₹6,000 CN. Add 5 more for ₹3,000 CN',
+      'Your cart earns ₹6,000 CN (7 in cart + 3 already counted). Add 5 more for the next ₹3,000 CN',
     );
   });
 

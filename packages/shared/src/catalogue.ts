@@ -45,7 +45,7 @@ export type ProductPrice = z.infer<typeof ProductPrice>;
 export const PriceWithheld = z.enum(['stale']);
 export type PriceWithheld = z.infer<typeof PriceWithheld>;
 
-const PhotoRef = z.object({
+export const PhotoRef = z.object({
   id: z.uuid(),
   /**
    * Ruling 433 (point 79): the photo fails the size and white-edge test (or is not measured yet).

@@ -60,7 +60,7 @@
   margin: 0;
   font-size: 24px;
   line-height: 1.25;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
@@ -98,11 +98,11 @@
 }
 .sch-clock.is-urgent {
   background: var(--red-700);
-  color: #fff;
+  color: var(--color-surface);
 }
 .sch-clock.is-paused {
   background: var(--ink-700);
-  color: #fff;
+  color: var(--color-surface);
 }
 .sch-clock.is-ended {
   background: var(--tile-50);
@@ -184,7 +184,7 @@
   margin: 0;
   font-size: 24px;
   line-height: 1.2;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--ink-900);
   text-wrap: balance;
@@ -275,7 +275,7 @@
   box-shadow: 0 0 0 2px var(--surface);
   color: var(--amber-800);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .sch-badge:first-child {
   margin-left: 0;
@@ -311,7 +311,7 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 2px var(--ink-500);
   translate: -50% -50%;
-  color: #fff;
+  color: var(--color-surface);
 }
 .sch-stop.is-on {
   background: var(--green-700);
@@ -331,7 +331,7 @@
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--ink-900);
-  color: #fff;
+  color: var(--color-surface);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -395,7 +395,7 @@
 }
 .is-on > .sch-ladder-dot {
   background: var(--green-700);
-  color: #fff;
+  color: var(--color-surface);
 }
 .is-next > .sch-ladder-dot {
   background: var(--surface);
@@ -416,7 +416,7 @@
   padding: 2px 8px;
   border-radius: var(--r-pill);
   background: var(--green-700);
-  color: #fff;
+  color: var(--color-surface);
   font-size: 12px;
   font-weight: 700;
 }
@@ -442,7 +442,7 @@
 .sch-support-amt {
   font-size: 40px;
   line-height: 1;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -490,7 +490,7 @@
 .sch-stat-v {
   font-size: 19px;
   line-height: 1.25;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .sch-stat.is-plus .sch-stat-v {
@@ -580,7 +580,7 @@
 }
 .sch-status.is-settled {
   background: var(--green-700);
-  color: #fff;
+  color: var(--color-surface);
 }
 .sch-rw-body {
   display: flex;

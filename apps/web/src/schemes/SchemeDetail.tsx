@@ -383,7 +383,7 @@ function SchemeProduct({ item }: { item: SchemeItemView }) {
     <li className="pc sch-pc">
       <a href={`#product/${item.productId}`}>
         <span className="pc-art">
-          <Photo id={null} alt="" glyph={productGlyph(item.name)} />
+          <Photo id={item.photo?.id} alt="" glyph={productGlyph(item.name)} />
         </span>
         <span className="pc-name">{item.name}</span>
         <span className="pc-model">
@@ -401,6 +401,9 @@ function ItemRows({ items }: { items: readonly SchemeItemView[] }) {
       {items.map((i) => (
         <li key={i.productId}>
           <a className="sch-item" href={`#product/${i.productId}`}>
+            <span className="sch-item-art" aria-hidden="true">
+              <Photo id={i.photo?.id} alt="" glyph={productGlyph(i.name)} />
+            </span>
             <span className="sch-item-name">{i.name}</span>
             <span className="sch-item-sub">
               {i.brand}

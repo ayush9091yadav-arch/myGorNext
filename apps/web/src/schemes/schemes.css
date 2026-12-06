@@ -77,13 +77,13 @@
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: #067d62;
+  background: var(--status-ok);
 }
 .sch-gap {
   margin: 0;
+  color: var(--color-text);
   font-size: 14px;
-  font-weight: 700;
-  color: #067d62;
+  font-weight: 600;
 }
 .sch-earned {
   font-size: 13px;
@@ -141,7 +141,6 @@
   color: var(--color-accent);
   font-weight: 700;
 }
-.sch-slabs,
 .sch-items,
 .sch-terms {
   display: grid;
@@ -149,39 +148,11 @@
   padding: 0;
   list-style: none;
 }
-.sch-slabs li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--color-border);
-}
-.sch-slabs li:first-child {
-  border-top: 0;
-}
-.sch-slab-label {
-  font-weight: 700;
-}
-.sch-slab-reward {
-  grid-column: 1;
-  color: var(--color-text-2);
-  font-size: 14px;
-}
-.sch-slab-ok {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: #067d62;
-  font-size: 13px;
-  font-weight: 700;
-}
 .sch-item {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   gap: 0 12px;
+  align-items: center;
   padding: 10px 0;
   border-top: 1px solid var(--color-border);
   color: var(--color-text);
@@ -190,17 +161,26 @@
 .sch-items li:first-child .sch-item {
   border-top: 0;
 }
+/* the product row's photo: the same box as the cart's and the shop's (grey box, contained) */
+.sch-item-art {
+  grid-row: 1 / span 2;
+  width: 56px;
+}
+.sch-item-art .ph-box {
+  border-radius: var(--radius-md);
+}
 .sch-item-name {
+  grid-column: 2;
   font-weight: 600;
 }
 .sch-item-sub {
-  grid-column: 1;
+  grid-column: 2;
   color: var(--color-text-muted);
   font-size: 13px;
 }
 .sch-item svg {
   grid-row: 1 / span 2;
-  grid-column: 2;
+  grid-column: 3;
   align-self: center;
 }
 .sch-more {
@@ -250,7 +230,7 @@
   font-weight: 600;
 }
 .sch-effect.is-plus {
-  color: #067d62;
+  color: var(--status-ok);
 }
 .sch-effect.is-minus {
   color: var(--color-danger);

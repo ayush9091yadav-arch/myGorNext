@@ -623,7 +623,7 @@ function SchemeProduct({
         onPress={() => open(item.productId)}
         style={[u.card, cell ? u.cardFull : u.cardHalf]}
       >
-        <Photo id={null} style={u.cardPhoto} glyph={productGlyph(item.name)} />
+        <Photo id={item.photo?.id} style={u.cardPhoto} glyph={productGlyph(item.name)} />
         <Text style={u.name} numberOfLines={2}>
           {item.name}
         </Text>
@@ -654,6 +654,7 @@ function ItemRows({
           onPress={() => openProduct?.(i.productId)}
           style={[m.item, k > 0 && m.sep]}
         >
+          <Photo id={i.photo?.id} style={m.itemThumb} glyph={productGlyph(i.name)} label={i.name} />
           <View style={m.flex}>
             <Text style={m.itemName}>{i.name}</Text>
             <Text style={m.note}>
@@ -1092,6 +1093,7 @@ const m = StyleSheet.create({
     minHeight: TARGET,
     paddingVertical: 10,
   },
+  itemThumb: { width: 56, height: 56, borderRadius: 6, overflow: 'hidden' },
   itemName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
   quiet: {
     flexDirection: 'row',

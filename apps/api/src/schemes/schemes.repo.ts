@@ -276,8 +276,12 @@ export async function schemeDetail(
     name: string;
     brand: string;
     model: string | null;
+    photo_id: string | null;
+    photo_good: boolean | null;
   }>(
-    `SELECT i.id, i.code, i.name, b.name AS brand, i.model
+    `SELECT i.id, i.code, i.name, b.name AS brand, i.model,
+            (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
+            (SELECT p.good FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_good
        FROM catalogue.scheme_item si
        JOIN catalogue.item i ON i.code = si.item_code
        JOIN catalogue.brand b ON b.id = i.brand_id
@@ -308,6 +312,13 @@ export async function schemeDetail(
         name: i.name,
         brand: i.brand,
         model: specValue(i.model),
+        // the same photo rule as the catalogue's cards: a weak photo is marked
+        photo:
+          i.photo_id === null
+            ? null
+            : i.photo_good === false
+              ? { id: i.photo_id, weak: true as const }
+              : { id: i.photo_id },
       })),
     },
   };

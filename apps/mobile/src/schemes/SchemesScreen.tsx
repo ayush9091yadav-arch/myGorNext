@@ -217,7 +217,7 @@ export const c = StyleSheet.create({
   pillText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900 },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.line200 },
   fill: { height: 8, borderRadius: 4, backgroundColor: t.green700 },
-  gap: { fontFamily: fontFamily.bold, fontSize: 14, lineHeight: 20, color: t.green700 },
+  gap: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: t.ink900 },
   earned: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
   reward: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink700 },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 },
@@ -235,7 +235,6 @@ export const c = StyleSheet.create({
   },
   note: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   slab: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  slabLabel: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   reached: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   reachedText: { fontFamily: fontFamily.bold, fontSize: 13, color: t.green700 },
   item: {

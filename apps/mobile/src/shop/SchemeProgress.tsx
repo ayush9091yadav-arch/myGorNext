@@ -21,7 +21,7 @@ export function SchemeProgress({
   const body = (
     <>
       <View style={x.text}>
-        <Text style={x.title}>{s.title}</Text>
+        <Text style={[x.title, onOpen && x.titleLink]}>{s.title}</Text>
         {pct !== null && (
           <View
             style={x.bar}
@@ -56,10 +56,12 @@ const x = StyleSheet.create({
     borderWidth: 1,
     borderColor: t.line200,
     borderRadius: 8,
-    backgroundColor: t.surface,
+    backgroundColor: t.cardBg,
   },
   text: { flex: 1, gap: 6 },
-  title: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
+  // the cart's own body text (14 regular), a link in the app's link colour when it opens a scheme
+  title: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  titleLink: { color: t.link },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: t.line200 },
   fill: { height: 6, borderRadius: 3, backgroundColor: t.green700 },
   sub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },

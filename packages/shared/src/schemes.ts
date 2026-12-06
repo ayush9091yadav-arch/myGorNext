@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { withAsOf } from './asof.js';
+import { PhotoRef } from './catalogue.js';
 import { formatDmy, wholeInr } from './money.js';
 import { cleanText, plainTextProblem } from './offers.js';
 
@@ -377,13 +378,19 @@ export function schemeGoal(
       blocks = 1 + Math.floor((cart.units - gap) / B);
       after = B - ((cart.units - gap) % B);
     } else after = gap - cart.units;
+    // Units already counted toward this block (billed earlier): they are why a cart of 6 can earn
+    // 1 free yet need only 4 more for the next. Said in words so the two numbers never look wrong.
+    const carried = gap < B ? B - gap : 0;
+    const counted =
+      carried > 0 && blocks > 0 ? ` (${cart.units} in cart + ${carried} already counted)` : '';
     const earns = blocks > 0 ? `Your cart earns ${give(blocks)}` : null;
-    const next = `Add ${after} more for ${s.freeQty !== null ? `${s.freeQty} free` : `${schemeRupees(s.cnAmount ?? 0)} CN`}`;
+    const reward = s.freeQty !== null ? `${s.freeQty} free` : `${schemeRupees(s.cnAmount ?? 0)} CN`;
+    const next = `Add ${after} more for ${blocks > 0 ? `the next ${reward}` : reward}`;
     return {
       gapUnits: after,
       gapValue: null,
       fraction: clamp01((B - after) / B),
-      text: earns === null ? next : `${earns}. ${next}`,
+      text: earns === null ? next : `${earns}${counted}. ${next}`,
       earnsNow: earns,
       blocksFromCart: blocks,
     };
@@ -517,6 +524,8 @@ export const SchemeItemView = z.object({
   name: z.string(),
   brand: z.string(),
   model: z.string().nullable(),
+  /** The product's own first photo, as the catalogue gives it (weak marked); null: none. */
+  photo: PhotoRef.nullable().optional(),
 });
 export type SchemeItemView = z.infer<typeof SchemeItemView>;
 
