@@ -77,6 +77,7 @@ export function SchemeCardItem({
           photo={first}
           className={photo === 'top' ? 'sch-card-top' : 'sch-card-thumb'}
           size={photo === 'top' ? 'full' : 'thumb'}
+          fit={photo === 'top'}
         />
         <span className="sch-top">
           <span className="sch-title">{v.title}</span>
@@ -314,7 +315,7 @@ export function SchemePopupHost() {
         onClick={(e) => e.stopPropagation()}
       >
         {popup.photo ? (
-          <SchemeThumb photo={popup.photo} className="sch-pop-photo" size="full" />
+          <SchemeThumb photo={popup.photo} className="sch-pop-photo" size="full" fit />
         ) : (
           <span className="sch-pop-ic" aria-hidden="true">
             <Icon name="percent" size={28} />

@@ -22,15 +22,21 @@ export function SchemeThumb({
   photo,
   className,
   size = 'thumb',
+  fit = false,
 }: {
   photo: SchemePhoto | null | undefined;
   className?: string;
   size?: 'thumb' | 'full';
+  /** The box takes the picture's own shape (4:5 to 2:1), so a wide poster has no grey bars. */
+  fit?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   if (!photo || failed) return null;
   return (
-    <span className={cx('sch-thumb', className)}>
+    <span
+      className={cx('sch-thumb', className)}
+      style={fit ? { aspectRatio: String(schemePhotoRatio(photo)) } : undefined}
+    >
       <img
         src={schemePhotoSrc(photo.id, size)}
         alt=""

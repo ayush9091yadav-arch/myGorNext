@@ -335,16 +335,18 @@
 }
 .sch-card-top {
   margin: 0 -36px 6px -14px;
-  aspect-ratio: 16 / 9;
+  max-height: 240px;
   border-radius: 0;
   border-bottom: 1px solid var(--color-border);
+}
+.sch-card.has-top .sch-go {
+  display: none;
 }
 /* pop-up: the poster in place of the icon */
 .sch-pop-photo {
   justify-self: center;
-  width: min(100%, 300px);
+  width: min(100%, 320px);
   max-height: 34vh;
-  aspect-ratio: 16 / 10;
   border: 1px solid var(--color-border);
 }
 
