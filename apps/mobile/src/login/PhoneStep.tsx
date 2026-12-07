@@ -162,12 +162,15 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
         // Ruling 434 must-fix 8: 48 pt on the number step (still above the 44 pt target)
         style={s.getCode}
       />
-      {checking && (
-        <View style={s.check} accessibilityLiveRegion="polite">
-          <Text style={s.checkText}>Checking security…</Text>
-          {slow && <LinkButton label="Retry" onPress={retryCheck} />}
-        </View>
-      )}
+      {/* The row keeps its height, so "Checking security…" appearing moves nothing below it. */}
+      <View style={s.check} accessibilityLiveRegion="polite">
+        {checking && (
+          <>
+            <Text style={s.checkText}>Checking security…</Text>
+            {slow && <LinkButton label="Retry" onPress={retryCheck} />}
+          </>
+        )}
+      </View>
       <Text style={s.legal}>
         By continuing, you agree to GroNext&apos;s Terms of use and Privacy notice.
       </Text>
@@ -239,7 +242,7 @@ const s = StyleSheet.create({
   },
   legalAct: { alignSelf: 'flex-start' },
   getCode: { minHeight: 48, borderRadius: 24 },
-  check: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, minHeight: 44 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, minHeight: 28 },
   checkText: { fontFamily: fontFamily.regular, fontSize: 13, color: ink.ink2 },
   notice: { marginTop: 12, padding: 14, gap: 10, borderRadius: 8, backgroundColor: ink.tone },
   noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },

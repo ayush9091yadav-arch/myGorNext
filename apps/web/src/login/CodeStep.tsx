@@ -14,6 +14,7 @@ import {
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { AlertIcon, CallIcon, PasteIcon, ShieldIcon } from './icons';
+import { SecurityCheck } from './SecurityCheck';
 import { hintFor, waitFor } from './messages';
 import { useWarmTurnstile } from './useWarmTurnstile';
 import { useCallHref } from '../contact';
@@ -333,7 +334,12 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
             <span className="spin" aria-hidden="true" />
           </button>
         )}
-        <div className="ts-slot" ref={slot} />
+        <SecurityCheck
+          slot={slot}
+          state="idle"
+          challenge={turnstile.challenge}
+          onRetry={() => turnstile.retry()}
+        />
         {!off && (
           <div className="meta">
             <button

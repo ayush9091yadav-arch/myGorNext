@@ -5,6 +5,9 @@ type Opts = {
   callback: (t: string) => void;
   sitekey: string;
   action: string;
+  size?: string;
+  theme?: string;
+  appearance?: string;
   'before-interactive-callback'?: () => void;
   'after-interactive-callback'?: () => void;
 };
@@ -33,7 +36,31 @@ afterEach(() => {
 
 const load = () => import('../src/login/turnstile');
 
+describe('widthFor', () => {
+  it('compact only on a measured line narrower than 300 px; the hidden 1 px token page and 0 are flexible', async () => {
+    const { widthFor } = await load();
+    expect(widthFor(272)).toBe('compact');
+    expect(widthFor(299)).toBe('compact');
+    expect(widthFor(300)).toBe('flexible');
+    expect(widthFor(1)).toBe('flexible');
+    expect(widthFor(0)).toBe('flexible');
+  });
+});
+
 describe('getTurnstileToken', () => {
+  it('asks for the light theme, interaction-only, and a size that fits the form', async () => {
+    const { getTurnstileToken } = await load();
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    const p = getTurnstileToken(slot);
+    await vi.waitFor(() => expect(rendered).toHaveLength(1));
+    expect(rendered[0]?.opts.theme).toBe('light');
+    expect(rendered[0]?.opts.appearance).toBe('interaction-only');
+    expect(rendered[0]?.opts.size).toBe('flexible'); // jsdom measures 0: not narrow
+    rendered[0]?.opts.callback('tok');
+    await p;
+  });
+
   it('renders the widget inside the given slot, so a challenge is visible in the form', async () => {
     const { getTurnstileToken } = await load();
     const slot = document.createElement('div');

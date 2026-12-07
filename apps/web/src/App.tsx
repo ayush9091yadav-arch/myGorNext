@@ -1,17 +1,30 @@
-import { PrivacyPolicyPage, isPrivacyPath } from './privacy/PrivacyPolicyPage';
-import { TermsPage, isTermsPath } from './terms/TermsPage';
-import {
-  PublicDeleteAccountPage,
-  isDeleteAccountPath,
-} from './delete-account/PublicDeleteAccountPage';
+import { lazy, Suspense } from 'react';
+import { isPrivacyPath } from './privacy/paths';
+import { isTermsPath } from './terms/paths';
+import { isDeleteAccountPath } from './delete-account/paths';
 import { LoginPage } from './login/LoginPage';
-import { Shell } from './account/Shell';
 import { BusyScreen } from './account/BusyScreen';
 import { SessionProvider, useSession } from './session';
 
+// Login speed (07-12-2026): the signed-in shell (catalogue, orders, documents ...) and the three
+// public pages are not part of the sign-in screen's download. They load when first needed, so
+// the sign-in screen ships about a third of the script it used to.
+const Shell = lazy(() => import('./account/Shell').then((m) => ({ default: m.Shell })));
+const PrivacyPolicyPage = lazy(() =>
+  import('./privacy/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
+const TermsPage = lazy(() => import('./terms/TermsPage').then((m) => ({ default: m.TermsPage })));
+const PublicDeleteAccountPage = lazy(() =>
+  import('./delete-account/PublicDeleteAccountPage').then((m) => ({
+    default: m.PublicDeleteAccountPage,
+  })),
+);
+
+const boot = <div className="boot" aria-busy="true" />;
+
 function Root() {
   const { state, epoch, reload } = useSession();
-  if (state.status === 'loading') return <div className="boot" aria-busy="true" />;
+  if (state.status === 'loading') return boot;
   if (state.status === 'busy')
     return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
   if (state.status === 'unreachable')
@@ -27,17 +40,37 @@ function Root() {
     );
   // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
   if (state.status === 'signed_out') return <LoginPage key={epoch} onDone={() => void reload()} />;
-  return <Shell key={`${epoch}-${state.me.firm.id}`} />;
+  return (
+    <Suspense fallback={boot}>
+      <Shell key={`${epoch}-${state.me.firm.id}`} />
+    </Suspense>
+  );
 }
 
 export function App() {
   // The public privacy policy needs no session: nginx serves privacy.html at /privacy; any other
   // way the portal's index.html is reached on that path ("/privacy/") shows the same page.
-  if (isPrivacyPath(window.location.pathname)) return <PrivacyPolicyPage />;
+  const path = window.location.pathname;
+  if (isPrivacyPath(path))
+    return (
+      <Suspense fallback={boot}>
+        <PrivacyPolicyPage />
+      </Suspense>
+    );
   // The public terms of use (owner 03-12-2026), the same way: terms.html at /terms.
-  if (isTermsPath(window.location.pathname)) return <TermsPage />;
+  if (isTermsPath(path))
+    return (
+      <Suspense fallback={boot}>
+        <TermsPage />
+      </Suspense>
+    );
   // Ruling 507: the public delete-account page, the same way (nginx serves delete-account.html).
-  if (isDeleteAccountPath(window.location.pathname)) return <PublicDeleteAccountPage />;
+  if (isDeleteAccountPath(path))
+    return (
+      <Suspense fallback={boot}>
+        <PublicDeleteAccountPage />
+      </Suspense>
+    );
   return (
     <SessionProvider>
       <Root />

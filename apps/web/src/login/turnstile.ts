@@ -12,6 +12,10 @@ interface TurnstileApi {
       sitekey: string;
       action: string;
       appearance: 'interaction-only';
+      /** 'flexible' fills the line (from 300 px); 'compact' is the 150 px box for narrower lines. */
+      size: 'flexible' | 'compact';
+      /** Always light: the page has no dark mode (color-scheme: light). */
+      theme: 'light';
       callback: (token: string) => void;
       'error-callback': () => void;
       'expired-callback': () => void;
@@ -70,6 +74,11 @@ export interface TurnstileHooks {
   onCancel?: (fn: () => void) => void;
 }
 
+/** 'flexible' (fills the line, 300 px or more) or 'compact' (150 px) for a measured line width. */
+export function widthFor(px: number): 'flexible' | 'compact' {
+  return px >= 2 && px < 300 ? 'compact' : 'flexible';
+}
+
 export async function getTurnstileToken(
   slot: HTMLElement,
   hooks: TurnstileHooks = {},
@@ -115,6 +124,12 @@ export async function getTurnstileToken(
           sitekey: key,
           action: 'otp_request',
           appearance: 'interaction-only',
+          // Fits the form: flexible from 300 px, the compact box on a narrower line (a 300 px
+          // iframe would be clipped there). The app's hidden token page is 1 px wide until a
+          // challenge shows it in the sheet: that is measured as full width, not as narrow.
+          // Always the light theme, like the page.
+          size: widthFor(host.clientWidth),
+          theme: 'light',
           callback: resolve,
           'error-callback': () => reject(new Error('turnstile')),
           'expired-callback': () => reject(new Error('turnstile')),

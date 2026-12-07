@@ -87,7 +87,7 @@ describe('the public page /delete-account (Ruling 507)', () => {
     expect((globalThis.fetch as unknown as Mock).mock.calls).toHaveLength(0);
   });
 
-  it('the portal shows it on /delete-account, signed out, without asking for a session', () => {
+  it('the portal shows it on /delete-account, signed out, without asking for a session', async () => {
     expect(isDeleteAccountPath('/delete-account')).toBe(true);
     expect(isDeleteAccountPath('/delete-account/')).toBe(true);
     expect(isDeleteAccountPath('/delete-account.html')).toBe(true);
@@ -95,7 +95,7 @@ describe('the public page /delete-account (Ruling 507)', () => {
     expect(isDeleteAccountPath('/')).toBe(false);
     window.history.replaceState(null, '', '/delete-account/');
     render(<App />);
-    expect(screen.getByRole('link', { name: 'Sign in to request' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Sign in to request' })).toBeTruthy();
     expect((globalThis.fetch as unknown as Mock).mock.calls).toHaveLength(0);
   });
 

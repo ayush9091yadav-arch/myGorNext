@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { TokenWarmer } from '@mygronext/shared';
 import { getTurnstileToken } from './turnstile';
 
@@ -9,6 +9,8 @@ export interface WarmTurnstile {
   ready(): boolean;
   /** Drop the check in progress and start a new one (the Retry link). */
   retry(): void;
+  /** True while Cloudflare shows a challenge the person must answer (after a tap). */
+  challenge: boolean;
 }
 
 /**
@@ -17,6 +19,7 @@ export interface WarmTurnstile {
  */
 export function useWarmTurnstile(slot: RefObject<HTMLElement | null>): WarmTurnstile {
   const warmer = useRef<TokenWarmer | null>(null);
+  const [challenge, setChallenge] = useState(false);
   const make = useCallback(
     () =>
       new TokenWarmer({
@@ -24,7 +27,9 @@ export function useWarmTurnstile(slot: RefObject<HTMLElement | null>): WarmTurns
           getTurnstileToken(slot.current ?? document.body, {
             wanted: ctx.wanted,
             onCancel: ctx.onCancel,
-          }),
+            onInteractive: () => setChallenge(true),
+            onInteractiveDone: () => setChallenge(false),
+          }).finally(() => setChallenge(false)),
       }),
     [slot],
   );
@@ -42,5 +47,6 @@ export function useWarmTurnstile(slot: RefObject<HTMLElement | null>): WarmTurns
     take: useCallback(() => get().take(), [get]),
     ready: useCallback(() => get().ready, [get]),
     retry: useCallback(() => get().retry(), [get]),
+    challenge,
   };
 }

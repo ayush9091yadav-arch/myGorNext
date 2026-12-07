@@ -50,6 +50,7 @@ Cloudflare Turnstile guards the code request. The API checks the token server-si
 - In development with no site key the web and the app still use `fake-pass` (the API's fake mode).
 - Both pages preconnect to `https://challenges.cloudflare.com`; the app's token page (`/turnstile.html`) also preloads Cloudflare's script. Preconnect is not limited by the CSP, and `script-src` / `frame-src` already allow that host, so the CSP is unchanged.
 - The app's token page is unchanged (one page load gives one token), so installed apps that have not taken the update work as before.
+- Look (07-12-2026): the widget is asked for `theme: 'light'` and `size: 'flexible'` (or `'compact'` on a line under 300 px; the app's hidden 1 px page counts as wide). Layout only; the site key handling, the action `otp_request`, the single-use token and the API's `siteverify` check are unchanged. See [Login speed](operations/login-speed.md).
 
 ### App attestation (app sign-in, from app 1.1.0)
 

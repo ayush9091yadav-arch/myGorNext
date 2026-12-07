@@ -60,12 +60,12 @@ const ANCHORS = [
 ];
 
 describe('privacy policy page', () => {
-  it('renders without a session: no API call, no app tabs', () => {
+  it('renders without a session: no API call, no app tabs', async () => {
     const f = fakeApi();
     window.history.replaceState(null, '', '/privacy');
     render(<App />);
     expect(
-      screen.getByRole('heading', { level: 1, name: 'myGroNext Privacy Policy' }),
+      await screen.findByRole('heading', { level: 1, name: 'myGroNext Privacy Policy' }),
     ).toBeVisible();
     // No /me (or any) request: the page never asks who is signed in.
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();

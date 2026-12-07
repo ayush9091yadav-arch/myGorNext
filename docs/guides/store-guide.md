@@ -40,7 +40,7 @@ The app and website work the same way. On a computer the website signs you out s
 
 1. Open myGroNext.
 2. Type your 10-digit mobile number. Do not type +91.
-3. Tap **Get code**. A short security check runs in the background while you type, so the code is usually sent at once. If the check is not ready yet you see **Checking security…**; if that takes more than 10 seconds, tap **Retry**. Sometimes Cloudflare asks you to tick a box first. In the app from version 1.1.0 your phone may be checked by Apple or Google instead; you see nothing of it, and if that check is not possible the app uses the security check as before.
+3. Tap **Get code**. A short security check runs in the background while you type, so the code is usually sent at once. If the check is not ready yet you see **Checking security…**; if that takes more than 10 seconds, tap **Retry**. Sometimes Cloudflare asks you to tick a box first; it then shows a box under **Get code** that says "Please confirm you are human to continue.". If the check does not finish you see "The security check did not finish." with **Try again**. In the app from version 1.1.0 your phone may be checked by Apple or Google instead; you see nothing of it, and if that check is not possible the app uses the security check as before.
 4. GroNext sends a 6-digit code to you on WhatsApp. It is good for 5 minutes. Type it in.
 5. You get 3 tries per code. After 3 wrong tries, ask for a new code. You can ask again after 60 seconds.
 6. First time only: read the privacy notice and tap **I agree**.

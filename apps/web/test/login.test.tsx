@@ -272,9 +272,9 @@ describe('phone step', () => {
     render(<LoginPage onDone={() => undefined} />);
     await user.type(mobileInput(), '9825000000');
     await user.click(getCode());
-    expect(
-      await screen.findByText('The security check did not finish. Try again.'),
-    ).toBeInTheDocument();
+    // Told at the check itself (under the button), with Try again; not as a hint above the button.
+    expect(await screen.findByText('The security check did not finish.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(getCode()).not.toHaveAttribute('aria-busy', 'true');
     const slot = turnstile.token.mock.calls[0]?.[0];
     expect(slot).toHaveClass('ts-slot');
