@@ -334,25 +334,29 @@ function Progress({ d, v }: { d: SchemeDetail; v: View }) {
           >
             <span className="sch-track-rail" aria-hidden="true">
               <span className="sch-track-fill" style={{ width: `${track.pos * 100}%` }} />
-              {track.stops.map((s) => (
-                <span
-                  key={s.at}
-                  className={cx('sch-stop', s.reached && 'is-on', s.next && 'is-next')}
-                  style={{ left: `${s.pos * 100}%` }}
-                >
-                  {s.reached && <Icon name="check" size={12} />}
-                </span>
-              ))}
+              {track.stops
+                .filter((s) => s.mark)
+                .map((s) => (
+                  <span
+                    key={s.at}
+                    className={cx('sch-stop', s.reached && 'is-on', s.next && 'is-next')}
+                    style={{ left: `${s.pos * 100}%` }}
+                  >
+                    {s.reached && <Icon name="check" size={12} />}
+                  </span>
+                ))}
               <span className="sch-you" style={{ left: `${track.pos * 100}%` }}>
                 <span>{track.haveText}</span>
               </span>
             </span>
             <span className="sch-track-marks" aria-hidden="true">
-              {track.stops.map((s) => (
-                <span key={s.at} style={{ left: `${s.pos * 100}%` }}>
-                  {s.short}
-                </span>
-              ))}
+              {track.stops
+                .filter((s) => s.mark)
+                .map((s) => (
+                  <span key={s.at} style={{ left: `${s.pos * 100}%` }}>
+                    {s.short}
+                  </span>
+                ))}
             </span>
           </div>
           <ol className="sch-ladder" aria-label={SCHEME_WORDS.slabs}>

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me, NotificationLink } from '@mygronext/shared';
@@ -394,6 +395,38 @@ describe('a scheme', () => {
     expect(screen.queryByRole('button', { name: 'Shop scheme products' })).toBeNull();
   });
 
+  it('a 50-slab ladder draws three readable marks on the track and lists all 50 below', async () => {
+    const slabs = Array.from({ length: 50 }, (_, i) => ({
+      label: 'x',
+      reward: `Special support ₹${100 + i * 20} / unit`,
+      fromUnits: i * 2 + 1,
+      toUnits: i * 2 + 2,
+      fromValue: null,
+      supportPerUnit: 100 + i * 20,
+      blockSize: null,
+      freeUnits: null,
+      freeItemName: null,
+      rewardText: null,
+      reached: i < 19,
+    }));
+    f.api({
+      'GET /schemes/SCH-L?page=1&pageSize=24': [
+        detail('SCH-L', {
+          kind: 'price_support',
+          slabs,
+          progress: progress({ units: 37, nextGapUnits: 2, blocksDone: 0, blocksWaitingChoice: 0 }),
+        }),
+      ],
+    });
+    await open('#scheme/SCH-L');
+    const track = await screen.findByRole('progressbar', { name: 'Slabs' });
+    expect(track.querySelectorAll('.sch-stop')).toHaveLength(3);
+    expect(track.querySelector('.sch-track-marks')!.textContent).toBe('1 unit39 units99 units');
+    expect(
+      within(screen.getByRole('list', { name: 'Rewards' })).getAllByRole('listitem'),
+    ).toHaveLength(50);
+  });
+
   it('partner words only: no NLC, stock, credit limit, firm or portal', async () => {
     f.api({
       'GET /schemes/SCH-S?page=1&pageSize=24': [
@@ -678,6 +711,22 @@ describe('the pop-up', () => {
     // more pages in the same open never ask again (one pop-up per app open)
     window.location.hash = '#schemes';
     await screen.findByRole('heading', { level: 1, name: 'Schemes' });
+    expect(f.sent('GET', '/schemes/popups')).toHaveLength(1);
+  });
+
+  it('React StrictMode (the dev server) still shows the pop-up: the second mount reuses the one ask', async () => {
+    f.api({
+      'GET /schemes/popups': [popup()],
+      'POST /schemes/popups/SCH-A~m1/seen': [{ status: 204 }],
+    });
+    window.history.replaceState(null, '', '/');
+    f.api({ 'GET /me': [ok(owner())] });
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    expect(await screen.findByRole('dialog', { name: 'Reward reached' })).toBeVisible();
     expect(f.sent('GET', '/schemes/popups')).toHaveLength(1);
   });
 

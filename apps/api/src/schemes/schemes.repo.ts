@@ -247,7 +247,8 @@ function cardOf(
 
 /**
  * The firm's schemes for a tab. Active: not over, started; paused ones too (shown as paused),
- * open schemes first by closeness to the next reward, then by the nearest end. Ended: the newest
+ * schemes with a next reward first by closeness to it, then those with nothing left to add (top
+ * slab reached, flat support) by the nearest end, then paused. Ended: the newest
  * ended first.
  */
 export async function listSchemes(
@@ -271,11 +272,16 @@ export async function listSchemes(
   const cards = r.rows.map((x) => cardOf(x, slabs.get(x.id) ?? [], today, photos.get(x.id)));
   if (tab === 'ended')
     return cards.sort((a, b) => b.validTo.localeCompare(a.validTo) || a.code.localeCompare(b.code));
-  const rank = (c: SchemeCard) => (c.status === 'active' ? 0 : 1);
+  // Something still to chase first (closest to its next reward), then the ones at their top slab
+  // or a flat support (nothing left to add), then paused: Home shows the first three, so a scheme
+  // at its top must not push out one ending today with a gap (test 07-12-2026).
+  const chase = (c: SchemeCard) =>
+    (c.progress.nextGapUnits ?? 0) > 0 || (c.progress.nextGapValue ?? 0) > 0;
+  const rank = (c: SchemeCard) => (c.status !== 'active' ? 2 : chase(c) ? 0 : 1);
   return cards.sort(
     (a, b) =>
       rank(a) - rank(b) ||
-      (b.progress.fraction ?? -1) - (a.progress.fraction ?? -1) ||
+      (rank(a) === 0 ? (b.progress.fraction ?? -1) - (a.progress.fraction ?? -1) : 0) ||
       a.validTo.localeCompare(b.validTo) ||
       a.code.localeCompare(b.code),
   );

@@ -276,25 +276,45 @@ export function CartSchemeBanner({ signature }: { signature: string }) {
 
 /** At most one scheme pop-up per page load (the web's "app open"). */
 const gate = createPopupGate();
+/**
+ * The one ask of this page load and the store it was for. A host mounted again for the same store
+ * (React StrictMode mounts twice on the dev server) shows the same answer instead of losing it;
+ * another store (a switch) gets nothing, as one pop-up per open allows (test 07-12-2026).
+ */
+let ask: { firm: string; popup: Promise<SchemePopup | null> } | null = null;
 /** Tests: a fresh page load. */
-export const resetPopupGate = (): void => gate.reset();
+export const resetPopupGate = (): void => {
+  gate.reset();
+  ask = null;
+};
 
 /** The scheme pop-up: asked once when the signed-in page opens; closing it marks it seen. */
 export function SchemePopupHost() {
-  const may = maySeeSchemes(useMe().role);
+  const me = useMe();
+  const may = maySeeSchemes(me.role);
+  const firm = me.firm.id;
   const [popup, setPopup] = useState<SchemePopup | null>(null);
   useEffect(() => {
-    if (!may || !gate.claim()) return;
+    if (!may) return;
+    if (ask === null) {
+      if (!gate.claim()) return;
+      ask = {
+        firm,
+        popup: apiGet('/schemes/popups', SchemePopupsResponse).then(
+          (r) => r.data.popup,
+          () => null,
+        ),
+      };
+    } else if (ask.firm !== firm) return;
     let live = true;
-    apiGet('/schemes/popups', SchemePopupsResponse).then(
-      (r) => live && setPopup(r.data.popup),
-      () => undefined,
-    );
+    void ask.popup.then((p) => live && setPopup(p));
     return () => {
       live = false;
     };
-  }, [may]);
+  }, [may, firm]);
   const seen = (p: SchemePopup) => {
+    // dismissed: a later mount in this open shows nothing
+    ask = { firm, popup: Promise.resolve(null) };
     setPopup(null);
     void apiPost(popupSeenPath(p.id), {}, z.unknown()).catch(() => undefined);
   };

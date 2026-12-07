@@ -174,7 +174,18 @@ export interface SlabStop {
   next: boolean;
   /** 0..1 along the track. */
   pos: number;
+  /**
+   * Drawn on the track (its dot and its mark). A ladder of more than SLAB_TRACK_MARKS_MAX stops
+   * marks only the next, the top and the first, each far enough from the others to read; the
+   * ladder below the track still lists every slab (test 07-12-2026: 50 slabs were a smear).
+   */
+  mark: boolean;
 }
+
+/** Up to this many stops, every one is drawn on the track. */
+export const SLAB_TRACK_MARKS_MAX = 6;
+/** Marks closer than this (share of the track) are not both drawn on a long ladder. */
+const SLAB_MARK_GAP = 0.12;
 
 export interface SlabTrack {
   byValue: boolean;
@@ -237,7 +248,16 @@ export function slabTrack(d: Pick<Detail, 'kind' | 'slabs' | 'progress'>): SlabT
     reached: s.reached || have >= at,
     next: at === nextAt,
     pos: at / top,
+    mark: true,
   }));
+  if (stops.length > SLAB_TRACK_MARKS_MAX) {
+    const kept: SlabStop[] = [];
+    const want = [stops.find((x) => x.next), stops[stops.length - 1], stops[0]];
+    for (const x of want)
+      if (x !== undefined && kept.every((k) => Math.abs(k.pos - x.pos) >= SLAB_MARK_GAP))
+        kept.push(x);
+    for (const x of stops) x.mark = kept.includes(x);
+  }
   const next = stops.find((x) => x.next) ?? null;
   const feedGap = byValue ? p.nextGapValue : p.nextGapUnits;
   const gap =

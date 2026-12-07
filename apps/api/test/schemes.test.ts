@@ -392,6 +392,28 @@ describe('GET /v1/schemes', () => {
     ]);
   });
 
+  it('a scheme still to chase comes before one at its top slab or a flat support (Home shows the first three)', async () => {
+    const w = await who();
+    const ladder = [
+      { fromQty: 5, rewardText: '₹1,000 credit note' },
+      { fromQty: 10, rewardText: '₹3,000 credit note' },
+    ];
+    await scheme({ code: code('TOP'), kind: 'target_slab', slabs: ladder, to: day(15) });
+    await scheme({ code: code('FLAT'), kind: 'price_support', to: day(10) });
+    await scheme({ code: code('CHASE'), kind: 'target_slab', slabs: ladder, to: day(0) });
+    await scheme({ code: code('FAR'), to: day(20) });
+    await progress(firmA, code('TOP'), { units: 14, slab: 2 });
+    await progress(firmA, code('FLAT'), { units: 3 });
+    await progress(firmA, code('CHASE'), { units: 7, slab: 1, gapUnits: 3 });
+    await progress(firmA, code('FAR'), { units: 1, gapUnits: 5 });
+    expect((await list(w.cred)).map((s) => s.code)).toEqual([
+      code('CHASE'),
+      code('FAR'),
+      code('FLAT'),
+      code('TOP'),
+    ]);
+  });
+
   it('off: no schemes run (or one over 24 hours old) means empty lists, 404, no pop-up, no hints', async () => {
     const w = await who();
     await scheme({ code: code('X') });

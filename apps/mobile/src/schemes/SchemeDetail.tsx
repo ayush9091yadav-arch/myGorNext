@@ -532,34 +532,38 @@ export function Progress({ d, gap }: { d: SchemeDetail; gap: string | null }) {
           >
             <View style={m.rail}>
               <View style={[m.railFill, { width: `${track.pos * 100}%`, backgroundColor: fill }]} />
-              {track.stops.map((x) => (
-                <View
-                  key={x.at}
-                  style={[
-                    m.stop,
-                    { left: `${x.pos * 100}%` },
-                    x.reached && { backgroundColor: fill, borderColor: t.surface },
-                    x.next && m.stopNext,
-                  ]}
-                >
-                  {x.reached && <Icon name="check" size={12} color={t.surface} />}
-                </View>
-              ))}
+              {track.stops
+                .filter((x) => x.mark)
+                .map((x) => (
+                  <View
+                    key={x.at}
+                    style={[
+                      m.stop,
+                      { left: `${x.pos * 100}%` },
+                      x.reached && { backgroundColor: fill, borderColor: t.surface },
+                      x.next && m.stopNext,
+                    ]}
+                  >
+                    {x.reached && <Icon name="check" size={12} color={t.surface} />}
+                  </View>
+                ))}
             </View>
             <View style={m.marks}>
-              {track.stops.map((x, i) => (
-                <Text
-                  key={x.at}
-                  style={[
-                    m.mark,
-                    i === track.stops.length - 1
-                      ? { right: 0, textAlign: 'right' }
-                      : { left: `${x.pos * 100}%`, transform: [{ translateX: -24 }] },
-                  ]}
-                >
-                  {x.short}
-                </Text>
-              ))}
+              {track.stops.map((x, i) =>
+                !x.mark ? null : (
+                  <Text
+                    key={x.at}
+                    style={[
+                      m.mark,
+                      i === track.stops.length - 1
+                        ? { right: 0, textAlign: 'right' }
+                        : { left: `${x.pos * 100}%`, transform: [{ translateX: -24 }] },
+                    ]}
+                  >
+                    {x.short}
+                  </Text>
+                ),
+              )}
             </View>
             <Text style={m.youText}>You: {track.haveText}</Text>
           </View>

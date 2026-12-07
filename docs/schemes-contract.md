@@ -193,3 +193,25 @@ None on the first (baseline) run, except `ending`. Pushes follow the notificatio
   New-scheme pop-up: the first photo in place of the icon.
 - A scheme with no photo renders none of this: no box, no gap, no chevron change; its page and cards are exactly what
   they were.
+
+## Complex-schemes test fixes (07-12-2026)
+
+Found by feeding complex synthetic schemes (slabs, 10+1 with a free item or a credit note, overlaps, 50 slabs,
+Hindi and Gujarati text, zero amounts, a store not targeted) through the real sync, API, web and app:
+
+- **Dates in a text are dates.** The phone-number check of step 5 above sets written dates (`01-12-2026`,
+  `1/12/26`, `01.12.2026`) aside first, so a term such as "Valid on bills dated 01-12-2026 - 31-12-2026" no longer
+  reads as a 16-digit number and no longer drops the whole scheme. A real phone number next to a date is still
+  refused. Hindi and Gujarati texts pass as before.
+- **A zero amount is no amount.** A slab whose `cn_amount` is `0` reads "a reward" (and a CN-only Buy X get Y
+  "Buy 3, earn a reward"), never "₹0 credit note" or "₹0 CN".
+- **List order (Active tab, and so the Home card's three).** Schemes with a next reward to chase come first, the
+  closest to it first; then the active schemes with nothing left to add (top slab reached, flat support) by the
+  nearest end; then paused ones. Before, a scheme at its top slab (bar full) sorted first and could push a scheme
+  ending today out of Home.
+- **Long ladders on the track.** A scheme with more than 6 slabs draws only the first, the next and the top slab
+  on the track (each at least 12% of the track from another); the list under the track still shows every slab
+  (`SlabStop.mark`, `SLAB_TRACK_MARKS_MAX` in `packages/shared/src/scheme-detail.ts`).
+- **Web pop-up under React StrictMode.** The one pop-up ask of a page load is kept for the store it was asked
+  for, so a second mount of the host (StrictMode on the dev server) shows it instead of losing it. Production
+  behaviour is unchanged: one ask per open, nothing for another store after a switch.

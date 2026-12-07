@@ -474,6 +474,33 @@ describe('the scheme screen v2 (owner 04-12-2026)', () => {
     expect(rungs).toEqual(['10-19 units: ₹12,000 credit note, reached', '20+ units: A trip, next']);
   });
 
+  it('a 50-slab ladder draws three readable marks on the track; the ladder lists all 50', () => {
+    const slabs = Array.from({ length: 50 }, (_, i) =>
+      slab({
+        blockSize: null,
+        freeUnits: null,
+        fromUnits: i * 2 + 1,
+        toUnits: i * 2 + 2,
+        supportPerUnit: 100 + i * 20,
+        reward: `Special support ₹${100 + i * 20} / unit`,
+        reached: i < 19,
+      }),
+    );
+    const d = detail({
+      kind: 'price_support',
+      slabs,
+      progress: { ...card().progress, units: 37, nextGapUnits: 2 },
+    });
+    const tree = render(sd.Progress, { d, gap: null });
+    const track = all(tree).find((e) => e.props['accessibilityLabel'] === 'Slabs')!;
+    const marks = all(track).filter(
+      (e) => typeof e.props.children === 'string' && /units?$/.test(e.props.children),
+    );
+    expect(marks.map((e) => e.props.children)).toEqual(['1 unit', '39 units', '99 units']);
+    const rungs = all(tree).filter((e) => e.props['accessible'] === true && e !== track);
+    expect(rungs).toHaveLength(50);
+  });
+
   it('price support: the amount off every unit, on the bill only while active; paused says so', () => {
     const sup = (status: string) =>
       detail({

@@ -241,6 +241,31 @@ describe('target slabs: the track', () => {
     ).toBeNull();
   });
 
+  it('a long ladder (50 slabs) marks only the first, the next and the top on the track, far enough apart to read', () => {
+    const slabs = Array.from({ length: 50 }, (_, i) =>
+      slab({
+        reward: `Special support ₹${100 + i * 20} / unit`,
+        blockSize: null,
+        freeUnits: null,
+        fromUnits: i * 2 + 1,
+        toUnits: i * 2 + 2,
+        supportPerUnit: 100 + i * 20,
+        reached: i < 19,
+      }),
+    );
+    const t = slabTrack(
+      detail({ kind: 'price_support', slabs, progress: progress({ units: 37, nextGapUnits: 2 }) }),
+    )!;
+    expect(t.stops).toHaveLength(50);
+    const marked = t.stops.filter((s) => s.mark);
+    expect(marked.map((s) => s.short)).toEqual(['1 unit', '39 units', '99 units']);
+    for (const [i, a] of marked.entries())
+      for (const b of marked.slice(i + 1)) expect(Math.abs(a.pos - b.pos)).toBeGreaterThan(0.1);
+    // a short ladder marks every stop, as before
+    const three = slabTrack(detail({ kind: 'target_slab', slabs: valueSlabs }))!;
+    expect(three.stops.every((s) => s.mark)).toBe(true);
+  });
+
   it('short rupees in lakh and crore', () => {
     expect(shortRupees(500000)).toBe('₹5 L');
     expect(shortRupees(1250000)).toBe('₹12.5 L');

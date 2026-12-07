@@ -23,6 +23,7 @@ import {
   schemeRupees,
   schemeTextProblem,
   slabLabel,
+  slabReward,
   supportText,
   type FeedSchemeSlab,
   type SchemeFacts,
@@ -197,6 +198,19 @@ describe('the schemes feed contract (v1)', () => {
     for (const t of ['New scheme for you', 'Special support ₹1,000 / unit', 'Buy 6, get 1 free'])
       expect(schemeTextProblem(t), t).toBeNull();
   });
+
+  it('a date range in a term is a date, not a phone number (the whole scheme was dropped)', () => {
+    for (const t of [
+      'Valid on bills dated 01-12-2026 - 31-12-2026',
+      'From 01.12.2026 to 31.12.2026',
+      'Bills 1/12/2026 - 31/12/2026 count',
+      'Period 01-12-26 - 31-12-26',
+      'मिक्सर: 5 खरीदें, 1 मुफ़्त / મિક્સર: 5 ખરીદો',
+    ])
+      expect(schemeTextProblem(t), t).toBeNull();
+    // a real number next to a date is still refused
+    expect(schemeTextProblem('01-12-2026: call 98765 43210')).toBe('phone');
+  });
 });
 
 describe('the partner words', () => {
@@ -251,6 +265,22 @@ describe('the partner words', () => {
     expect(slabLabel('price_support', slab({ fromQty: 10, toQty: 19, supportPerUnit: 900 }))).toBe(
       '10-19 units: Special support ₹900 / unit',
     );
+  });
+
+  it('a zero amount is no amount: never "₹0 credit note" or "earn ₹0 CN"', () => {
+    expect(slabReward('target_slab', slab({ fromQty: 5, cnAmount: 0 }))).toBe('a reward');
+    expect(slabLabel('target_slab', slab({ fromQty: 5, cnAmount: 0 }))).toBe('5+ units: a reward');
+    expect(slabReward('target_slab', slab({ fromQty: 5, cnAmount: 2000 }))).toBe(
+      '₹2,000 credit note',
+    );
+    expect(slabLabel('buy_x_get_y', slab({ blockSize: 3, cnAmount: 0 }))).not.toMatch(/₹0/);
+    expect(
+      schemeHeadline({
+        kind: 'target_slab',
+        limit: buy6.limit,
+        slabs: [slab({ fromQty: 5, cnAmount: 0 })],
+      }),
+    ).not.toMatch(/₹0/);
   });
 
   it('days left counts whole days from IST today', () => {
