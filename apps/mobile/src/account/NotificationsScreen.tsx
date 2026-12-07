@@ -250,7 +250,7 @@ export function NotificationsScreen({
         {q.state === 'ok' ? (
           <NotificationList items={items} onOpen={open} firmName={firmName} />
         ) : q.state === 'loading' ? (
-          <SkeletonListRows rows={4} thumb={false} />
+          <SkeletonListRows rows={4} thumb={false} figure={false} />
         ) : (
           <View style={n.settings}>
             <Text style={n.meta}>Notifications did not load.</Text>

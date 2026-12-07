@@ -28,7 +28,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { orderingApi } from '../ordering/api';
 import type { ShopRoute } from '../shop/model';
 import { recordUsage } from '../usage';
-import { SkeletonBlock, SkeletonPulse } from '../ui/Skeleton';
+import { SkeletonHero, SkeletonHeroCards } from '../ui/Skeleton';
 import { BannerCarousel, HeroCardsView, ShortcutRowView, type ShortcutTile } from './Hero';
 
 /** Where a banner opens on the phone (a Shop screen). */
@@ -229,11 +229,7 @@ export function HomeHero({
         brands={brands}
         onBrand={shop ? (b) => shop({ name: 'brand', slug: b.slug, title: b.name }) : undefined}
       />
-      {loadingHero && (
-        <SkeletonPulse label="Loading the highlights">
-          <SkeletonBlock width={full} height={Math.round(width / BANNER_ASPECT)} radius={0} />
-        </SkeletonPulse>
-      )}
+      {loadingHero && <SkeletonHero width={full} height={Math.round(width / BANNER_ASPECT)} />}
       {banners.length > 0 && (
         <BannerCarousel
           banners={banners}
@@ -249,6 +245,7 @@ export function HomeHero({
             : undefined
         }
       >
+        {loadingHero && <SkeletonHeroCards />}
         <HeroCardsView cards={cards} onOpen={openCard} />
       </View>
     </View>

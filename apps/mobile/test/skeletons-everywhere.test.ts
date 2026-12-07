@@ -17,13 +17,13 @@ const CASES: [string, string, RegExp, RegExp][] = [
   [
     'Notifications',
     'account/NotificationsScreen.tsx',
-    /state === 'loading' \? \(\s*<SkeletonListRows rows=\{4\} thumb=\{false\} \/>/,
+    /state === 'loading' \? \(\s*<SkeletonListRows rows=\{4\} thumb=\{false\} figure=\{false\} \/>/,
     /<Text style=\{n\.meta\}>Loading…<\/Text>/,
   ],
   [
     'Report a problem',
     'account/ReportScreen.tsx',
-    /state === 'loading' \? \(\s*<SkeletonListRows rows=\{3\} thumb=\{false\} \/>/,
+    /state === 'loading' \? \(\s*<SkeletonListRows rows=\{3\} thumb=\{false\} figure=\{false\} \/>/,
     /<Text style=\{q\.meta\}>Loading…<\/Text>/,
   ],
   [
@@ -51,6 +51,9 @@ describe('skeletons on the remaining screens (Ruling 445)', () => {
   it('the pulse stays still for Reduce Motion, and says "Loading" once', () => {
     const s = src('ui/Skeleton.tsx');
     expect(s).toMatch(/if \(reduce\) return;/);
+    // one shared clock, started by the first fade and stopped by the last
+    expect(s).toMatch(/users > 1\) return;/);
+    expect(s.match(/new Animated\.Value/g)).toHaveLength(1);
     expect(s).toMatch(/accessibilityLabel=\{label\}/);
   });
 });

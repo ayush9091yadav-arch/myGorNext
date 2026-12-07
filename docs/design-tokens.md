@@ -49,6 +49,15 @@ Buttons are pills (`r.pill` / `--r-pill`). Ready-made styles: on the web `.atc-b
 
 Text on every tone is `ink900`. The photo sits on a white (`cardBg`) plate with `--shadow-pop`.
 
+## Skeleton placeholders (Ruling 406; phone look 07-12-2026)
+
+`skeleton` in `packages/ui/src/index.ts`. `fill` (`#DDE1E1`), `pulseMs` and `pulseMin` are the web's (`--skel-fill`,
+`--skel-pulse`). The phone app has its own three, because the first set was too faint on Android:
+`phoneFill` `#D6DBDB` (small blocks on white cards), `phoneSoft` `#E4E8E8` (photo areas and the Home banner) and
+`phonePulseMin` 0.7 (a block never drops below 70% opacity). Only the blocks pulse, never the white card or row behind
+them, and every block runs on one shared clock. The shapes copy the real screens (card, order row, document row,
+Home account card, banner with its cards) so nothing moves when the data arrives.
+
 ## Brand amber is not a button colour
 
 `t.amber500` / `--amber-500` (`#F8A90D`) and `t.gold400` / `--gold-400` (`#FFCC00`) are for the logo's

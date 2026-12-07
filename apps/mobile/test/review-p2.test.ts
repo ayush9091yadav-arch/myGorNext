@@ -41,7 +41,7 @@ interface El {
   type: unknown;
   props: Record<string, unknown> & { children?: unknown };
 }
-const LEAVES = new Set<unknown>([sk.SkeletonPulse, sk.SkeletonBlock]);
+const LEAVES = new Set<unknown>([sk.SkeletonPulse, sk.SkeletonBlock, sk.SkeletonFade]);
 function expand(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(expand);
   if (!node || typeof node !== 'object' || !('props' in node)) return node;
@@ -66,7 +66,7 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
     const tree = all(render(sk.SkeletonAccountCard, {}));
     const pulse = tree.find((e) => e.type === sk.SkeletonPulse);
     expect(pulse?.props['label']).toBe('Loading your account figures');
-    expect(tree.filter((e) => e.type === sk.SkeletonBlock).length).toBe(10);
+    expect(tree.filter((e) => e.type === sk.SkeletonBlock).length).toBeGreaterThan(12);
   });
 
   it('Home uses it, and the hero keeps a box of the banner size while it loads', () => {
