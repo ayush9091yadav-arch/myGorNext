@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLIENT_EVENT_KINDS,
+  cardOfferLines,
   CLIENT_EVENT_SUBJECT,
   EXPLAIN_STRINGS,
   USAGE_PROPS,
@@ -470,6 +471,13 @@ describe('Ruling 416: the share text and the image card', () => {
       'AU Small Finance Bank': 'au',
       'Federal Bank': 'federal',
       HSBC: 'hsbc',
+      'Bajaj Finance': 'bajaj',
+      'Bajaj Finserv': 'bajaj',
+      BFL: 'bajaj',
+      'HDB Financial': 'hdb',
+      'HDB Financial Services': 'hdb',
+      'TVS Credit': 'tvs',
+      'Pine Labs': 'pinelabs',
       'hdfc bank credit cards': 'hdfc',
     };
     for (const [name, key] of Object.entries(cases)) expect(bankLogoKey(name), name).toBe(key);
@@ -555,5 +563,37 @@ describe('partner-only lines (owner 28-11: "Show to customers" unticked in Sales
       .join('\n');
     expect(all).not.toMatch(/payout/);
     expect(all).toMatch(/1,500/);
+  });
+
+  it('an EMI without a type (finance companies) is an EMI row with each financier as a logo chip', () => {
+    const o = offer('e1', [
+      line({
+        banks: 'Bajaj Finance | IDFC FIRST Bank | Acme Finco'.replaceAll(' | ', ', '),
+        emiTenures: '12, 10, 8',
+        benefitText: 'Bajaj Finance EMI: 12 months (4 advance); processing fee by customer',
+      }),
+    ]);
+    const v = explainOffers({ offers: [o] });
+    expect(v.benefits).toHaveLength(1);
+    expect(v.benefits[0]?.kind).toBe('emi');
+    expect(v.benefits[0]?.parts?.lead).toBe('EMI');
+    expect(v.benefits[0]?.parts?.emiBanks).toEqual([
+      'Bajaj Finance',
+      'IDFC FIRST Bank',
+      'Acme Finco',
+    ]);
+    const [c] = cardOfferLines([o]);
+    expect(c?.chips.map((x) => x.kind)).toEqual(['art', 'art', 'name']);
+    expect(c?.chips.map((x) => x.name)).toEqual(['Bajaj Finance', 'IDFC FIRST Bank', 'Acme Finco']);
+  });
+
+  it('an EMI on the same banks as the card cashback still gets chips on the card', () => {
+    const o = offer('e2', [
+      line({ banks: 'HDFC Bank', cardCashback: '1000.00' }),
+      line({ banks: 'HDFC Bank', emiType: 'no_cost', emiTenures: '3, 6' }),
+    ]);
+    const emi = cardOfferLines([o]).find((x) => x.text === 'No-cost EMI');
+    expect(emi?.chips).toHaveLength(1);
+    expect(emi?.chips[0]?.kind).toBe('art');
   });
 });

@@ -69,7 +69,7 @@ export interface ExplainStrings {
   slabMore: (what: string, bill: string) => string;
   months: (list: string) => string;
   emi: (label: string, months: string | null, on: string) => string;
-  emiLabel: { no_cost: string; low_cost: string };
+  emiLabel: { no_cost: string; low_cost: string; plain: string };
   onCards: (cards: string) => string;
   onSameCards: string;
   onListedCards: string;
@@ -130,7 +130,7 @@ const en: ExplainStrings = {
   slabMore: (w, b) => `${w} from ${b}`,
   months: (l) => `${l} months`,
   emi: (label, m, on) => `${label}${m ? ` for ${m}` : ''} ${on}`,
-  emiLabel: { no_cost: 'No-cost EMI', low_cost: 'Low-cost EMI' },
+  emiLabel: { no_cost: 'No-cost EMI', low_cost: 'Low-cost EMI', plain: 'EMI' },
   onCards: (c) => `on ${c}`,
   onSameCards: 'on the same bank cards',
   onListedCards: 'on listed bank cards',
@@ -209,6 +209,8 @@ export interface ExplainParts {
   lead: string;
   /** The banks as the offer names them (card cashback and EMI); empty for UPI. */
   banks: string[];
+  /** EMI only: every financier or bank the EMI names (the card's logo chips); [] otherwise. */
+  emiBanks: string[];
   upi: boolean;
   /** Cashback slabs; empty for an EMI. */
   slabs: ExplainSlab[];
@@ -316,6 +318,19 @@ interface Group {
   /** The brand's name for the cashback ("Bank cashback", "Full Swipe Cashback"), or null. */
   label: string | null;
 }
+
+/**
+ * The EMI kind of a line. A line with tenures but no EMI type (finance companies' EMI offers
+ * arrive that way) is a plain "EMI"; one with cashback of its own stays a cashback line.
+ */
+const emiTypeOf = (l: OfferBenefit): 'no_cost' | 'low_cost' | 'plain' | null =>
+  l.emiType ??
+  ((l.emiTenures ?? '').trim() !== '' &&
+  flatOf(l) === 0 &&
+  pctOf(l) === 0 &&
+  paiseOf(l.upiCashback) === 0
+    ? 'plain'
+    : null);
 
 const flatOf = (l: OfferBenefit) => paiseOf(l.cardCashback) || paiseOf(l.slabCashback);
 const pctOf = (l: OfferBenefit) =>
@@ -467,6 +482,7 @@ export function explainOffers(input: ExplainInput): ExplainView {
       parts: {
         lead: name ? `${name} · ${leadShort.toLowerCase()}` : leadShort,
         banks: g.kind === 'card' ? g.banks : [],
+        emiBanks: [],
         upi: g.kind === 'upi',
         slabs: g.slabs.map((x) => ({
           bill: x.bill > 0 ? money(x.bill) : null,
@@ -482,8 +498,8 @@ export function explainOffers(input: ExplainInput): ExplainView {
   }
 
   const cardBankKeys = new Set(cash.filter((g) => g.kind === 'card').map((g) => bankKey(g.banks)));
-  for (const type of ['no_cost', 'low_cost'] as const) {
-    const emi = lines.filter((x) => x.l.emiType === type);
+  for (const type of ['no_cost', 'low_cost', 'plain'] as const) {
+    const emi = lines.filter((x) => emiTypeOf(x.l) === type);
     if (emi.length === 0) continue;
     const months = [...new Set(emi.flatMap((x) => emiMonths(x.l.emiTenures)))].sort(
       (a, b) => a - b,
@@ -512,6 +528,7 @@ export function explainOffers(input: ExplainInput): ExplainView {
       parts: {
         lead: s.emiLabel[type],
         banks: specific ? banks : [],
+        emiBanks: banks,
         upi: false,
         slabs: [],
         note: null,
@@ -526,7 +543,7 @@ export function explainOffers(input: ExplainInput): ExplainView {
   for (const x of lines) {
     const l = x.l;
     const counted =
-      flatOf(l) > 0 || pctOf(l) > 0 || paiseOf(l.upiCashback) > 0 || l.emiType !== null;
+      flatOf(l) > 0 || pctOf(l) > 0 || paiseOf(l.upiCashback) > 0 || emiTypeOf(l) !== null;
     const t = (l.benefitText ?? '').trim();
     if (
       counted ||
