@@ -101,7 +101,8 @@ describe('MessageDispatcher', () => {
     const mail = new FakeMailer();
     expect(await dispatcher(wa, mail).runOnce()).toBe(1);
 
-    const params = ['Chrome on Windows', 'Ahmedabad', '18-11-2026 14:05', BACKOFFICE];
+    // owner 07-12-2026: the WhatsApp sign-in alert carries only the back-office phone
+    const params = [BACKOFFICE];
     expect(wa.messages.map((m) => m.to).sort()).toEqual([user.mobile, o1.mobile, o2.mobile].sort());
     for (const m of wa.messages) {
       expect(m.kind).toBe('template');
@@ -135,7 +136,7 @@ describe('MessageDispatcher', () => {
     const wa = new FakeWhatsAppSender();
     await dispatcher(wa, new FakeMailer()).runOnce();
     expect(wa.messages).toHaveLength(1);
-    expect(wa.messages[0]?.params?.[1]).toBe('');
+    expect(wa.messages[0]?.params).toEqual([BACKOFFICE]);
   });
 
   it('security I2: a label or city outside the vocabulary is never sent; one severity-1 alert', async () => {
@@ -191,16 +192,11 @@ describe('MessageDispatcher', () => {
     const wa = new FakeWhatsAppSender();
     const mail = new FakeMailer();
     expect(await dispatcher(wa, mail).runOnce()).toBe(1);
-    // The approved login_alert template: the place slot says where, by country code only.
+    // WhatsApp carries only the back-office phone; the e-mail says where.
     expect(wa.messages.map((m) => m.to).sort()).toEqual([user.mobile, owner.mobile].sort());
     for (const m of wa.messages) {
       expect(m.template).toBe('login_alert');
-      expect(m.params).toEqual([
-        'Safari on iPhone',
-        'Outside India (AE)',
-        '18-11-2026 14:05',
-        BACKOFFICE,
-      ]);
+      expect(m.params).toEqual([BACKOFFICE]);
     }
     const mine = mail.sent.find((m) => m.to[0] === 'user@example.com');
     expect(mine?.subject).toBe('myGroNext: used from outside India');

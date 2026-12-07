@@ -296,7 +296,9 @@ export class MessageDispatcher {
       const where = `outside India (${p.abroad})`;
       return {
         recipients,
-        params: [device, `Outside India (${p.abroad})`, at, phone],
+        // Owner 07-12-2026: the WhatsApp sign-in alert (gn_signin_alert) shows no device, place
+        // or time; its one parameter is the back-office phone. The e-mail keeps the detail.
+        params: [phone],
         mail: (r: Recipient) => ({
           subject: `${BRAND.name}: used from outside India`,
           text: r.self
@@ -310,7 +312,8 @@ export class MessageDispatcher {
     const where = city === '' ? '' : `, ${city}`;
     return {
       recipients,
-      params: [device, city, at, phone],
+      // Owner 07-12-2026: WhatsApp gets only the back-office phone (see above).
+      params: [phone],
       mail: (r: Recipient) => ({
         subject: `${BRAND.name}: new login`,
         text: r.self
