@@ -183,7 +183,7 @@ describe('login flow', () => {
     fetchMock.mockResolvedValueOnce(
       step({ next: 'done', firm: FIRM, token: 'sid-9', deviceToken: 'dev-2' }),
     );
-    await login.requestOtp('9825000000', 'tok');
+    await login.requestOtp('9825000000', { turnstileToken: 'tok' });
     expect(JSON.parse(String(initOf(0).body))).toEqual({
       mobile: '9825000000',
       turnstileToken: 'tok',
@@ -218,7 +218,7 @@ describe('login flow', () => {
     );
     fetchMock.mockResolvedValueOnce(step({ next: 'done', firm: FIRM, token: 'sid-9' }));
     fetchMock.mockResolvedValueOnce(json(200, { ok: true }));
-    await login.requestOtp('9825000000', 'tok');
+    await login.requestOtp('9825000000', { turnstileToken: 'tok' });
     await login.verifyOtp('9825000000', '123456');
     expect(secure.get('tdid')).toBe('dev-1');
     expect(secure.get('sid')).toBe('sid-9');

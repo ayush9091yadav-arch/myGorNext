@@ -1,6 +1,6 @@
 # App attestation for app sign-in ("B+") — design
 
-Who this is for: the owner, developers and the operator. **Design only, nothing on this page is built or live.** Date: 07-12-2026. Status: approved direction (owner), design for review.
+Who this is for: the owner, developers and the operator. Date: 07-12-2026. **Status: built for app 1.1.0 and the API (Ruling 533 in [decisions](../decisions.md)), switched off (`ATTEST_MODE=off`) until the owner's set-up is done.** This page is the design as written before the build; where it differs from what was built (how the app learns the mode, the CBOR reader, the per-key counter, the API setting names), the Ruling and [Security](../security.md#app-attestation-app-sign-in-from-app-110) are right.
 
 Related: [Security](../security.md#robot-check), [Planned for the next app release](../roadmap/next-app-release.md#2-app-attestation), [Mobile app release](../operations/mobile-release.md), [Security design 16-11](2026-11-16-partner-portal-security-design.md) (point 13 and section D).
 

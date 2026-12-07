@@ -43,9 +43,12 @@ describe('security check warm-up (app)', () => {
     expect(s).toContain('Checking security…');
     expect(s).toMatch(/setTimeout\(\(\) => setSlow\(true\), SECURITY_CHECK_RETRY_AFTER_MS\)/);
     expect(s).toMatch(/<LinkButton label="Retry" onPress=\{retryCheck\} \/>/);
+    // The request goes through requestCode (auth/get-code.ts), which never sends one without
+    // a Turnstile token or an attestation proof (test/get-code.test.ts).
     expect(s).toMatch(
-      /const token = await \(ts\?\.get\(\)[\s\S]{0,120}await requestOtp\(digits, token\);/,
+      /await requestCode\(digits, turnstile\.current, attestor, \{ onTurnstileWait: setChecking \}\);/,
     );
+    expect(s).not.toMatch(/requestOtp\(/);
   });
 
   it('over-the-air safe: no new native module and no native setting changed', () => {

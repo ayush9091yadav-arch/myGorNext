@@ -18,6 +18,8 @@ const CONTACT = 'gronext-contact';
 const PUSH_ASKED = 'pask';
 /** Security review L5: a session whose server revoke could not be sent (logged out offline). */
 const PENDING_REVOKE = 'prv';
+/** Ruling 533: the App Attest key identifier of this install (not a secret; the key is in the Secure Enclave). */
+const ATTEST_KEY = 'aak';
 
 async function read(key: string): Promise<string | null> {
   try {
@@ -54,5 +56,9 @@ export const tokenStore = {
   getPendingRevoke: (): Promise<string | null> => read(PENDING_REVOKE),
   setPendingRevoke: (t: string): Promise<void> => SecureStore.setItemAsync(PENDING_REVOKE, t, OPTS),
   clearPendingRevoke: (): Promise<void> => SecureStore.deleteItemAsync(PENDING_REVOKE, OPTS),
+  /** Ruling 533: the iPhone's App Attest key id and whether the server has accepted it. */
+  getAttestKey: (): Promise<string | null> => read(ATTEST_KEY),
+  setAttestKey: (v: string): Promise<void> => SecureStore.setItemAsync(ATTEST_KEY, v, OPTS),
+  clearAttestKey: (): Promise<void> => SecureStore.deleteItemAsync(ATTEST_KEY, OPTS),
   clearOfflineKey: (): Promise<void> => SecureStore.deleteItemAsync(OFFLINE_KEY, OPTS),
 };

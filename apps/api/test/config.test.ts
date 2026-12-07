@@ -516,3 +516,94 @@ describe('PgBouncer settings (docs/connection-pooler.md)', () => {
     );
   });
 });
+
+describe('loadConfig app attestation (Ruling 533)', () => {
+  const origins = { ...base, PORTAL_ORIGINS: 'https://my.gronext.in' };
+  const CERT = Array.from({ length: 32 }, () => 'AB').join(':');
+  const android = { PLAY_SIGNING_CERT_SHA256: CERT, PLAY_INTEGRITY_SA_KEY_FILE: CA };
+
+  it('is off by default, with no platform set up and the first attested version 1.1.0', () => {
+    expect(loadConfig(origins).attest).toEqual({
+      mode: 'off',
+      env: 'production',
+      minAppVersion: '1.1.0',
+    });
+    expect(loadConfig({ ...origins, ATTEST_MODE: '', ATTEST_ENV: '' }).attest.mode).toBe('off');
+  });
+
+  it('reads the iPhone app id and the Android settings (certificate as plain lower-case hex)', () => {
+    const a = loadConfig({
+      ...origins,
+      ...android,
+      ATTEST_MODE: 'enforce',
+      APPLE_TEAM_ID: 'ABCDE12345',
+      PLAY_MIN_VERSION_CODE: '12',
+      ATTEST_MIN_APP_VERSION: '1.2.0',
+    }).attest;
+    expect(a).toEqual({
+      mode: 'enforce',
+      env: 'production',
+      minAppVersion: '1.2.0',
+      ios: { appId: 'ABCDE12345.in.gronext.my' },
+      android: {
+        packageName: 'in.gronext.my',
+        certSha256Hex: 'ab'.repeat(32),
+        keyFile: CA,
+        minVersionCode: 12,
+      },
+    });
+  });
+
+  it('one platform alone is enough; the other stays absent', () => {
+    const ios = loadConfig({ ...origins, ATTEST_MODE: 'observe', APPLE_TEAM_ID: 'ABCDE12345' });
+    expect(ios.attest.android).toBeUndefined();
+    const play = loadConfig({ ...origins, ATTEST_MODE: 'observe', ...android }).attest;
+    expect(play.ios).toBeUndefined();
+  });
+
+  it.each([
+    ['a mode that is not off with no platform set up', { ATTEST_MODE: 'observe' }, /ATTEST_MODE/],
+    ['an unknown mode', { ATTEST_MODE: 'monitor' }, /ATTEST_MODE/],
+    ['a Team ID that is not 10 characters', { APPLE_TEAM_ID: 'abc' }, /APPLE_TEAM_ID/],
+    ['the certificate without the key file', { PLAY_SIGNING_CERT_SHA256: CERT }, /set together/],
+    ['the key file without the certificate', { PLAY_INTEGRITY_SA_KEY_FILE: CA }, /set together/],
+    [
+      'a certificate that is not a SHA-256',
+      { ...android, PLAY_SIGNING_CERT_SHA256: 'AB:CD' },
+      /PLAY_SIGNING_CERT_SHA256/,
+    ],
+    ['a relative key file', { ...android, PLAY_INTEGRITY_SA_KEY_FILE: 'play.json' }, /absolute/],
+    [
+      'a key file that cannot be read while the mode is on',
+      { ...android, ATTEST_MODE: 'enforce', PLAY_INTEGRITY_SA_KEY_FILE: '/nowhere/play.json' },
+      /cannot be read/,
+    ],
+    [
+      'development App Attest keys in production',
+      { ATTEST_MODE: 'observe', APPLE_TEAM_ID: 'ABCDE12345', ATTEST_ENV: 'development' },
+      /ATTEST_ENV/,
+    ],
+    ['a version that is not x.y.z', { ATTEST_MIN_APP_VERSION: '1.1' }, /ATTEST_MIN_APP_VERSION/],
+  ])('refuses %s', (_n, over, message) => {
+    expect(() => loadConfig({ ...origins, ...over })).toThrow(message);
+  });
+
+  it('a missing key file is tolerated while the mode is off (so the switch can be prepared)', () => {
+    expect(
+      loadConfig({ ...origins, ...android, PLAY_INTEGRITY_SA_KEY_FILE: '/nowhere/play.json' })
+        .attest.android?.keyFile,
+    ).toBe('/nowhere/play.json');
+  });
+
+  it('development App Attest keys are allowed in development', () => {
+    const c = loadConfig({
+      ...origins,
+      NODE_ENV: 'development',
+      PORTAL_ORIGINS: 'http://localhost:5173',
+      ATTEST_MODE: 'observe',
+      ATTEST_ENV: 'development',
+      APPLE_TEAM_ID: 'ABCDE12345',
+    });
+    expect(c.attest.env).toBe('development');
+  });
+});

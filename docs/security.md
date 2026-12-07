@@ -51,6 +51,45 @@ Cloudflare Turnstile guards the code request. The API checks the token server-si
 - Both pages preconnect to `https://challenges.cloudflare.com`; the app's token page (`/turnstile.html`) also preloads Cloudflare's script. Preconnect is not limited by the CSP, and `script-src` / `frame-src` already allow that host, so the CSP is unchanged.
 - The app's token page is unchanged (one page load gives one token), so installed apps that have not taken the update work as before.
 
+### App attestation (app sign-in, from app 1.1.0)
+
+Ruling 533; design in [App attestation for app sign-in](specs/2026-12-07-app-attestation-design.md). **Off by default** (`ATTEST_MODE=off`); the website always uses Turnstile.
+
+What it proves: the code request comes from the genuine, unmodified myGroNext app on a real phone. iPhone: Apple App Attest. Android: Google Play Integrity (standard request). Turnstile only proves that a browser engine solved a challenge.
+
+How one code request goes:
+
+1. The app asks `POST /v1/auth/attest/challenge` (public; 30 an hour per IP). The answer carries the mode and, unless it is `off`, 32 random bytes that work once and for 5 minutes (Redis, deleted on first use).
+2. The phone signs the string `mygronext-otp-v1|<challenge>|<10-digit number>`. A proof is therefore useless for another number or another request.
+3. The proof rides on `POST /v1/auth/otp/request` as `attest`. The API checks it **before** anything is counted or sent.
+
+What the API checks (`apps/api/src/auth/attest/`):
+
+- **iPhone, first proof of an install (attestation).** The certificate chain ends in the pinned Apple App Attestation Root CA and is in date; the certificate's nonce is SHA-256 of the authenticator data and our binding string; the key id is the hash of the certificate's public key; the app is `<Team ID>.in.gronext.my`; the counter is 0; the key was attested in Apple's production environment (`ATTEST_ENV`); the credential id is the key id. Done offline: no call to Apple. The public key is then stored (`auth.app_attest_key`); a key is accepted once.
+- **iPhone, later proofs (assertion).** The signature verifies with the stored key, the app matches, and the counter is higher than the stored one (a replay or a cloned key is refused). The counter is raised in one conditional update, so two racing requests cannot both win.
+- **Android.** Google decodes the token (`decodeIntegrityToken`, a service account with no roles). Required: our package, our request hash, a token under 5 minutes old, `PLAY_RECOGNIZED`, our Play app signing certificate, a version code of at least `PLAY_MIN_VERSION_CODE`, `MEETS_DEVICE_INTEGRITY`, and a licensing verdict that is not `UNLICENSED`. A Google error or timeout (5 s) is "cannot check", never a pass.
+
+The three modes:
+
+| `ATTEST_MODE` | What the API does with a proof | Who can be refused because of attestation |
+| --- | --- | --- |
+| `off` (default, the kill switch) | Ignores it. Turnstile for everyone, as before 1.1.0. | Nobody. |
+| `observe` | Verifies it and logs `attest.result`. Turnstile still decides. | Nobody. |
+| `enforce` | A passing proof is enough: no Turnstile needed. A refused proof is `403 attest_failed`, one that could not be checked `503 attest_unavailable`, a used or expired challenge `400 attest_challenge_invalid`. | Nobody: on each of these the app asks again with the Turnstile check. |
+
+Rules that keep the rollout safe:
+
+- **Attestation never locks a person out.** Rooted or modified phones, emulators, phones without Google Play, an Apple or Google outage, app builds before 1.1.0 and the website all sign in with Turnstile, exactly as today. So `enforce` is never weaker than today, and it is not yet stronger against a script either: a script can still take the Turnstile path. The login code limits below remain the real ceiling on cost. Attestation makes the app's sign-in quicker and is the base for later controls (device-bound login).
+- A refused proof never reaches `auth.request_otp`: no message is sent and nothing counts against the number.
+- A platform is on only when its settings are present, so iPhone and Android can go separately.
+- The app is given a challenge only from `ATTEST_MIN_APP_VERSION` (1.1.0) on.
+- The store reviewer's number is exempt while its gate is open (as for Turnstile and the India check).
+- The app learns the mode with every challenge, so `observe`, `enforce` and `off` need no app update.
+- Logs carry the platform, the outcome and a fixed reason word (`nonce`, `counter`, `device`, ...). Never a challenge, token, key id or number.
+- Undo at any time: `ATTEST_MODE=off`, recreate the API.
+
+Not covered: Apple does not promise that App Attest fails on every jailbroken iPhone; a real phone can be used as a "farm" (each proof still needs the real app, a new challenge and the number; more than 50 uses of one iPhone key in a day is logged as `attest.key_busy`).
+
 ### What protects browsers, and what does not
 
 The web app is protected against other websites by several layers that work together:
@@ -61,7 +100,7 @@ The web app is protected against other websites by several layers that work toge
 - **CSP.** Only our own scripts, and Cloudflare's Turnstile script, may run on the page.
 - **Turnstile.** A robot check before a login code is sent.
 
-**CORS does not stop non-browser calls.** A script, `curl` or a copy of the app can send any `Origin` it likes. What stops those is the login itself (code by WhatsApp, limits, locks, spray breaker), per-store row-level security, and rate limits. What is still missing is proof that a request comes from the genuine app on a genuine phone, and that a copied session token cannot be used from another device. That is the work in [App attestation and device-bound login](roadmap/next-app-release.md#2-app-attestation) (planned, not live).
+**CORS does not stop non-browser calls.** A script, `curl` or a copy of the app can send any `Origin` it likes. What stops those is the login itself (code by WhatsApp, limits, locks, spray breaker), per-store row-level security, and rate limits. [App attestation](#app-attestation-app-sign-in-from-app-110) (from app 1.1.0, off until switched on) proves the genuine app on a genuine phone for the code request only. What is still missing is that proof on every request, and proof that a copied session token cannot be used from another device. That is the work in [App attestation and device-bound login](roadmap/next-app-release.md#2-app-attestation) (planned, not live).
 
 ### No inbound webhook from Meta (by design)
 
@@ -111,6 +150,7 @@ A sign-in from outside India is refused (`region_blocked`, when the edge gives a
 - **Minimum app version**: `MIN_APP_VERSION`. An older `X-App-Version`, or a bearer token with no version header, gets HTTP 426 `app_upgrade_required` before any route. The web is unaffected. `0.0.0` turns it off.
 - **Screenshot block**: on protected screens (Home, Shop, Outstanding, Documents, Account, Notifications and the sign-in) the app blocks screenshots and screen recording and blurs the app switcher (`apps/mobile/src/security/protect.ts`). Android uses `FLAG_SECURE`. On iPhone it is best effort. A screenshot the system still reports is sent as an audit event with the screen name only (at most 20 an hour a session); the person sees nothing. The sign-in is blocked only (no session yet, so no audit event); Notifications are reported under the name `home`. "Report a problem" and the upgrade screen are not protected.
 - **Log out offline**: Log out always signs the phone out at once. The token, the encrypted offline copies and their key are wiped even when the server cannot be reached. If the server revoke fails (no signal, 5xx), the old session token is kept in the secure store only to send that revoke later (on the next app start or sign-in screen). The server session also expires by itself.
+- **App attestation** (from app 1.1.0): see [App attestation](#app-attestation-app-sign-in-from-app-110). The iPhone's key lives in the Secure Enclave; only its identifier is kept in the app's secure store.
 - **Signed OTA updates**: updates are signed offline with GroNext's own key and checked against the certificate built into the app. The server never signs (`docs/deploy/app-release.md`).
 
 ### Reviewer and demo logins
@@ -155,6 +195,7 @@ Retention is enforced by the worker's daily jobs and by database functions. All 
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | Login codes, request log, wrong-guess log, burnt codes, lock history       | 24 hours (a code itself is valid 5 minutes)                                                                               | `auth.purge_login_records`, daily 03:00 |
 | Trusted devices                                                            | Deleted after 90 days unused                                                                                              | same                                    |
+| App Attest keys of iPhone installs (`auth.app_attest_key`: public key and counter, no person or number) | Deleted after 180 days unused | the API, when it stores a new key |
 | Sent login alerts and account notices (outbox)                             | 30 days after sending                                                                                                     | same                                    |
 | Owner-loss log                                                             | 30 days                                                                                                                   | same job                                |
 | Web and app sessions (Redis)                                               | Idle 2 h / 7 d, absolute 12 h / 30 d                                                                                      | Redis expiry plus checks in code        |

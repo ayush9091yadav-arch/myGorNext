@@ -12,6 +12,7 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
   'POST /v1/auth/otp/request': { public: true },
   'POST /v1/auth/otp/verify': { public: true },
   'POST /v1/auth/complete': { public: true },
+  'POST /v1/auth/attest/challenge': { public: true },
   'GET /v1/public/contact': { public: true },
   'GET /v1/public/login-slides': { public: true },
   // Ruling 512: signed app updates; read-only files, 404 unless APP_UPDATES_DIR is set.

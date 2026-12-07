@@ -14,6 +14,7 @@ import { Button } from './login/ui';
 import { UpgradeScreen } from './security/UpgradeScreen';
 import { BusyScreen } from './security/BusyScreen';
 import { BootScreen } from './security/BootScreen';
+import { releaseSplash } from './security/splash';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { SessionProvider, useSession } from './session';
@@ -47,6 +48,12 @@ function Root() {
     [fontFamily.semibold]: Inter_600SemiBold,
     [fontFamily.bold]: Inter_700Bold,
   });
+  // The native start-up screen comes down once there is a real screen to show (or after
+  // SPLASH_MAX_MS on its own; the BootScreen below then looks the same and adds a spinner).
+  const ready = fontsLoaded && state.status !== 'loading';
+  useEffect(() => {
+    if (ready) releaseSplash();
+  }, [ready]);
   if (!fontsLoaded || state.status === 'loading') return <BootScreen />;
   if (state.status === 'busy')
     return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
@@ -82,7 +89,11 @@ export default function App({ shortcutUrl }: { shortcutUrl?: string }) {
   // Ruling 226: once the API says this app is too old, nothing else is shown until it is updated.
   const [upgrade, setUpgrade] = useState(false);
   useEffect(() => {
-    setOnUpgradeRequired(() => setUpgrade(true));
+    setOnUpgradeRequired(() => {
+      // The update screen replaces everything, the start-up screen too.
+      releaseSplash();
+      setUpgrade(true);
+    });
     // Ruling 396: going to the background writes the saved copies now (not after the delay).
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'background') void queryCache.flush();

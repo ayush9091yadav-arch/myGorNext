@@ -28,6 +28,14 @@ import {
   TURNSTILE,
   type TurnstileVerifier,
 } from './auth/turnstile.js';
+import { AttestController } from './auth/attest/attest.controller.js';
+import { appleRootProvider, AttestService } from './auth/attest/attest.service.js';
+import {
+  GooglePlayIntegrityDecoder,
+  NoPlayIntegrityDecoder,
+  PLAY_DECODER,
+  type PlayIntegrityDecoder,
+} from './auth/attest/play-integrity.js';
 import type { AppConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { HomeController } from './home/home.controller.js';
@@ -67,6 +75,7 @@ export class AppModule {
       controllers: [
         AnnouncementsController,
         AppUpdatesController,
+        AttestController,
         EventsController,
         HealthController,
         HomeController,
@@ -95,6 +104,9 @@ export class AppModule {
         PushOfferService,
         PushRepo,
         { provide: TURNSTILE, useValue: turnstileFor(cfg, log) },
+        { provide: PLAY_DECODER, useValue: playDecoderFor(cfg) },
+        appleRootProvider,
+        AttestService,
         { provide: APP_GUARD, useClass: SessionGuard },
       ],
       exports: [
@@ -121,4 +133,11 @@ function turnstileFor(cfg: AppConfig, log: Logger): TurnstileVerifier {
   const t = cfg.turnstile;
   if (t.mode === 'fake') return new FakeTurnstileVerifier();
   return new CloudflareTurnstileVerifier({ secret: t.secret ?? '', hostnames: t.hostnames, log });
+}
+
+/** Ruling 533: Google's decoder when Play Integrity is set up, else one that always says "cannot ask". */
+function playDecoderFor(cfg: AppConfig): PlayIntegrityDecoder {
+  const a = cfg.attest.android;
+  if (a === undefined) return new NoPlayIntegrityDecoder();
+  return new GooglePlayIntegrityDecoder({ keyFile: a.keyFile, packageName: a.packageName });
 }

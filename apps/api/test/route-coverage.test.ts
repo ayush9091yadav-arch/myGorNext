@@ -48,6 +48,8 @@ describe('route coverage gate', () => {
       // Task 12c (Ruling 46): GroNext's own login pictures and alt text; no partner data.
       'GET /v1/public/login-slides',
       'GET /v1/ready',
+      // Ruling 533: the app's attestation challenge; random bytes and the mode, no partner data.
+      'POST /v1/auth/attest/challenge',
       'POST /v1/auth/complete',
       'POST /v1/auth/otp/request',
       'POST /v1/auth/otp/verify',

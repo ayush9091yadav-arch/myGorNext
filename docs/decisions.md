@@ -4018,3 +4018,55 @@ Owner, 07-12-2026: "The skeleton in android is very bad". The phone's loading pl
 rows along with the grey blocks, were too faint, pulsed out of step, and did not match the loaded layout (Home banner,
 account card, order and document rows). Now only the blocks pulse (one shared clock, floor 70%), the blocks are a
 touch darker (`phoneFill`, `phoneSoft`), and each shape follows its real screen. The web keeps its own values.
+
+## Ruling 533 (owner 07-12-2026): native build 1.1.0: native start-up screen, and app attestation for app sign-in
+
+Owner, 07-12-2026: "Do ... native startup, app attest / integrity" for the next store build. Design:
+[App attestation for app sign-in](specs/2026-12-07-app-attestation-design.md). What was built:
+
+- **Version 1.1.0, native runtime 1.1.0.** A new native build (two native modules: `expo-splash-screen`,
+  `@expo/app-integrity`, pinned). Over-the-air updates published from this code reach 1.1.0 phones only. Updates for
+  phones still on the 1.0.1 binary must be published from the last 1.0.x commit (see
+  [Mobile app release](operations/mobile-release.md#after-110-two-runtimes)).
+- **Native start-up screen.** The "my" mark on white (light and dark alike; the app has no dark mode) from the first
+  frame, kept up until the fonts are loaded and the saved session is read, at most 4 seconds. The JS start-up screen
+  shows the same mark at the same size and place, so a slow start reads as one screen. This replaces the lockup the
+  JS screen showed since 07-12: Android 12 and later mask the system start-up picture to a circle, which a wide lockup
+  does not fit.
+- **App attestation.** The app proves "genuine myGroNext app on a genuine phone" with Apple App Attest (iPhone) or
+  Google Play Integrity, standard request (Android), on the **code request**. The proof is bound to a single-use
+  challenge of our API and to the mobile number. The API verifies App Attest itself (no call to Apple) and asks
+  Google to decode a Play Integrity token.
+- **Safe rollout: `ATTEST_MODE` = `off` | `observe` | `enforce`, default `off`.** `off`: today's behaviour, proofs
+  ignored (also the kill switch). `observe`: proofs are verified and logged (`attest.result`), Turnstile still decides,
+  nobody can be refused because of attestation. `enforce`: a passing proof is enough (no Cloudflare check on a normal
+  phone); anything else is answered `attest_failed`, `attest_unavailable` or `attest_challenge_invalid`, and the app
+  asks again with the Turnstile check. **Nobody is locked out by attestation in any mode**: rooted phones, emulators,
+  Huawei phones, old app builds and the website keep signing in with Turnstile. The app learns the mode with each
+  challenge, so changing it needs no app update.
+- **A platform is on only when its settings are present** (`APPLE_TEAM_ID`; `PLAY_SIGNING_CERT_SHA256` with
+  `PLAY_INTEGRITY_SA_KEY_FILE`). One can go first.
+- **The store reviewer's sign-in is exempt** (Ruling 525: its number skips the India check, Turnstile and attestation
+  alike, while its gate is open).
+- **Limits.** 30 challenges an hour per IP; a challenge works once and for 5 minutes; Google is asked only for a
+  request with a valid challenge; a refused proof never reaches `auth.request_otp`, so it sends nothing and counts
+  nothing against the number. The OTP limits stay the real ceiling on WhatsApp cost.
+- **Stored.** `auth.app_attest_key` (migration 090): per iPhone install, the hash of the key id, the public key and
+  the counter. No person, no number, no store. Deleted after 180 days unused. Android stores nothing.
+
+Decided while building (differences from the design page):
+
+- The app is told the mode by the challenge route (`mode` in its answer), not by a separate public app-config route.
+- The CBOR reader is our own small strict one (no new dependency), tested with real attestation objects from Apple.
+- The per-key "many uses a day" signal is a Redis counter with a log line (`attest.key_busy`, over 50 a day), not a
+  table column and not an alert yet.
+- In `observe` the API tells the app what its proof's check said (`attest` in the 202 answer), so the phone knows
+  whether its key reached the server. The answer does not depend on the number.
+- A sign-in whose code request passed in `enforce` carries `attest: ios|android` in its `login.ok` /
+  `login.new_device` audit event.
+- The app still warms the Turnstile check on the sign-in steps, so the fallback is instant. Dropping that warm-up in
+  `enforce` (no Cloudflare request at all on normal phones) is left for after the observe period.
+- **Not built here:** device-bound login (signing every request with a device key), certificate pinning, the daily
+  count of app versions in the usage report, an alert on `attest.key_busy`.
+
+Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.

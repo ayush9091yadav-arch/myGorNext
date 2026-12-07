@@ -20,6 +20,8 @@ import createConfig, {
   googleServicesProblem,
   PUSH_ONLY_PERMISSIONS,
   NATIVE_RUNTIME_VERSION,
+  SPLASH,
+  APP_ATTEST_ENTITLEMENT,
 } from '../app.config';
 
 // Built, not written out: the secret scanner reads the literal as a Google service account.
@@ -90,8 +92,8 @@ describe('app.config', () => {
   });
 
   it('configures code-signed updates', () => {
-    // Owner 04-12-2026: 1.0.2 is a JavaScript-only update for the installed 1.0.1 binary.
-    expect(cfg.runtimeVersion).toBe('1.0.1');
+    // 1.1.0 is a native build (start-up screen, attestation), so the runtime moved with it.
+    expect(cfg.runtimeVersion).toBe('1.1.0');
     expect(cfg.runtimeVersion).toBe(NATIVE_RUNTIME_VERSION);
     expect(cfg.updates?.codeSigningCertificate).toBe('./certs/ota-certificate.pem');
     expect(cfg.updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
@@ -377,7 +379,7 @@ describe('build settings (OTA signing, project id, API address)', () => {
     expect(c.updates?.fallbackToCacheTimeout).toBe(0);
     expect(c.updates?.codeSigningCertificate).toBe(DEV_CERTIFICATE);
     expect(c.updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
-    expect(c.runtimeVersion).toBe('1.0.1');
+    expect(c.runtimeVersion).toBe('1.1.0');
     expect(c.extra?.['eas']).toBeUndefined();
     expect(JSON.stringify(c)).not.toMatch(/expo\.dev/);
   });
@@ -394,15 +396,14 @@ describe('push build (plan 15, Rulings 323, 328, 329)', () => {
     OTA_CERTIFICATE_PATH: '/keys/prod.pem',
   };
 
-  it('config: the version is 1.0.2 and the native runtime stays 1.0.1 (an over-the-air update)', () => {
-    expect(cfg.version).toBe('1.0.2');
-    // The installed store build is 1.0.1: only its runtime receives the update, so the runtime
-    // is pinned and does NOT follow the version (owner 04-12-2026).
-    expect(cfg.runtimeVersion).toBe('1.0.1');
+  it('config: the version and the native runtime are both 1.1.0 (a new native store build)', () => {
+    expect(cfg.version).toBe('1.1.0');
+    // A native build: its updates reach 1.1.0 binaries only, never the 1.0.1 one.
+    expect(cfg.runtimeVersion).toBe('1.1.0');
     const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('1.0.2');
+    expect(pkg.version).toBe('1.1.0');
   });
 
   it('config: without APP_PUSH there is no notifications plugin, no extra.push, and POST_NOTIFICATIONS is blocked', () => {
@@ -534,5 +535,111 @@ describe('rehearsal smoke test (Ruling 225)', () => {
     // The line smoke.mjs reads the version from.
     const src = readFileSync(join(root, 'apps/mobile/app.config.ts'), 'utf8');
     expect(/^\s*version: '(\d+\.\d+\.\d+)',$/m.exec(src)?.[1]).toBe(cfg.version);
+  });
+});
+
+/** A certificate file that is not the development one, for store-profile configs. */
+function prodCertFile(): string {
+  const file = join(mkdtempSync(join(tmpdir(), 'cert-')), 'prod.pem');
+  writeFileSync(file, '-----BEGIN CERTIFICATE-----\nPROD\n-----END CERTIFICATE-----\n');
+  return file;
+}
+const DEV_PEM_TEXT = readFileSync(join(import.meta.dirname, '..', DEV_CERTIFICATE), 'utf8');
+
+describe('native start-up screen (expo-splash-screen, 1.1.0)', () => {
+  const plugin = (c = cfg) =>
+    (c.plugins ?? []).find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen') as
+      [string, Record<string, unknown>] | undefined;
+
+  it('the mark on white at 200 pt, the same in dark mode (the app has no dark mode)', () => {
+    expect(plugin()?.[1]).toEqual({
+      image: './assets/brand/splash-icon.png',
+      imageWidth: 200,
+      backgroundColor: '#FFFFFF',
+      resizeMode: 'contain',
+      dark: { image: './assets/brand/splash-icon.png', backgroundColor: '#FFFFFF' },
+    });
+    expect(cfg.userInterfaceStyle).toBe('light');
+  });
+
+  it('the art exists, is square 1024, and fits Android 12’s 288 dp splash canvas', () => {
+    const png = readFileSync(join(import.meta.dirname, '..', SPLASH.image));
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 1024]);
+    expect(SPLASH.imageWidth).toBeLessThanOrEqual(288);
+  });
+
+  it('every profile carries it, and the package is the SDK 58 one', () => {
+    for (const APP_ENV of ['development', 'staging', 'production'])
+      withEnv(
+        {
+          APP_ENV,
+          API_BASE_URL: 'https://my.gronext.in',
+          ...(APP_ENV === 'development'
+            ? {}
+            : { OTA_UPDATES_URL: 'https://my.gronext.in/v1/public/app-updates/manifest' }),
+          ...(APP_ENV === 'production' ? { OTA_CERTIFICATE_PATH: prodCertFile() } : {}),
+        },
+        () => expect(plugin(createConfig(ctx))).toBeDefined(),
+      );
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    expect(pkg.dependencies['expo-splash-screen']).toMatch(/^~58\./);
+  });
+});
+
+describe('app attestation build settings (Ruling 533)', () => {
+  it('iPhone: the App Attest entitlement is development for a local build, production for store and tester builds', () => {
+    expect(cfg.ios?.entitlements?.[APP_ATTEST_ENTITLEMENT]).toBe('development');
+    for (const APP_ENV of ['staging', 'production'])
+      withEnv(
+        {
+          APP_ENV,
+          API_BASE_URL: 'https://my.gronext.in',
+          OTA_UPDATES_URL: 'https://my.gronext.in/v1/public/app-updates/manifest',
+          OTA_CERTIFICATE_PATH: prodCertFile(),
+        },
+        () =>
+          expect(createConfig(ctx).ios?.entitlements?.[APP_ATTEST_ENTITLEMENT]).toBe('production'),
+      );
+    expect(APP_ATTEST_ENTITLEMENT).toBe('com.apple.developer.devicecheck.appattest-environment');
+  });
+
+  it('Android: PLAY_CLOUD_PROJECT_NUMBER goes into extra; unset means no Android attestation', () => {
+    expect(cfg.extra?.['playCloudProjectNumber']).toBeUndefined();
+    withEnv({ PLAY_CLOUD_PROJECT_NUMBER: '123456789012' }, () =>
+      expect(createConfig(ctx).extra?.['playCloudProjectNumber']).toBe('123456789012'),
+    );
+    expect(buildEnv({ PLAY_CLOUD_PROJECT_NUMBER: ' ' }).playCloudProjectNumber).toBeUndefined();
+  });
+
+  it.each(['my-project', '12', '0123456789', '1234567890123456789012'])(
+    'refuses a project number that is not one: %s',
+    (n) => {
+      expect(
+        appBuildProblem({ ...buildEnv({}), playCloudProjectNumber: n }, () => DEV_PEM_TEXT),
+      ).toBe('PLAY_CLOUD_PROJECT_NUMBER must be the numeric Google Cloud project number');
+    },
+  );
+
+  it('the native module is pinned to one exact version and is no config plugin', () => {
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    expect(pkg.dependencies['@expo/app-integrity']).toMatch(/^58\.\d+\.\d+$/);
+    expect(JSON.stringify(cfg.plugins)).not.toContain('app-integrity');
+  });
+
+  it('a production build is refused with the development OTA certificate (1.1.0 must carry the real one)', () => {
+    expect(
+      appBuildProblem(
+        buildEnv({
+          APP_ENV: 'production',
+          API_BASE_URL: 'https://my.gronext.in',
+          OTA_UPDATES_URL: 'https://my.gronext.in/v1/public/app-updates/manifest',
+        }),
+      ),
+    ).toBe('the production profile needs the production OTA certificate, not the dev one');
   });
 });
