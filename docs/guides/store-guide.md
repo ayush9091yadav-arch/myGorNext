@@ -78,6 +78,16 @@ At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You**.
 
 The product page shows photos, the key specs and the offers on that product.
 
+For many HP products the page also shows what HP says about the item, below GroNext's own details:
+
+- **About this item** adds HP's short description and its key selling points, and what comes in the box.
+- **Technical details** is HP's specification table, grouped (Display, Memory and so on). It shows the first 8 rows; tap **Show all** to see every row.
+- More **pictures** from HP follow GroNext's own photo in the photo strip.
+- **Documents** lists HP's data sheet. It opens on HP's own site (in a new tab on the web, outside the app on the phone).
+- **Goes well with** shows HP accessories that GroNext also lists, as the usual product cards.
+
+HP's text never replaces GroNext's price, stock or warranty on the page. The warranty shown is always GroNext's own. If the product has nothing from HP, the page looks as it always did.
+
 - Prices include GST. They are shown only to Owners and Purchasers.
 - **Price on request**: GroNext has no price set for this product. Tap **Ask the price** to call GroNext. You cannot add it to a cart.
 - **Prices are being updated**: GroNext's prices have not refreshed for over a day. Try again in a while.

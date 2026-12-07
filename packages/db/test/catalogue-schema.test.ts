@@ -377,3 +377,44 @@ describe('catalogue schema (migration 019)', () => {
     }
   });
 });
+
+describe('item HP content (migration 089)', () => {
+  it('is a nullable jsonb object, written by sync, read by the api, capped at 64 KB', async () => {
+    const s = seed.sync;
+    const col = await seed.admin.query<{ data_type: string; is_nullable: string }>(
+      `SELECT data_type, is_nullable FROM information_schema.columns
+        WHERE table_schema = 'catalogue' AND table_name = 'item' AND column_name = 'hp'`,
+    );
+    expect(col.rows).toEqual([{ data_type: 'jsonb', is_nullable: 'YES' }]);
+
+    await s.query(`UPDATE catalogue.item SET hp = $1::jsonb WHERE code = $2`, [
+      JSON.stringify({ sku: 'A', name: 'N', syncedOn: '2026-12-06' }),
+      `I-${tag}`,
+    ]);
+    const read = await asApi(
+      null,
+      async (c) =>
+        (
+          await c.query<{ hp: { sku: string } | null }>(
+            `SELECT hp FROM catalogue.item WHERE code = $1`,
+            [`I-${tag}`],
+          )
+        ).rows,
+    );
+    expect(read[0]?.hp?.sku).toBe('A');
+    await expect(
+      api.query(`UPDATE catalogue.item SET hp = '{}'::jsonb WHERE code = $1`, [`I-${tag}`]),
+    ).rejects.toThrow(/permission denied/);
+
+    await expect(
+      s.query(`UPDATE catalogue.item SET hp = $1::jsonb WHERE code = $2`, ['[1]', `I-${tag}`]),
+    ).rejects.toThrow(/check constraint/);
+    await expect(
+      s.query(`UPDATE catalogue.item SET hp = $1::jsonb WHERE code = $2`, [
+        JSON.stringify({ x: 'y'.repeat(70000) }),
+        `I-${tag}`,
+      ]),
+    ).rejects.toThrow(/check constraint/);
+    await s.query(`UPDATE catalogue.item SET hp = NULL WHERE code = $1`, [`I-${tag}`]);
+  });
+});

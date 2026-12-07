@@ -393,6 +393,8 @@ export const catalogueItem = catalogue.table(
     category: text('category', { enum: ['IT', 'CE', 'SDA'] }),
     /** Ruling 415 (migration 054): key specs read from the item name by the sync. */
     specs: jsonb('specs'),
+    /** Migration 089: HP product content from the catalogue feed's optional `hp` object. */
+    hp: jsonb('hp'),
   },
   (t) => [
     index('item_group_created_idx').on(t.groupId, t.createdOn.desc()),

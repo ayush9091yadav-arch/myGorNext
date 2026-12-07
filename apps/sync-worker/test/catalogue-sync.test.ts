@@ -710,3 +710,105 @@ describe('catalogue sync', () => {
     await expect(api.query(`DELETE FROM catalogue.item`)).rejects.toThrow(/permission/);
   });
 });
+
+describe('catalogue sync: HP product content (feed v1.1)', () => {
+  const IMG = 'https://product-images.www8-hp.com/a.png';
+  const DOC = 'https://h20195.www2.hp.com/v2/d.pdf';
+  const hp = (over: Record<string, unknown> = {}) => ({
+    sku: '9A1B2EA',
+    name: 'HP 250 G10',
+    overview: 'Everyday laptop.',
+    ksps: [{ headline: 'Fast', description: 'Quick.' }],
+    image: IMG,
+    gallery: [{ url: IMG }],
+    documents: [{ type: 'Data sheet', title: 'Datasheet', url: DOC }],
+    companions: [{ itemCode: 'A2', recommended: true }],
+    warranty: "HP's wording",
+    syncedOn: '2026-12-06',
+    ...over,
+  });
+  const withHp = (code: string, value: unknown): FeedItem =>
+    ({ ...item(code), hp: value }) as unknown as FeedItem;
+  const stored = async (code: string) =>
+    (
+      await admin.query<{ hp: Record<string, unknown> | null }>(
+        'SELECT hp FROM catalogue.item WHERE code = $1',
+        [code],
+      )
+    ).rows[0]?.hp;
+
+  it('stores an item hp object, replaces it on the next run, and removes it when the feed drops it', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([withHp('A1', hp()), item('A2')]);
+    await runner(src).run();
+    expect(await stored('A1')).toMatchObject({ sku: '9A1B2EA', overview: 'Everyday laptop.' });
+    expect(await stored('A2')).toBeNull();
+
+    src.feedValue = feed([withHp('A1', hp({ overview: 'Changed.' })), item('A2')]);
+    await runner(src).run();
+    expect(await stored('A1')).toMatchObject({ overview: 'Changed.' });
+
+    src.feedValue = feed([item('A1'), item('A2')]);
+    await runner(src).run();
+    expect(await stored('A1')).toBeNull();
+  });
+
+  it('a bad hp object drops only that item hp: the item, the other items and the run stay', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([
+      withHp('A1', hp({ price: 99 })),
+      withHp('A2', hp()),
+      withHp('A3', 'not an object'),
+    ]);
+    const r = await runner(src).run();
+    expect(r).toMatchObject({ outcome: 'ok', items: 3 });
+    expect(await codes()).toEqual(['A1', 'A2', 'A3']);
+    expect(await stored('A1')).toBeNull();
+    expect(await stored('A3')).toBeNull();
+    expect(await stored('A2')).not.toBeNull();
+    expect(await alerts()).toEqual([]);
+    const log = lines.join('\n');
+    expect(log).toContain('catalogue hp content dropped');
+    expect(log).toContain('"hpInvalid":2');
+    expect(log).not.toContain('not an object');
+  });
+
+  it('drops a link on a host outside the allow-list and keeps the rest of the object', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([
+      withHp(
+        'A1',
+        hp({
+          image: 'https://evil.example.test/a.png',
+          gallery: [{ url: IMG }, { url: 'https://evil.example.test/b.png' }],
+          documents: [{ type: 'Data sheet', title: 'D', url: 'https://evil.example.test/d.pdf' }],
+        }),
+      ),
+    ]);
+    await runner(src).run();
+    const row = await stored('A1');
+    expect(row).toMatchObject({ overview: 'Everyday laptop.', gallery: [{ url: IMG }] });
+    expect(row).not.toHaveProperty('image');
+    expect(row).not.toHaveProperty('documents');
+    expect(lines.join('\n')).toContain('"hpLinksDropped":3');
+
+    // a narrower allow-list (HP_CONTENT_HOSTS) drops HP's own other host too
+    src.feedValue = feed([withHp('A1', hp())]);
+    await new CatalogueSync({
+      pool: sync,
+      source: src,
+      log,
+      now: () => NOW,
+      hpHosts: ['h20195.www2.hp.com'],
+    }).run();
+    const narrow = await stored('A1');
+    expect(narrow).not.toHaveProperty('image');
+    expect(narrow).toMatchObject({ documents: [{ url: DOC }] });
+  });
+
+  it('an hp object does not trip the stock-key check', async () => {
+    const src = new MemorySource();
+    src.feedValue = feed([withHp('A1', hp({ facets: { storage: '512 GB SSD', storageGb: 512 } }))]);
+    expect(await runner(src).run()).toMatchObject({ outcome: 'ok' });
+  });
+});

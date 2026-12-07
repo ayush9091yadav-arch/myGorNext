@@ -20,6 +20,8 @@ function render(env: Record<string, string>): string {
     /^SLIDES_CDN_ORIGIN$/.test(name) && name in env ? (env[name] ?? '') : m,
   );
 }
+/** HP's picture hosts (product pictures on a product page); the document host is a plain link. */
+const HP_IMG = 'https://product-images.www8-hp.com https://ssl-product-images.www8-hp.com';
 const csp = (conf: string) =>
   /add_header Content-Security-Policy "([^"]+)"/
     .exec(conf)?.[1]
@@ -29,7 +31,7 @@ const csp = (conf: string) =>
 describe('web CSP (nginx template, Task 12c)', () => {
   it('img-src allows the slides CDN origin from config', () => {
     const d = csp(render({ SLIDES_CDN_ORIGIN: 'https://cdn.gronext.in' }));
-    expect(d).toContain("img-src 'self' blob: data: https://cdn.gronext.in");
+    expect(d).toContain(`img-src 'self' blob: data: ${HP_IMG} https://cdn.gronext.in`);
     // The rest of the policy is unchanged.
     expect(d).toContain("default-src 'self'");
     expect(d).toContain("script-src 'self' https://challenges.cloudflare.com");
@@ -37,6 +39,14 @@ describe('web CSP (nginx template, Task 12c)', () => {
     expect(d).toContain("frame-ancestors 'none'");
     // Security M6 (final review): forms post to the portal only.
     expect(d).toContain("form-action 'self'");
+  });
+
+  it('img-src allows the HP picture hosts only, matching the worker default', () => {
+    const img = csp(render({ SLIDES_CDN_ORIGIN: '' }))?.find((x) => x.startsWith('img-src')) ?? '';
+    expect(img).toContain('https://product-images.www8-hp.com');
+    expect(img).toContain('https://ssl-product-images.www8-hp.com');
+    expect(img).not.toContain('h20195.www2.hp.com');
+    expect(img).not.toMatch(/\*/);
   });
 
   it('upgrades insecure requests, and the access log never holds a query string', () => {
@@ -58,7 +68,7 @@ describe('web CSP (nginx template, Task 12c)', () => {
 
   it('without a CDN origin, pictures load from the portal only, and nothing is left unfilled', () => {
     const conf = render({ SLIDES_CDN_ORIGIN: '' });
-    expect(csp(conf)).toContain("img-src 'self' blob: data:");
+    expect(csp(conf)).toContain(`img-src 'self' blob: data: ${HP_IMG}`);
     expect(conf).not.toContain('${');
   });
 

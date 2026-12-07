@@ -840,3 +840,42 @@ a.pp-fam-opt:focus-visible,
 .pdp .pp-buy .atc-qty {
   overflow: hidden;
 }
+
+/* HP product content (owner 07-12-2026): overview, selling points, grouped specs, documents. */
+.pp-hp-overview {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.pp-hp-ksps b {
+  font-weight: 600;
+}
+.pp-hp-box {
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+}
+.pp-hp-table + .pp-hp-table {
+  margin-top: 12px;
+}
+.pp-hp-group {
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.pp-hp-doclist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.pp-hp-doclist a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 44px;
+}
+.pp-hp-doctype {
+  color: var(--text-muted, #565959);
+  font-size: 0.8125rem;
+}

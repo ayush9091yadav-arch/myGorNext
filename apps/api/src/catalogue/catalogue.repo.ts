@@ -64,6 +64,8 @@ export interface ProductRow extends CardRow {
   group_slug: string;
   group_name: string;
   photos: string[];
+  /** Migration 089: the item's stored HP content (null: none). */
+  hp: unknown;
 }
 
 /** The catalogue as-of time: the last good sync; 404 not_synced before the first one. */
@@ -642,7 +644,7 @@ export async function productsPage(
 
 export async function product(tx: DealerTx, id: string, today: string): Promise<ProductRow> {
   const r = await tx.query<ProductRow>(
-    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty, i.specs, b.slug AS brand_slug,
+    `SELECT ${cardColumns('$1::date')}, i.part_no, i.warranty, i.specs, i.hp, b.slug AS brand_slug,
             COALESCE(i.category, g.category) AS category,
             g.slug AS group_slug, g.name AS group_name,
             ARRAY(SELECT p.id::text FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord)
@@ -657,6 +659,32 @@ export async function product(tx: DealerTx, id: string, today: string): Promise<
   if (row === undefined)
     throw new NotFoundException({ code: 'not_found', message: 'Product not found' });
   return row;
+}
+
+/**
+ * HP companions ("Goes well with"): the cards of the companion item codes HP names that are in
+ * our catalogue now (the same rows every card reads; an item we do not list is left out), in the
+ * order asked for, never the product itself.
+ */
+export async function companionCards(
+  tx: DealerTx,
+  codes: readonly string[],
+  selfId: string,
+  today: string,
+): Promise<CardRow[]> {
+  if (codes.length === 0) return [];
+  const r = await tx.query<CardRow & { code: string }>(
+    `SELECT ${cardColumns('$1::date')}, i.code
+       FROM catalogue.item i
+       JOIN catalogue.brand b ON b.id = i.brand_id
+      WHERE i.code = ANY($2::text[]) AND i.id <> $3`,
+    [today, [...codes], selfId],
+  );
+  const byCode = new Map(r.rows.map(({ code, ...row }) => [code, row as CardRow]));
+  return codes.flatMap((code) => {
+    const row = byCode.get(code);
+    return row === undefined ? [] : [row];
+  });
 }
 
 /**

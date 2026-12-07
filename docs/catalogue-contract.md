@@ -125,6 +125,50 @@ All objects are strict: an unknown field anywhere makes the whole document inval
   image, not found, any 4xx) is skipped; one whose fetch fails for a transient reason (a timeout, a 5xx, the network)
   keeps the copy the portal already has.
 
+## HP product content (feed v1.1, additive)
+
+An item may carry an optional `hp` object: what HP says about the product. It is **absent** when there is none. The
+version stays `1`; the worker accepts the field, and an older worker (every object is strict) must be upgraded before
+Sales Connect sends it. Code: `HpContent`, `parseHp`, `restrictHpHosts` in `packages/shared/src/hp-content.ts`.
+
+| Field           | Rule                                                                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hp.sku`        | string, at most 20 characters                                                                                                                                  |
+| `hp.name`       | string, at most 200                                                                                                                                            |
+| `hp.overview`   | string, at most 1000                                                                                                                                           |
+| `hp.ksps`       | array of at most 8 of `{ headline` (at most 80), `description` (at most 240) `}`                                                                               |
+| `hp.keySpecs`   | array of at most 10 of `{ name, value }` (value at most 140)                                                                                                   |
+| `hp.specs`      | array of at most 12 groups of `{ group, items }`, `items` at most 40 of `{ name, value }`                                                                      |
+| `hp.facets`     | object, each optional: `processor` (string), `ramGb` (int), `storage` (string), `storageGb` (int), `screenInches` (number), `graphics` (string), `os` (string) |
+| `hp.inTheBox`   | string, at most 400                                                                                                                                            |
+| `hp.warranty`   | string, HP's own wording. Stored, **never shown as GroNext's warranty**                                                                                        |
+| `hp.image`      | `https` URL                                                                                                                                                    |
+| `hp.gallery`    | array of at most 8 of `{ url` (`https`), `view` (string) `}`                                                                                                   |
+| `hp.documents`  | array of at most 3 of `{ type, title, url` (`https`, a PDF) `}`                                                                                                |
+| `hp.videos`     | array of at most 3 of `{ category, url` (`https`) `}`                                                                                                          |
+| `hp.companions` | array of `{ itemCode, recommended` (boolean) `}`; our own catalogue item codes only                                                                            |
+| `hp.syncedOn`   | date, `yyyy-mm-dd`                                                                                                                                             |
+
+Rules:
+
+- `hp` and everything inside it is strict. An invalid `hp` object (an unknown key, a value too long, a link that is not
+  `https`) drops **only that item's HP content**, never the item and never the run. The worker logs one line per run
+  with the count and the key paths (never values), `catalogue hp content dropped`; no alert is raised.
+- Links stay on HP's hosts. The worker keeps a picture, document or video link only when its host is in
+  `HP_CONTENT_HOSTS` (default `product-images.www8-hp.com`, `ssl-product-images.www8-hp.com`, `h20195.www2.hp.com`;
+  `docs/reference/configuration.md`). A link on any other host is dropped; a list left empty is left out. The portal
+  never fetches or re-encodes HP's files: browsers and the app load them from HP.
+- The worker stores the object (`catalogue.item.hp`, migration 089) and replaces it on every run: an item whose feed
+  entry has no `hp` loses the stored one. The API returns it on the product detail route only (`GET
+/v1/catalogue/products/:id`, field `hp`), never in lists. It leaves out `hp.warranty` and `hp.facets`, merges `image`
+  and `gallery` into one `pictures` list, and turns `companions` into our own product cards (recommended first, at most
+  6, only items in the catalogue now, never the item itself, priced as every card).
+- `hp.facets` only fill a computer's key specs the item-name reader could not read (`fillComputerSpecs`); a value the
+  name gave is never overridden.
+- HP content is shown beside GroNext's own price, stock, warranty and name, never instead of them.
+- **Never in `hp`:** a price, stock or PLC, under any key name. The stock-key scan of the whole document applies to `hp`
+  keys too.
+
 ## Never sent
 
 The feed must never carry any of these, under any key name:
@@ -134,7 +178,7 @@ The feed must never carry any of these, under any key name:
 - schemes, offers or bundles (offers and bundles have their own contract, `docs/offers-contract.md`);
 - any person's name, mobile or e-mail.
 
-A raw JSON key anywhere in the document that matches `/qty|quantity|stock|warehouse|on_?hand|open_?box|available/i`
+A raw JSON key anywhere in the document (the `hp` object included) that matches `/qty|quantity|stock|warehouse|on_?hand|open_?box|available/i`
 rejects the whole run before the schema is checked. A rejected run (bad signature, bad shape, stock key, a 4xx answer) keeps the old
 catalogue and raises a `catalogue_feed_rejected` alert; the alert carries the key path, never the values. A 5xx answer
 or a network error just fails that run (no alert); the next run tries again.
