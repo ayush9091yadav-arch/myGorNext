@@ -324,7 +324,7 @@ describe('concurrency', () => {
     const net = otp.key('net');
     const mobiles = Array.from({ length: 20 }, () => seed.mobile());
     const out = await parallel(20, (c, i) => req(c, mobiles[i] ?? '', ip, net));
-    expect(out.filter((o) => o === 'accepted')).toHaveLength(5);
+    expect(out.filter((o) => o === 'accepted')).toHaveLength(10); // 10 different numbers a day (088; was 5)
     expect(out.filter((o) => o !== 'accepted').every((o) => o === 'limited')).toBe(true);
   });
 
@@ -368,7 +368,7 @@ describe('send limits', () => {
     expect(day.retry_after_s).toBeLessThanOrEqual(24 * 3600);
   });
 
-  it('ip limits: 10/h, 30/day, 5 numbers/day', async () => {
+  it('ip limits: 10/h, 30/day, 10 numbers/day', async () => {
     // 10 per hour: five numbers, two requests each, from one IP
     const ip = otp.key('ip');
     const nums = Array.from({ length: 5 }, () => seed.mobile());
@@ -394,13 +394,18 @@ describe('send limits', () => {
     await seedLog(29, { mobile: (i) => four[i % 4] ?? '', ip: () => ip2b, ago: 2 * 3600 });
     expect((await otp.request(seed.mobile(), { ip: ip2b })).outcome).toBe('accepted');
 
-    // at most 5 different numbers per day: a 6th is refused, a known one is not
+    // at most 10 different numbers per day (088, was 5): a 10th is still accepted, an 11th is
+    // refused, a known one is not
+    const ip4 = otp.key('ip');
+    const nine = Array.from({ length: 9 }, () => seed.mobile());
+    await seedLog(9, { mobile: (i) => nine[i] ?? '', ip: () => ip4, ago: 2 * 3600 });
+    expect((await otp.request(seed.mobile(), { ip: ip4 })).outcome).toBe('accepted');
     const ip3 = otp.key('ip');
-    const known = Array.from({ length: 5 }, () => seed.mobile());
-    await seedLog(5, { mobile: (i) => known[i] ?? '', ip: () => ip3, ago: 2 * 3600 });
-    const sixth = await otp.request(seed.mobile(), { ip: ip3 });
-    expect(sixth.outcome).toBe('limited');
-    expect(sixth.retry_after_s).toBeGreaterThan(3600);
+    const known = Array.from({ length: 10 }, () => seed.mobile());
+    await seedLog(10, { mobile: (i) => known[i] ?? '', ip: () => ip3, ago: 2 * 3600 });
+    const eleventh = await otp.request(seed.mobile(), { ip: ip3 });
+    expect(eleventh.outcome).toBe('limited');
+    expect(eleventh.retry_after_s).toBeGreaterThan(3600);
     expect((await otp.request(known[0] ?? '', { ip: ip3 })).outcome).toBe('accepted');
   });
 
