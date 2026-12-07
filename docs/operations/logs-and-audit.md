@@ -69,6 +69,8 @@ These only read. Do not run anything else without a backup and a reason ([Releas
 
 ### App attestation lines (API log)
 
+Every code request (`POST /v1/auth/otp/request`) writes one line with message `otp.request timing`: `outcome` (`accepted`, `limited`, `locked`, `paused`, `closed`), `client`, `totalMs`, `turnstileMs` (the Cloudflare check; absent for the store reviewer's number) and `dbMs` (the `auth.request_otp` call). Milliseconds only: never a number, code, token or address. The wait for the message itself is `sent_at - created_at` on `otp.challenge` (set when the worker handed the code to WhatsApp; empty if it never was).
+
 From app 1.1.0 with `ATTEST_MODE` `observe` or `enforce` (Ruling 533), every proof the API checks writes one line with message `attest.result`: `platform` (`ios` / `android`), `kind` (`attestation`, `assertion`, `play`), `result` (`pass`, `fail`, `unavailable`, `challenge_invalid`), a fixed `reason` word for a failure, the `mode` and the time taken in `ms`. Never a challenge, token, key id or number. `attest.key_busy` (warning) marks an iPhone key used more than 50 times in a day.
 
 Count a day of results before switching to `enforce` (at least 98 % `pass` from 1.1.0 phones over two weeks):

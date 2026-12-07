@@ -13,7 +13,8 @@ import {
 } from '@mygronext/shared';
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type { AppConfig } from '../config.js';
-import { type Clock, CLOCK, CONFIG, Infra } from '../infra.js';
+import type { Logger } from 'pino';
+import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from '../infra.js';
 import { type FreshIdentity, IdentityRepo } from './identity.repo.js';
 import { type LoginTicket, LoginTicketStore } from './login-ticket.store.js';
 import { PersonVersionCache } from './person-version.cache.js';
@@ -122,6 +123,7 @@ export class LoginService {
     @Inject(TURNSTILE) private readonly turnstile: TurnstileVerifier,
     @Inject(ReviewLogin) private readonly review: ReviewLogin,
     @Inject(AttestService) private readonly attest: AttestService,
+    @Inject(LOGGER) private readonly log: Logger,
   ) {}
 
   /**
@@ -136,7 +138,7 @@ export class LoginService {
   private async securityCheck(
     body: OtpRequestBody,
     ctx: LoginContext,
-  ): Promise<{ attested: AttestPlatform | null; observed?: string }> {
+  ): Promise<{ attested: AttestPlatform | null; observed?: string; turnstileMs?: number }> {
     const proof = body.client === 'app' ? body.attest : undefined;
     const mode = proof === undefined ? 'off' : this.attest.modeFor(proof.platform);
     if (proof !== undefined && mode === 'enforce') {
@@ -160,10 +162,12 @@ export class LoginService {
           );
       }
     }
-    if (
-      body.turnstileToken === undefined ||
-      !(await this.turnstile.verify(body.turnstileToken, ctx.ip))
-    )
+    const t0 = performance.now();
+    const passed =
+      body.turnstileToken !== undefined &&
+      (await this.turnstile.verify(body.turnstileToken, ctx.ip));
+    const turnstileMs = Math.round(performance.now() - t0);
+    if (!passed)
       throw loginError(HttpStatus.FORBIDDEN, 'turnstile_failed', 'The security check failed');
     // Observe: only after Turnstile has passed, so a refused request stores no key and the
     // phone and the server never disagree about which key is known.
@@ -171,7 +175,7 @@ export class LoginService {
       proof !== undefined && mode === 'observe'
         ? (await this.attest.verify(proof, body.mobile)).result
         : undefined;
-    return { attested: null, ...(observed !== undefined && { observed }) };
+    return { attested: null, turnstileMs, ...(observed !== undefined && { observed }) };
   }
 
   /** India only, when the edge supplies a country (production always does). */
@@ -225,13 +229,16 @@ export class LoginService {
       loginError(HttpStatus.FORBIDDEN, 'turnstile_failed', 'The security check failed');
     let attested: AttestPlatform | null = null;
     let observed: string | undefined;
+    let turnstileMs: number | undefined;
+    const started = performance.now();
     if (!review) {
       this.assertRegion(ctx);
-      ({ attested, observed } = await this.securityCheck(body, ctx));
+      ({ attested, observed, turnstileMs } = await this.securityCheck(body, ctx));
     }
     const flowSecret = randomBytes(32).toString('base64url');
     const { ipKey, netKey } = ipKeys(ctx.ip);
     const deviceHash = await this.deviceHashFor(deviceToken, body.client);
+    const dbStart = performance.now();
     const row = review
       ? await this.review.request(mobile, ipKey, netKey, sha256(flowSecret), deviceHash)
       : (
@@ -240,6 +247,19 @@ export class LoginService {
             [mobile, ipKey, netKey, sha256(flowSecret), deviceHash],
           )
         ).rows[0];
+    const dbMs = Math.round(performance.now() - dbStart);
+    // Login speed (07-12-2026): where the request's time went. Milliseconds and the outcome
+    // only: no number, code, token or address.
+    this.log.info(
+      {
+        outcome: row?.outcome ?? 'unknown',
+        client: body.client,
+        totalMs: Math.round(performance.now() - started),
+        ...(turnstileMs !== undefined && { turnstileMs }),
+        dbMs,
+      },
+      'otp.request timing',
+    );
     switch (row?.outcome) {
       // Ruling 525: the gate shut between the check and the request; nothing was recorded.
       case 'closed':

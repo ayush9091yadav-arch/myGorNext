@@ -530,6 +530,8 @@ describe('functions', () => {
     'auth.claim_otp_sends': ['portal_sync'],
     'auth.set_otp_code': ['portal_sync'],
     'auth.fail_otp_send': ['portal_sync'],
+    // Migration 093: the time a code was handed to WhatsApp.
+    'auth.mark_otp_sent': ['portal_sync'],
     'auth.purge_login_records': ['portal_sync'],
     'auth.unlock_number': ['portal_sync'],
     'auth.queue_login_alert': ['portal_auth'],

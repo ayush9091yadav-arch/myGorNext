@@ -55,6 +55,13 @@ export class OtpDispatcher {
       // Expired or cancelled since the claim: nothing to send.
       if (set.rows[0]?.ok !== true) return;
       await this.deps.sender.sendAuthCode(mobile, code);
+      // Handed to the provider: the time the login speed review lacked. A failure here must not
+      // turn a sent code into a failed one, so it is only logged.
+      await this.deps.pool
+        .query('SELECT auth.mark_otp_sent($1)', [challengeId])
+        .catch((e: unknown) =>
+          this.deps.log.warn({ challengeId, reason: reasonOf(e) }, 'otp mark_otp_sent failed'),
+        );
       this.deps.log.info({ challengeId, mobile }, 'otp sent');
     } catch (err) {
       await this.deps.pool

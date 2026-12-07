@@ -90,6 +90,26 @@ const countRows = async (sql: string, args: unknown[]): Promise<number> => {
 };
 
 describe('login', () => {
+  it('a code request logs where its time went: milliseconds and outcome, never the number, code or token', async () => {
+    const lines: string[] = [];
+    const logged = await makeApp(OVER, { write: (l: string) => void lines.push(l) });
+    try {
+      const { mobile } = await partner();
+      const req = await new LoginDriver(logged).request(mobile);
+      expect(req.statusCode).toBe(202);
+      const timing = lines
+        .map((l) => JSON.parse(l) as Record<string, unknown>)
+        .find((l) => l['msg'] === 'otp.request timing');
+      expect(timing).toMatchObject({ outcome: 'accepted', client: 'web' });
+      for (const k of ['totalMs', 'turnstileMs', 'dbMs']) expect(typeof timing?.[k]).toBe('number');
+      const all = lines.join('\n');
+      expect(all).not.toContain(mobile);
+      expect(all).not.toMatch(/turnstileToken|fake-pass/);
+    } finally {
+      await logged.close();
+    }
+  });
+
   it('web login end to end', async () => {
     const { mobile, personId } = await partner();
     const req = await login.request(mobile);
