@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { USAGE_PRIVACY_LINE } from './usage.js';
 import { Role } from './roles.js';
+import { AttestProof } from './attest.js';
 
 /** OTP parameters (security design §3). The code goes out on WhatsApp only. */
 export const OTP_LENGTH = 6;
@@ -54,11 +55,25 @@ export const OtpCode = z.string().regex(new RegExp(`^\\d{${OTP_LENGTH}}$`));
 export const LoginClient = z.enum(['web', 'app']);
 export type LoginClient = z.infer<typeof LoginClient>;
 
-export const OtpRequestBody = z.strictObject({
-  mobile: IndianMobile,
-  turnstileToken: z.string().min(1).max(2048),
-  client: LoginClient,
-});
+/**
+ * The web always sends a Turnstile token. The app (Ruling 533) sends a Turnstile token, an
+ * attestation proof, or both (observe mode); builds before 1.1.0 send the token only.
+ */
+export const OtpRequestBody = z
+  .strictObject({
+    mobile: IndianMobile,
+    turnstileToken: z.string().min(1).max(2048).optional(),
+    attest: AttestProof.optional(),
+    client: LoginClient,
+  })
+  .refine((b) => (b.client === 'web' ? b.attest === undefined : true), {
+    path: ['attest'],
+    message: 'attest is for the app only',
+  })
+  .refine((b) => b.turnstileToken !== undefined || (b.client === 'app' && b.attest !== undefined), {
+    path: ['turnstileToken'],
+    message: 'turnstileToken is required',
+  });
 export type OtpRequestBody = z.infer<typeof OtpRequestBody>;
 
 /*
@@ -72,6 +87,11 @@ export const OtpRequestResponse = z.object({
   resendAfterSeconds: z.number().int().positive(),
   codeLength: z.number().int().positive(),
   flowToken: z.string().max(256).optional(),
+  /**
+   * Ruling 533, observe mode only, for the app: what the check of the proof it sent said
+   * (`pass`, `fail`, `unavailable`, `challenge_invalid`). It does not depend on the number.
+   */
+  attest: z.string().max(32).optional(),
 });
 export type OtpRequestResponse = z.infer<typeof OtpRequestResponse>;
 
@@ -188,6 +208,9 @@ export type SwitchFirmResponse = z.infer<typeof SwitchFirmResponse>;
 
 export const AuthErrorCode = z.enum([
   'turnstile_failed',
+  'attest_failed',
+  'attest_unavailable',
+  'attest_challenge_invalid',
   'rate_limited',
   'login_locked',
   'login_paused',

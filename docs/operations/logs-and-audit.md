@@ -67,6 +67,18 @@ SQL
 
 These only read. Do not run anything else without a backup and a reason ([Release step 2](release.md)).
 
+### App attestation lines (API log)
+
+From app 1.1.0 with `ATTEST_MODE` `observe` or `enforce` (Ruling 533), every proof the API checks writes one line with message `attest.result`: `platform` (`ios` / `android`), `kind` (`attestation`, `assertion`, `play`), `result` (`pass`, `fail`, `unavailable`, `challenge_invalid`), a fixed `reason` word for a failure, the `mode` and the time taken in `ms`. Never a challenge, token, key id or number. `attest.key_busy` (warning) marks an iPhone key used more than 50 times in a day.
+
+Count a day of results before switching to `enforce` (at least 98 % `pass` from 1.1.0 phones over two weeks):
+
+```sh
+docker logs --since 24h <api container> 2>&1 | grep '"attest.result"' | jq -r '[.platform,.result,(.reason // "")] | @tsv' | sort | uniq -c | sort -rn
+```
+
+A sign-in whose code request passed in `enforce` has `attest: ios` or `attest: android` in the `detail` of its `login.ok` / `login.new_device` audit event.
+
 ### The audit tables
 
 `audit.event` has: `at`, `actor_person_id`, `firm_id`, `action`, `detail` (JSON, ids and codes only), `request_id`. `audit.alert` is described in [Monitoring and alerts](monitoring-and-alerts.md#how-an-alert-reaches-you).

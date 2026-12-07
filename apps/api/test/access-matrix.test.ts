@@ -174,6 +174,11 @@ const PLAN_15: Readonly<Record<string, Cell>> = {
   'PUT /v1/push/subscription': ALL,
 };
 
+/** Ruling 533: the app's attestation challenge, asked for before any credential exists. */
+const RULING_533: Readonly<Record<string, Cell>> = {
+  'POST /v1/auth/attest/challenge': 'public',
+};
+
 /** Ruling 512: the signed app updates are public and read-only (404 while APP_UPDATES_DIR is unset). */
 const RULING_512: Readonly<Record<string, Cell>> = {
   'GET /v1/public/app-updates/assets/:hash': 'public',
@@ -260,6 +265,7 @@ describe('access matrix (Ruling 266)', () => {
         ...RULING_406,
         ...PLAN_15,
         ...RULING_512,
+        ...RULING_533,
       }).sort(),
     );
   });

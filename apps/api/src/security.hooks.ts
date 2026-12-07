@@ -23,6 +23,8 @@ const PUBLIC_BODY_ROUTES: ReadonlySet<string> = new Set([
   '/v1/auth/otp/request',
   '/v1/auth/otp/verify',
   '/v1/auth/complete',
+  // Ruling 533: the app asks for its attestation challenge before it has any credential.
+  '/v1/auth/attest/challenge',
 ]);
 
 /**

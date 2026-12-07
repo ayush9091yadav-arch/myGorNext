@@ -16,7 +16,8 @@ import {
   SECURITY_CHECK_RETRY_AFTER_MS,
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
-import { requestOtp } from '../auth/login-api';
+import { requestCode } from '../auth/get-code';
+import { attestor } from '../security/attest-native';
 import { fontFamily, ink } from '../theme';
 import type { TurnstileHandle } from './TurnstileToken';
 import { FlagIN } from './icons';
@@ -57,6 +58,8 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
   useEffect(() => {
     turnstile.current?.warm();
   }, [turnstile]);
+  // Ruling 533: the device check's challenge is fetched now too (nothing on phones without it).
+  useEffect(() => attestor.warm(), []);
   useEffect(() => {
     setSlow(false);
     if (!checking) return;
@@ -88,11 +91,7 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
     setHint('');
     setOffline(false);
     try {
-      const ts = turnstile.current;
-      setChecking(ts?.ready() !== true);
-      const token = await (ts?.get() ?? Promise.reject(new Error('turnstile')));
-      setChecking(false);
-      await requestOtp(digits, token);
+      await requestCode(digits, turnstile.current, attestor, { onTurnstileWait: setChecking });
       onSent(digits);
     } catch (err) {
       // The partner closed the security check: stay on the number, no error.

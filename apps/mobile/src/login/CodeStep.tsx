@@ -20,7 +20,9 @@ import {
   OTP_RESEND_SECONDS,
   OTP_TTL_SECONDS,
 } from '@mygronext/shared';
-import { requestOtp, verifyOtp, type ScreenStep } from '../auth/login-api';
+import { requestCode } from '../auth/get-code';
+import { verifyOtp, type ScreenStep } from '../auth/login-api';
+import { attestor } from '../security/attest-native';
 import { fontFamily, ink } from '../theme';
 import { CallIcon, ShieldIcon } from './icons';
 import { codeAction, EXPIRED_COPY, resendFailure, verifyFailure, type CodeOutcome } from './logic';
@@ -72,6 +74,8 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
   useEffect(() => {
     turnstile.current?.warm();
   }, [turnstile]);
+  // Ruling 533: no challenge is fetched ahead here. "Resend code" is rare and each challenge
+  // counts against the IP's hourly budget; requestCode fetches one when it is needed.
 
   // The blinking caret in the current empty cell (1 s, steps); still with reduced motion.
   useEffect(() => {
@@ -164,8 +168,7 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
     busyRef.current = true;
     setBusy(true);
     try {
-      const token = await (turnstile.current?.get() ?? Promise.reject(new Error('turnstile')));
-      await requestOtp(mobile, token);
+      await requestCode(mobile, turnstile.current, attestor);
       setMode('code');
       setCode('');
       setSentAt(Date.now());

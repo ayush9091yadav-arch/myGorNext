@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  type AttestPlatform,
   type AuthErrorCode,
   type FirmChoice,
   type LoginClient,
@@ -28,6 +29,7 @@ import { fixedWindowHit } from './session-rate.js';
 import { SessionStore } from './session.store.js';
 import { deviceTokenHash, TrustedDeviceRepo } from './trusted-device.repo.js';
 import { TURNSTILE, type TurnstileVerifier } from './turnstile.js';
+import { AttestService } from './attest/attest.service.js';
 
 /** Facts about the HTTP request a login step runs in (filled by the controller). */
 export interface LoginContext {
@@ -119,7 +121,58 @@ export class LoginService {
     @Inject(PersonVersionCache) private readonly cache: PersonVersionCache,
     @Inject(TURNSTILE) private readonly turnstile: TurnstileVerifier,
     @Inject(ReviewLogin) private readonly review: ReviewLogin,
+    @Inject(AttestService) private readonly attest: AttestService,
   ) {}
+
+  /**
+   * Ruling 533: the check that a code request comes from a person's browser or the genuine app,
+   * before anything is counted or sent. The web, an app before 1.1.0 and the fallback: Turnstile.
+   * An app proof (App Attest, Play Integrity) by ATTEST_MODE: `off` ignored; `observe` verified
+   * and logged while Turnstile still decides; `enforce` a pass is enough, and anything else is
+   * answered attest_failed / attest_unavailable / attest_challenge_invalid, on which the app
+   * asks again with Turnstile. Returns the platform that passed in enforce mode, and in observe
+   * mode what the proof's check said (told to the app, so it knows whether its key was stored).
+   */
+  private async securityCheck(
+    body: OtpRequestBody,
+    ctx: LoginContext,
+  ): Promise<{ attested: AttestPlatform | null; observed?: string }> {
+    const proof = body.client === 'app' ? body.attest : undefined;
+    const mode = proof === undefined ? 'off' : this.attest.modeFor(proof.platform);
+    if (proof !== undefined && mode === 'enforce') {
+      const r = await this.attest.verify(proof, body.mobile);
+      switch (r.result) {
+        case 'pass':
+          return { attested: proof.platform };
+        case 'fail':
+          throw loginError(HttpStatus.FORBIDDEN, 'attest_failed', 'The device check failed');
+        case 'unavailable':
+          throw loginError(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            'attest_unavailable',
+            'The device check is not available; use the security check',
+          );
+        case 'challenge_invalid':
+          throw loginError(
+            HttpStatus.BAD_REQUEST,
+            'attest_challenge_invalid',
+            'The device check has expired; try again',
+          );
+      }
+    }
+    if (
+      body.turnstileToken === undefined ||
+      !(await this.turnstile.verify(body.turnstileToken, ctx.ip))
+    )
+      throw loginError(HttpStatus.FORBIDDEN, 'turnstile_failed', 'The security check failed');
+    // Observe: only after Turnstile has passed, so a refused request stores no key and the
+    // phone and the server never disagree about which key is known.
+    const observed =
+      proof !== undefined && mode === 'observe'
+        ? (await this.attest.verify(proof, body.mobile)).result
+        : undefined;
+    return { attested: null, ...(observed !== undefined && { observed }) };
+  }
 
   /** India only, when the edge supplies a country (production always does). */
   private assertRegion(ctx: LoginContext): void {
@@ -165,14 +218,16 @@ export class LoginService {
     body: OtpRequestBody,
     deviceToken: string | undefined,
     ctx: LoginContext,
-  ): Promise<string> {
+  ): Promise<{ flowSecret: string; observed?: string }> {
     const mobile = toE164(body.mobile);
     const review = await this.review.activeFor(mobile);
     const failed = () =>
       loginError(HttpStatus.FORBIDDEN, 'turnstile_failed', 'The security check failed');
+    let attested: AttestPlatform | null = null;
+    let observed: string | undefined;
     if (!review) {
       this.assertRegion(ctx);
-      if (!(await this.turnstile.verify(body.turnstileToken, ctx.ip))) throw failed();
+      ({ attested, observed } = await this.securityCheck(body, ctx));
     }
     const flowSecret = randomBytes(32).toString('base64url');
     const { ipKey, netKey } = ipKeys(ctx.ip);
@@ -190,8 +245,8 @@ export class LoginService {
       case 'closed':
         throw failed();
       case 'accepted':
-        await this.tickets.recordFlow(flowSecret, body.client);
-        return flowSecret;
+        await this.tickets.recordFlow(flowSecret, body.client, attested);
+        return { flowSecret, ...(observed !== undefined && { observed }) };
       case 'limited':
         throw rateLimited(row.retry_after_s);
       case 'locked':
@@ -216,7 +271,9 @@ export class LoginService {
     // No flow secret: no challenge can match, the same answer verify_otp would give.
     if (flowSecret === undefined || !FLOW_FORMAT.test(flowSecret)) throw expired();
     // Ruling 47: the secret must come back through the transport of the client that asked.
-    if ((await this.tickets.flowClient(flowSecret)) !== body.client) throw expired();
+    const flow = await this.tickets.flow(flowSecret);
+    if (flow?.client !== body.client) throw expired();
+    const attested = flow.attest;
     // Security review 30-11: a few verifies per flow, counted before verify_otp_login's lock.
     const tries = await fixedWindowHit(
       this.infra.redis,
@@ -279,6 +336,7 @@ export class LoginService {
       label: deviceLabel(ctx.userAgent),
       version: fresh.person.version,
       ...(review && { review: true as const }),
+      ...(attested !== null && { attest: attested }),
     };
     await this.tickets.put(flowSecret, ticket);
     return this.advance(flowSecret, fresh, undefined, false, deviceToken, ctx);
@@ -415,7 +473,8 @@ export class LoginService {
         ticket.personId,
         firmId,
         newToken === null ? 'login.ok' : 'login.new_device',
-        { deviceId },
+        // Ruling 533: a sign-in whose code request passed the device check names the platform.
+        { deviceId, ...(ticket.attest !== undefined && { attest: ticket.attest }) },
         ctx,
       );
       // Ruling 525: every store reviewer sign-in carries its own marker beside the normal event.

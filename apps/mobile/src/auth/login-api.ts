@@ -4,6 +4,7 @@ import {
   LoginStep,
   OtpRequestResponse,
   SwitchFirmResponse,
+  type AttestProof,
   type FirmChoice,
   type LoginCompleteBody,
 } from '@mygronext/shared';
@@ -37,15 +38,23 @@ async function settle(step: LoginStep): Promise<ScreenStep> {
   return { next: 'done', firm: step.firm };
 }
 
-export async function requestOtp(mobile: string, turnstileToken: string): Promise<void> {
+/**
+ * Asks for a code. The check that goes with it (Ruling 533): a Turnstile token, an attestation
+ * proof, or both (observe mode). Returns what the API said about the proof in observe mode.
+ */
+export async function requestOtp(
+  mobile: string,
+  check: { turnstileToken?: string; attest?: AttestProof },
+): Promise<{ attest?: string }> {
   const r = await request(
     'POST',
     '/auth/otp/request',
     OtpRequestResponse,
-    { mobile, turnstileToken, client: 'app' },
+    { mobile, ...check, client: 'app' },
     await loginHeaders(false),
   );
   flowToken = r.flowToken ?? null;
+  return r.attest !== undefined ? { attest: r.attest } : {};
 }
 
 export async function verifyOtp(mobile: string, code: string): Promise<ScreenStep> {

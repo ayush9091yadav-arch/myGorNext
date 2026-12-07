@@ -126,7 +126,8 @@ describe('login contracts', () => {
 
   test('AuthErrorCode lists the login errors', () => {
     expect(AuthErrorCode.options).toContain('otp_wrong');
-    expect(AuthErrorCode.options).toHaveLength(11);
+    // 11 login errors, and the 3 attestation answers of Ruling 533
+    expect(AuthErrorCode.options).toHaveLength(14);
   });
 
   test('ApiErrorBody accepts optional details', () => {

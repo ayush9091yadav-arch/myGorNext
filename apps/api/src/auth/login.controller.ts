@@ -94,8 +94,18 @@ export class LoginController {
     @Body() raw: unknown,
   ): Promise<OtpRequestResponse> {
     const body = parse(OtpRequestBody, raw);
-    const flow = await this.login.requestOtp(body, deviceTokenOf(req, body.client), this.ctx(req));
-    if (body.client === 'app') return { ...OTP_ACCEPTED, flowToken: flow };
+    const { flowSecret: flow, observed } = await this.login.requestOtp(
+      body,
+      deviceTokenOf(req, body.client),
+      this.ctx(req),
+    );
+    // Ruling 533: in observe mode the app is told what its proof's check said.
+    if (body.client === 'app')
+      return {
+        ...OTP_ACCEPTED,
+        flowToken: flow,
+        ...(observed !== undefined && { attest: observed }),
+      };
     void reply.setCookie(LOGIN_COOKIE, flow, { ...HOST_COOKIE, maxAge: LOGIN_TICKET_TTL_S });
     return { ...OTP_ACCEPTED };
   }

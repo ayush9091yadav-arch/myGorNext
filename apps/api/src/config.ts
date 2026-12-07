@@ -1,4 +1,9 @@
-import { type OrderLimits, parseAppVersion } from '@mygronext/shared';
+import {
+  ATTEST_FIRST_APP_VERSION,
+  type AttestMode,
+  type OrderLimits,
+  parseAppVersion,
+} from '@mygronext/shared';
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
 import {
@@ -192,6 +197,60 @@ const Env = z.object({
    */
   REVIEW_LOGIN_PHONE: optionalText,
   REVIEW_LOGIN_CODE_HASH: optionalText,
+  /**
+   * Ruling 533: app attestation for app sign-in (Apple App Attest, Google Play Integrity).
+   * `off` (default): proofs are ignored, Turnstile for everyone. `observe`: a proof is verified
+   * and logged, Turnstile still decides. `enforce`: a passing proof is enough; a failing one is
+   * answered `attest_failed` and the app falls back to Turnstile. `off` is the kill switch.
+   */
+  ATTEST_MODE: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['off', 'observe', 'enforce']).default('off'),
+  ),
+  /** `production` (default) refuses an iPhone key attested in Apple's development environment. */
+  ATTEST_ENV: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['production', 'development']).default('production'),
+  ),
+  /** The oldest app version that is given an attestation challenge (older: Turnstile only). */
+  ATTEST_MIN_APP_VERSION: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z
+      .string()
+      .default(ATTEST_FIRST_APP_VERSION)
+      .refine(
+        (v) => parseAppVersion(v) !== null,
+        'ATTEST_MIN_APP_VERSION must be a plain x.y.z version',
+      ),
+  ),
+  /** Apple Developer Team ID (10 characters); with APP_BUNDLE_ID it names the iPhone app. Unset: no iPhone attestation. */
+  APPLE_TEAM_ID: optionalText,
+  APP_BUNDLE_ID: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z
+      .string()
+      .regex(/^[A-Za-z0-9.-]{3,155}$/)
+      .default('in.gronext.my'),
+  ),
+  ANDROID_PACKAGE: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z
+      .string()
+      .regex(/^[A-Za-z0-9._]{3,155}$/)
+      .default('in.gronext.my'),
+  ),
+  /**
+   * Play Integrity (both or neither; unset: no Android attestation): the SHA-256 of the Play app
+   * signing certificate (hex, colons allowed), and the absolute path of the service-account JSON
+   * key that may call decodeIntegrityToken (a mounted secret file, never in the repository).
+   */
+  PLAY_SIGNING_CERT_SHA256: optionalText,
+  PLAY_INTEGRITY_SA_KEY_FILE: optionalText,
+  /** The lowest Android versionCode whose Play Integrity verdict is accepted. */
+  PLAY_MIN_VERSION_CODE: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(2_100_000_000).default(1),
+  ),
   TURNSTILE_HOSTNAMES: z
     .string()
     .optional()
@@ -251,7 +310,28 @@ export interface AppConfig {
    * when set, it works only while the Sales Connect switch is on (auth.review_login_open).
    */
   reviewLogin?: { phone: string; codeHash: string };
+  /**
+   * Ruling 533: app attestation. A platform whose settings are absent is treated as `off`
+   * (its apps get no challenge and use Turnstile).
+   */
+  attest: {
+    mode: AttestMode;
+    env: 'production' | 'development';
+    minAppVersion: string;
+    /** `<Team ID>.<bundle id>`. */
+    ios?: { appId: string };
+    android?: {
+      packageName: string;
+      /** Lower-case hex, no colons. */
+      certSha256Hex: string;
+      keyFile: string;
+      minVersionCode: number;
+    };
+  };
 }
+
+/** A certificate SHA-256 as Play Console shows it (hex, with or without colons) to plain hex. */
+const certHex = (v: string): string => v.replace(/[:\s]/g, '').toLowerCase();
 
 export function loadConfig(
   env: Record<string, string | undefined>,
@@ -323,6 +403,54 @@ export function loadConfig(
         path: ['REVIEW_LOGIN_CODE_HASH'],
         message: 'REVIEW_LOGIN_CODE_HASH must be the output of `review-code:hash` (scrypt:...)',
       });
+    // Ruling 533: each platform's settings are complete or absent; a mode other than off needs one.
+    if (v.APPLE_TEAM_ID !== undefined && !/^[A-Z0-9]{10}$/.test(v.APPLE_TEAM_ID))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APPLE_TEAM_ID'],
+        message: 'APPLE_TEAM_ID must be the 10-character Apple Team ID',
+      });
+    const cert = v.PLAY_SIGNING_CERT_SHA256;
+    const keyFile = v.PLAY_INTEGRITY_SA_KEY_FILE;
+    if ((cert === undefined) !== (keyFile === undefined))
+      ctx.addIssue({
+        code: 'custom',
+        path: [cert === undefined ? 'PLAY_SIGNING_CERT_SHA256' : 'PLAY_INTEGRITY_SA_KEY_FILE'],
+        message: 'PLAY_SIGNING_CERT_SHA256 and PLAY_INTEGRITY_SA_KEY_FILE must be set together',
+      });
+    if (cert !== undefined && !/^[0-9a-f]{64}$/.test(certHex(cert)))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PLAY_SIGNING_CERT_SHA256'],
+        message: 'PLAY_SIGNING_CERT_SHA256 must be a SHA-256 in hex (64 digits, colons allowed)',
+      });
+    if (keyFile !== undefined && !isAbsolute(keyFile))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PLAY_INTEGRITY_SA_KEY_FILE'],
+        message: 'PLAY_INTEGRITY_SA_KEY_FILE must be an absolute path',
+      });
+    if (v.ATTEST_MODE !== 'off') {
+      if (v.APPLE_TEAM_ID === undefined && cert === undefined && keyFile === undefined)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ATTEST_MODE'],
+          message:
+            'ATTEST_MODE is not off but neither APPLE_TEAM_ID nor the Play Integrity settings are set',
+        });
+      if (keyFile !== undefined && isAbsolute(keyFile) && !readable(keyFile))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PLAY_INTEGRITY_SA_KEY_FILE'],
+          message: 'PLAY_INTEGRITY_SA_KEY_FILE cannot be read',
+        });
+      if (v.ATTEST_ENV === 'development' && prod)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ATTEST_ENV'],
+          message: 'ATTEST_ENV=development is allowed only in development or test',
+        });
+    }
     if (v.TURNSTILE_MODE === 'fake' && !devOrTest)
       ctx.addIssue({
         code: 'custom',
@@ -420,6 +548,23 @@ export function loadConfig(
       maxDayInr: e.ORDER_DAY_MAX_VALUE_INR,
     },
     minAppVersion: e.MIN_APP_VERSION,
+    attest: {
+      mode: e.ATTEST_MODE,
+      env: e.ATTEST_ENV,
+      minAppVersion: e.ATTEST_MIN_APP_VERSION,
+      ...(e.APPLE_TEAM_ID !== undefined && {
+        ios: { appId: `${e.APPLE_TEAM_ID}.${e.APP_BUNDLE_ID}` },
+      }),
+      ...(e.PLAY_SIGNING_CERT_SHA256 !== undefined &&
+        e.PLAY_INTEGRITY_SA_KEY_FILE !== undefined && {
+          android: {
+            packageName: e.ANDROID_PACKAGE,
+            certSha256Hex: certHex(e.PLAY_SIGNING_CERT_SHA256),
+            keyFile: e.PLAY_INTEGRITY_SA_KEY_FILE,
+            minVersionCode: e.PLAY_MIN_VERSION_CODE,
+          },
+        }),
+    },
     ...(e.APP_UPDATES_DIR !== undefined && { appUpdatesDir: e.APP_UPDATES_DIR }),
     ...(e.REVIEW_LOGIN_PHONE !== undefined &&
       e.REVIEW_LOGIN_CODE_HASH !== undefined && {

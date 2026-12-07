@@ -55,6 +55,10 @@ services:
       # Ruling 512: the signed app updates the offline publisher wrote, mounted read-only; the API
       # only reads it and never holds the signing key. Copy the upload folder to the host path.
       - ${APP_UPDATES_HOST_DIR:-./app-updates}:/srv/app-updates:ro
+      # Ruling 533: Google's service-account key for Play Integrity, a host file outside the
+      # repository (mode 0400, readable by the container's user), mounted read-only. /dev/null
+      # while Android attestation is not set up.
+      - ${PLAY_INTEGRITY_HOST_FILE:-/dev/null}:/run/secrets/play-integrity.json:ro
     environment:
       # Security review 30-11: a literal; only infra/rehearsal/dev-mode.*.yml may override it.
       NODE_ENV: production
@@ -87,6 +91,20 @@ services:
       SLIDES_CDN_ORIGIN: ${SLIDES_CDN_ORIGIN:-}
       # Ruling 512: empty = the update routes answer 404; /srv/app-updates = the read-only mount above.
       APP_UPDATES_DIR: ${APP_UPDATES_DIR:-}
+      # Ruling 533: app attestation for app sign-in. off = today's behaviour (the kill switch);
+      # observe = verify and log, Turnstile still decides; enforce = a passing proof is enough.
+      ATTEST_MODE: ${ATTEST_MODE:-off}
+      ATTEST_ENV: ${ATTEST_ENV:-production}
+      ATTEST_MIN_APP_VERSION: ${ATTEST_MIN_APP_VERSION:-1.1.0}
+      # iPhone: the Apple Team ID (empty = no iPhone attestation).
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APP_BUNDLE_ID: ${APP_BUNDLE_ID:-in.gronext.my}
+      # Android: both or neither (empty = no Android attestation). The key file is the container
+      # path of the mount above: /run/secrets/play-integrity.json.
+      ANDROID_PACKAGE: ${ANDROID_PACKAGE:-in.gronext.my}
+      PLAY_SIGNING_CERT_SHA256: ${PLAY_SIGNING_CERT_SHA256:-}
+      PLAY_INTEGRITY_SA_KEY_FILE: ${PLAY_INTEGRITY_SA_KEY_FILE:-}
+      PLAY_MIN_VERSION_CODE: ${PLAY_MIN_VERSION_CODE:-1}
       PILOT_READ_ONLY: ${PILOT_READ_ONLY:-true}
       # Plan 4 (Ruling 92): the Deliveries page. false for the pilot; the API refuses true while
       # PILOT_READ_ONLY is true.

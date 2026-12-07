@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { LoginClient } from '@mygronext/shared';
+import { AttestPlatform, LoginClient } from '@mygronext/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { Infra } from '../infra.js';
@@ -26,6 +26,8 @@ export const LoginTicket = z.strictObject({
   version: z.number().int(),
   /** Ruling 525: the store reviewer's sign-in (the gate was open at verify). */
   review: z.literal(true).optional(),
+  /** Ruling 533: the code request passed the device check of this platform (enforce mode). */
+  attest: AttestPlatform.optional(),
 });
 export type LoginTicket = z.infer<typeof LoginTicket>;
 
@@ -48,13 +50,25 @@ export class LoginTicketStore {
    * Ruling 47: which client type (web/app) asked for this flow. Verify and complete refuse the
    * secret when it arrives through the other transport.
    */
-  async recordFlow(flowSecret: string, client: LoginClient): Promise<void> {
-    await this.infra.redis.set(flowKeyOf(flowSecret), client, 'EX', LOGIN_TICKET_TTL_S);
+  async recordFlow(
+    flowSecret: string,
+    client: LoginClient,
+    attest: AttestPlatform | null = null,
+  ): Promise<void> {
+    // Ruling 533: `app+ios` / `app+android` when the request passed the device check.
+    const value = attest === null ? client : `${client}+${attest}`;
+    await this.infra.redis.set(flowKeyOf(flowSecret), value, 'EX', LOGIN_TICKET_TTL_S);
   }
 
-  async flowClient(flowSecret: string): Promise<LoginClient | null> {
-    const r = LoginClient.safeParse(await this.infra.redis.get(flowKeyOf(flowSecret)));
-    return r.success ? r.data : null;
+  /** The client type that asked for this flow, and the device check it passed (if any). */
+  async flow(
+    flowSecret: string,
+  ): Promise<{ client: LoginClient; attest: AttestPlatform | null } | null> {
+    const [c, a] = ((await this.infra.redis.get(flowKeyOf(flowSecret))) ?? '').split('+');
+    const client = LoginClient.safeParse(c);
+    if (!client.success) return null;
+    const attest = AttestPlatform.safeParse(a);
+    return { client: client.data, attest: attest.success ? attest.data : null };
   }
 
   async put(flowSecret: string, t: LoginTicket): Promise<void> {

@@ -20,8 +20,8 @@ The same app is also the website (a PWA): stores that do not install the app use
 
 | Number                | Where                                                      | Rule                                                                                                                                                                                                                                                                              |
 | --------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App version `x.y.z`   | `apps/mobile/app.config.ts` (`version`) and `package.json` | Raise it for any change to native modules, permissions or app config. Store builds are cut from a `release/x.y.z` branch (branches `release/0.3.0` and `release/1.0.1` exist; `main` carries `0.2.0`). The version the phone reports is sent on every request as `X-App-Version`. |
-| `runtimeVersion`      | the native runtime of the installed store build (`NATIVE_RUNTIME_VERSION`, now `1.0.1`); normally the same as the app version | An over-the-air update reaches only phones of the **same** runtime. 1.0.2 (Schemes) is JavaScript only and ships over the air to the 1.0.1 build, so it is published for runtime `1.0.1`. A new store build sets both to its version. |
+| App version `x.y.z`   | `apps/mobile/app.config.ts` (`version`) and `package.json` | Now `1.1.0`. Raise it for any change to native modules, permissions or app config, and for a JavaScript-only update. The version the phone reports is sent on every request as `X-App-Version`. |
+| `runtimeVersion`      | the native runtime of a store build (`NATIVE_RUNTIME_VERSION` in `app.config.ts`, now `1.1.0`) | An over-the-air update reaches only phones of the **same** runtime. 1.1.0 is a native build (native start-up screen, app attestation: Ruling 533), so its runtime is `1.1.0`. Phones still on the 1.0.1 store build have runtime `1.0.1` (see [After 1.1.0: two runtimes](#after-110-two-runtimes)). A JavaScript-only update raises `version` and leaves the runtime. |
 | Android `versionCode` | build setting `ANDROID_VERSION_CODE`                       | A whole number; Play needs a higher one for **every** upload. Required for a production Android build. The first store build used 1.                                                                                                                                              |
 | iOS build number      | build setting `IOS_BUILD_NUMBER`                           | Higher for every App Store Connect upload of the same version.                                                                                                                                                                                                                    |
 | `MIN_APP_VERSION`     | `r440.env` (API)                                           | The oldest app version the API still serves. Live: `0.1.0`.                                                                                                                                                                                                                       |
@@ -38,6 +38,20 @@ An app below `MIN_APP_VERSION` gets HTTP 426 `app_upgrade_required` on every cal
 
 Raise it only when push or a fix must reach everyone. A stuck store sees a hard stop, so give notice.
 
+### After 1.1.0: two runtimes
+
+Until every store has updated from the store, there are phones on two native builds:
+
+| Phones | Runtime | Updates come from |
+| ------ | ------- | ----------------- |
+| Store build 1.0.1 (with the 1.0.2 update) | `1.0.1` | The last commit **before** 1.1.0 was merged to `main` (tag it `mobile-1.0.x` and publish from a checkout of that tag). Its JavaScript does not use the new native modules. |
+| Store build 1.1.0 | `1.1.0` | `main` |
+
+- `pnpm ota:production` on `main` now publishes for runtime `1.1.0` only. It reaches **no** 1.0.1 phone. Do not publish an update to 1.0.1 phones from `main`.
+- A fix that both need is published twice: once from the `mobile-1.0.x` checkout, once from `main`.
+- The 1.0.1 line ends when `MIN_APP_VERSION` is raised to `1.1.0` (below). Plan: 4 weeks after 1.1.0 is in both stores, or when nearly all app requests carry `X-App-Version: 1.1.0`.
+- Build 1.1.0 for the stores with the **production OTA certificate** (`OTA_CERTIFICATE_PATH`); the production profile refuses the development one. A store build without the right certificate can never take an update.
+
 ## Signing keys
 
 Contents never appear in documents, chats or Git. This table says only **what, role, and where**.
@@ -51,6 +65,7 @@ Contents never appear in documents, chats or Git. This table says only **what, r
 | **Apple distribution certificate and provisioning profiles** | Sign iPhone builds.                                                          | In the Mac's keychain, made by Xcode (automatic signing) from the company Apple ID. Export the certificate as a password-protected `.p12` for an offline copy. | Xcode makes a new one.                                                     |
 | App Store Connect API key (`.p8`), optional                  | Lets a script upload builds.                                                 | Outside the repository, on the Mac.                                                                                                                            | Make a new one.                                                            |
 | **APNs key (`.p8`)**                                         | The server's key to send push to iPhones.                                    | On the R440 in `/srv/mygronext/push-keys` (mode 600), sealed copy elsewhere (Apple shows it once). Not part of a build.                                        | Create a new key in the developer account.                                 |
+| **Play Integrity service account** (JSON)                    | Lets the API ask Google to decode Play Integrity tokens (app attestation). No roles. | On the R440 as a secret file for the **API** container only (mode 0400), never in the repository. | New key in Google Cloud; delete the old one. |
 | **FCM service account**                                      | The server's key to send push to Android.                                    | The same folder on the R440. `google-services.json` (for the **build**, different file) is kept outside the repository and named in `GOOGLE_SERVICES_FILE`.    | New key in Firebase.                                                       |
 
 The publisher refuses a private key that is inside the repository, readable by group or others, or not the pair of the certificate. The build scripts refuse a keystore inside the repository and give signing secrets only to Gradle.
@@ -69,7 +84,7 @@ All steps on the office PC (Android) or the Mac (iPhone). Build settings are env
 
 ### Android and Google Play
 
-1. `pnpm build:android production` (needs JDK 17, the Android SDK and the keystore settings). It writes `apps/mobile/build-out/myGroNext-production.aab`.
+1. `pnpm build:android production` (needs JDK 17, the Android SDK and the keystore settings; set `PLAY_CLOUD_PROJECT_NUMBER` so the build can attest). It writes `apps/mobile/build-out/myGroNext-production.aab`.
 2. Check the signer: `keytool -printcert -jarfile build-out/myGroNext-production.aab` must show the upload key, not "Android Debug".
 3. Check permissions with `aapt2 dump permissions` on a release APK against the list in the [app release notes](../deploy/app-release.md#push-plan-15-rulings-323-328-329).
 4. Play Console: upload the `.aab` to **Internal testing** first; install from there on a real phone; then promote to Production. Fill the listing, data-safety form and privacy URL once.
@@ -77,13 +92,64 @@ All steps on the office PC (Android) or the Mac (iPhone). Build settings are env
 
 ### iPhone, TestFlight and the App Store
 
-1. On the Mac with Xcode and CocoaPods: `pnpm build:ios production` (needs `APPLE_TEAM_ID`). It archives and exports an `.ipa` into `build-out/`.
+1. On the Mac with Xcode and CocoaPods: `pnpm build:ios production` (needs `APPLE_TEAM_ID`; from 1.1.0 the App ID must have the **App Attest** capability, see below). It archives and exports an `.ipa` into `build-out/`.
 2. Upload the `.ipa` with Transporter or `xcrun altool --upload-app` (App Store Connect API key).
 3. **TestFlight:** the build appears after processing. Add internal testers (company accounts), install, test sign-in and push.
 4. **App Store:** attach the build to a version, fill App Review Information (reviewer sign-in below), submit for review. Release manually after approval.
 5. If the script fails, do the same steps by hand: `npx expo prebuild --platform ios`, open the workspace, Product, Archive, Distribute App.
 
 The iOS script was written for the Mac and could not be run on Linux. The first run on the Mac is its real test.
+
+### What 1.1.0 adds to a build
+
+- **Native start-up screen** (`expo-splash-screen`): the "my" mark on white, written into the Android theme and the iOS launch storyboard by `expo prebuild` (settings: `SPLASH` in `app.config.ts`). Nothing to set. Check on a real phone, light and dark mode, Android 12 or later and an older Android: white screen with the mark, then the first screen, no blank frame and no jump.
+- **App attestation** (`@expo/app-integrity`, pinned to one version): no new permission. iPhone builds carry the entitlement `com.apple.developer.devicecheck.appattest-environment` (`production` for `staging` and `production` builds, `development` for a local build). Android builds that should attest need `PLAY_CLOUD_PROJECT_NUMBER` in the build environment.
+- Permissions check (`aapt2 dump permissions`): run it on the first 1.1.0 release APK. The two new modules declare no permission in their own manifests, so the list should be the same as for 1.0.1; Google's Play Integrity library is linked in for the first time, so a new line there must be looked at before the upload (add it to `blockedPermissions` if the app does not need it).
+
+## App attestation: set up once
+
+Ruling 533. Until all of this is done the app signs in with the security check (Turnstile) exactly as before, so 1.1.0 can ship first and attestation can be switched on later. What it does and the rules: [Security](../security.md#app-attestation-app-sign-in-from-app-110).
+
+### Owner: Apple (company developer account)
+
+1. developer.apple.com, **Certificates, Identifiers & Profiles**, **Identifiers**, `in.gronext.my`: tick **App Attest**, Save. Without it the provisioning profile does not carry the entitlement and the archive fails to sign.
+2. On the Mac, the next `pnpm build:ios production` lets Xcode make a new distribution profile (automatic signing). If it complains about the entitlement, delete the old profile in Xcode, Settings, Accounts, Download Manual Profiles, and build again.
+3. Note the **Team ID** (Membership details, 10 characters): it is `APPLE_TEAM_ID` for the build (already used) **and** for the API.
+4. There is nothing to switch on for "production": TestFlight and App Store builds attest in Apple's production environment because of the entitlement value.
+
+### Owner: Google (Play Console and Google Cloud)
+
+1. Play Console, the app, **Test and release**, **App integrity**, **Play Integrity API**, **Link a Cloud project**: choose the Google Cloud / Firebase project already used for push.
+2. Google Cloud console, the same project, **APIs & Services**: enable **Google Play Integrity API**.
+3. **IAM & Admin**, **Service accounts**, create `mygronext-play-integrity` with **no roles**. Open it, **Keys**, **Add key**, **JSON**. This file is a secret: hand it to the operator directly (not by e-mail or chat) and delete the download.
+4. Play Console, **App integrity**, **App signing**: copy the **App signing key certificate, SHA-256 fingerprint** (not the upload key's). It is `PLAY_SIGNING_CERT_SHA256`.
+5. Play Console, **App integrity**, **Play Integrity API**, **Settings**: leave the response encryption managed by Google.
+6. Google Cloud console home: note the **Project number** (digits). It is `PLAY_CLOUD_PROJECT_NUMBER` for the Android build. It is public.
+
+Play Integrity only gives a passing verdict to a build **installed from Google Play** (internal testing counts). A sideloaded APK always falls back to the security check.
+
+### Operator: the server
+
+1. Put the JSON key on the server outside the release folder, for example `/srv/mygronext/secrets/play-integrity.json`, mode `0400`, owned by the user the API container runs as. It is for the **API** only (the push key stays with the worker).
+2. Mount it read-only into the API container at `/run/secrets/play-integrity.json` and pass the settings below to the API. In the repository's two-VM compose (`infra/compose/dmz.yml`) that is `PLAY_INTEGRITY_HOST_FILE`. **The live R440 compose file (`compose.r440.yml`) is not in the repository: add the mount and the nine settings to its API service by hand**, as was done for the reviewer settings.
+3. In the settings file: `APPLE_TEAM_ID`, `PLAY_SIGNING_CERT_SHA256`, `PLAY_INTEGRITY_SA_KEY_FILE=/run/secrets/play-integrity.json`, and once the first attested Android build is in Play, its version code as `PLAY_MIN_VERSION_CODE`. Leave `ATTEST_MODE=off` for now. All settings: [configuration reference](../reference/configuration.md#api-appsapisrcconfigts).
+4. The API container must reach `oauth2.googleapis.com` and `playintegrity.googleapis.com` on 443. App Attest needs no outbound call.
+5. `check-config-api`, then recreate the API ([Release](release.md)).
+
+### Switching it on, step by step
+
+| Step | Do | Check |
+| ---- | -- | ----- |
+| 1 | Deploy the API with `ATTEST_MODE=off` (migration 090 runs). | Nothing changes. `POST /v1/auth/attest/challenge` answers `{"mode":"off"}`. |
+| 2 | Ship 1.1.0 to TestFlight and Play internal testing, then both stores. | Sign-in works as before. |
+| 3 | Set `ATTEST_MODE=observe`, recreate the API. | Sign in on one iPhone and one Play-installed Android. The API log shows `attest.result` with `result: pass` for each ([Logs](logs-and-audit.md#app-attestation-lines-api-log)). An emulator shows no line or a `fail`, and still signs in. |
+| 4 | Watch two weeks. | At least 98 % `pass` from 1.1.0 phones; read the reasons of the rest. |
+| 5 | Set `ATTEST_MODE=enforce`, recreate the API. | A normal phone gets its code without the Cloudflare check. A rooted phone or emulator still signs in (a moment slower). |
+| 6 | 4 weeks later, or when nearly every app request is 1.1.0: `MIN_APP_VERSION=1.1.0`. | Old builds see "Update myGroNext". |
+
+**To undo at any step:** `ATTEST_MODE=off` (or back to `observe`), recreate the API. No app update is needed; the app reads the mode with each sign-in.
+
+If the Team ID, the signing certificate or the key file is wrong, every proof fails or cannot be checked, and every phone quietly uses the security check: nobody is locked out, but `observe` shows no `pass`. Fix the setting and recreate the API.
 
 ## Reviewer sign-in
 

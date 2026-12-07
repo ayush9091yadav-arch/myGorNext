@@ -503,6 +503,8 @@ describe('grants', () => {
       // 080 (schemes): the pop-up record is the API's own insert; the worker only purges it.
       'dealer.scheme_seen': ['SELECT', 'DELETE'],
       'auth.push_subscription': ['SELECT', 'DELETE'],
+      // 090 (Ruling 533): App Attest keys are the login role's own; the sync never touches them.
+      'auth.app_attest_key': [],
       'core.push_channel': ['SELECT', 'INSERT', 'UPDATE'],
     };
     for (const row of r.rows) {

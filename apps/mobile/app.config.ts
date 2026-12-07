@@ -27,11 +27,29 @@ export function appReleaseProblem(
 }
 
 /**
- * The native runtime the over-the-air updates are made for: the installed store build's version
- * (1.0.1). An update only reaches builds with this exact runtime, so 1.0.2's JavaScript is
- * delivered to 1.0.1 phones without a new binary. Never raise it without a native build.
+ * The native runtime the over-the-air updates are made for: the store build's version. An
+ * update only reaches builds with this exact runtime. 1.1.0 is a new native build (the native
+ * start-up screen and app attestation, Ruling 533), so the runtime moved with it: an update
+ * published from this code reaches 1.1.0 phones only, never the 1.0.1 binary. Never raise it
+ * without a native build.
  */
-export const NATIVE_RUNTIME_VERSION = '1.0.1';
+export const NATIVE_RUNTIME_VERSION = '1.1.0';
+
+/**
+ * The native start-up screen (expo-splash-screen): the "my" mark on white, the same in dark
+ * mode (the app has no dark mode). 200 is the mark art's width in points; src/security/
+ * BootScreen.tsx shows the same art at the same size, so the two read as one screen. Android 12
+ * and later draw this image as the system splash icon (inside a 288 dp canvas); the mark's own
+ * margin keeps it clear of the round mask.
+ */
+export const SPLASH = {
+  image: './assets/brand/splash-icon.png',
+  imageWidth: 200,
+  backgroundColor: '#FFFFFF',
+} as const;
+
+/** Ruling 533: the App Attest environment of a build: production for store and tester builds. */
+export const APP_ATTEST_ENTITLEMENT = 'com.apple.developer.devicecheck.appattest-environment';
 
 /** The development OTA certificate committed in certs/ (CN "myGroNext dev OTA"). */
 export const DEV_CERTIFICATE = './certs/ota-certificate.pem';
@@ -74,6 +92,11 @@ export interface BuildEnv {
   googleServicesFile: string | undefined;
   /** Demo pictures address for local demos only; store builds refuse it (security review 30-11). */
   demoArtBase: string | undefined;
+  /**
+   * Ruling 533: the Google Cloud project number Play Integrity tokens are asked for (public, not
+   * a secret). Unset: the Android app does not attest and signs in with Turnstile.
+   */
+  playCloudProjectNumber: string | undefined;
 }
 
 export function buildEnv(env: Readonly<Record<string, string | undefined>>): BuildEnv {
@@ -93,6 +116,7 @@ export function buildEnv(env: Readonly<Record<string, string | undefined>>): Bui
     push: v('APP_PUSH') === 'on',
     googleServicesFile: v('GOOGLE_SERVICES_FILE'),
     demoArtBase: v('EXPO_PUBLIC_DEMO_ART_BASE'),
+    playCloudProjectNumber: v('PLAY_CLOUD_PROJECT_NUMBER'),
   };
 }
 
@@ -180,6 +204,8 @@ export function appBuildProblem(
       return `${key} must be a whole number above 0`;
   if (b.iosAppStoreId !== undefined && !/^\d{6,12}$/.test(b.iosAppStoreId))
     return 'IOS_APP_STORE_ID must be the numeric App Store id';
+  if (b.playCloudProjectNumber !== undefined && !/^[1-9]\d{5,19}$/.test(b.playCloudProjectNumber))
+    return 'PLAY_CLOUD_PROJECT_NUMBER must be the numeric Google Cloud project number';
   let pem: string;
   try {
     pem = read(b.certificatePath);
@@ -298,21 +324,19 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // App shortcuts (owner 23-11-2026): the quick actions open mygronext://<id> (plugins/app-shortcuts.ts).
       scheme: APP_SCHEME,
       // The app's version: sent as X-App-Version on every request and checked by the API against
-      // MIN_APP_VERSION (Ruling 225). Raise it for every store build. 1.0.2 (owner 04-12-2026) is
-      // the JavaScript-only update (Schemes, notification links) over the 1.0.1 store build: it
-      // ships over the air, so the NATIVE runtime below stays 1.0.1. infra/rehearsal/smoke.mjs
-      // reads this line.
-      version: '1.0.2',
+      // MIN_APP_VERSION (Ruling 225). Raise it for every store build. 1.1.0 is a native build
+      // (the native start-up screen, app attestation: Ruling 533), so the NATIVE runtime below
+      // is 1.1.0 too. infra/rehearsal/smoke.mjs reads this line.
+      version: '1.1.0',
       orientation: 'portrait',
       userInterfaceStyle: 'light',
       // myGroNext logo option A (21-11-2026): the 1024 icon; Android's adaptive foreground keeps
-      // the mark inside the safe zone on the brand black. The launch screen shows this icon until
-      // the expo-splash-screen plugin is added (assets/brand/splash-icon.png is ready for it).
+      // the mark inside the safe zone on the brand black. The start-up screen is the plugin's
+      // (SPLASH above).
       icon: './assets/brand/icon.png',
       // Ruling 227: an OTA only reaches builds of the same native runtime (same native modules).
-      // Owner 04-12-2026: 1.0.2 is a JavaScript-only update for the installed 1.0.1 binary, so the
-      // runtime is pinned to the binary's (1.0.1), not to `version`. Change it only for a new
-      // native build (then to that build's version).
+      // The runtime is the store binary's version (NATIVE_RUNTIME_VERSION). A JavaScript-only
+      // update raises `version` alone; change the runtime only for a new native build.
       runtimeVersion: NATIVE_RUNTIME_VERSION,
       // Owner 03-12-2026: the first store release is iPhone only (no iPad listing, so no iPad
       // screenshots or iPad review). An iPad runs the iPhone app. The wide layouts (Ruling 460)
@@ -321,6 +345,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         bundleIdentifier: 'in.gronext.my',
         supportsTablet: false,
         ...(b.iosBuildNumber !== undefined ? { buildNumber: b.iosBuildNumber } : {}),
+        // Ruling 533: App Attest. The App ID needs the App Attest capability, or the provisioning
+        // profile will not carry this entitlement. Store and tester builds attest in Apple's
+        // production environment; a development build in the development one.
+        entitlements: { [APP_ATTEST_ENTITLEMENT]: store ? 'production' : 'development' },
         infoPlist: {
           UISupportedInterfaceOrientations: [...IPHONE_ORIENTATIONS],
           'UISupportedInterfaceOrientations~ipad': [...IPAD_ORIENTATIONS],
@@ -352,6 +380,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
       plugins: [
         ['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }],
+        // The native start-up screen: white with the mark, light and dark alike (no dark mode).
+        [
+          'expo-splash-screen',
+          {
+            ...SPLASH,
+            resizeMode: 'contain',
+            dark: { image: SPLASH.image, backgroundColor: SPLASH.backgroundColor },
+          },
+        ],
         // Plan 15 (Ruling 323): only in an APP_PUSH=on build. White mark on the amber tint; the
         // Android channel 'documents' is the FCM default (Ruling 459); the iOS APNs entitlement follows the build.
         ...(b.push
@@ -386,6 +423,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         apiBaseUrl: b.apiBaseUrl ?? 'https://my.gronext.in',
         ...(b.iosAppStoreId !== undefined ? { iosAppStoreId: b.iosAppStoreId } : {}),
         ...(b.push ? { push: true } : {}),
+        ...(b.playCloudProjectNumber !== undefined
+          ? { playCloudProjectNumber: b.playCloudProjectNumber }
+          : {}),
       },
     }),
   );

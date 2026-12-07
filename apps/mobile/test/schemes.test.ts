@@ -385,14 +385,14 @@ describe('notification permission: asked once, on the first open (owner 04-12-20
 });
 
 describe('the app version for the over-the-air update (owner 04-12-2026)', () => {
-  it('1.0.2 is the version, so the API serves the new notification kinds; the native runtime stays 1.0.1', () => {
+  it('the version is at least 1.0.2, so the API serves the new notification kinds; the runtime is the native build’s', () => {
     const cfgSrc = readFileSync(join(import.meta.dirname, '../app.config.ts'), 'utf8');
     const version = /^\s*version: '(\d+\.\d+\.\d+)',$/m.exec(cfgSrc)?.[1] ?? '';
-    expect(version).toBe('1.0.2');
+    expect(version).toBe('1.1.0');
     expect(appVersionBelow(version, NEW_NOTIFICATIONS_MIN_APP_VERSION)).toBe(false);
     expect(cfgSrc).toMatch(/runtimeVersion: NATIVE_RUNTIME_VERSION,/);
-    expect(cfgSrc).toMatch(/NATIVE_RUNTIME_VERSION = '1\.0\.1'/);
-    // no new native module: expo-notifications (already in 1.0.1) is the only push library
+    expect(cfgSrc).toMatch(/NATIVE_RUNTIME_VERSION = '1\.1\.0'/);
+    // expo-notifications (already in 1.0.1) is still the only push library
     const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
       dependencies: Record<string, string>;
     };

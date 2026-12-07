@@ -75,6 +75,10 @@ export function loginHint(code: string, retryAfterSeconds?: number): string {
       return `Sign-in is paused for now. ${later(retryAfterSeconds)}`;
     case 'region_blocked':
       return 'Sign-in to myGroNext works only from India.';
+    // Ruling 533: the app falls back to the security check on these; shown only if that fails too.
+    case 'attest_failed':
+    case 'attest_unavailable':
+    case 'attest_challenge_invalid':
     case 'turnstile_failed':
       return 'The security check did not pass. Try again.';
     case 'login_ticket_missing':
