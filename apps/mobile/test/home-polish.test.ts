@@ -79,6 +79,7 @@ const LEAVES = new Set<unknown>([
   shopUi.Photo,
   shopUi.ClampedName,
   sk.SkeletonPulse,
+  sk.SkeletonFade,
   ba.BuyAgainButton,
   ordUi.QuickAdd,
   ordUi.AddToCart,
@@ -128,7 +129,11 @@ const flat = (s: unknown): Record<string, unknown> =>
 /** The grey blocks in a tree (the pulse is a leaf, its children are still expanded). */
 const greyBlocks = (tree: unknown) =>
   all(tree).filter(
-    (e) => e.type === 'View' && flat(e.props['style'])['backgroundColor'] === skeleton.fill,
+    (e) =>
+      e.type === 'View' &&
+      ([skeleton.phoneFill, skeleton.phoneSoft] as readonly string[]).includes(
+        flat(e.props['style'])['backgroundColor'] as string,
+      ),
   );
 const src = (p: string) => readFileSync(join(import.meta.dirname, '../src', p), 'utf8');
 
@@ -159,7 +164,7 @@ beforeEach(async () => {
 describe('skeletons (Ruling 406)', () => {
   it('pulse: down to pulseMin and back, the whole cycle pulseMs', () => {
     const steps = sk.pulseSteps();
-    expect(steps.map((s) => s.toValue)).toEqual([skeleton.pulseMin, 1]);
+    expect(steps.map((s) => s.toValue)).toEqual([skeleton.phonePulseMin, 1]);
     expect(steps.reduce((n, s) => n + s.duration, 0)).toBe(skeleton.pulseMs);
   });
 

@@ -4012,6 +4012,13 @@ now that gap or the bar's height plus 10, whichever is larger (`footPadBottom`).
 customer offer line run off a card shared from a phone: that phone runs the 1.0.1 build, cut an hour before the wrap fix
 of 03-12 (`a907e6c`); both reach phones with the 1.0.2 update.
 
+## Phone skeletons: calmer, clearer, same layout as the real screens (07-12-2026)
+
+Owner, 07-12-2026: "The skeleton in android is very bad". The phone's loading placeholders faded the white cards and
+rows along with the grey blocks, were too faint, pulsed out of step, and did not match the loaded layout (Home banner,
+account card, order and document rows). Now only the blocks pulse (one shared clock, floor 70%), the blocks are a
+touch darker (`phoneFill`, `phoneSoft`), and each shape follows its real screen. The web keeps its own values.
+
 ## Ruling 533 (owner 07-12-2026): native build 1.1.0: native start-up screen, and app attestation for app sign-in
 
 Owner, 07-12-2026: "Do ... native startup, app attest / integrity" for the next store build. Design:

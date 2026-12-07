@@ -294,4 +294,13 @@ export const badge = {
  * `pulseMin` and back over `pulseMs`.
  * With reduced motion on (the system setting) the blocks stay still: no pulse, no shimmer.
  */
-export const skeleton = { fill: '#DDE1E1', pulseMs: 1400, pulseMin: 0.55 } as const;
+export const skeleton = {
+  fill: '#DDE1E1',
+  pulseMs: 1400,
+  pulseMin: 0.55,
+  // Owner 07-12 (the phone app only; the web keeps `fill`): `phoneFill` for the small blocks,
+  // `phoneSoft` for photo slabs and the banner, a pulse that never lets a block vanish.
+  phoneFill: '#D6DBDB',
+  phoneSoft: '#E4E8E8',
+  phonePulseMin: 0.7,
+} as const;

@@ -289,7 +289,7 @@ async function main(): Promise<void> {
       }));
     jobs.push(every('account_sync', 15 * 60_000, runAccountSync, log));
     // Fast delivery pass: Sales Connect marks an invoice delivered at any minute, so recent
-    // not-yet-delivered invoices are asked about every 2 minutes (the full pass stays in the
+    // not-yet-delivered invoices are asked about every 3 minutes (the full pass stays in the
     // 15-minute account sync). New "delivered" notices are derived right after.
     if (deliverySource !== undefined) {
       jobs.push(
