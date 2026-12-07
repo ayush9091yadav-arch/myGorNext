@@ -311,3 +311,22 @@ describe('HP unit-of-measure rows', () => {
     ]);
   });
 });
+
+describe('HP key selling points without a description', () => {
+  it('a headline alone is fine and one empty description never drops the whole hp object', () => {
+    const r = parseHp(
+      hp({
+        ksps: [
+          { headline: 'Built to keep you connected to everyone' },
+          { headline: 'Take on the day', description: '' },
+        ],
+      }),
+    );
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.hp?.ksps?.map((k) => k.headline)).toEqual([
+      'Built to keep you connected to everyone',
+      'Take on the day',
+    ]);
+    expect(parseHp(hp({ ksps: [{ description: 'no headline' }] })).ok).toBe(false);
+  });
+});

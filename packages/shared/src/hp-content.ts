@@ -57,7 +57,9 @@ export const HpContent = z.strictObject({
   name: text(200),
   overview: text(1000).optional(),
   ksps: z
-    .array(z.strictObject({ headline: text(80), description: text(240) }))
+    .array(
+      z.strictObject({ headline: text(80), description: z.string().trim().max(240).optional() }),
+    )
     .max(HP_LIMITS.ksps)
     .optional(),
   keySpecs: z

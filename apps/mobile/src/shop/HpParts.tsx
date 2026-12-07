@@ -27,7 +27,7 @@ export function HpAbout({ hp }: { hp: ProductHp | undefined }) {
           <View style={h.dot} />
           <Text style={h.pointText}>
             <Text style={h.bold}>{k.headline}</Text>
-            {k.description !== '' ? ` ${k.description}` : ''}
+            {k.description !== undefined && k.description !== '' ? ` ${k.description}` : ''}
           </Text>
         </View>
       ))}

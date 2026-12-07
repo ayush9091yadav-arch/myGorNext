@@ -136,7 +136,7 @@ export const ProductHp = z.object({
   name: z.string().max(200),
   overview: z.string().max(1000).optional(),
   ksps: z
-    .array(z.object({ headline: z.string().max(80), description: z.string().max(240) }))
+    .array(z.object({ headline: z.string().max(80), description: z.string().max(240).optional() }))
     .max(HP_LIMITS.ksps)
     .default([]),
   keySpecs: z
