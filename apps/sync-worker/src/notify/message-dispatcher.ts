@@ -16,6 +16,8 @@ export function formatIst(d: Date): string {
 
 export const MAX_ATTEMPTS = 5;
 const BATCH = 20;
+/** Minutes before try n+1 (after 1, 2, 3, 4 failures), as the notification messages do. */
+const BACKOFF_MIN = [1, 5, 30, 60];
 
 /** Provisioning notice kinds (written by the provisioning receiver) and their wording. */
 export const NOTICE_LABELS = {
@@ -69,6 +71,8 @@ export interface MessageDispatcherDeps {
   mailer: Mailer;
   log: Logger;
   backofficePhone: string;
+  /** Clock for the retry spacing (tests). */
+  now?: () => Date;
 }
 
 /**
@@ -111,9 +115,9 @@ export class MessageDispatcher {
   async runOnce(): Promise<number> {
     const { rows } = await this.deps.pool.query<OutboxRow>(
       `SELECT id, kind, person_id, params, attempts, delivered FROM auth.message_outbox
-        WHERE sent_at IS NULL AND attempts < $1
+        WHERE sent_at IS NULL AND attempts < $1 AND (next_at IS NULL OR next_at <= $3)
         ORDER BY created_at, id LIMIT $2`,
-      [MAX_ATTEMPTS, BATCH],
+      [MAX_ATTEMPTS, BATCH, (this.deps.now ?? (() => new Date()))()],
     );
     for (const row of rows) await this.dispatch(row);
     return rows.length;
@@ -198,14 +202,22 @@ export class MessageDispatcher {
     delivered: Record<string, string> = row.delivered ?? {},
   ): Promise<void> {
     const attempts = row.attempts + 1;
+    const now = (this.deps.now ?? (() => new Date()))();
     this.deps.log.warn(
       { outboxId: row.id, kind: row.kind, attempts, reason },
       'message send failed',
     );
     await this.deps.pool.query(
-      `UPDATE auth.message_outbox SET attempts = $2, last_error = $3, delivered = delivered || $4
+      `UPDATE auth.message_outbox SET attempts = $2, last_error = $3, delivered = delivered || $4,
+              next_at = $5
         WHERE id = $1`,
-      [row.id, attempts, reason, delivered],
+      [
+        row.id,
+        attempts,
+        reason,
+        delivered,
+        new Date(now.getTime() + (BACKOFF_MIN[attempts - 1] ?? 60) * 60_000),
+      ],
     );
     if (attempts >= MAX_ATTEMPTS)
       await this.deps.pool.query(
