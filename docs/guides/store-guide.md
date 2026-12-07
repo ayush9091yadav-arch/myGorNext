@@ -23,6 +23,9 @@ Everyone can see products, offers, outstanding, documents, notifications, the Gr
 
 Stock is never shown to stores.
 
+
+**Opening the app.** While the app starts it shows the myGroNext logo on a white screen. On a slower phone a small spinner appears under the logo after a moment; the app then opens Home (or the sign-in screen).
+
 ## 2. Install
 
 **iPhone and iPad.** Install myGroNext from the App Store (search "myGroNext"). If the app is not in the store yet, use the website below.
