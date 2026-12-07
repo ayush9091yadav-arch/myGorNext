@@ -108,4 +108,42 @@ describe('getTurnstileToken', () => {
     rendered[0]?.opts.callback('tok-8');
     await expect(p).resolves.toBe('tok-8');
   });
+
+  it('warm-up: a background check that needs interaction is dropped, not shown before the tap', async () => {
+    const { getTurnstileToken } = await load();
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    const onInteractive = vi.fn();
+    const p = getTurnstileToken(slot, { wanted: () => false, onInteractive });
+    await vi.waitFor(() => expect(rendered).toHaveLength(1));
+    rendered[0]?.opts['before-interactive-callback']?.();
+    await expect(p).rejects.toThrow('turnstile needs interaction');
+    expect(onInteractive).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledWith('w1');
+    expect(slot.childElementCount).toBe(0);
+  });
+
+  it('a check someone waits for still shows its challenge', async () => {
+    const { getTurnstileToken } = await load();
+    const onInteractive = vi.fn();
+    const p = getTurnstileToken(document.body, { wanted: () => true, onInteractive });
+    await vi.waitFor(() => expect(rendered).toHaveLength(1));
+    rendered[0]?.opts['before-interactive-callback']?.();
+    expect(onInteractive).toHaveBeenCalledTimes(1);
+    rendered[0]?.opts.callback('tok-9');
+    await expect(p).resolves.toBe('tok-9');
+  });
+
+  it('a check the warmer drops (Retry, step closed) rejects and removes its widget', async () => {
+    const { getTurnstileToken } = await load();
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    let cancel: () => void = () => undefined;
+    const p = getTurnstileToken(slot, { onCancel: (fn) => (cancel = fn) });
+    await vi.waitFor(() => expect(rendered).toHaveLength(1));
+    cancel();
+    await expect(p).rejects.toThrow('turnstile cancelled');
+    expect(remove).toHaveBeenCalledWith('w1');
+    expect(slot.childElementCount).toBe(0);
+  });
 });

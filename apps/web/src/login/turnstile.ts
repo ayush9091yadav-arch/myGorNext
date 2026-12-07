@@ -60,6 +60,14 @@ export interface TurnstileHooks {
   /** Cloudflare needs the partner (a visible challenge); the app shows its token page. */
   onInteractive?: () => void;
   onInteractiveDone?: () => void;
+  /**
+   * Background check (the warm-up, token-warmer.ts): false while nobody has tapped yet. If
+   * Cloudflare then asks for interaction the check is dropped, so a challenge never pops up
+   * before the tap and is never cut short by the 30 s limit; the tap starts a visible check.
+   */
+  wanted?: () => boolean;
+  /** The warmer dropped this check (Retry, or the step closed): remove the widget now. */
+  onCancel?: (fn: () => void) => void;
 }
 
 export async function getTurnstileToken(
@@ -80,6 +88,11 @@ export async function getTurnstileToken(
   // Set once the attempt is over (token, error or timeout): a script that arrives later must
   // not render into the removed slot.
   let over = false;
+  let abandon: (e: Error) => void = () => undefined;
+  const abandoned = new Promise<never>((_, reject) => {
+    abandon = reject;
+  });
+  hooks.onCancel?.(() => abandon(new Error('turnstile cancelled')));
   const cleanup = () => {
     over = true;
     if (timer !== undefined) clearTimeout(timer);
@@ -105,14 +118,21 @@ export async function getTurnstileToken(
           callback: resolve,
           'error-callback': () => reject(new Error('turnstile')),
           'expired-callback': () => reject(new Error('turnstile')),
-          'before-interactive-callback': () => hooks.onInteractive?.(),
+          'before-interactive-callback': () => {
+            if (hooks.wanted && !hooks.wanted()) {
+              reject(new Error('turnstile needs interaction'));
+              return;
+            }
+            hooks.onInteractive?.();
+          },
           'after-interactive-callback': () => hooks.onInteractiveDone?.(),
         });
       }),
   );
   token.catch(() => undefined); // a late failure after the timeout is not news
+  abandoned.catch(() => undefined);
   try {
-    return await Promise.race([token, timeout]);
+    return await Promise.race([token, timeout, abandoned]);
   } finally {
     cleanup();
   }

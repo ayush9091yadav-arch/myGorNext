@@ -68,6 +68,10 @@ export function CodeStep({ mobile, reduced, turnstile, onBack, onStep, onLocked 
   const caret = useRef(new Animated.Value(1)).current;
   const [focused, setFocused] = useState(false);
   const narrow = useWindowDimensions().width < 375;
+  // Warm the security check for "Resend code" (token warm-up, 07-12-2026).
+  useEffect(() => {
+    turnstile.current?.warm();
+  }, [turnstile]);
 
   // The blinking caret in the current empty cell (1 s, steps); still with reduced motion.
   useEffect(() => {

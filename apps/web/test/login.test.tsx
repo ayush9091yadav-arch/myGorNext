@@ -282,6 +282,68 @@ describe('phone step', () => {
     expect(posts('/auth/otp/request')).toHaveLength(0);
   });
 
+  it('warm-up: the check starts when the number step appears, and Get code uses the ready token', async () => {
+    const user = userEvent.setup();
+    turnstile.token.mockResolvedValueOnce('warm-1').mockResolvedValue('tok-2');
+    api({ '/auth/otp/request': [ACCEPTED] });
+    render(<LoginPage onDone={() => undefined} />);
+    // Before any tap: one check, in the form's slot.
+    await waitFor(() => expect(turnstile.token).toHaveBeenCalledTimes(1));
+    expect(turnstile.token.mock.calls[0]?.[0]).toHaveClass('ts-slot');
+    await user.type(mobileInput(), '9825000000');
+    await user.click(getCode());
+    await waitFor(() => expect(posts('/auth/otp/request')).toHaveLength(1));
+    expect(posts('/auth/otp/request')[0]?.body).toMatchObject({ turnstileToken: 'warm-1' });
+    // No "Checking security…" wait was needed.
+    expect(screen.queryByText('Checking security…')).toBeNull();
+    await screen.findByRole('heading', { name: 'Enter the 6-digit code' });
+  });
+
+  it('a token is used once: a second Get code gets a fresh token', async () => {
+    const user = userEvent.setup();
+    let n = 0;
+    turnstile.token.mockImplementation(() => Promise.resolve(`tok-${++n}`));
+    api({ '/auth/otp/request': [err(403, 'turnstile_failed'), ACCEPTED] });
+    render(<LoginPage onDone={() => undefined} />);
+    await user.type(mobileInput(), '9825000000');
+    await user.click(getCode());
+    await waitFor(() => expect(posts('/auth/otp/request')).toHaveLength(1));
+    await waitFor(() => expect(getCode()).not.toHaveAttribute('aria-busy', 'true'));
+    await user.click(getCode());
+    await waitFor(() => expect(posts('/auth/otp/request')).toHaveLength(2));
+    const sent = posts('/auth/otp/request').map(
+      (c) => (c.body as { turnstileToken: string }).turnstileToken,
+    );
+    expect(sent[0]).not.toBe(sent[1]);
+  });
+
+  it('with no token ready the tap waits: "Checking security…", then Retry after 10 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const pending: ((t: string) => void)[] = [];
+    turnstile.token.mockImplementation(
+      () => new Promise<string>((resolve) => pending.push(resolve)),
+    );
+    api({ '/auth/otp/request': [ACCEPTED] });
+    render(<LoginPage onDone={() => undefined} />);
+    await user.type(mobileInput(), '9825000000');
+    await user.click(getCode());
+    expect(await screen.findByText('Checking security…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    await act(async () => vi.advanceTimersByTime(10_000));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    // Never a request without a token.
+    expect(posts('/auth/otp/request')).toHaveLength(0);
+    const before = turnstile.token.mock.calls.length;
+    fireEvent.click(retry);
+    // A new check starts; Retry hides until the next 10 s.
+    expect(turnstile.token.mock.calls.length).toBe(before + 1);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull());
+    await act(async () => pending.at(-1)?.('tok-new'));
+    await waitFor(() => expect(posts('/auth/otp/request')).toHaveLength(1));
+    expect(posts('/auth/otp/request')[0]?.body).toMatchObject({ turnstileToken: 'tok-new' });
+  });
+
   it('no stock wording in the login page', async () => {
     await toCodeStep();
     expect(document.body.textContent).not.toMatch(/stock/i);
@@ -537,9 +599,14 @@ describe('code step', () => {
 
   it('resend runs the security check in the code form too', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Checks in the code form fail (the warm-up there too); the number step's pass.
+    turnstile.token.mockImplementation((slot) =>
+      slot.closest('.step-code')
+        ? Promise.reject(new Error('turnstile timeout'))
+        : Promise.resolve('tok-1'),
+    );
     await toCodeStep(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
     await act(async () => vi.advanceTimersByTime(60_000));
-    turnstile.token.mockRejectedValueOnce(new Error('turnstile timeout'));
     fireEvent.click(screen.getByRole('button', { name: 'Resend code' }));
     expect(
       await screen.findByText('The security check did not finish. Try again.'),

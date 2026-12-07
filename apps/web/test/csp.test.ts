@@ -178,3 +178,22 @@ describe('SLIDES_CDN_ORIGIN check before substitution (nginx entrypoint step 15)
     expect(mode.startsWith('100755')).toBe(true);
   });
 });
+
+describe('sign-in security check warm-up (07-12-2026)', () => {
+  const page = (f: string) => readFileSync(new URL(`apps/web/${f}`, root), 'utf8');
+  it('both pages open the Cloudflare connection early; the CSP already allows the script', () => {
+    for (const f of ['index.html', 'turnstile.html'])
+      expect(page(f)).toContain(
+        '<link rel="preconnect" href="https://challenges.cloudflare.com" />',
+      );
+    // The token page also fetches the script at once, the same URL the code loads.
+    const src = readFileSync(new URL('apps/web/src/login/turnstile.ts', root), 'utf8');
+    const url = /const SCRIPT = '([^']+)'/.exec(src)?.[1];
+    expect(url).toBe('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit');
+    expect(page('turnstile.html')).toContain(`href="${url}"`);
+    const d = csp(render({ SLIDES_CDN_ORIGIN: '' }));
+    expect(d).toContain("script-src 'self' https://challenges.cloudflare.com");
+    // The portal itself never loads it in index.html (signed-in pages do not need it).
+    expect(page('index.html')).not.toContain('api.js');
+  });
+});

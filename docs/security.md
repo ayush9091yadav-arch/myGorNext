@@ -41,6 +41,16 @@ Out of scope: consumers (no consumer data is held), payments (none are taken), a
 
 Cloudflare Turnstile guards the code request. The API checks the token server-side (`apps/api/src/auth/turnstile.ts`): success, action `otp_request` and a hostname from `TURNSTILE_HOSTNAMES`, else refused. A timeout or any error counts as a failure (fail closed). Cloudflare's test secrets are refused in production, and the fake verifier works only in development or test. The web release build refuses Cloudflare's test site key.
 
+**Warm-up (07-12-2026).** The check is started in the background when the number step (and the code step, for Resend) appears, instead of on the tap, so "Get code" usually sends at once. The rules do not change: every code request still carries its own fresh token and the API still verifies it, fail closed. How it works (`packages/shared/src/token-warmer.ts`, used by `apps/web/src/login/useWarmTurnstile.ts` and `apps/mobile/src/login/TurnstileToken.tsx`):
+
+- One token is kept ready. Tokens are single use and Cloudflare accepts them for about 300 s, so a ready token is replaced after 240 s, at most 5 times in a row without a tap (about 20 minutes); after that the next tap waits for a fresh check.
+- A token is handed out once. Right after it is used a new check starts, ready for a Resend or a second try.
+- With no token ready the tap waits for the check, as before. The number step then shows "Checking security…", and after 10 s a **Retry** link that drops the check and starts a new one. The 30 s limit (`TURNSTILE_TIMEOUT_MS`, app backstop 35 s) still applies.
+- A background check that needs the person (a visible Cloudflare challenge) is dropped at once, so a challenge never appears before the tap; the tap starts a new, visible check as before.
+- In development with no site key the web and the app still use `fake-pass` (the API's fake mode).
+- Both pages preconnect to `https://challenges.cloudflare.com`; the app's token page (`/turnstile.html`) also preloads Cloudflare's script. Preconnect is not limited by the CSP, and `script-src` / `frame-src` already allow that host, so the CSP is unchanged.
+- The app's token page is unchanged (one page load gives one token), so installed apps that have not taken the update work as before.
+
 ### What protects browsers, and what does not
 
 The web app is protected against other websites by several layers that work together:

@@ -15,7 +15,7 @@ import {
 import { ApiError, apiPost } from '../api/client';
 import { AlertIcon, CallIcon, PasteIcon, ShieldIcon } from './icons';
 import { hintFor, waitFor } from './messages';
-import { getTurnstileToken } from './turnstile';
+import { useWarmTurnstile } from './useWarmTurnstile';
 import { useCallHref } from '../contact';
 
 interface Props {
@@ -68,6 +68,8 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
   const sentFor = useRef('');
   const input = useRef<HTMLInputElement>(null);
   const slot = useRef<HTMLDivElement>(null);
+  // Warmed for "Resend code": a token is usually ready by the time the timer ends.
+  const turnstile = useWarmTurnstile(slot);
   const codeRef = useRef('');
   codeRef.current = code;
 
@@ -201,7 +203,7 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
     busyRef.current = true;
     setBusy(true);
     try {
-      const turnstileToken = await getTurnstileToken(slot.current ?? document.body);
+      const turnstileToken = await turnstile.take();
       await apiPost(
         '/auth/otp/request',
         { mobile, turnstileToken, client: 'web' },
