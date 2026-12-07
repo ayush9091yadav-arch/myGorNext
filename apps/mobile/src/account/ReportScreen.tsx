@@ -216,7 +216,7 @@ export function ReportScreen({
         {list.state === 'ok' && list.data ? (
           <ReportList items={list.data.items} />
         ) : list.state === 'loading' ? (
-          <SkeletonListRows rows={3} thumb={false} />
+          <SkeletonListRows rows={3} thumb={false} figure={false} />
         ) : (
           <ReportListFailed onRetry={list.retry} />
         )}
