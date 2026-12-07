@@ -96,6 +96,7 @@ import { buildProvisioningServer } from './provisioning/server.js';
 import { loadProvisioningTls } from './provisioning/tls.js';
 import { createSyncQueue } from './queues.js';
 import { SapReader } from './sap/sap-reader.js';
+import { OutsideTrafficWatch } from './outside-traffic/watch.js';
 import { dailyAtIst, every, type Stoppable } from './schedule.js';
 
 function providers(config: SyncConfig): { whatsapp: WhatsAppSender; mailer: Mailer } {
@@ -244,6 +245,19 @@ async function main(): Promise<void> {
       () => provisioningJobs.statusListWatchdog(new Date()),
       log,
     ),
+    ...(config.noVisitors.enabled
+      ? [
+          every(
+            'outside_traffic_watch',
+            5 * 60_000,
+            () =>
+              new OutsideTrafficWatch({ pool: db, log, config: config.noVisitors }).runOnce(
+                new Date(),
+              ),
+            log,
+          ),
+        ]
+      : []),
     dailyAtIst(
       'provisioning_digest',
       8,

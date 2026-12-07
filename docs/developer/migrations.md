@@ -17,12 +17,12 @@ flowchart LR
 
 `node dist/cli.js [all|bootstrap|migrate|status]` (`packages/db/src/cli.ts`). Locally: `pnpm --filter @mygronext/db migrate` (builds first, then runs `all`).
 
-| Command     | What it does                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------- |
-| `all` (default) | bootstrap, then migrate. Idempotent: safe on every deploy.                                                     |
-| `bootstrap` | Admin step. One transaction: runs `sql/000_roles.sql`, checks that no `portal_*` role has memberships, sets each role password as a SCRAM verifier. |
-| `migrate`   | Applies every `migrations/*.sql` not yet in `public.schema_migrations`, in filename order.                           |
-| `status`    | Prints applied and pending counts and the pending names. Exit 1 while any is pending (go-live checklist).            |
+| Command         | What it does                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `all` (default) | bootstrap, then migrate. Idempotent: safe on every deploy.                                                                                          |
+| `bootstrap`     | Admin step. One transaction: runs `sql/000_roles.sql`, checks that no `portal_*` role has memberships, sets each role password as a SCRAM verifier. |
+| `migrate`       | Applies every `migrations/*.sql` not yet in `public.schema_migrations`, in filename order.                                                          |
+| `status`        | Prints applied and pending counts and the pending names. Exit 1 while any is pending (go-live checklist).                                           |
 
 ### Bootstrap versus owner
 
@@ -37,12 +37,12 @@ Outside `NODE_ENV=development` or `test` (including unset!) the runner checks, b
 
 ## Files and numbering
 
-| Folder                       | Contents                                                      | Run by            |
-| ---------------------------- | ------------------------------------------------------------- | ----------------- |
-| `packages/db/sql/`           | `000_roles.sql` only                                           | bootstrap, every run |
-| `packages/db/migrations/`    | `NNN_name.sql`, applied once, recorded by file name           | migrate           |
+| Folder                    | Contents                                            | Run by               |
+| ------------------------- | --------------------------------------------------- | -------------------- |
+| `packages/db/sql/`        | `000_roles.sql` only                                | bootstrap, every run |
+| `packages/db/migrations/` | `NNN_name.sql`, applied once, recorded by file name | migrate              |
 
-- The name is the key in `schema_migrations`, and order is the plain filename sort. Use three digits, then a short snake-case name: `081_something.sql`. The latest at the time of writing is `090_app_attest_key.sql` (Ruling 533: `auth.app_attest_key`, the App Attest keys of iPhone installs; the login role only, no `firm_id`, so no row-level security). Before it: `089_item_hp_content.sql` (a nullable jsonb column `catalogue.item.hp` for HP product content from the catalogue feed v1.1; capped at 64 KB; the existing catalogue grants cover it, and it is not per-store, so no row-level security). Before it: `088_otp_ip_numbers_10.sql` (one IP may ask codes for 10 different numbers a day, was 5). 085 to 087 are the Schemes release: the scheme tables and notice kind, `limit_counts`, scheme photos; they were numbered after main's 084 when the branch was merged.
+- The name is the key in `schema_migrations`, and order is the plain filename sort. Use three digits, then a short snake-case name: `081_something.sql`. The latest at the time of writing is `091_outside_traffic.sql` (`audit.outside_traffic`, requests from outside the office per minute for the `no_outside_traffic` alert; numbers only, no `firm_id`, so no row-level security). Before it: `090_app_attest_key.sql` (Ruling 533: `auth.app_attest_key`, the App Attest keys of iPhone installs; the login role only, no `firm_id`, so no row-level security). Before it: `089_item_hp_content.sql` (a nullable jsonb column `catalogue.item.hp` for HP product content from the catalogue feed v1.1; capped at 64 KB; the existing catalogue grants cover it, and it is not per-store, so no row-level security). Before it: `088_otp_ip_numbers_10.sql` (one IP may ask codes for 10 different numbers a day, was 5). 085 to 087 are the Schemes release: the scheme tables and notice kind, `limit_counts`, scheme photos; they were numbered after main's 084 when the branch was merged.
 - **There are gaps** in the numbers: 032, 034, 039, 046, 048, 049, 050, 056 and 057 do not exist. Numbers were reserved on feature branches that were renumbered or never merged (for example Ruling 311: push was written as 032 and became 065; Rulings 345 and 346 note that 032-035 were taken on other branches). **A gap is not a missing migration. Never fill one**: the runner applies any file it has not recorded, so a new 057 would run on a fresh database before 058 but on live after it, and the two databases would differ in order. Always take the next number after the highest one on `main`, and check other open branches for the same number before you merge.
 - After a migration is merged, it is **immutable** (Ruling 35). Fix with a new migration. (Editing in place was allowed only before anything was deployed.)
 - Write the header comment: what the migration does, the ruling it belongs to, and "additive only" when true. Existing files are the best examples (`079_review_login.sql`).
@@ -85,7 +85,7 @@ CREATE POLICY dealer_scope ON dealer.x
 
 Production has one Postgres with live users. These rules follow from how the runner works (one transaction per file, run before the new release starts) and from the tests. The first four are inferred from the code, not from a written ruling.
 
-- **Expand, then contract.** Release N adds the column or table (nullable or with a default) and code that works with and without it. Release N+1 starts using it. Only a later release drops the old thing. Never rename or drop a column in the same release as the code that stops using it: during the deploy the old API container may still run (the migration runs *before* the new containers start; see below).
+- **Expand, then contract.** Release N adds the column or table (nullable or with a default) and code that works with and without it. Release N+1 starts using it. Only a later release drops the old thing. Never rename or drop a column in the same release as the code that stops using it: during the deploy the old API container may still run (the migration runs _before_ the new containers start; see below).
 - **Keep locks short.** An `ALTER TABLE` takes a lock that waits behind running queries and blocks the ones after it. The API's own statements time out at 5 s, so a long lock shows up as errors for stores. Avoid rewriting a big table in one statement (adding a column with a volatile default, changing a type). Backfill in the worker or in small batches, not in one `UPDATE` over a whole table.
 - **No `CREATE INDEX CONCURRENTLY`** (the file runs in a transaction). Create indexes on tables that are small, or on new empty tables; for a big existing table plan a separate, reviewed step.
 - **Additive grants.** Grant before the code that needs it ships; revoke only after it is gone.

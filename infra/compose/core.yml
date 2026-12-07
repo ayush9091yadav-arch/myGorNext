@@ -236,6 +236,11 @@ services:
       PROVISIONING_DAILY_CONTACT_CHANGES: ${PROVISIONING_DAILY_CONTACT_CHANGES:-3}
       PROVISIONING_HOLD_HOURS: ${PROVISIONING_HOLD_HOURS:-24}
       OTP_GLOBAL_DAILY_CAP: ${OTP_GLOBAL_DAILY_CAP:-2000}
+      # "No outside visitors" alert (incident 07-12-2026). On by default; false = kill switch.
+      NO_VISITORS_ALERT: ${NO_VISITORS_ALERT:-true}
+      NO_VISITORS_WINDOW_MINUTES: ${NO_VISITORS_WINDOW_MINUTES:-20}
+      NO_VISITORS_HOURS_START: ${NO_VISITORS_HOURS_START:-8}
+      NO_VISITORS_HOURS_END: ${NO_VISITORS_HOURS_END:-22}
       # Plan 3: off until the go-live step turns it on (docs/deploy/go-live-checklist.md).
       ACCOUNT_SYNC_ENABLED: ${ACCOUNT_SYNC_ENABLED:?set ACCOUNT_SYNC_ENABLED (true or false)}
       # Plan 4 (Ruling 95): probe each firm, full refresh only on a change and nightly.

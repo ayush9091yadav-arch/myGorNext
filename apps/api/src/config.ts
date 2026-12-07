@@ -180,6 +180,15 @@ const Env = z.object({
     z.enum(['true', 'false']).default('false'),
   ),
   /**
+   * "No outside visitors" alert: the API counts requests from outside the office network per
+   * minute (audit.outside_traffic) so the worker can tell when the internet stops reaching us.
+   * On by default; `false` stops the counting (the worker alert then never fires).
+   */
+  OUTSIDE_TRAFFIC_COUNT: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('true'),
+  ),
+  /**
    * Plan 15 (Ruling 314): push on the app (bearer sessions) and on the web (cookie sessions). Off
    * by default; on only together with the worker's sender (the worker's heartbeat decides too).
    * No PILOT_READ_ONLY rule: push may be on in the pilot (Ruling 305).
@@ -303,6 +312,8 @@ export interface AppConfig {
   push: { app: boolean; web: boolean; allowFake: boolean };
   /** Ruling 225: the oldest app version served; '0.0.0' = no check. */
   minAppVersion: string;
+  /** Count requests from outside the office network (OUTSIDE_TRAFFIC_COUNT, default true). */
+  outsideTrafficCount: boolean;
   /** Ruling 512: the read-only folder of signed app updates; absent = the update routes answer 404. */
   appUpdatesDir?: string;
   /**
@@ -548,6 +559,7 @@ export function loadConfig(
       maxDayInr: e.ORDER_DAY_MAX_VALUE_INR,
     },
     minAppVersion: e.MIN_APP_VERSION,
+    outsideTrafficCount: e.OUTSIDE_TRAFFIC_COUNT === 'true',
     attest: {
       mode: e.ATTEST_MODE,
       env: e.ATTEST_ENV,

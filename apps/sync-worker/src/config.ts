@@ -123,6 +123,27 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(1).max(1_000_000).default(OTP_GLOBAL_DAILY_CAP),
   ),
+  /**
+   * "No outside visitors" alert: every 5 minutes, in business hours (IST), alerts once when no
+   * request from outside the office network reached the API for the last window although some
+   * did earlier the same day. `NO_VISITORS_ALERT=false` is the kill switch.
+   */
+  NO_VISITORS_ALERT: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('true'),
+  ),
+  NO_VISITORS_WINDOW_MINUTES: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(5).max(240).default(20),
+  ),
+  NO_VISITORS_HOURS_START: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(0).max(23).default(8),
+  ),
+  NO_VISITORS_HOURS_END: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(24).default(22),
+  ),
   /** Account sync (plan 3): scheduled every 15 minutes only when explicitly true. */
   ACCOUNT_SYNC_ENABLED: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -520,6 +541,8 @@ export interface SyncConfig {
   digestEmails: string[];
   /** Ruling 391: the global daily cap of real login codes (OTP_GLOBAL_DAILY_CAP, default 2000). */
   otpDailyCap: number;
+  /** "No outside visitors" alert (NO_VISITORS_*); see sync-worker/src/outside-traffic/watch.ts. */
+  noVisitors: { enabled: boolean; windowMinutes: number; startHour: number; endHour: number };
   /** Login slides (Task 12c): the same rules as the API's public route. */
   slides: { cdnOrigin: string | undefined; pilotReadOnly: boolean };
   /**
@@ -1116,6 +1139,11 @@ export function loadConfig(
       );
     // Plan 15 push (Ruling 305: no PILOT_READ_ONLY rule).
     for (const [key, message] of pushProblems(v, devOrTest)) issue(key, message);
+    if (v.NO_VISITORS_HOURS_END <= v.NO_VISITORS_HOURS_START)
+      issue(
+        'NO_VISITORS_HOURS_END',
+        'NO_VISITORS_HOURS_END must be later than NO_VISITORS_HOURS_START',
+      );
     if (v.OTP_SENDER === 'whatsapp')
       for (const key of WA_KEYS)
         if (v[key] === undefined) issue(key, `${key} is required when OTP_SENDER is whatsapp`);
@@ -1300,6 +1328,12 @@ export function loadConfig(
     },
     digestEmails: e.DIGEST_EMAILS,
     otpDailyCap: e.OTP_GLOBAL_DAILY_CAP,
+    noVisitors: {
+      enabled: e.NO_VISITORS_ALERT === 'true',
+      windowMinutes: e.NO_VISITORS_WINDOW_MINUTES,
+      startHour: e.NO_VISITORS_HOURS_START,
+      endHour: e.NO_VISITORS_HOURS_END,
+    },
     accountSync: {
       enabled: e.ACCOUNT_SYNC_ENABLED === 'true',
       mode: e.ACCOUNT_SYNC_MODE,
