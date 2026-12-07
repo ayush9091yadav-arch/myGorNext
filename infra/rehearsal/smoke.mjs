@@ -110,7 +110,7 @@ for (let i = 0; i < 30 && code === undefined; i++) {
 }
 step(
   'code delivered to the fake WhatsApp sender',
-  typeof code === 'string' && /^\d{8}$/.test(code),
+  typeof code === 'string' && /^\d{6}$/.test(code),
 );
 let next = await call('POST', '/v1/auth/otp/verify', {
   body: { mobile, code, client: 'app' },

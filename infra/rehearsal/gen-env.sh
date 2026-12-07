@@ -25,6 +25,10 @@ DB_HOST=core-db.rehearsal.test
   "$repo/infra/tls/make-certs.sh" --pgbouncer "$dir/tls" core-pgbouncer.rehearsal.test >/dev/null
 DMZ_CIDR="$LAN_SUBNET" CORE_DOCKER_SUBNET="$CORE_DOCKER_SUBNET" \
   envsubst '${DMZ_CIDR} ${CORE_DOCKER_SUBNET}' < "$repo/infra/postgres/pg_hba.conf.template" > "$dir/pg_hba.conf"
+# One machine: PgBouncer also sits on the rehearsal LAN, so Postgres sees it from the LAN address
+# (on the R440 it arrives from the core bridge). Allow portal_pooler from the LAN here only, above the rejects.
+awk -v cidr="$LAN_SUBNET" '!done && /reject/ { print "hostssl   mygronext  portal_pooler " cidr "  scram-sha-256"; done=1 } { print }' \
+  "$dir/pg_hba.conf" > "$dir/pg_hba.conf.new" && mv "$dir/pg_hba.conf.new" "$dir/pg_hba.conf"
 # Ruling 292: the MinIO stand-in's server certificate, from the same rehearsal CA.
 if [ ! -s "$dir/pdf-store/public.crt" ]; then
   mkdir -p "$dir/pdf-store"
