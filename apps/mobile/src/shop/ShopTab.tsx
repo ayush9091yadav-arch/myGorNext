@@ -107,7 +107,7 @@ export function ShopTab({
   openLetter?: (id: string) => void;
   openLetters?: (brandCode: string) => void;
   /** Schemes (owner 04-12-2026): the product page's scheme line opens the scheme. */
-  openScheme?: (code: string) => void;
+  openScheme?: (code: string | null) => void;
   /** Ruling 445: the server's `features.bundles` (the Bundles filter shows only when true). */
   bundles?: boolean;
 }) {

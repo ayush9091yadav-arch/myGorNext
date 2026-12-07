@@ -23,6 +23,7 @@ import {
   schemeHeadline,
   schemeMilestone,
   schemePopupId,
+  schemeRewardValue,
   slabLabel,
   slabReward,
   specValue,
@@ -191,6 +192,7 @@ const progressFactsOf = (r: Row): SchemeProgressFacts => ({
   currentSlab: r.current_slab,
   nextGapUnits: r.next_gap_units,
   nextGapValue: r.next_gap_value,
+  settled: r.settled,
 });
 
 const statusOf = (r: Row, today: string): 'active' | 'paused' | 'ended' =>
@@ -403,22 +405,32 @@ export async function schemesForItem(
     tx,
     r.rows.map((x) => x.id),
   );
-  return r.rows
-    .map((x) => {
-      const facts = factsOf(x, slabs.get(x.id) ?? []);
-      const goal = schemeGoal(facts, progressFactsOf(x));
-      const headline = schemeHeadline(facts);
-      return {
-        code: x.code,
-        title: x.title,
-        kind: x.kind,
-        headline,
-        chipText: goal.title ?? headline,
-        fraction: goal.fraction,
-        daysLeft: schemeDaysLeft(x.valid_to, today),
-      } satisfies SchemeChip;
-    })
-    .sort((a, b) => (b.fraction ?? -1) - (a.fraction ?? -1) || a.code.localeCompare(b.code));
+  const value = new Map<string, number>();
+  return (
+    r.rows
+      .map((x) => {
+        const facts = factsOf(x, slabs.get(x.id) ?? []);
+        value.set(x.code, schemeRewardValue(facts));
+        const goal = schemeGoal(facts, progressFactsOf(x));
+        const headline = schemeHeadline(facts);
+        return {
+          code: x.code,
+          title: x.title,
+          kind: x.kind,
+          headline,
+          chipText: goal.title ?? headline,
+          fraction: goal.fraction,
+          daysLeft: schemeDaysLeft(x.valid_to, today),
+        } satisfies SchemeChip;
+      })
+      // Biggest reward first (ruling 07-12-2026): the page shows two lines and "+N more schemes".
+      .sort(
+        (a, b) =>
+          (value.get(b.code) ?? 0) - (value.get(a.code) ?? 0) ||
+          (b.fraction ?? -1) - (a.fraction ?? -1) ||
+          a.code.localeCompare(b.code),
+      )
+  );
 }
 
 // ---------------------------------------------------------------- cart hint
@@ -512,7 +524,8 @@ export async function cartHints(
 /**
  * The ONE pop-up to show now, or null. Rules (owner): a milestone (a block done, a slab reached)
  * once; "ending soon" (3 days or fewer, a gap to the next reward) at most once a day; the
- * new-scheme intro once per person per scheme. Priority milestone, then ending soon, then intro.
+ * new-scheme intro once per person per scheme. Priority "ends today", then milestone, then ending
+ * soon (1-3 days), then intro (ruling 07-12-2026).
  * Only active schemes (not paused, not over, started). A milestone seen covers every lower one.
  */
 export async function nextPopup(
@@ -587,7 +600,8 @@ export async function nextPopup(
     const gap = (goal.gapUnits ?? 0) > 0 || (goal.gapValue ?? 0) > 0;
     if (daysLeft >= 0 && daysLeft <= SCHEME_ENDING_DAYS && gap && !has.has(`${x.code}\ne${day}`))
       cands.push({
-        rank: 1,
+        // "Scheme ends today" before any milestone (ruling 07-12-2026); 1-3 days left after them
+        rank: daysLeft === 0 ? -1 : 1,
         order: `${daysLeft}\n${x.code}`,
         popup: make('ending_soon', `e${day}`),
       });

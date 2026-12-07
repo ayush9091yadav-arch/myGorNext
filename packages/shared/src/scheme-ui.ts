@@ -131,6 +131,21 @@ export function schemeCardView(c: SchemeCard): SchemeCardView {
   return { ...view, label };
 }
 
+/** The product page shows this many scheme lines; the rest are "+N more schemes". */
+export const PRODUCT_SCHEME_LINES = 2;
+
+/**
+ * The product page's scheme lines (ruling 07-12-2026): the first two (the server orders them by
+ * reward value, biggest first) and "+N more schemes" for the rest, linking to the schemes list.
+ */
+export function productSchemeLines<T>(chips: readonly T[]): { shown: T[]; more: string | null } {
+  const n = chips.length - PRODUCT_SCHEME_LINES;
+  return {
+    shown: chips.slice(0, PRODUCT_SCHEME_LINES),
+    more: n > 0 ? `+${n} more ${n === 1 ? 'scheme' : 'schemes'}` : null,
+  };
+}
+
 /** The first three schemes of the active tab, for Home (already ordered by the server). */
 export const homeSchemes = (cards: readonly SchemeCard[]): SchemeCard[] =>
   cards.filter((c) => c.status !== 'ended').slice(0, SCHEME_HOME_MAX);

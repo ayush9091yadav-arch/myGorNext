@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import {
   SCHEME_WORDS,
   SchemeCartHintResponse,
@@ -8,12 +8,15 @@ import {
   cartHintView,
   daysLeftText,
   maySeeSchemes,
+  productSchemeLines,
   type Role,
   type SchemeCartHint,
+  type SchemeChip,
 } from '@mygronext/shared';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { apiPost } from '../api/client';
 import { SchemeProgress } from '../shop/SchemeProgress';
+import { fontFamily, t, TARGET } from '../theme';
 
 /** The product page: the live schemes naming this product, as the slot's line (Amazon's bar). */
 export function ProductSchemes({
@@ -23,15 +26,31 @@ export function ProductSchemes({
 }: {
   id: string;
   role: Role;
-  onOpen: (code: string) => void;
+  /** A scheme's code; null opens the schemes list ("+N more schemes"). */
+  onOpen: (code: string | null) => void;
 }) {
   const may = maySeeSchemes(role);
   const q = useAccountQuery(may ? `/schemes/for-item/${id}` : null, SchemesForItemResponse);
-  const chips = q.state === 'ok' && q.data ? q.data.schemes.slice(0, 2) : [];
-  if (!may || chips.length === 0) return null;
+  if (!may || q.state !== 'ok' || !q.data) return null;
+  return <ProductSchemeLines chips={q.data.schemes} onOpen={onOpen} />;
+}
+
+/**
+ * The lines themselves, hook-free: the first two in the server's order (biggest reward first)
+ * and "+N more schemes" to the list (ruling 07-12-2026).
+ */
+export function ProductSchemeLines({
+  chips,
+  onOpen,
+}: {
+  chips: readonly SchemeChip[];
+  onOpen: (code: string | null) => void;
+}) {
+  const lines = productSchemeLines(chips);
+  if (lines.shown.length === 0) return null;
   return (
     <View style={{ gap: 8, marginTop: 8 }}>
-      {chips.map((c) => (
+      {lines.shown.map((c) => (
         <SchemeProgress
           key={c.code}
           scheme={{
@@ -42,6 +61,18 @@ export function ProductSchemes({
           onOpen={() => onOpen(c.code)}
         />
       ))}
+      {lines.more && (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => onOpen(null)}
+          hitSlop={8}
+          style={{ alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' }}
+        >
+          <Text style={{ color: t.link, fontFamily: fontFamily.regular, fontSize: 14 }}>
+            {lines.more}
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
 }

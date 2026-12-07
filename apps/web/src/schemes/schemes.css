@@ -239,6 +239,16 @@
   display: grid;
   gap: 8px;
 }
+/* "+1 more scheme": the app's link, to the schemes list (ruling 07-12-2026) */
+.sch-chips-more {
+  justify-self: start;
+  font-size: 14px;
+  color: var(--link);
+  text-decoration: none;
+}
+.sch-chips-more:hover {
+  text-decoration: underline;
+}
 /* the pop-up */
 .sch-pop-back {
   position: fixed;

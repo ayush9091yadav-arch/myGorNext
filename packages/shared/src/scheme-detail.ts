@@ -134,8 +134,9 @@ export function blockMeter(d: Pick<Detail, 'kind' | 'slabs' | 'progress'>): Bloc
     p.nextGapUnits !== null && p.nextGapUnits > 0 && p.nextGapUnits <= size
       ? p.nextGapUnits
       : size - (((p.units % size) + size) % size);
-  const filled = Math.min(size - 1, Math.max(0, size - gap));
   const done = Math.max(0, p.blocksDone);
+  // The achieved cycle (ruling 07-12-2026): a block just completed shows full, not 0 of N.
+  const filled = done > 0 && gap >= size ? size : Math.min(size - 1, Math.max(0, size - gap));
   const doneText = done > 0 ? `${plural(done, 'reward', 'rewards')} earned` : null;
   return {
     size,

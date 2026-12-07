@@ -599,13 +599,65 @@ describe('GET /v1/schemes/for-item/:code', () => {
       SchemesForItemResponse.parse((await call('GET', `/v1/schemes/for-item/${item}`, cred)).json())
         .data.schemes;
     const ca = await chips(a.cred, 'LAP-1');
+    // biggest reward first (ruling 07-12-2026): ₹1,000 support before a free piece of no stated value
     expect(ca.map((c) => [c.code, c.chipText])).toEqual([
-      [code('C1'), 'Add 4 more for 1 free'],
       [code('C2'), 'Special support ₹1,000 / unit'],
+      [code('C1'), 'Add 4 more for 1 free'],
     ]);
     expect((await chips(b.cred, 'LAP-1')).map((c) => c.code)).toEqual([code('C2')]);
     expect((await chips(a.cred, 'LAP-3')).map((c) => c.code)).toEqual([code('OTHER')]);
     expect(await chips(a.cred, 'UNKNOWN-ITEM')).toEqual([]);
+  });
+});
+
+describe('GET /v1/schemes/for-item/:code: the biggest reward first (ruling 07-12-2026)', () => {
+  it('orders the chips by reward value, not by progress: support per unit, CN per block, top slab CN', async () => {
+    const a = await who('owner', firmA);
+    await scheme({ code: code('SUP400'), kind: 'price_support', slabs: [{ support: 400 }] });
+    await scheme({ code: code('SUP1500'), kind: 'price_support', slabs: [{ support: 1500 }] });
+    await scheme({
+      code: code('FOC'),
+      slabs: [{ block: 10, free: 1, freeName: '170L', cn: 10000 }],
+    });
+    await scheme({
+      code: code('TARGET'),
+      kind: 'target_slab',
+      slabs: [
+        { fromQty: 10, cn: 5000, rewardText: '₹5,000 credit note' },
+        { fromQty: 40, cn: 30000, rewardText: '₹30,000 credit note' },
+      ],
+    });
+    await progress(firmA, code('SUP400'), { units: 6 });
+    await progress(firmA, code('SUP1500'), { units: 2 });
+    await progress(firmA, code('FOC'), { units: 9, gapUnits: 1 });
+    await progress(firmA, code('TARGET'));
+    const r = SchemesForItemResponse.parse(
+      (await call('GET', '/v1/schemes/for-item/LAP-1', a.cred)).json(),
+    ).data.schemes;
+    expect(r.map((c) => c.code)).toEqual([
+      code('TARGET'),
+      code('FOC'),
+      code('SUP1500'),
+      code('SUP400'),
+    ]);
+  });
+});
+
+describe('the achieved cycle on the card (ruling 07-12-2026)', () => {
+  it('a block just completed reads as earned with the next block, not "Add 6 more for 1 free"', async () => {
+    const w = await who();
+    await scheme({ code: code('DONE') });
+    await progress(firmA, code('DONE'), {
+      units: 6,
+      done: 1,
+      gapUnits: 6,
+      choice: 'cn',
+      earned: 1,
+    });
+    const c = (await list(w.cred)).find((x) => x.code === code('DONE'))!;
+    expect(c.progress.gapText).toBe('1 reward earned. Add 6 more for the next 1 free');
+    expect(c.progress.fraction).toBe(1);
+    expect(c.progress.rewardText).toBe('Reward: Credit note');
   });
 });
 
@@ -767,9 +819,32 @@ describe('GET /v1/schemes/popups', () => {
     }
     // the two intros are the remaining ones: END and MILE also have not shown their intro yet
     expect(order.slice(0, 2)).toEqual(['milestone:MILE', 'ending_soon:END']);
+
     expect(order.slice(2).every((x) => x.startsWith('intro:'))).toBe(true);
     expect(order).toHaveLength(5);
     expect(new Set(order).size).toBe(5);
+  });
+
+  it('"Scheme ends today" comes before a milestone (ruling 07-12-2026); 1-3 days left still after it', async () => {
+    const w = await who();
+    await scheme({ code: code('TODAY'), to: day(0) });
+    await scheme({ code: code('SOON'), to: day(2) });
+    await scheme({ code: code('MILE') });
+    await progress(firmA, code('TODAY'), { units: 4, gapUnits: 2 });
+    await progress(firmA, code('SOON'), { units: 4, gapUnits: 2 });
+    await progress(firmA, code('MILE'), { units: 6, done: 1, waiting: 1, gapUnits: 6 });
+    const order: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const p = await popup(w.cred);
+      if (p === null) break;
+      order.push(`${p.kind}:${p.schemeCode.slice(tag.length + 1)}:${p.title}`);
+      expect((await markSeen(w.cred, p.id)).statusCode).toBe(204);
+    }
+    expect(order).toEqual([
+      'ending_soon:TODAY:Scheme ends today',
+      'milestone:MILE:Reward reached',
+      'ending_soon:SOON:Scheme ends in 2 days',
+    ]);
   });
 
   it('a milestone (block done, slab reached) shows once; the next one shows when reached; a seen milestone covers lower ones', async () => {

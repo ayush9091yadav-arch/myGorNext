@@ -537,6 +537,41 @@ describe('the product page and the cart', () => {
     expect(within(chip).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
   });
 
+  it('three schemes on a product: two lines in the server order, then "+1 more scheme" to the list', async () => {
+    const chip = (code: string, text: string) => ({
+      code,
+      title: `Scheme ${code}`,
+      kind: 'price_support',
+      headline: text,
+      chipText: text,
+      fraction: null,
+      daysLeft: 15,
+    });
+    f.api({
+      [`GET /catalogue/products/${PID(1)}`]: [catProduct()],
+      [`GET /schemes/for-item/${PID(1)}`]: [
+        ok({
+          data: {
+            schemes: [
+              chip('SCH-BIG', 'Special support ₹1,500 / unit'),
+              chip('SCH-MID', 'Special support ₹400 / unit'),
+              chip('SCH-LOW', 'Special support ₹100 / unit'),
+            ],
+          },
+          asOf: AS_OF,
+        }),
+      ],
+    });
+    await open(`#product/${PID(1)}`);
+    await screen.findByRole('link', { name: /Special support ₹1,500 \/ unit/ });
+    expect(screen.getByRole('link', { name: /Special support ₹400 \/ unit/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /₹100/ })).toBeNull();
+    expect(screen.getByRole('link', { name: '+1 more scheme' })).toHaveAttribute(
+      'href',
+      '#schemes',
+    );
+  });
+
   it('the cart banner shows the hint for the stored cart, over Proceed to order', async () => {
     const line = {
       id: '6f000000-0000-4000-8000-000000000001',

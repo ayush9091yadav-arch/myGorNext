@@ -15,6 +15,7 @@ import {
   maySeeSchemes,
   schemePhotosOf,
   popupSeenPath,
+  productSchemeLines,
   schemeCardView,
   type SchemeCard,
   type SchemeCartHint,
@@ -224,7 +225,9 @@ export function SchemePage({ code }: { code: string }) {
 export function ProductSchemes({ id }: { id: string }) {
   const may = maySeeSchemes(useMe().role);
   const q = useAccountQuery(may ? `/schemes/for-item/${id}` : null, SchemesForItemResponse);
-  const chips = q.state === 'ok' && q.data ? q.data.schemes.slice(0, 2) : [];
+  // Biggest reward first (the server's order), two lines, then "+N more schemes" (ruling 07-12-2026).
+  const lines = productSchemeLines(q.state === 'ok' && q.data ? q.data.schemes : []);
+  const chips = lines.shown;
   if (!may || chips.length === 0) return null;
   return (
     <div className="sch-chips">
@@ -239,6 +242,11 @@ export function ProductSchemes({ id }: { id: string }) {
           }}
         />
       ))}
+      {lines.more && (
+        <a className="sch-chips-more" href="#schemes">
+          {lines.more}
+        </a>
+      )}
     </div>
   );
 }

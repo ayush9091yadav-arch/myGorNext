@@ -78,6 +78,7 @@ const sd = await import('../src/schemes/SchemeDetail');
 const prompts = await import('../src/prompts/AppOpenPrompts');
 const push = await import('../src/push/push');
 const photos = await import('../src/schemes/SchemePhotos');
+const hintsMod = await import('../src/schemes/Hints');
 
 interface El {
   type: unknown;
@@ -264,6 +265,44 @@ describe('where Schemes sit (no fifth tab)', () => {
     const hints = src('schemes/Hints.tsx');
     expect(hints).toMatch(/'\/schemes\/cart-hint', \{\}/);
     expect(hints).toMatch(/`\/schemes\/for-item\/\$\{id\}`/);
+  });
+});
+
+describe('the product page lines (ruling 07-12-2026)', () => {
+  const chip = (code: string, text: string) => ({
+    code,
+    title: `Scheme ${code}`,
+    kind: 'price_support' as const,
+    headline: text,
+    chipText: text,
+    fraction: null,
+    daysLeft: 15,
+  });
+  it('two lines in the server order (biggest reward first) and "+1 more scheme" opening the list', () => {
+    const onOpen = vi.fn();
+    const tree = render(hintsMod.ProductSchemeLines, {
+      chips: [
+        chip('SCH-BIG', 'Special support ₹1,500 / unit'),
+        chip('SCH-MID', 'Special support ₹400 / unit'),
+        chip('SCH-LOW', 'Special support ₹100 / unit'),
+      ],
+      onOpen,
+    });
+    const text = textOf(tree);
+    expect(text).toContain('₹1,500');
+    expect(text).toContain('₹400');
+    expect(text).not.toContain('₹100');
+    const more = all(tree).find((e) => textOf(e) === '+1 more scheme' && e.props['onPress']);
+    expect(more?.props['accessibilityRole']).toBe('link');
+    (more!.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenCalledWith(null);
+  });
+  it('two or fewer: no "more" line', () => {
+    const tree = render(hintsMod.ProductSchemeLines, {
+      chips: [chip('SCH-A', 'Special support ₹400 / unit')],
+      onOpen: vi.fn(),
+    });
+    expect(textOf(tree)).not.toMatch(/more scheme/);
   });
 });
 

@@ -24,6 +24,8 @@ import {
   schemeTextProblem,
   slabLabel,
   slabReward,
+  schemeRewardValue,
+  productSchemeLines,
   supportText,
   type FeedSchemeSlab,
   type SchemeFacts,
@@ -290,6 +292,74 @@ describe('the partner words', () => {
   });
 });
 
+describe('the achieved cycle of a Buy X get Y (ruling 07-12-2026)', () => {
+  const buy10: SchemeFacts = {
+    kind: 'buy_x_get_y',
+    limit: { scope: 'none', qty: null },
+    slabs: [slab({ blockSize: 10, freeQty: 1, freeItemName: '170L', cnAmount: 10000 })],
+  };
+  it('10 bought, 1 reward earned: no "Add 10 more for 1 free"; achieved, then the next block', () => {
+    const g = schemeGoal(buy10, P({ units: 10, blocksDone: 1, nextGapUnits: 10 }));
+    expect(g.text).toBe('1 reward earned. Add 10 more for the next 1 free');
+    expect(g.text).not.toMatch(/^Add 10 more for 1 free/);
+    expect(g.fraction).toBe(1);
+    expect(g.gapUnits).toBe(10);
+  });
+  it('settled: the cycle reads settled and nothing is left to chase', () => {
+    const g = schemeGoal(buy10, P({ units: 10, blocksDone: 1, nextGapUnits: 10, settled: true }));
+    expect(g).toMatchObject({ text: 'Reward settled', gapUnits: null, fraction: 1 });
+  });
+  it('no next block sent by Sales Connect (the scheme does not repeat): achieved only', () => {
+    const g = schemeGoal(buy10, P({ units: 10, blocksDone: 1, nextGapUnits: null }));
+    expect(g).toMatchObject({ text: '1 reward earned', gapUnits: null, fraction: 1 });
+  });
+  it('unchanged: nothing earned yet, a block half-filled, or a cart on top', () => {
+    expect(schemeGoal(buy10, P({ units: 0 })).text).toBe('Add 10 more for 1 free');
+    expect(schemeGoal(buy10, P({ units: 13, blocksDone: 1, nextGapUnits: 7 })).text).toBe(
+      'Add 7 more for 1 free',
+    );
+    expect(
+      schemeGoal(buy10, P({ units: 10, blocksDone: 1, nextGapUnits: 10 }), { units: 3, value: 0 })
+        .text,
+    ).toBe('Add 7 more for 1 free');
+  });
+});
+
+describe('reward value and the product page lines (ruling 07-12-2026)', () => {
+  it('the biggest rupee figure a scheme names: support per unit, CN per block or slab; none is 0', () => {
+    expect(schemeRewardValue(buy6)).toBe(0);
+    expect(
+      schemeRewardValue({ ...buy6, slabs: [slab({ blockSize: 10, freeQty: 1, cnAmount: 10000 })] }),
+    ).toBe(10000);
+    expect(
+      schemeRewardValue({
+        kind: 'price_support',
+        limit: buy6.limit,
+        slabs: [
+          slab({ fromQty: 1, supportPerUnit: 200 }),
+          slab({ fromQty: 25, supportPerUnit: 500 }),
+        ],
+      }),
+    ).toBe(500);
+    expect(
+      schemeRewardValue({
+        kind: 'target_slab',
+        limit: buy6.limit,
+        slabs: [slab({ fromQty: 10, cnAmount: 5000 }), slab({ fromQty: 40, cnAmount: 30000 })],
+      }),
+    ).toBe(30000);
+  });
+  it('two lines at most, and "+N more schemes" for the rest', () => {
+    const c = (code: string) => ({ code });
+    expect(productSchemeLines([c('A')])).toEqual({ shown: [c('A')], more: null });
+    expect(productSchemeLines([c('A'), c('B'), c('C')])).toEqual({
+      shown: [c('A'), c('B')],
+      more: '+1 more scheme',
+    });
+    expect(productSchemeLines([c('A'), c('B'), c('C'), c('D')]).more).toBe('+2 more schemes');
+  });
+});
+
 describe('schemeGoal: what is left, with the cart', () => {
   it('buy X get Y: "Add 4 more for 1 free" from the feed gap, then with a cart', () => {
     const p = P({ units: 14, blocksDone: 2, nextGapUnits: 4 });
@@ -339,7 +409,12 @@ describe('schemeGoal: what is left, with the cart', () => {
     expect(schemeGoal(buy6, P({ units: 8 })).gapUnits).toBe(4);
     expect(schemeGoal(buy6, P({ units: 0 })).gapUnits).toBe(6);
     const lim: SchemeFacts = { ...buy6, limit: { scope: 'per_partner', qty: 2 } };
-    expect(schemeGoal(lim, P({ units: 12, blocksDone: 2 })).text).toBe('Add 6 more for 1 free');
+    // the limit is never applied: a next block Sales Connect sent is offered (ruling 07-12-2026:
+    // after the achieved cycle it reads as earned first)
+    expect(schemeGoal(lim, P({ units: 12, blocksDone: 2, nextGapUnits: 6 })).text).toBe(
+      '2 rewards earned. Add 6 more for the next 1 free',
+    );
+    expect(schemeGoal(lim, P({ units: 13, blocksDone: 2 })).text).toBe('Add 5 more for 1 free');
   });
 
   it('a Buy X get Y that pays CN only (no free piece) reads in rupees', () => {
