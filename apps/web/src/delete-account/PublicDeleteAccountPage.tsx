@@ -13,10 +13,7 @@ import logo from '../assets/brand/mygronext-lockup-light.svg';
 import '../privacy/privacy.css';
 import './delete-account-public.css';
 
-/** The paths that show the public page ("/delete-account", "/delete-account/", ".html"). */
-export function isDeleteAccountPath(pathname: string): boolean {
-  return /^\/delete-account(\/|\.html)?$/.test(pathname);
-}
+export { isDeleteAccountPath } from './paths';
 
 /** Where "Sign in to request" goes: the normal sign-in, which then opens the request form. */
 export const SIGN_IN_TO_REQUEST_HREF = '/#delete-account';

@@ -215,7 +215,8 @@ const s = StyleSheet.create({
   },
   title: { fontFamily: fontFamily.semibold, fontSize: 20, color: ink.ink },
   lede: { fontFamily: fontFamily.regular, fontSize: 15, color: ink.ink2, marginTop: 4 },
-  sheetWeb: { height: 260, backgroundColor: ink.white, paddingHorizontal: 12 },
+  // No side padding: the widget is 300 pt wide (a 320 pt phone has only 296 pt left with 12 each side).
+  sheetWeb: { height: 260, backgroundColor: ink.white },
   web: { flex: 1, backgroundColor: 'transparent' },
   foot: { backgroundColor: ink.white, alignItems: 'center', paddingTop: 4 },
 });

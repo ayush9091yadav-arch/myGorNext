@@ -95,6 +95,31 @@ describe('OtpDispatcher', () => {
     expect(await verify(mobile, binding, msg?.code ?? '')).toBe('ok');
   });
 
+  it('migration 093: sent_at is set once the code is handed to the provider, and stays empty on a failed send', async () => {
+    const sentAt = async (mobile: string) =>
+      (
+        await admin.query<{ sent_at: Date | null }>(
+          'SELECT sent_at FROM otp.challenge WHERE mobile = $1 ORDER BY created_at DESC LIMIT 1',
+          [mobile],
+        )
+      ).rows[0]?.sent_at;
+    const ok = await partner();
+    await request(ok);
+    expect(await sentAt(ok)).toBeNull();
+    await new OtpDispatcher({
+      pool: sync,
+      sender: new FakeWhatsAppSender(),
+      log: memoryLog().log,
+    }).runOnce();
+    expect(await sentAt(ok)).toBeInstanceOf(Date);
+    const bad = await partner();
+    await request(bad);
+    const failing = new FakeWhatsAppSender();
+    failing.failWith(new SendFailed(500));
+    await new OtpDispatcher({ pool: sync, sender: failing, log: memoryLog().log }).runOnce();
+    expect(await sentAt(bad)).toBeNull();
+  });
+
   it('an unregistered number gets no send', async () => {
     const fake = new FakeWhatsAppSender();
     await request(`+9170${String(Date.now()).slice(-8)}`);

@@ -11,6 +11,7 @@ import { type LoginWait } from '@mygronext/shared';
 import { hintFor, waitFor } from './messages';
 import { useWarmTurnstile } from './useWarmTurnstile';
 import { AlertIcon } from './icons';
+import { SecurityCheck, type SecurityState } from './SecurityCheck';
 
 interface Props {
   initialMobile: string;
@@ -34,7 +35,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
   const [hint, setHint] = useState(initialHint ?? '');
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [ts, setTs] = useState<'idle' | 'run' | 'done'>('idle');
+  const [ts, setTs] = useState<SecurityState>('idle');
   const busyRef = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const slot = useRef<HTMLDivElement>(null);
@@ -52,6 +53,7 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
   }, [ts, waitN]);
   const retryCheck = () => {
     setSlow(false);
+    setTs('idle');
     turnstile.retry();
     // The wait starts again: Retry comes back after another 10 s.
     setWaitN((n) => n + 1);
@@ -88,12 +90,14 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
       );
       onSent(digits);
     } catch (err) {
-      setTs('idle');
+      // A check that did not finish (not an API answer) is told at the check itself, with Try again.
+      setTs(err instanceof ApiError ? 'idle' : 'error');
       if (err instanceof ApiError && err.code === 'network') setOffline(true);
       else {
         const wait = waitFor(err);
         if (wait) onLocked(wait, digits);
-        else setHint(hintFor(err));
+        // A check that did not finish is told at the check itself (the line under the button).
+        else if (err instanceof ApiError) setHint(hintFor(err));
       }
     } finally {
       busyRef.current = false;
@@ -159,20 +163,13 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
           <span className="spin" aria-hidden="true" />
         </button>
         {/* Cloudflare shows a challenge here only when it needs the partner (interaction-only). */}
-        <div className="ts-slot" ref={slot} />
-        <p className={`ts ${ts}`} aria-live="polite">
-          {ts !== 'idle' && (
-            <>
-              <span className="spin" aria-hidden="true" />
-              <span>{ts === 'run' ? 'Checking security…' : 'Security check passed'}</span>
-              {ts === 'run' && slow && (
-                <button type="button" className="link ts-retry" onClick={retryCheck}>
-                  Retry
-                </button>
-              )}
-            </>
-          )}
-        </p>
+        <SecurityCheck
+          slot={slot}
+          state={ts}
+          challenge={turnstile.challenge}
+          slow={slow}
+          onRetry={retryCheck}
+        />
       </form>
     </section>
   );

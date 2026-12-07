@@ -19,11 +19,13 @@ afterEach(() => {
 });
 
 describe('terms of use page', () => {
-  it('renders without a session at /terms: no API call, no app tabs', () => {
+  it('renders without a session at /terms: no API call, no app tabs', async () => {
     fakeApi();
     window.history.replaceState(null, '', '/terms');
     render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'myGroNext Terms of Use' })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'myGroNext Terms of Use' }),
+    ).toBeVisible();
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
     expect(screen.queryByLabelText(/mobile number/i)).toBeNull();
     expect(document.title).toBe('Terms of Use | myGroNext');

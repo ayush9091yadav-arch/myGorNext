@@ -4,6 +4,8 @@ Who this is for: the person who runs the myGroNext server (the owner, or whoever
 
 myGroNext runs on one machine: the office Dell R440 at `10.0.0.3`. This section says how it was installed, how to release to it, how it is backed up, and what to do when something breaks. Every page was written from the scripts on the server, the compose file, the audit log and the code on `main` (4 December 2026).
 
+Sign-in feels slow? See [Login speed](login-speed.md): measurements, what was fixed and what needs a decision about the internet line.
+
 ## Which layout is the real one
 
 Two layouts exist in this repository. Only one is live.
@@ -48,6 +50,7 @@ Only the sync worker may leave the host towards SAP, Sales Connect, WhatsApp, SM
 | [WhatsApp](whatsapp.md)                           | Login codes do not arrive, a template is rejected, or you change the token  |
 | [Sales Connect settings](sales-connect-config.md) | You pair keys, URLs and settings between the two systems                    |
 | [Monitoring and alerts](monitoring-and-alerts.md) | An alert arrived, or you ask "what watches this?"                           |
+| [Login speed](login-speed.md)                     | Sign-in or the first screen is slow: measurements, fixes, line capacity     |
 | [Logs and the audit log](logs-and-audit.md)       | You need to find out what happened                                          |
 | [Disaster recovery](disaster-recovery.md)         | The host, a disk, the database, a certificate or a key is lost              |
 | [Mobile app release](mobile-release.md)           | You build the iPhone or Android app, or publish an over-the-air update      |

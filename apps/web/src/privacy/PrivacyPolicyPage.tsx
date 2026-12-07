@@ -3,10 +3,7 @@ import logo from '../assets/brand/mygronext-lockup-light.svg';
 import { POLICY, type LegalDoc, type PolicyBlock } from './content';
 import './privacy.css';
 
-/** The paths that show the public privacy policy ("/privacy", "/privacy/", "/privacy.html"). */
-export function isPrivacyPath(pathname: string): boolean {
-  return /^\/privacy(\/|\.html)?$/.test(pathname);
-}
+export { isPrivacyPath } from './paths';
 
 /**
  * Inline marks in the policy text: `**bold**`, `[[placeholder]]` (the owner still has to fill
