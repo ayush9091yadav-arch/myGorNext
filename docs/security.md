@@ -70,7 +70,7 @@ How a store stops WhatsApp alerts instead: the store raises an issue (Report a p
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | New device, one number    | 1 per 60 s, 3 per 15 min, 10 per 24 h                                                                                                                          |
 | Trusted device            | its own quota: 10 per 24 h                                                                                                                                     |
-| One IP (new devices)      | 10 per hour, 30 per 24 h, and at most 5 different numbers a day                                                                                                |
+| One IP (new devices)      | 10 per hour, 30 per 24 h, and at most 10 different numbers a day                                                                                               |
 | One network (new devices) | 30 per hour, 100 per 24 h                                                                                                                                      |
 | Global                    | `OTP_GLOBAL_DAILY_CAP` real codes per 24 h (default 2000); alerts at 70 % and 90 %; at the cap, new-device login pauses for everyone, trusted devices carry on |
 

@@ -3991,3 +3991,15 @@ main's 084). Details: `docs/notify-settings-contract.md` ("Old apps"), `docs/sch
 - **Not carried over from feat/schemes:** its "push has every group on and no quiet hours for a person who saved
   nothing" default, and its alert group `announcements`: both changed behaviour that is live; the owner can decide them
   separately.
+
+## One IP may ask codes for 10 different numbers a day (07-12-2026)
+
+Owner, 07-12-2026: staff signed several stores in from the GroNext office Wi-Fi and the network was refused after
+5 numbers ("Increase limits of users to 10"). Migration 088 raises the per-IP limit on different numbers a day from
+5 to 10. Every other limit stays: per IP 10 codes an hour and 30 a day, per subnet 30 an hour and 100 a day, per
+number 1 a minute, 3 in 15 minutes and 10 a day, and the spray breaker. The limit records cleared on live the same day
+(`otp.request_log`, copy in `backup/otp-limits-20261207-1426` on the R440) do not change the rule.
+
+- **Cost.** An attacker on one IP can probe 10 numbers a day instead of 5; the hourly and daily code limits and the
+  spray breaker still bound it.
+- **Undo.** A new migration with 068's `request_otp` body (5 numbers).
