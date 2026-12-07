@@ -136,7 +136,7 @@ Sales Connect sends it. Code: `HpContent`, `parseHp`, `restrictHpHosts` in `pack
 | `hp.sku`        | string, at most 20 characters                                                                                                                                  |
 | `hp.name`       | string, at most 200                                                                                                                                            |
 | `hp.overview`   | string, at most 1000                                                                                                                                           |
-| `hp.ksps`       | array of at most 8 of `{ headline` (at most 80), `description` (optional, at most 240) `}`                                                                            |
+| `hp.ksps`       | array of at most 8 of `{ headline` (at most 80), `description` (optional, at most 240) `}`                                                                     |
 | `hp.keySpecs`   | array of at most 10 of `{ name, value }` (value at most 140)                                                                                                   |
 | `hp.specs`      | array of at most 12 groups of `{ group, items }`, `items` at most 40 of `{ name, value }`                                                                      |
 | `hp.facets`     | object, each optional: `processor` (string), `ramGb` (int), `storage` (string), `storageGb` (int), `screenInches` (number), `graphics` (string), `os` (string) |
@@ -154,6 +154,9 @@ Rules:
 - `hp` and everything inside it is strict. An invalid `hp` object (an unknown key, a value too long, a link that is not
   `https`) drops **only that item's HP content**, never the item and never the run. The worker logs one line per run
   with the count and the key paths (never values), `catalogue hp content dropped`; no alert is raised.
+- An `hp` object that is valid but would be refused by the database (more than 48 KB of JSON, or a NUL character in any text) is
+  dropped the same way, item by item, with a warning that names the item code in the `item` field (`catalogue hp content dropped for an item`,
+  reason `too_big` or `nul`). Lone surrogate characters in text are stripped. The run and every other item are not affected.
 - Links stay on HP's hosts. The worker keeps a picture, document or video link only when its host is in
   `HP_CONTENT_HOSTS` (default `product-images.www8-hp.com`, `ssl-product-images.www8-hp.com`, `hp.widen.net`, `h20195.www2.hp.com`;
   `docs/reference/configuration.md`). A link on any other host is dropped; a list left empty is left out. The portal

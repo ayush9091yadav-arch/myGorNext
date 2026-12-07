@@ -120,7 +120,7 @@ All are raised per store, at most once a day per store.
 
 ## Delivery freshness
 
-A delivery marked in Sales Connect shows in myGroNext within about 2 to 3 minutes: job `delivery_fresh` (every 2 minutes) logs `delivery states refreshed (fast pass)` per store, or `fast delivery pass failed for a store, stored states kept` (job `delivery_fresh`, a reason code, no values). The 15-minute `account_sync` still runs the full pass. If the fast pass keeps failing, stores see delivery states up to 15 minutes late; check the feed key and URL ([delivery contract](../delivery-contract.md)).
+A delivery marked in Sales Connect shows in myGroNext within about 3 to 4 minutes: job `delivery_fresh` (every 3 minutes, a fixed value) asks Sales Connect about at most 200 stores per pass, the ones asked longest ago first, and logs one line per pass, `fast delivery pass done` (`stores_asked`, `stores_waiting`, `changed`). It writes and notifies only when a state or date really changed, and it logs `delivery states refreshed (fast pass)` per store, or `fast delivery pass failed for a store, stored states kept` (job `delivery_fresh`, a reason code, no values). A store the full pass is working on at that moment is skipped until the next pass (both passes share one lock per store, and neither undoes a row the other wrote later). The 15-minute `account_sync` still runs the full pass. If the fast pass keeps failing, stores see delivery states up to 15 minutes late; check the feed key and URL ([delivery contract](../delivery-contract.md)).
 
 ## What is not monitored
 

@@ -52,6 +52,14 @@ const MAX_PHOTOS = 6;
 /** Price views (an audit log, Ruling 114) are kept 31 days. */
 const PRICE_VIEW_DAYS = 31;
 const MAX_ALERT_PATHS = 10;
+
+/** Migration 089 refuses an hp over 64 KB (as jsonb text); one over this many bytes of JSON is dropped. */
+export const HP_MAX_JSON_BYTES = 48 * 1024;
+
+/** A lone UTF-16 surrogate: jsonb refuses it, so it is stripped from every string. */
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+/** An escaped NUL (not an escaped backslash followed by "u0000"): jsonb refuses it. */
+const NUL_ESCAPE = /(?<!\\)(?:\\\\)*\\u0000/;
 /**
  * Shrink guard: a good feed that keeps no item at all, or fewer than SHRINK_FLOOR of the last
  * good run's items when that run had at least SHRINK_MIN_ITEMS, is rejected (reason `shrunk`)
@@ -288,7 +296,22 @@ export class CatalogueSync {
       else {
         const kept = restrictHpHosts(r.hp, hosts);
         linksDropped += hpLinkCount(r.hp) - hpLinkCount(kept);
-        out.set(i.code, JSON.stringify(kept));
+        const json = JSON.stringify(kept, (_k, v: unknown) =>
+          typeof v === 'string' ? v.replace(LONE_SURROGATE, '') : v,
+        );
+        // One item that jsonb would refuse must not fail the whole catalogue upsert.
+        if (Buffer.byteLength(json) > HP_MAX_JSON_BYTES || NUL_ESCAPE.test(json)) {
+          this.deps.log.warn(
+            {
+              job: 'catalogue_sync',
+              item: i.code,
+              reason: NUL_ESCAPE.test(json) ? 'nul' : 'too_big',
+              bytes: Buffer.byteLength(json),
+            },
+            'catalogue hp content dropped for an item (refused by the database)',
+          );
+          out.set(i.code, null);
+        } else out.set(i.code, json);
       }
     }
     if (invalid > 0 || linksDropped > 0)
