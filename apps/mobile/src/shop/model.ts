@@ -215,7 +215,8 @@ export interface ShopNav {
   openLetter?: (id: string) => void;
   openLetters?: (brandCode: string) => void;
   /** Schemes (owner 04-12-2026): open a scheme (the product page's scheme line). */
-  scheme?: (code: string) => void;
+  /** Null opens the schemes list ("+N more schemes", ruling 07-12-2026). */
+  scheme?: (code: string | null) => void;
 }
 
 /**

@@ -353,9 +353,10 @@ export function Home({ me }: { me: Me }) {
     [pages],
   );
 
-  /** Schemes: one scheme, over the You tab; Back returns to You (Owner and Purchaser only). */
+  /** Schemes: one scheme (or the list, for null), over the You tab; Back returns to You (Owner and
+   * Purchaser only). */
   const openScheme = useCallback(
-    (code: string) => {
+    (code: string | null) => {
       if (!pages.includes('schemes')) return;
       setReporting(false);
       setNotifying(false);

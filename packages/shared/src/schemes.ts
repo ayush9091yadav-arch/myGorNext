@@ -299,6 +299,20 @@ export interface SchemeProgressFacts {
   currentSlab: number | null;
   nextGapUnits: number | null;
   nextGapValue: number | null;
+  /** Sales Connect settled the rewards (period closed); absent: not settled. */
+  settled?: boolean;
+}
+
+/**
+ * The biggest rupee figure a scheme names (support per unit, or a credit note per block or slab);
+ * 0 when it names none (a free piece alone). Orders the product page's scheme lines, biggest
+ * first (ruling 07-12-2026).
+ */
+export function schemeRewardValue(sc: SchemeFacts): number {
+  return Math.max(
+    0,
+    ...sc.slabs.flatMap((s) => [s.supportPerUnit ?? 0, s.cnAmount ?? 0].filter((n) => n > 0)),
+  );
 }
 
 const thresholdOf = (s: SchemeSlabFacts, byValue: boolean): number | null =>
@@ -420,6 +434,26 @@ function goalOf(
     );
     if (s === undefined || s.blockSize === null) return none;
     const B = s.blockSize;
+    const freeWord = s.freeQty !== null ? `${s.freeQty} free` : null;
+    // The achieved cycle (ruling 07-12-2026): a block was just completed and nothing of the next
+    // is counted yet. It reads as earned (or settled), never "Add 10 more for 1 free" again; the
+    // next block is offered only when Sales Connect sent it (the scheme repeats) and not settled.
+    const emptyBlock =
+      p.nextGapUnits !== null && p.nextGapUnits > 0 ? p.nextGapUnits >= B : p.units % B === 0;
+    if (cart.units === 0 && p.blocksDone > 0 && (emptyBlock || p.settled === true)) {
+      const earned = `${p.blocksDone} ${p.blocksDone === 1 ? 'reward' : 'rewards'} earned`;
+      const repeats = p.settled !== true && p.nextGapUnits !== null && p.nextGapUnits > 0;
+      const head = p.settled === true ? 'Reward settled' : earned;
+      const what = freeWord ?? `${schemeRupees(s.cnAmount ?? 0)} CN`;
+      const gap = repeats ? (p.nextGapUnits as number) : null;
+      return {
+        ...none,
+        gapUnits: gap,
+        fraction: 1,
+        text: gap === null ? head : `${head}. Add ${gap} more for the next ${what}`,
+        title: gap === null ? head : `${head} \u00b7 add ${gap} more for the next`,
+      };
+    }
     // What a block gives: free pieces, or (a CN-only scheme) a credit note. The scheme's limit is
     // never applied here: Sales Connect's limit counts orders or units (changes note 9), so only
     // the scheme's own terms say it.
