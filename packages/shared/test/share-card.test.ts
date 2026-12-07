@@ -43,6 +43,15 @@ describe('key figures', () => {
       'LED|Panel',
     ]);
   });
+  it('AC: a model code is never read as a size (BAS-V123TBFG5 is not 123 TB)', () => {
+    expect(
+      vals({ name: 'Air Conditioner BPL SAC 12K Inverter 1 Ton 3 Star (BAS-V123TBFG5)' }),
+    ).toEqual(['1 Ton|Capacity', '3 Star|Energy rating']);
+    expect(vals({ name: 'Laptop HP 15 (I3/8Gb/1Tb+256Gb Ssd/15.6")' }).slice(0, 2)).toEqual([
+      '8 GB|Memory',
+      '256 GB|SSD storage',
+    ]);
+  });
   it('fridge: litres, star rating, warranty', () => {
     expect(vals(fridge)).toEqual(['233 L|Capacity', '3 Star|Energy rating', '1+10 yrs|Warranty']);
   });

@@ -48,7 +48,10 @@ export function warrantyFigure(text: string | null | undefined): string | null {
 }
 
 function storage(name: string): { ram: string | null; disk: string | null } {
-  const hits = [...name.matchAll(/(\d+)\s?(gb|tb)(?:\s*(ssd|hdd|emmc|nvme))?/gi)];
+  // a size stands on its own ("8Gb", "/512Gb Ssd", "+1Tb"): never inside a model code (BAS-V123TBFG5 is not 123 TB)
+  const hits = [
+    ...name.matchAll(/(?<![a-z0-9.-])(\d{1,4})\s?(gb|tb)(?:\s*(ssd|hdd|emmc|nvme)\b|(?![a-z0-9]))/gi),
+  ];
   const gb = (h: RegExpMatchArray) => Number(h[1]) * (h[2]!.toLowerCase() === 'tb' ? 1024 : 1);
   const label = (h: RegExpMatchArray) => `${h[1]} ${h[2]!.toUpperCase()}`;
   const disk = hits.find((h) => h[3]) ?? hits.find((h) => gb(h) >= 128);
