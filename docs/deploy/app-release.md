@@ -49,6 +49,8 @@ Nothing here can ship until the owner has the company Apple and Google developer
 
 **Security rule (review 05-12, M2): any security fix in JavaScript raises the app `version` (and so the `runtimeVersion`) in the same release.** Update signatures cover the manifest, but they carry no expiry. A signed old bundle with a known hole stays installable on phones of its own `runtimeVersion` for ever. The policy is `{ policy: 'appVersion' }` in `app.config.ts`, so the runtime version is always the app version: raising `version` is what makes the policy true. Phones that still hold the old version never receive the fixed bundle by OTA. They must update from the store, and `MIN_APP_VERSION` (426 `app_upgrade_required`) stops serving the old builds. An old signed bundle can no longer be applied to a new build, because its `runtimeVersion` does not match. Keep the OTA signing key offline (`scripts/ota-publish.ts` refuses a key inside the repository).
 
+*Exception while the 1.0.1 store build is current (Schemes release):* `runtimeVersion` is pinned to the binary's `1.0.1` (`NATIVE_RUNTIME_VERSION`), not to `version`, so the 1.0.2 bundle (which also carries the JavaScript security fixes of the 04-12 mobile hardening) reaches installed 1.0.1 phones. The cost is the one this rule describes: a bundle signed for runtime `1.0.1` stays installable on those phones, so publish a newer bundle for every later fix and never sign a bundle with a known hole for that runtime. The next store build moves both back to the app version.
+
 Build settings (environment of the build, never committed):
 
 - `API_BASE_URL`, `OTA_UPDATES_URL` (the manifest address, e.g. `https://my.gronext.in/v1/public/app-updates/manifest`, https only), `OTA_CERTIFICATE_PATH`.
