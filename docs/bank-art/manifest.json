@@ -159,6 +159,36 @@
       "license": "Public domain (trademarked)",
       "date": "2026-11-27",
       "note": "NPCI's UPI mark."
+    },
+    {
+      "key": "bajaj",
+      "name": "Bajaj Finance",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Bajaj_Finance_Logo.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Bajaj%20Finance%20Logo.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-12-07",
+      "note": "Used for EMI financier chips; also answers to Bajaj Finserv and BFL."
+    },
+    {
+      "key": "hdb",
+      "name": "HDB Financial Services",
+      "source": "commons",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Logo_of_the_HDB_Financial_Services.svg",
+      "imageUrl": "https://commons.wikimedia.org/wiki/Special:FilePath/Logo%20of%20the%20HDB%20Financial%20Services.svg",
+      "license": "Public domain (trademarked)",
+      "date": "2026-12-07",
+      "note": "Used for EMI financier chips. Cropped to the blue logo box (white margin trimmed)."
+    },
+    {
+      "key": "tvs",
+      "name": "TVS Credit",
+      "source": "official",
+      "pageUrl": "https://www.tvscredit.com/",
+      "imageUrl": "https://www.tvscredit.com/wp-content/uploads/2025/03/tvs_credit_logo.svg",
+      "license": "Owner's trademark; shown only to identify the bank",
+      "date": "2026-12-07",
+      "note": "Site logo (SVG). Used for EMI financier chips."
     }
   ]
 }

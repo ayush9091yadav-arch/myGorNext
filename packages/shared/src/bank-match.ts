@@ -24,6 +24,10 @@ const ALIASES: readonly (readonly [string, readonly RegExp[]])[] = [
   ['au', [/^au$/, /^au\s+small\s+finance$/]],
   ['federal', [/^federal$/]],
   ['hsbc', [/^hsbc$/]],
+  ['bajaj', [/^bajaj(?:\s+(?:finance|finserv))?$/, /^bfl$/]],
+  ['hdb', [/^hdb(?:\s+financial(?:\s+services)?)?$/]],
+  ['tvs', [/^tvs(?:\s+credit(?:\s+services)?)?$/]],
+  ['pinelabs', [/^pine\s?labs$/]],
 ];
 
 const normal = (name: string): string =>

@@ -50,7 +50,9 @@ export function warrantyFigure(text: string | null | undefined): string | null {
 function storage(name: string): { ram: string | null; disk: string | null } {
   // a size stands on its own ("8Gb", "/512Gb Ssd", "+1Tb"): never inside a model code (BAS-V123TBFG5 is not 123 TB)
   const hits = [
-    ...name.matchAll(/(?<![a-z0-9.-])(\d{1,4})\s?(gb|tb)(?:\s*(ssd|hdd|emmc|nvme)\b|(?![a-z0-9]))/gi),
+    ...name.matchAll(
+      /(?<![a-z0-9.-])(\d{1,4})\s?(gb|tb)(?:\s*(ssd|hdd|emmc|nvme)\b|(?![a-z0-9]))/gi,
+    ),
   ];
   const gb = (h: RegExpMatchArray) => Number(h[1]) * (h[2]!.toLowerCase() === 'tb' ? 1024 : 1);
   const label = (h: RegExpMatchArray) => `${h[1]} ${h[2]!.toUpperCase()}`;
@@ -613,6 +615,16 @@ export type CardProduct = ShareableProduct & {
   offers?: readonly ExplainOffer[];
 };
 
+/** A logo chip for each bank that has art, else a name chip. */
+function bankChips(names: readonly string[]): CardOffer['chips'] {
+  return names.map((n) => {
+    const l = bankLogo(n);
+    return l
+      ? { kind: 'art' as const, uri: l.uri, aspect: l.aspect, name: l.name }
+      : { kind: 'name' as const, name: n };
+  });
+}
+
 /** Owner 28-11: the customer offers for the card, from the explainer's own figures (never a price). */
 export function cardOfferLines(offers: readonly ExplainOffer[]): CardOffer[] {
   if (offers.length === 0) return [];
@@ -620,7 +632,11 @@ export function cardOfferLines(offers: readonly ExplainOffer[]): CardOffer[] {
     const pt = b.parts;
     if (!pt) return { text: b.text, sub: '', chips: [] };
     if (b.kind === 'emi')
-      return { text: pt.lead, sub: [pt.months, pt.on].filter(Boolean).join(' · '), chips: [] };
+      return {
+        text: pt.lead,
+        sub: [pt.months, pt.on].filter(Boolean).join(' · '),
+        chips: bankChips(pt.emiBanks),
+      };
     const slabs = pt.slabs;
     const top = slabs.at(-1)?.cashback;
     if (!top) return { text: b.text, sub: '', chips: [] };
@@ -639,12 +655,7 @@ export function cardOfferLines(offers: readonly ExplainOffer[]): CardOffer[] {
     return {
       text: `${amount}${from}`,
       sub: pt.banks.length ? 'Pay with these cards' : 'On card payments',
-      chips: pt.banks.map((n) => {
-        const l = bankLogo(n);
-        return l
-          ? { kind: 'art' as const, uri: l.uri, aspect: l.aspect, name: l.name }
-          : { kind: 'name' as const, name: n };
-      }),
+      chips: bankChips(pt.banks),
     };
   });
 }
