@@ -4003,3 +4003,11 @@ number 1 a minute, 3 in 15 minutes and 10 a day, and the spray breaker. The limi
 - **Cost.** An attacker on one IP can probe 10 numbers a day instead of 5; the hourly and daily code limits and the
   spray breaker still bound it.
 - **Undo.** A new migration with 068's `request_otp` body (5 numbers).
+
+## Share sheet: the Share button clears the Android navigation bar (07-12-2026)
+
+Owner, 07-12-2026: on older Android and Samsung phones the Home / Back buttons covered the Share button of the
+customer card sheet. The gap under it was fixed (14 on Android, 28 on iOS) and ignored the phone's navigation bar; it is
+now that gap or the bar's height plus 10, whichever is larger (`footPadBottom`). The same day the owner saw a long
+customer offer line run off a card shared from a phone: that phone runs the 1.0.1 build, cut an hour before the wrap fix
+of 03-12 (`a907e6c`); both reach phones with the 1.0.2 update.

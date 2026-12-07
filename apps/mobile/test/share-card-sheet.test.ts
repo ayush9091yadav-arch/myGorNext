@@ -60,6 +60,13 @@ const p = {
 const firm = { name: 'Shree Traders', phone: '', city: 'Surat' };
 
 describe('the customer card on the phone', () => {
+  it('keeps the Share button above the Android navigation bar (owner 07-12)', () => {
+    expect(sc.footPadBottom('android', 0)).toBe(14); // gesture bar hidden: the usual gap
+    expect(sc.footPadBottom('android', 48)).toBe(58); // three-button bar on an older Samsung
+    expect(sc.footPadBottom('ios', 0)).toBe(28);
+    expect(sc.footPadBottom('ios', 34)).toBe(44);
+  });
+
   it('reads a JPEG and a PNG size from the first bytes', () => {
     const png = new Uint8Array(24);
     png.set([0x89, 0x50, 0x4e, 0x47], 0);

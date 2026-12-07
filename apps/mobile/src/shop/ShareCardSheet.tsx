@@ -51,6 +51,15 @@ export function measureCard(text: string, font: CardFont): number {
   return text.length * font.size * (em + font.ls);
 }
 
+/**
+ * The gap under the Share button: the platform's own, or the phone's navigation bar plus 10 when
+ * that is taller. Owner 07-12: on older Android and Samsung phones the Home / Back buttons sat on
+ * top of the Share button, because the gap ignored the bar.
+ */
+export function footPadBottom(os: string, insetBottom: number): number {
+  return Math.max(os === 'ios' ? 28 : 14, insetBottom + 10);
+}
+
 /** The width and height of a WebP, JPEG or PNG from its first bytes; null when it is none of them. */
 export function imageSize(b: Uint8Array): { w: number; h: number } | null {
   if (b.length >= 30 && b[0] === 0x52 && b[8] === 0x57 && b[9] === 0x45) {
@@ -422,7 +431,7 @@ export function ShareCardSheet({
               </Text>
             )}
           </ScrollView>
-          <View style={s.foot}>
+          <View style={[s.foot, { paddingBottom: footPadBottom(Platform.OS, insets.bottom) }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: off }}
@@ -518,7 +527,6 @@ const s = StyleSheet.create({
   foot: {
     paddingHorizontal: 16,
     paddingTop: 10,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 14,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: t.line300,
     backgroundColor: t.surface,
