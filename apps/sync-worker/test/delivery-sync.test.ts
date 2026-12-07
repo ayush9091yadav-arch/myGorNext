@@ -216,6 +216,84 @@ describe('syncFirmDeliveries', () => {
   });
 });
 
+describe('syncFirmDeliveries: changed rows and the two passes', () => {
+  it('stored counts only rows whose state or date changed', async () => {
+    const f = await firm();
+    await doc(f.id, 1);
+    const src = new TableSource([
+      { invoiceDocEntry: 1, status: 'out_for_delivery', statusOn: '2026-11-20' },
+    ]);
+    expect(await run(src, f.id)).toMatchObject({ stored: 1 });
+    expect(await run(src, f.id)).toMatchObject({ stored: 0 });
+    src.rows = [{ invoiceDocEntry: 1, status: 'out_for_delivery', statusOn: '2026-11-21' }];
+    expect(await run(src, f.id)).toMatchObject({ stored: 1 });
+  });
+
+  it('the full pass never clears a row written after its own fetch started', async () => {
+    const f = await firm();
+    await doc(f.id, 1, { date: '2026-11-20' });
+    let t = Date.parse('2026-11-22T06:00:00Z');
+    const clock = () => new Date(t);
+    const deps = (source: DeliverySource) => ({ pool: sync, source, log, now: clock });
+    // while the full pass waits for its answer ("pending"), the fast pass stores "delivered"
+    const full: DeliverySource = {
+      states: async () => {
+        t += 1000;
+        const fastSource = new TableSource([
+          { invoiceDocEntry: 1, status: 'delivered', statusOn: '2026-11-22' },
+        ]);
+        await syncFreshDeliveries(deps(fastSource));
+        t += 1000;
+        return [{ invoiceDocEntry: 1, status: 'pending', statusOn: null }];
+      },
+    };
+    expect(await syncFirmDeliveries(deps(full), f.id)).toMatchObject({ cleared: 0, stored: 0 });
+    expect((await states(f.id)).map((r) => r.state)).toEqual(['delivered']);
+  });
+
+  it('the fast pass never turns a stored delivered back into out for delivery', async () => {
+    const f = await firm();
+    const d = await doc(f.id, 1, { date: '2026-11-20' });
+    const src: DeliverySource = {
+      states: async () => {
+        // the full pass stores delivered while the fast pass's answer is on its way
+        await admin.query(
+          `INSERT INTO dealer.delivery_state (document_id, firm_id, state, state_on, synced_at)
+           VALUES ($1, $2, 'delivered', '2026-11-21', '2026-11-22T06:00:00Z')`,
+          [d, f.id],
+        );
+        return [{ invoiceDocEntry: 1, status: 'out_for_delivery', statusOn: '2026-11-20' }];
+      },
+    };
+    expect(
+      await syncFirmDeliveries({ pool: sync, source: src, log, now: NOW }, f.id, { fresh: true }),
+    ).toMatchObject({ stored: 0 });
+    expect((await states(f.id)).map((r) => r.state)).toEqual(['delivered']);
+  });
+
+  it('the fast pass skips a firm whose lock is taken, without asking the feed', async () => {
+    const f = await firm();
+    await doc(f.id, 1, { date: '2026-11-20' });
+    const holder = await admin.connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        `SELECT pg_advisory_xact_lock(hashtext('delivery_sync'), hashtext($1::text))`,
+        [f.id],
+      );
+      const src = new TableSource([
+        { invoiceDocEntry: 1, status: 'delivered', statusOn: '2026-11-22' },
+      ]);
+      expect(await syncFreshDeliveries({ pool: sync, source: src, log, now: NOW })).toBe(0);
+      expect(src.asked).toEqual([]);
+      expect(await states(f.id)).toEqual([]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+  });
+});
+
 describe('AccountSync with a delivery source', () => {
   it('a feed failure never fails the account sync', async () => {
     const f = await firm();
@@ -315,5 +393,28 @@ describe('syncFreshDeliveries (fast pass)', () => {
     };
     expect(await fresh(flaky)).toBe(1);
     expect(calls).toBe(2);
+  });
+
+  it('asks at most 200 stores per pass, oldest asked first, and logs how many', async () => {
+    await admin.query('TRUNCATE dealer.delivery_state, dealer.document, core.firm CASCADE');
+    const ids: string[] = [];
+    for (let i = 0; i < 205; i++) {
+      const f = await firm(`C-CAP-${i}`);
+      await doc(f.id, 1000 + i, { date: '2026-11-20' });
+      ids.push(f.card);
+    }
+    const src = new TableSource([]);
+    await fresh(src);
+    expect(src.asked).toHaveLength(200);
+    const first = new Set(src.asked.map((a) => a.card));
+    src.asked.length = 0;
+    lines.length = 0;
+    await fresh(src);
+    expect(src.asked).toHaveLength(200);
+    // the five not asked the first time are asked now
+    for (const c of ids.filter((c) => !first.has(c))) {
+      expect(src.asked.some((a) => a.card === c)).toBe(true);
+    }
+    expect(lines.join('\n')).toContain('"stores_asked":200,"stores_waiting":5');
   });
 });

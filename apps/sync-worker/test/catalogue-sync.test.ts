@@ -753,6 +753,33 @@ describe('catalogue sync: HP product content (feed v1.1)', () => {
     expect(await stored('A1')).toBeNull();
   });
 
+  it('an oversize or NUL-carrying hp drops only that item hp; a lone surrogate is stripped', async () => {
+    const big = Array.from({ length: 12 }, (_g, g) => ({
+      group: `G${g}`,
+      items: Array.from({ length: 40 }, (_i, n) => ({ name: `N${n}`, value: 'x'.repeat(500) })),
+    }));
+    const src = new MemorySource();
+    src.feedValue = feed([
+      withHp('A1', hp({ specs: big })),
+      withHp('A2', hp({ overview: 'bad\u0000nul' })),
+      withHp('A3', hp({ overview: 'lone\ud800 and ok' })),
+      withHp('A4', hp()),
+    ]);
+    const r = await runner(src).run();
+    expect(r).toMatchObject({ outcome: 'ok', items: 4 });
+    expect(await codes()).toEqual(['A1', 'A2', 'A3', 'A4']);
+    expect(await stored('A1')).toBeNull();
+    expect(await stored('A2')).toBeNull();
+    expect(await stored('A3')).toMatchObject({ overview: 'lone and ok' });
+    expect(await stored('A4')).not.toBeNull();
+    expect(await alerts()).toEqual([]);
+    const log = lines.join('\n');
+    expect(log).toContain('refused by the database');
+    expect(log).toContain('"item":"A1"');
+    expect(log).toContain('"reason":"too_big"');
+    expect(log).toContain('"reason":"nul"');
+  });
+
   it('a bad hp object drops only that item hp: the item, the other items and the run stay', async () => {
     const src = new MemorySource();
     src.feedValue = feed([
