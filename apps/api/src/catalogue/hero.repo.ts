@@ -184,7 +184,9 @@ export async function offerBrands(tx: DealerTx, today: string): Promise<OfferBra
     `WITH live AS (
        SELECT o.id, b.id AS brand_id, b.slug, b.name, o.valid_to
          FROM catalogue.offer o JOIN catalogue.brand b ON b.code = o.brand_code
-        WHERE o.valid_from <= $1::date AND o.valid_to >= $1::date),
+        WHERE o.valid_from <= $1::date AND o.valid_to >= $1::date
+          -- only the offers this store may see: one limited to other stores is not counted
+          AND ${offerForStoreSql('o')}),
      cover AS (${coverSql('$1::date')})
      SELECT l.slug, l.name, count(DISTINCT l.id)::int AS count,
             CASE WHEN count(DISTINCT l.id) = 1 THEN min(l.id::text) END AS offer_id,

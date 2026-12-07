@@ -125,7 +125,7 @@ A line must carry at least one benefit (a cashback, a percentage, an EMI type or
 
 A line with `onlyStores` is shown only to the stores whose card code is in the list. Every other store behaves as if
 the line did not exist: an offer with no line left for a store is not listed for it, is not counted in its badges,
-brand and category counts, Home rail, hero or product filters, is not announced to it by a notification, and its page
+brand and category counts, Home rail, hero (including the "N offers live from M brands" banner count) or product filters, is not announced to it by a notification, and its page
 is "not found". A line without `onlyStores` (or `null`) is for every store, exactly as before. The portal only compares
 the codes; it does not check that a code belongs to a known store (a code that matches no store simply shows the line
 to nobody).

@@ -63,6 +63,8 @@ beforeAll(async () => {
     nlcFrom: '2026-05-01',
   });
   ids = await cat.items([item('L1', 'LUM', 'LAP'), item('V1', 'VEX', 'TV')]);
+  await cat.photo(ids.get('L1')!, 0, 'l1');
+  await cat.photo(ids.get('V1')!, 0, 'v1');
   firmA = await seed.firm();
   firmB = await seed.firm();
   firmC = await seed.firm();
@@ -190,6 +192,17 @@ describe('offer line targeting (onlyStores)', () => {
     expect(pa.statusCode).toBe(200);
     expect(JSON.stringify(data(pa)['offers'] ?? [])).toContain('Only for A');
     expect(JSON.stringify(data(pb)['offers'] ?? [])).not.toContain('Only for A');
+  });
+
+  it('the Home banner counts only the offers its store may see', async () => {
+    const sub = async (firm: string) =>
+      (
+        (data(await get(await session(firm), '/v1/catalogue/home/hero'))['banners'] as Json[]) ?? []
+      ).find((b) => b['id'] === 'offer-all')?.['sub'];
+    // A sees T1 (Lumen) and T2 (Vexa); B sees T1 and T3 (both Lumen); C sees T1 only.
+    expect(await sub(firmA)).toBe('2 offers live from 2 brands');
+    expect(await sub(firmB)).toBe('2 offers live from 1 brand');
+    expect(await sub(firmC)).toBe('1 offer live from 1 brand');
   });
 
   it('no response ever carries a store code or an onlyStores list', async () => {
