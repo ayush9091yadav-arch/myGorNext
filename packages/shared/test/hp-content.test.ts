@@ -4,6 +4,7 @@ import {
   fillComputerSpecs,
   HP_CONTENT_HOSTS_DEFAULT,
   httpsHost,
+  mergeUomRows,
   parseHp,
   parseSpecs,
   ProductResponse,
@@ -237,5 +238,76 @@ describe('product detail shape', () => {
     expect(r.data.hp?.ksps).toEqual([]);
     expect(r.data.hp?.companions).toHaveLength(1);
     expect(JSON.stringify(r)).not.toMatch(/limited warranty/);
+  });
+});
+
+describe('HP unit-of-measure rows', () => {
+  const row = (name: string, value: string) => ({ name, value });
+  it('folds "<name> uom" into the row before it and drops the unit row', () => {
+    expect(
+      mergeUomRows([
+        row('Processor model', '100U'),
+        row('Processor maximum frequency', '4.7'),
+        row('Processor maximum frequency UOM', 'GHz'),
+        row('Memory size', '8'),
+        row('Memory size uom', 'GB'),
+        row('Storage capacity', '512'),
+        row('Storage capacity uom 01', 'GB'),
+      ]),
+    ).toEqual([
+      row('Processor model', '100U'),
+      row('Processor maximum frequency', '4.7 GHz'),
+      row('Memory size', '8 GB'),
+      row('Storage capacity', '512 GB'),
+    ]);
+  });
+
+  it('finds a base row that comes after, keeps a lonely unit row, never doubles a unit', () => {
+    expect(
+      mergeUomRows([
+        row('Display size (diagonal, metric) uom', 'cm'),
+        row('Display size (diagonal) uom', '"'),
+        row('Display size (diagonal)', '39.6 cm (15.6")'),
+        row('Weight uom', 'kg'),
+        row('Brightness', '250 nits'),
+        row('Brightness uom', 'nits'),
+      ]),
+    ).toEqual([
+      row('Display size (diagonal, metric) uom', 'cm'),
+      row('Display size (diagonal)', '39.6 cm (15.6")'),
+      row('Weight uom', 'kg'),
+      row('Brightness', '250 nits'),
+    ]);
+  });
+
+  it('parseHp applies it to the real HP rows, so a raw feed is fine', () => {
+    const r = parseHp(
+      hp({
+        specs: [
+          {
+            group: 'Processor',
+            items: [
+              row('Processor maximum frequency', '4.7'),
+              row('Processor maximum frequency uom', 'GHz'),
+              row('Processor model', '100U'),
+            ],
+          },
+        ],
+      }),
+    );
+    expect(r.ok && r.hp?.specs?.[0]?.items).toEqual([
+      row('Processor maximum frequency', '4.7 GHz'),
+      row('Processor model', '100U'),
+    ]);
+  });
+
+  it("accepts HP's real picture host in the default allow-list", () => {
+    const u =
+      'https://hp.widen.net/content/ntlzuxjlyk/png/ntlzuxjlyk.png?w=1659&h=1246&dpi=72&color=ffffff00';
+    expect(HP_CONTENT_HOSTS_DEFAULT).toContain('hp.widen.net');
+    const parsed = parseHp(hp({ gallery: [{ url: u, view: 'Left facing' }] }));
+    expect(parsed.ok && restrictHpHosts(parsed.hp!, HP_CONTENT_HOSTS_DEFAULT).gallery).toEqual([
+      { url: u, view: 'Left facing' },
+    ]);
   });
 });

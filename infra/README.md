@@ -49,7 +49,7 @@ DMZ_CIDR=10.0.1.0/24 CORE_DOCKER_SUBNET=172.30.0.0/24 \
 
 The core compose network is pinned to `CORE_DOCKER_SUBNET`, so Postgres sees the worker and the runner at known bridge addresses (Ruling 160); the worker's provisioning receiver binds its fixed `CORE_WORKER_IP` and is published on `CORE_VM_ADDR:4102` only (Ruling 159).
 
-**Web CSP.** nginx renders the template at start (envsubst limited to `SLIDES_CDN_ORIGIN`); entrypoint step `15-check-slides-origin.sh` stops nginx unless the value is empty or one exact https origin. The `img-src` also lists HP's two picture hosts (`product-images.www8-hp.com`, `ssl-product-images.www8-hp.com`) for HP product pictures on a product page; keep that list in step with `HP_CONTENT_HOSTS`. The rendered file goes to `/etc/nginx/conf.d` on a tmpfs owned by uid 101; the container stays read-only.
+**Web CSP.** nginx renders the template at start (envsubst limited to `SLIDES_CDN_ORIGIN`); entrypoint step `15-check-slides-origin.sh` stops nginx unless the value is empty or one exact https origin. The `img-src` also lists HP's picture hosts (`product-images.www8-hp.com`, `ssl-product-images.www8-hp.com`, `hp.widen.net`, the host of HP's real pictures) for HP product pictures on a product page; keep that list in step with `HP_CONTENT_HOSTS`. The rendered file goes to `/etc/nginx/conf.d` on a tmpfs owned by uid 101; the container stays read-only.
 
 ## Push (plan 15)
 

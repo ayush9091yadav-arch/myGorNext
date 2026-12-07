@@ -521,6 +521,7 @@ describe('account sync config', () => {
       'product-images.www8-hp.com',
       'ssl-product-images.www8-hp.com',
       'h20195.www2.hp.com',
+      'hp.widen.net',
     ]);
     expect(
       loadConfig({ ...fakes, HP_CONTENT_HOSTS: 'docs.example.test, img.example.test' }).catalogue

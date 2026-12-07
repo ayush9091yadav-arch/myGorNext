@@ -101,6 +101,38 @@ export const HpContent = z.strictObject({
 });
 export type HpContent = z.infer<typeof HpContent>;
 
+/** `<base> uom` or `<base> uom 01`: HP's unit-of-measure row that follows a bare number. */
+const UOM_ROW = /^(.*\S)\s+uom(?:\s+\d+)?$/i;
+
+type SpecRow = { name: string; value: string };
+
+/**
+ * HP sends a number and its unit as two rows ("Processor maximum frequency" = "4.7", then
+ * "Processor maximum frequency uom" = "GHz"). Merge the unit into the row with the same base name
+ * ("4.7 GHz", the nearest one before, else after) and drop the unit row. A unit row with no base
+ * row stays as it is; a value that already shows the unit is not doubled.
+ */
+export function mergeUomRows<T extends SpecRow>(items: readonly T[]): T[] {
+  const rows = items.map((r) => ({ ...r }));
+  const drop = new Set<number>();
+  rows.forEach((r, i) => {
+    const base = UOM_ROW.exec(r.name)?.[1]?.toLowerCase();
+    if (base === undefined) return;
+    const hit = (j: number) => !drop.has(j) && rows[j]!.name.toLowerCase() === base;
+    let at = -1;
+    for (let j = i - 1; j >= 0 && at < 0; j--) if (hit(j)) at = j;
+    for (let j = i + 1; j < rows.length && at < 0; j++) if (hit(j)) at = j;
+    if (at < 0) return;
+    const target = rows[at]!;
+    const unit = r.value.trim();
+    const numeric = /^[\d.,\s]+$/.test(target.value);
+    if (unit !== '' && (numeric || !target.value.toLowerCase().includes(unit.toLowerCase())))
+      target.value = `${target.value} ${unit}`.slice(0, 500);
+    drop.add(i);
+  });
+  return rows.filter((_, i) => !drop.has(i));
+}
+
 export type HpParse = { ok: true; hp: HpContent | null } | { ok: false; issues: string[] };
 
 /**
@@ -111,7 +143,7 @@ export type HpParse = { ok: true; hp: HpContent | null } | { ok: false; issues: 
 export function parseHp(raw: unknown): HpParse {
   if (raw === undefined || raw === null) return { ok: true, hp: null };
   const r = HpContent.safeParse(raw);
-  if (r.success) return { ok: true, hp: r.data };
+  if (r.success) return { ok: true, hp: tidyHp(r.data) };
   return {
     ok: false,
     issues: r.error.issues
@@ -121,6 +153,15 @@ export function parseHp(raw: unknown): HpParse {
           : [i.path.map(String).join('.') || '(root)'],
       )
       .slice(0, 10),
+  };
+}
+
+/** Spec rows read as HP's table shows them: a unit row folded into its value (also for old rows). */
+function tidyHp(hp: HpContent): HpContent {
+  if (hp.specs === undefined) return hp;
+  return {
+    ...hp,
+    specs: hp.specs.map((g) => ({ ...g, items: mergeUomRows(g.items) })),
   };
 }
 
@@ -160,12 +201,14 @@ export const HP_CONTENT_HOSTS_DEFAULT = [
   'product-images.www8-hp.com',
   'ssl-product-images.www8-hp.com',
   'h20195.www2.hp.com',
+  // HP's real product pictures (Widen digital-asset host, seen in the live Hermes feed).
+  'hp.widen.net',
 ] as const;
 
 /** A stored value read back; anything that is not valid HP content is none. */
 export function readHp(v: unknown): HpContent | null {
   const r = HpContent.safeParse(v);
-  return r.success ? r.data : null;
+  return r.success ? tidyHp(r.data) : null;
 }
 
 /**
