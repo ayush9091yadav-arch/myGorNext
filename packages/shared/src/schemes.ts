@@ -195,6 +195,9 @@ export function schemeForbiddenKeysIn(value: unknown, path = ''): string[] {
   ]);
 }
 
+/** A written date: 01-12-2026, 1/12/26, 01.12.2026 (day, month, year). */
+const SCHEME_DATE = /\b\d{1,2}[-./]\d{1,2}[-./](?:\d{4}|\d{2})\b/g;
+
 /**
  * Why a scheme text (title, term, reward text, free item name) may not be shown, or null: markup,
  * e-mail, link, phone number (the offers' rule; the word "scheme" is fine) and the word NLC.
@@ -204,7 +207,9 @@ export function schemeTextProblem(raw: string): string | null {
   const t = cleanText(raw);
   if (t === '') return 'empty';
   if (/\bnlc\b/i.test(t)) return 'nlc';
-  const p = plainTextProblem(t, { brandOfferText: true });
+  // A date range ("01-12-2026 - 31-12-2026") joins into 16 digits once the separators go, which the
+  // phone check reads as a number: the dates are set aside for the check only (test 07-12-2026).
+  const p = plainTextProblem(t.replace(SCHEME_DATE, ' date '), { brandOfferText: true });
   return p !== null && p !== 'word' ? p : null;
 }
 
@@ -305,7 +310,8 @@ export function slabReward(kind: SchemeKind, s: SchemeSlabFacts): string {
   if (s.supportPerUnit !== null && s.supportPerUnit > 0) return supportText(s.supportPerUnit);
   if (kind === 'buy_x_get_y' && s.freeQty !== null)
     return `${s.freeQty} free${s.freeItemName !== null ? ` ${s.freeItemName}` : ''}`;
-  if (s.cnAmount !== null) return `${schemeRupees(s.cnAmount)} credit note`;
+  // A zero amount is no amount: never "₹0 credit note" (test 07-12-2026).
+  if (s.cnAmount !== null && s.cnAmount > 0) return `${schemeRupees(s.cnAmount)} credit note`;
   return 'a reward';
 }
 
@@ -313,8 +319,9 @@ export function slabReward(kind: SchemeKind, s: SchemeSlabFacts): string {
 export function slabLabel(kind: SchemeKind, s: SchemeSlabFacts): string {
   if (kind === 'buy_x_get_y' && s.blockSize !== null && s.freeQty !== null)
     return `Buy ${s.blockSize}, get ${s.freeQty} free`;
-  if (kind === 'buy_x_get_y' && s.blockSize !== null && s.cnAmount !== null)
+  if (kind === 'buy_x_get_y' && s.blockSize !== null && s.cnAmount !== null && s.cnAmount > 0)
     return `Buy ${s.blockSize}, earn ${schemeRupees(s.cnAmount)} CN`;
+  if (kind === 'buy_x_get_y' && s.blockSize !== null) return `Buy ${s.blockSize}, earn a reward`;
   const from =
     s.fromQty !== null
       ? `${s.fromQty}${s.toQty !== null ? `-${s.toQty}` : '+'} units`
@@ -416,10 +423,12 @@ function goalOf(
     // What a block gives: free pieces, or (a CN-only scheme) a credit note. The scheme's limit is
     // never applied here: Sales Connect's limit counts orders or units (changes note 9), so only
     // the scheme's own terms say it.
+    const cn = (n: number) =>
+      (s.cnAmount ?? 0) > 0 ? `${schemeRupees(n * (s.cnAmount ?? 0))} CN` : 'a reward';
     const give = (n: number) =>
       s.freeQty !== null
         ? `${n * s.freeQty} free${s.freeItemName !== null ? ` ${s.freeItemName}` : ''}`
-        : `${schemeRupees(n * (s.cnAmount ?? 0))} CN`;
+        : cn(n);
     const gap = p.nextGapUnits !== null && p.nextGapUnits > 0 ? p.nextGapUnits : B - (p.units % B);
     let blocks = 0;
     let after = gap;
@@ -435,11 +444,9 @@ function goalOf(
     const earns = blocks > 0 ? `Your cart earns ${give(blocks)}` : null;
     const short = (n: number) => {
       const item = s.freeItemName !== null ? shortItemName(s.freeItemName) : '';
-      return s.freeQty !== null
-        ? `${n * s.freeQty} free${item === '' ? '' : ` ${item}`}`
-        : `${schemeRupees(n * (s.cnAmount ?? 0))} CN`;
+      return s.freeQty !== null ? `${n * s.freeQty} free${item === '' ? '' : ` ${item}`}` : cn(n);
     };
-    const reward = s.freeQty !== null ? `${s.freeQty} free` : `${schemeRupees(s.cnAmount ?? 0)} CN`;
+    const reward = s.freeQty !== null ? `${s.freeQty} free` : cn(1);
     const next = `Add ${after} more for ${blocks > 0 ? `the next ${reward}` : reward}`;
     return {
       gapUnits: after,
