@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { HP_CONTENT_HOSTS_DEFAULT } from '@mygronext/shared';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
@@ -188,6 +189,8 @@ const Env = z.object({
   CATALOGUE_KEYS: optionalText,
   /** The only hosts photo URLs may name. */
   CATALOGUE_PHOTO_HOSTS: list,
+  /** The only hosts HP product pictures, documents and videos may link to (default: HP's own). */
+  HP_CONTENT_HOSTS: list,
   /**
    * SC-2 offers endpoint (docs/offers-contract.md, plan 7), signed with CATALOGUE_KEYS; https
    * outside development/test. With CATALOGUE_SOURCE=http and no OFFERS_FEED_URL, offers are off.
@@ -540,6 +543,8 @@ export interface SyncConfig {
     source: 'off' | 'fixture' | 'http';
     fixtureDir?: string;
     http?: { url: string; keys: Map<string, Buffer>; photoHosts: string[] };
+    /** HP_CONTENT_HOSTS: the hosts an item's HP picture, document and video links may name. */
+    hpHosts: string[];
     /** CATALOGUE_ALLOW_SHRINK=true only: the shrink guard is off. */
     allowShrink?: true;
     /** Offers feed (plan 7): pulled right after each catalogue run; absent = off. */
@@ -757,6 +762,9 @@ export function loadConfig(
       if (deliveryKeys.size === 0)
         issue('DELIVERY_FEED_KEYS', 'DELIVERY_FEED_KEYS is required when DELIVERY_SOURCE is http');
     }
+    for (const h of v.HP_CONTENT_HOSTS)
+      if (!HOST_NAME.test(h))
+        issue('HP_CONTENT_HOSTS', 'HP_CONTENT_HOSTS must be plain lower-case host names');
     if (v.CATALOGUE_SOURCE === 'http') {
       let url: URL | undefined;
       try {
@@ -1368,6 +1376,10 @@ export function loadConfig(
           : { source: 'off' },
     catalogue: {
       source: e.CATALOGUE_SOURCE,
+      hpHosts: (e.HP_CONTENT_HOSTS.length > 0
+        ? e.HP_CONTENT_HOSTS
+        : [...HP_CONTENT_HOSTS_DEFAULT]
+      ).map((h) => h.toLowerCase()),
       ...(e.CATALOGUE_ALLOW_SHRINK === 'true' && { allowShrink: true as const }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' }),
       ...(e.CATALOGUE_SOURCE === 'http' && {

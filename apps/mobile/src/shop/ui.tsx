@@ -132,7 +132,10 @@ export function Photo({
   name,
   blend,
   similar,
+  src,
 }: {
+  /** An HP picture: its https link, loaded as it is (never with our sign-in headers). */
+  src?: string;
   /**
    * Ruling 441: the panel colour the photo melts into (multiply, like Amazon's cut-outs): the
    * box takes the colour and the photo's white background takes it too.
@@ -152,7 +155,7 @@ export function Photo({
   const headers = useContext(PhotoAuth);
   const white = useContext(PhotoOnWhite);
   const [failed, setFailed] = useState<string | null>(null);
-  const show = id && headers && failed !== id;
+  const show = id && (src !== undefined || headers) && failed !== id;
   return (
     <View
       style={[
@@ -164,17 +167,21 @@ export function Photo({
     >
       {show ? (
         <Image
-          source={{
-            // Ruling 433 (point 78): a thumbnail is the card picture trimmed to the product
-            uri: apiUrl(
-              `/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`,
-            ),
-            headers,
-            // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always
-            // right: iOS uses its disk copy at any age (offline too); Android's image pipeline
-            // (Fresco) keeps its own disk cache by URL.
-            cache: 'force-cache',
-          }}
+          source={
+            src !== undefined
+              ? { uri: src, cache: 'force-cache' }
+              : {
+                  // Ruling 433 (point 78): a thumbnail is the card picture trimmed to the product
+                  uri: apiUrl(
+                    `/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`,
+                  ),
+                  headers: headers ?? undefined,
+                  // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always
+                  // right: iOS uses its disk copy at any age (offline too); Android's image pipeline
+                  // (Fresco) keeps its own disk cache by URL.
+                  cache: 'force-cache',
+                }
+          }
           onError={() => setFailed(id)}
           style={[u.img, blend !== undefined && u.imgBlend]}
           resizeMode="contain"

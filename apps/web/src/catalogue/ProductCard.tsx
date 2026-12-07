@@ -83,8 +83,11 @@ export function Photo({
   className,
   name,
   similar,
+  src,
 }: {
   id: string | null | undefined;
+  /** An HP picture: the https link itself (on an HP host), used instead of our own photo route. */
+  src?: string;
   alt: string;
   size?: 'thumb' | 'full';
   glyph?: IconName;
@@ -105,7 +108,7 @@ export function Photo({
       {id && failed !== id ? (
         <img
           onError={() => setFailed(id)}
-          src={photoSrc(id, size)}
+          src={src ?? photoSrc(id, size)}
           alt={alt}
           width={px}
           height={px}

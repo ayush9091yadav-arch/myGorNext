@@ -24,7 +24,11 @@ import {
   ProductSort,
   parseSpecs,
   rankSimilar,
+  readHp,
   readSpecs,
+  fillComputerSpecs,
+  type HpContent,
+  type ProductHp,
   SimilarResponse,
   specChips,
   specLine,
@@ -71,6 +75,7 @@ import {
   type CardRow,
   catalogueAsOf,
   categoryTiles,
+  companionCards,
   newLaunches,
   product,
   productsPage,
@@ -166,6 +171,31 @@ const slugs = (s: string | undefined): string[] | undefined =>
  */
 const specsOf = (stored: unknown, groupName: string, name: string) =>
   readSpecs(stored) ?? (stored === null ? parseSpecs(groupName, name) : null);
+
+/**
+ * HP content as the product page gets it: what HP says, never HP's warranty wording, with HP's
+ * picture first among its pictures, and our own companion cards.
+ */
+function hpView(hp: HpContent, companions: ProductCard[]): ProductHp {
+  const seen = new Set<string>();
+  const pictures = [
+    ...(hp.image === undefined ? [] : [{ url: hp.image }]),
+    ...(hp.gallery ?? []),
+  ].filter((p) => !seen.has(p.url) && seen.add(p.url));
+  return {
+    sku: hp.sku,
+    name: hp.name,
+    ...(hp.overview === undefined ? {} : { overview: hp.overview }),
+    ksps: hp.ksps ?? [],
+    keySpecs: hp.keySpecs ?? [],
+    specGroups: (hp.specs ?? []).filter((g) => g.items.length > 0),
+    ...(hp.inTheBox === undefined ? {} : { inTheBox: hp.inTheBox }),
+    pictures: pictures.slice(0, 9),
+    documents: hp.documents ?? [],
+    videos: hp.videos ?? [],
+    companions,
+  };
+}
 
 /** "Showing results for ..." (Ruling 395). */
 type SearchFix = NonNullable<ProductsResponse['data']['searchFix']>;
@@ -635,23 +665,45 @@ export class CatalogueController {
     @Param('id') id: string,
   ): Promise<ProductResponse> {
     if (!z.uuid().safeParse(id).success) throw notFound();
-    const { r, row, offers, together, extras, gst } = await this.read(s, async (tx, r) => {
-      const row = await product(tx, id, r.today);
-      const together = await boughtTogether(tx, row.id, r.today, r.bundles);
-      return {
-        r,
-        row,
-        // review P1 point 39: the rate the firm was last billed at (price roles only)
-        gst:
-          can(s.role, 'catalogue.price') && !(await this.demo.isDemo(s.firmId))
-            ? ((await itemGstRates(tx, s.firmId, [row.id])).get(row.id) ?? null)
-            : undefined,
-        offers: r.offersLive ? await productOffers(tx, row.id, r.today) : [],
-        together,
-        extras: await this.extras(tx, r, [row, ...together]),
-      };
-    });
-    const { card } = await this.pricer(s, [row, ...together], r, extras);
+    const { r, row, hp, companions, offers, together, extras, gst } = await this.read(
+      s,
+      async (tx, r) => {
+        const row = await product(tx, id, r.today);
+        const together = await boughtTogether(tx, row.id, r.today, r.bundles);
+        // HP content: its companions that are in our catalogue now, recommended ones first.
+        const hp = readHp(row.hp);
+        const companions =
+          hp === null
+            ? []
+            : await companionCards(
+                tx,
+                [
+                  ...new Set(
+                    [...(hp.companions ?? [])]
+                      .sort((a, b) => Number(b.recommended) - Number(a.recommended))
+                      .map((x) => x.itemCode),
+                  ),
+                ],
+                row.id,
+                r.today,
+              ).then((rows) => rows.slice(0, 6));
+        return {
+          r,
+          row,
+          hp,
+          companions,
+          // review P1 point 39: the rate the firm was last billed at (price roles only)
+          gst:
+            can(s.role, 'catalogue.price') && !(await this.demo.isDemo(s.firmId))
+              ? ((await itemGstRates(tx, s.firmId, [row.id])).get(row.id) ?? null)
+              : undefined,
+          offers: r.offersLive ? await productOffers(tx, row.id, r.today) : [],
+          together,
+          extras: await this.extras(tx, r, [row, ...together, ...companions]),
+        };
+      },
+    );
+    const { card } = await this.pricer(s, [row, ...together, ...companions], r, extras);
     return ProductResponse.parse({
       data: {
         ...card(row),
@@ -668,7 +720,15 @@ export class CatalogueController {
         // "Frequently bought together": 2 or 3 cards, or none (the section is hidden).
         boughtTogether: together.map(card),
         // Ruling 415: key specs read from the item name, as chips.
-        specs: specChips(specsOf(row.specs, row.group_name, row.name)),
+        // Ruling 415: key specs read from the item name; HP's facets only fill what it could not read.
+        specs: specChips(
+          fillComputerSpecs(
+            specsOf(row.specs, row.group_name, row.name),
+            row.group_name,
+            hp?.facets,
+          ),
+        ),
+        ...(hp === null ? {} : { hp: hpView(hp, companions.map(card)) }),
         ...(gst === undefined ? {} : { gstPct: gst }),
       },
       asOf: r.asOf.toISOString(),

@@ -3,6 +3,7 @@ import { BrandStoreHit } from './brand-search.js';
 import { Money, isoDate } from './account.js';
 import { withAsOf } from './asof.js';
 import { SIMILAR_MAX, SpecChip } from './specs.js';
+import { HP_LIMITS } from './hp-content.js';
 import { OFFER_LIMITS, OfferBenefit, OfferCard, ProductBundle } from './offers.js';
 
 /**
@@ -123,6 +124,56 @@ export type ProductOffer = z.infer<typeof ProductOffer>;
 /** A GST rate in per cent as SAP bills it (18, 12, 5, 28; 0 is never sent). */
 export const GstPct = z.number().positive().max(100);
 
+/**
+ * HP product content on a product page (detail only, never the list): what HP says about the
+ * item, shown beside our own name, price, stock and warranty, never instead of them. Pictures and
+ * documents are links on HP's own hosts (the worker's HP_CONTENT_HOSTS allow-list). HP's warranty
+ * wording is not sent. `companions` are our own catalogue products ("Goes well with"), recommended
+ * ones first, priced as every card.
+ */
+export const ProductHp = z.object({
+  sku: z.string().max(20),
+  name: z.string().max(200),
+  overview: z.string().max(1000).optional(),
+  ksps: z
+    .array(z.object({ headline: z.string().max(80), description: z.string().max(240) }))
+    .max(HP_LIMITS.ksps)
+    .default([]),
+  keySpecs: z
+    .array(z.object({ name: z.string().max(140), value: z.string().max(140) }))
+    .max(HP_LIMITS.keySpecs)
+    .default([]),
+  specGroups: z
+    .array(
+      z.object({
+        group: z.string().max(140),
+        items: z
+          .array(z.object({ name: z.string().max(140), value: z.string().max(500) }))
+          .max(HP_LIMITS.specItems),
+      }),
+    )
+    .max(HP_LIMITS.specGroups)
+    .default([]),
+  inTheBox: z.string().max(400).optional(),
+  /** HP's extra pictures (https links on HP hosts), after our own photo. */
+  pictures: z
+    .array(z.object({ url: z.string().max(2000), view: z.string().max(60).optional() }))
+    .max(HP_LIMITS.gallery + 1)
+    .default([]),
+  documents: z
+    .array(
+      z.object({ type: z.string().max(60), title: z.string().max(200), url: z.string().max(2000) }),
+    )
+    .max(HP_LIMITS.documents)
+    .default([]),
+  videos: z
+    .array(z.object({ category: z.string().max(60), url: z.string().max(2000) }))
+    .max(HP_LIMITS.videos)
+    .default([]),
+  companions: z.array(ProductCard).max(6).default([]),
+});
+export type ProductHp = z.infer<typeof ProductHp>;
+
 export const Product = ProductCard.extend({
   partNo: z.string().nullable(),
   warranty: z.string().nullable(),
@@ -147,6 +198,8 @@ export const Product = ProductCard.extend({
    * invoiced for it: the page then says only "incl. GST".
    */
   gstPct: GstPct.nullable().optional(),
+  /** HP product content; absent when the item has none (and from an older API). */
+  hp: ProductHp.optional(),
 });
 export type Product = z.infer<typeof Product>;
 
@@ -408,6 +461,11 @@ export const CatalogueFeedItem = z.strictObject({
    * present it decides whether the item is shown; an older feed falls back to the group's.
    */
   category: CategoryCode.optional(),
+  /**
+   * Feed v1.1: optional HP product content. Kept `unknown` here on purpose: the sync parses it
+   * with `parseHp` (hp-content.ts), so a bad object drops only the item's HP part, not the run.
+   */
+  hp: z.unknown().optional(),
 });
 
 export const CatalogueFeed = z.strictObject({

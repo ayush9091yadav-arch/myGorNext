@@ -72,6 +72,7 @@ export * from './letters.js';
 export * from './app-shortcuts.js';
 export * from './it-specs.js';
 export * from './specs.js';
+export * from './hp-content.js';
 export * from './home-polish.js';
 export * from './orders-list.js';
 export * from './cart-look.js';

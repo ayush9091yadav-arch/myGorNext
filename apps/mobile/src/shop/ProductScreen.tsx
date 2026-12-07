@@ -56,6 +56,7 @@ import { StackView } from '../nav/StackView';
 import { ReportScreen } from '../account/ReportScreen';
 import { ShareCardSheet } from './ShareCardSheet';
 import { AboutView, DeskLine, FamilyPicker, Highlights } from './ProductParts';
+import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpParts';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { ProductSchemes } from '../schemes/Hints';
@@ -91,7 +92,13 @@ function Gallery({ p }: { p: Product }) {
   // Ruling 511: below the wide layout the photo is held to 360 pt (centred) from a Fold's width
   const w = win.wide ? galleryWidth(win.width, win.height) : photoSide(width);
   const centred = !win.wide && w < width - 32;
-  const ids = p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
+  // Our own photos first, then HP's extra pictures (their https link is the id and the source).
+  const hpPics = (p.hp?.pictures ?? []).map((x) => x.url);
+  const ids = [
+    ...(p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : []),
+    ...hpPics,
+  ];
+  const srcOf = (id: string) => (hpPics.includes(id) ? id : undefined);
   const [at, setAt] = useState(0);
   const glyph = productGlyph(p.name, p.category);
   if (ids.length <= 1)
@@ -99,6 +106,7 @@ function Gallery({ p }: { p: Product }) {
       <View style={[{ width: w }, centred && p_.centred]}>
         <Photo
           id={ids[0]}
+          src={ids[0] === undefined ? undefined : srcOf(ids[0])}
           size="full"
           glyph={glyph}
           label={p.name}
@@ -122,6 +130,7 @@ function Gallery({ p }: { p: Product }) {
           <View key={id} style={{ width: w }}>
             <Photo
               id={id}
+              src={srcOf(id)}
               size="full"
               glyph={glyph}
               label={p.name}
@@ -328,6 +337,8 @@ export function ProductView({
   family,
   deskLine,
   aboutOpen = false,
+  hpSpecsOpen = false,
+  onToggleHpSpecs,
   onToggleAbout,
   together,
   onReport,
@@ -351,6 +362,9 @@ export function ProductView({
   /** Owner 27-11: About this item folds after ABOUT_SHOWN points (the screen holds the state). */
   aboutOpen?: boolean;
   onToggleAbout?: () => void;
+  /** HP's technical details fold after HP_SPEC_ROWS_SHOWN rows (the screen holds the state). */
+  hpSpecsOpen?: boolean;
+  onToggleHpSpecs?: () => void;
   /** Frequently bought together, before the Specifications (owner 27-11: specs below). */
   together?: ReactNode;
   /** Owner 27-11: "Report an issue with this product" (opens the report screen). */
@@ -440,6 +454,7 @@ export function ProductView({
           <AboutView points={about} open={aboutOpen} onToggle={onToggleAbout} />
         </Sheet>
       )}
+      <HpAbout hp={p.hp} />
       <ProductOffers
         p={p}
         role={role}
@@ -466,6 +481,9 @@ export function ProductView({
           </View>
         ))}
       </Sheet>
+      <HpSpecs hp={p.hp} open={hpSpecsOpen} onToggle={onToggleHpSpecs} />
+      <HpDocuments hp={p.hp} />
+      <HpGoesWith hp={p.hp} onOpen={(id) => onOpen({ name: 'product', id })} />
     </>
   );
 }
@@ -674,6 +692,7 @@ export function ProductScreen({
   const [past, setPast] = useState(false);
   const [offersOpen, setOffersOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [hpSpecsOpen, setHpSpecsOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const v = p ? priceView(p) : null;
@@ -716,6 +735,8 @@ export function ProductScreen({
                 onToggleOffers={() => setOffersOpen((x) => !x)}
                 aboutOpen={aboutOpen}
                 onToggleAbout={() => setAboutOpen((x) => !x)}
+                hpSpecsOpen={hpSpecsOpen}
+                onToggleHpSpecs={() => setHpSpecsOpen((x) => !x)}
                 family={
                   <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
                 }

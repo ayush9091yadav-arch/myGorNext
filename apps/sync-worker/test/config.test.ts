@@ -467,13 +467,14 @@ describe('account sync config', () => {
   });
 
   it('catalogue source is off by default; fixture only in development or test', () => {
-    expect(loadConfig(fakes).catalogue).toEqual({ source: 'off' });
-    expect(loadConfig(real).catalogue).toEqual({ source: 'off' });
+    expect(loadConfig(fakes).catalogue).toMatchObject({ source: 'off' });
+    expect(loadConfig(real).catalogue).toMatchObject({ source: 'off' });
     expect(
       loadConfig({ ...fakes, CATALOGUE_SOURCE: 'fixture', CATALOGUE_FIXTURE_DIR: '/tmp/cat' })
         .catalogue,
     ).toEqual({
       source: 'fixture',
+      hpHosts: expect.any(Array),
       fixtureDir: '/tmp/cat',
       offers: { fixtureDir: '/tmp/cat' },
       pickup: { fixtureDir: '/tmp/cat' },
@@ -513,6 +514,22 @@ describe('account sync config', () => {
     expect(() => loadConfig({ ...real, CATALOGUE_ALLOW_SHRINK: 'yes' })).toThrow(
       /CATALOGUE_ALLOW_SHRINK/,
     );
+  });
+
+  it('HP_CONTENT_HOSTS: HP defaults when empty, plain lower-case host names otherwise', () => {
+    expect(loadConfig(fakes).catalogue.hpHosts).toEqual([
+      'product-images.www8-hp.com',
+      'ssl-product-images.www8-hp.com',
+      'h20195.www2.hp.com',
+    ]);
+    expect(
+      loadConfig({ ...fakes, HP_CONTENT_HOSTS: 'docs.example.test, img.example.test' }).catalogue
+        .hpHosts,
+    ).toEqual(['docs.example.test', 'img.example.test']);
+    for (const bad of ['https://img.example.test', 'img.example.test:443', '*.example.test'])
+      expect(() => loadConfig({ ...fakes, HP_CONTENT_HOSTS: bad }), bad).toThrow(
+        /HP_CONTENT_HOSTS/,
+      );
   });
 
   it('catalogue http source needs an https url, its own keys and photo hosts', () => {

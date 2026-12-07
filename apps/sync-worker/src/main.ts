@@ -333,6 +333,7 @@ async function main(): Promise<void> {
       source,
       log,
       allowShrink: config.catalogue.allowShrink === true,
+      hpHosts: config.catalogue.hpHosts,
     });
     // Offers (plan 7): right after each catalogue run, whatever its outcome, so offers and
     // bundles never wait more than one tick behind the catalogue they point into.

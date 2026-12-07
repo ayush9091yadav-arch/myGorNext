@@ -15,7 +15,8 @@
  * source reference and source bytes are unchanged keeps its row (and id, so browser caches stay
  * valid); a photo the source refuses is skipped, one whose fetch fails for a transient reason
  * keeps its stored row. A feed that would empty or halve the catalogue is rejected (`shrunk`).
- * Then ONE transaction upserts brands, groups and items
+ * An item's optional `hp` object (feed v1.1) is validated per item and kept only with links on
+ * HP_CONTENT_HOSTS; a bad one drops only that item's HP content. Then ONE transaction upserts brands, groups and items
  * by code, deletes what the feed no longer lists (photos and price views cascade), writes the
  * photos, purges price views older than 31 days, and writes sync_state last, so a reader sees
  * the old catalogue or the new one, never a mix.
@@ -31,7 +32,12 @@ import {
   type CategoryCode,
   istToday,
   normaliseSearchText,
+  HP_CONTENT_HOSTS_DEFAULT,
+  type HpContent,
+  hpUrls,
+  parseHp,
   parseSpecs,
+  restrictHpHosts,
   stockKeysIn,
   unitSearchWords,
 } from '@mygronext/shared';
@@ -74,6 +80,8 @@ export interface CatalogueSyncDeps {
   now?: () => Date;
   /** CATALOGUE_ALLOW_SHRINK: let a feed through that empties or halves the catalogue. */
   allowShrink?: boolean;
+  /** HP_CONTENT_HOSTS: the hosts HP picture, document and video links may name. */
+  hpHosts?: readonly string[];
 }
 
 type Feed = CatalogueFeed;
@@ -148,6 +156,10 @@ function categorySearch(c: CategoryCode): string | null {
 /** A photo the source or the decoder refused (as opposed to a fetch that may work next time). */
 function refused(err: unknown): boolean {
   return err instanceof PhotoRefused || err instanceof PhotoRejected;
+}
+
+function hpLinkCount(hp: HpContent): number {
+  return hpUrls(hp).length;
 }
 
 function duplicate(codes: string[]): boolean {
@@ -246,12 +258,45 @@ export class CatalogueSync {
       return this.reject(now, 'shrunk');
 
     const { plans, counts } = await this.planPhotos(c, items);
-    await this.write(c, now, items, usedBrands, usedGroups, category, itemCategory, plans);
+    const hp = this.hpOf(items);
+    await this.write(c, now, items, usedBrands, usedGroups, category, itemCategory, plans, hp);
     this.deps.log.info(
       { job: 'catalogue_sync', outcome: 'ok', items: items.length, ...counts },
       'catalogue synced',
     );
     return { outcome: 'ok', items: items.length, photos: counts };
+  }
+
+  /**
+   * Feed v1.1: each item's HP content, by code (null: none). A bad `hp` object drops only that
+   * item's HP part (counted in one log line, paths only); a picture, document or video link on a
+   * host outside HP_CONTENT_HOSTS is dropped, the rest of the object stays.
+   */
+  private hpOf(items: FeedItem[]): Map<string, string | null> {
+    const hosts = this.deps.hpHosts ?? HP_CONTENT_HOSTS_DEFAULT;
+    const out = new Map<string, string | null>();
+    let invalid = 0;
+    let linksDropped = 0;
+    const paths: string[] = [];
+    for (const i of items) {
+      const r = parseHp(i.hp);
+      if (!r.ok) {
+        invalid++;
+        if (paths.length < MAX_ALERT_PATHS) paths.push(...r.issues.slice(0, 3));
+        out.set(i.code, null);
+      } else if (r.hp === null) out.set(i.code, null);
+      else {
+        const kept = restrictHpHosts(r.hp, hosts);
+        linksDropped += hpLinkCount(r.hp) - hpLinkCount(kept);
+        out.set(i.code, JSON.stringify(kept));
+      }
+    }
+    if (invalid > 0 || linksDropped > 0)
+      this.deps.log.warn(
+        { job: 'catalogue_sync', hpInvalid: invalid, hpLinksDropped: linksDropped, paths },
+        'catalogue hp content dropped',
+      );
+    return out;
   }
 
   private async shrinks(c: pg.PoolClient, kept: number): Promise<boolean> {
@@ -353,6 +398,7 @@ export class CatalogueSync {
     category: Map<string, CategoryCode>,
     itemCategory: (i: FeedItem) => CategoryCode,
     plans: Map<string, PlannedPhoto[]>,
+    hp: Map<string, string | null>,
   ): Promise<void> {
     const B = [...brands.values()];
     const G = [...groups.values()];
@@ -395,14 +441,14 @@ export class CatalogueSync {
       await c.query(
         `INSERT INTO catalogue.item (code, name, model, part_no, warranty, brand_id, group_id,
                                      created_on, nlc_incl_gst, nlc_from, search, synced_at,
-                                     category, specs)
+                                     category, specs, hp)
          SELECT v.code, v.name, v.model, v.part_no, v.warranty, b.id, g.id, v.created_on, v.nlc,
-                v.nlc_from, v.search, $12, v.category, v.specs::jsonb
+                v.nlc_from, v.search, $12, v.category, v.specs::jsonb, v.hp::jsonb
            FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
                        $7::text[], $8::date[], $9::numeric[], $10::date[], $11::text[],
-                       $13::text[], $14::text[])
+                       $13::text[], $14::text[], $15::text[])
                 AS v(code, name, model, part_no, warranty, brand, grp, created_on, nlc, nlc_from,
-                     search, category, specs)
+                     search, category, specs, hp)
            JOIN catalogue.brand b ON b.code = v.brand
            JOIN catalogue.item_group g ON g.code = v.grp
          ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, model = EXCLUDED.model,
@@ -410,7 +456,7 @@ export class CatalogueSync {
            brand_id = EXCLUDED.brand_id, group_id = EXCLUDED.group_id,
            created_on = EXCLUDED.created_on, nlc_incl_gst = EXCLUDED.nlc_incl_gst,
            nlc_from = EXCLUDED.nlc_from, search = EXCLUDED.search, synced_at = EXCLUDED.synced_at,
-           category = EXCLUDED.category, specs = EXCLUDED.specs`,
+           category = EXCLUDED.category, specs = EXCLUDED.specs, hp = EXCLUDED.hp`,
         [
           I.map((i) => i.code),
           I.map((i) => i.name),
@@ -437,6 +483,7 @@ export class CatalogueSync {
           now,
           I.map((i) => itemCategory(i)),
           specsOf.map((specs) => (specs === null ? null : JSON.stringify(specs))),
+          I.map((i) => hp.get(i.code) ?? null),
         ],
       );
       // Gone from the feed: deleted, their photos and price views with them (ON DELETE CASCADE).

@@ -100,6 +100,8 @@ sequenceDiagram
 
 Details: `docs/catalogue-contract.md`, `docs/offers-contract.md`, `docs/letters-contract.md`. A run is all or nothing. Stock is never in the feed.
 
+HP product content (feed v1.1, `docs/catalogue-contract.md`): an item may carry an optional `hp` object. The worker validates it per item with `parseHp` (a bad object drops only that item's HP part and is logged), drops any picture, document or video link whose host is not in `HP_CONTENT_HOSTS`, and writes it to `catalogue.item.hp` (jsonb, migration 089; replaced on every run, gone when the feed stops sending it). Only the product detail route returns it (`hp`, with HP's warranty wording left out and the companions turned into our own cards); the list never does. HP's pictures and documents are links on HP's hosts: browsers load the pictures directly (the web CSP `img-src` lists HP's two picture hosts), the app loads them without our sign-in headers.
+
 ### Account data (SAP)
 
 ```mermaid

@@ -50,6 +50,7 @@ import { cx } from '../account/ui';
 import { useMe } from '../session';
 import { AddToCart } from '../orders/AddToCart';
 import { BoughtTogether } from './BoughtTogether';
+import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpContent';
 import { BrandLogo } from './BrandLogo';
 import { WishButton } from '../orders/wish';
 import { ShareButton } from './ShareButton';
@@ -105,8 +106,16 @@ const reducedMotion = () =>
 export const backText = (label: string): string =>
   /^back\b/i.test(label) ? label : `Back to ${label}`;
 
-const photoIds = (p: Product): string[] =>
+const ownPhotoIds = (p: Product): string[] =>
   p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : [];
+
+/** Our own photos first, then HP's extra pictures (their https link is the id and the source). */
+const photoIds = (p: Product): string[] => [
+  ...ownPhotoIds(p),
+  ...(p.hp?.pictures ?? []).map((x) => x.url),
+];
+const isHpPic = (p: Product, id: string): boolean =>
+  (p.hp?.pictures ?? []).some((x) => x.url === id);
 
 /**
  * Owner 27-11 (Amazon): every photo the item has in a full-view layer: the photo large on white,
@@ -118,8 +127,11 @@ function FullView({
   start,
   name,
   onClose,
+  hp,
 }: {
   ids: readonly string[];
+  /** Which ids are HP pictures (their id is their link). */
+  hp: (id: string) => boolean;
   start: number;
   name: string;
   onClose: () => void;
@@ -168,7 +180,13 @@ function FullView({
             <Icon name="chevron" size={28} />
           </button>
         )}
-        <Photo id={ids[at]} alt={`${name}, photo ${at + 1} of ${ids.length}`} size="full" eager />
+        <Photo
+          id={ids[at]}
+          src={ids[at] !== undefined && hp(ids[at]) ? ids[at] : undefined}
+          alt={`${name}, photo ${at + 1} of ${ids.length}`}
+          size="full"
+          eager
+        />
         {ids.length > 1 && (
           <button
             type="button"
@@ -190,7 +208,7 @@ function FullView({
                 aria-current={i === at ? 'true' : undefined}
                 onClick={() => setAt(i)}
               >
-                <Photo id={id} alt="" />
+                <Photo id={id} src={hp(id) ? id : undefined} alt="" />
               </button>
             </li>
           ))}
@@ -250,7 +268,7 @@ function Gallery({ p }: { p: Product }) {
                 onMouseEnter={() => show(i)}
                 onClick={() => show(i)}
               >
-                <Photo id={id} alt="" />
+                <Photo id={id} src={isHpPic(p, id) ? id : undefined} alt="" />
               </button>
             </li>
           ))}
@@ -269,6 +287,7 @@ function Gallery({ p }: { p: Product }) {
               >
                 <Photo
                   id={id}
+                  src={isHpPic(p, id) ? id : undefined}
                   alt={p.name}
                   size="full"
                   eager={i === 0}
@@ -297,7 +316,13 @@ function Gallery({ p }: { p: Product }) {
         </button>
       </div>
       {full !== null && (
-        <FullView ids={ids} start={full} name={p.name} onClose={() => setFull(null)} />
+        <FullView
+          ids={ids}
+          start={full}
+          name={p.name}
+          hp={(id) => isHpPic(p, id)}
+          onClose={() => setFull(null)}
+        />
       )}
     </div>
   );
@@ -789,6 +814,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           <FamilyPicker p={p} />
           <TopHighlights p={p} />
           <AboutItem points={about} />
+          <HpAbout hp={p.hp} />
           <ProductExtras product={p} />
           <button type="button" className="pp-report" onClick={() => setReporting(true)}>
             <Icon name="help" size={16} />
@@ -818,6 +844,9 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
             </tbody>
           </table>
         </section>
+        <HpSpecs hp={p.hp} />
+        <HpDocuments hp={p.hp} />
+        <HpGoesWith hp={p.hp} />
         <ProductRails p={p} />
       </div>
       <CategoryTeamCard category={p.category} lead="Need details?" />
