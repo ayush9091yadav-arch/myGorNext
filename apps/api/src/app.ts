@@ -11,7 +11,8 @@ import { AppModule } from './app.module.js';
 import { registerAppVersionHook } from './app-version.hook.js';
 import type { AppConfig } from './config.js';
 import { ErrorsFilter, sendError } from './errors.filter.js';
-import { systemClock, type Clock } from './infra.js';
+import { Infra, systemClock, type Clock } from './infra.js';
+import { OutsideTraffic, registerOutsideTrafficHook } from './outside-traffic.js';
 import { createLogger } from './logger.js';
 import { registerEtagHook } from './etag.hook.js';
 import { createRouteRecorder } from './routes.js';
@@ -76,6 +77,12 @@ export async function buildApp(
     },
   });
   registerSecurityHooks(fastify, cfg.portalOrigins);
+  // "No outside visitors" alert: a per-minute count of requests from outside the office network.
+  if (cfg.outsideTrafficCount) {
+    const counter = new OutsideTraffic(app.get(Infra).apiPool, log);
+    registerOutsideTrafficHook(fastify, counter, cfg.trustProxyHeader, cfg.trustedPeer);
+    counter.start();
+  }
   // Ruling 225: after the security hooks (request id, no-store), before every guard and route.
   registerAppVersionHook(fastify, cfg.minAppVersion);
   // Ruling 396: ETag and 304 on the read-only JSON reads the apps cache.

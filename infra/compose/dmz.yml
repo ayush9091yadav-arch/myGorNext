@@ -130,6 +130,8 @@ services:
       PUSH_WEB: ${PUSH_WEB:-off}
       # Plan 11 (Ruling 225): the oldest app build served (x.y.z); older apps get 426. 0.0.0 = off.
       MIN_APP_VERSION: ${MIN_APP_VERSION:-0.1.0}
+      # Counts requests from outside the office per minute for the worker's "no outside visitors" alert.
+      OUTSIDE_TRAFFIC_COUNT: ${OUTSIDE_TRAFFIC_COUNT:-true}
     depends_on:
       redis:
         condition: service_healthy
