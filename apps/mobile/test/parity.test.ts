@@ -389,7 +389,7 @@ describe('Find document (Ruling 214)', () => {
     expect(src('shop/ShopTab.tsx')).toMatch(/findDocument,\n\s+\};/);
     expect(src('shop/ShopScreens.tsx')).toMatch(/onFindDocument=\{nav\.findDocument\}/);
     const home = src('Home.tsx');
-    expect(home).toMatch(/l\.page === 'documents'\) findDocument\(l\.number\)/);
+    expect(home).toMatch(/l\.page === 'documents'\) \{[\s\S]*findDocument\(r\.number, r\.note\)/);
     expect(home).toMatch(/findDocument=\{findDocument\}/);
     expect(home).toMatch(/key=\{docQuery\.n\}[\s\S]*?initialQuery=\{docQuery\.q\}/);
   });

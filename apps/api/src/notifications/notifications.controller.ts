@@ -175,11 +175,17 @@ function legacyBroadcastLink(r: Row, role: Role): NotificationLink {
   return { page: 'deliveries' };
 }
 
+function docLink(r: Row): NotificationLink {
+  const code =
+    r.doc_code === 'IN' || r.doc_code === 'CN' || r.doc_code === 'GR' ? r.doc_code : undefined;
+  return { page: 'documents', number: r.doc_number ?? '', ...(code && { code }) };
+}
+
 function linkOf(r: Row, role: Role, modern: boolean): NotificationLink {
   switch (r.kind) {
     case 'invoice':
     case 'credit_note':
-      return { page: 'documents', number: r.doc_number ?? '' };
+      return docLink(r);
     case 'receipt':
       // Ruling 399: no ledger page; a payment received opens Outstanding.
       return { page: 'outstanding' };
@@ -189,7 +195,8 @@ function linkOf(r: Row, role: Role, modern: boolean): NotificationLink {
       return { page: 'product', id: r.item_id ?? '' };
     case 'dispatched':
     case 'delivered':
-      return { page: 'deliveries' };
+      // The invoice itself (the phone app has no deliveries screen: it used to land on Home).
+      return r.doc_number ? docLink(r) : { page: 'deliveries' };
     case 'order':
     case 'issue':
       return { page: 'order', id: r.order_id ?? '' };

@@ -97,12 +97,22 @@ interface More {
  * counts (a type rail on a computer), the list grouped by month with each month's count and
  * total, a status badge on every row (decision 90) and the PDF when the role may download.
  */
-export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
+export function Documents({
+  initialQuery = '',
+  initialOpen = null,
+  initialNote = '',
+}: {
+  initialQuery?: string;
+  /** A document opened straight from a notice. */
+  initialOpen?: DocumentRow | null;
+  /** A short line when a notice's document is not in the list yet. */
+  initialNote?: string;
+}) {
   const role = useMe().role;
   const mayPdf = can(role, 'documents.pdf');
   const mayShop = can(role, 'catalogue.view');
   // Ruling 346: a document opens its detail (lines, totals, delivery) in place of the list.
-  const [opened, setOpened] = useState<DocumentRow | null>(null);
+  const [opened, setOpened] = useState<DocumentRow | null>(initialOpen);
   const today = istToday(new Date());
   const [type, setType] = useState<DocType | null>(null);
   const [status, setStatus] = useState<DocumentStatusFilter | null>(null);
@@ -228,6 +238,11 @@ export function Documents({ initialQuery = '' }: { initialQuery?: string }) {
 
   return (
     <section className="page docs" aria-labelledby="t-documents">
+      {initialNote !== '' && (
+        <p className="msg" role="alert">
+          {initialNote}
+        </p>
+      )}
       <div className="page-head">
         <h1 id="t-documents" className="page-title" tabIndex={-1}>
           Documents

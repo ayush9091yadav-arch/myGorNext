@@ -5,7 +5,7 @@ import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setOnNetwork, setOnUpgradeRequired } from './api/client';
 import { Home } from './Home';
@@ -13,6 +13,7 @@ import { LoginScreen } from './login/LoginScreen';
 import { Button } from './login/ui';
 import { UpgradeScreen } from './security/UpgradeScreen';
 import { BusyScreen } from './security/BusyScreen';
+import { BootScreen } from './security/BootScreen';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { SessionProvider, useSession } from './session';
@@ -46,12 +47,7 @@ function Root() {
     [fontFamily.semibold]: Inter_600SemiBold,
     [fontFamily.bold]: Inter_700Bold,
   });
-  if (!fontsLoaded || state.status === 'loading')
-    return (
-      <View style={s.boot}>
-        <ActivityIndicator color={ink.ink} />
-      </View>
-    );
+  if (!fontsLoaded || state.status === 'loading') return <BootScreen />;
   if (state.status === 'busy')
     return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
   if (state.status === 'unreachable')

@@ -111,7 +111,7 @@ A feed failure never fails the firm's account sync.
 ## Limits
 
 - At most 200 invoices per request and 200 rows per answer; at most 256 KB per answer.
-- The portal calls once per batch per firm per sync run (every 15 minutes).
+- The portal calls once per batch per firm per sync run (every 15 minutes, all invoices of the last 90 days), and a fast pass every 2 minutes (job `delivery_fresh`) that asks only about invoices of the last 30 days that are not yet delivered, one call per store that has any. Sales Connect should expect that rate; a push signal from Sales Connect is a possible later option.
 - Read-only: SC-3 changes nothing in Sales Connect or SAP.
 
 ## What SC-3 must never send

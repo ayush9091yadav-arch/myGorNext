@@ -58,11 +58,11 @@ Names are set in the settings file and must match Meta exactly (lower case, digi
 | Setting                      | Name on live    | Kind           | Parameters, in order                                                                                                                                                                                                              |
 | ---------------------------- | --------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `WA_TEMPLATE_OTP`            | `gn_login_code` | Authentication | The code, once as the body parameter and once as the parameter of the copy-code button (a URL button at index 0).                                                                                                                 |
-| `WA_TEMPLATE_LOGIN_ALERT`    | not set up      | Utility        | 1 device label, 2 city (or `Outside India (<country code>)` for a trusted device used abroad), 3 time (IST, `dd-mm-yyyy hh:mm`), 4 the back-office phone (`BACKOFFICE_PHONE`). Sent to the person and the Owners of their stores. |
+| `WA_TEMPLATE_LOGIN_ALERT`    | `gn_signin_alert` (submitted 07-12-2026) | Utility        | 1 the back-office phone (`BACKOFFICE_PHONE`) only. Owner 07-12-2026: the WhatsApp message shows no device, place or time; the e-mail copy keeps them. Sent to the person and the Owners of their stores. |
 | `WA_TEMPLATE_PROVISIONING`   | not set up      | Utility        | 1 what changed (`New user added`, `Store added to a user`, `Mobile or email change`, `Unblock`, `Owner added or changed`, `Owner role removed`), 2 the person's name, 3 when it takes effect (or `now`), 4 the back-office phone. |
 | `WA_TEMPLATE_SECURITY_ALERT` | not set up      | Utility        | 1 alert id, 2 alert code, 3 `severity <n>`, 4 time (IST). Sent to `ALERT_MOBILES`. Carries ids and codes only.                                                                                                                    |
 
-Meta refuses an empty parameter, so an empty value is sent as `-`. The template **wording** is the owner's to write and submit; only the parameter order above is fixed by the code. Keep the wording valid for both a city and `Outside India (XX)` in the place slot of the login alert.
+Meta refuses an empty parameter, so an empty value is sent as `-`. The template **wording** is the owner's to write and submit; only the parameter order above is fixed by the code. Submitted 07-12-2026 for approval: `gn_signin_alert`, `gn_account_notice` (provisioning) and `gn_security_alert`.
 
 ### Notification number
 

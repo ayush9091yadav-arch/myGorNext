@@ -12,16 +12,19 @@ You need a login from GroNext. Ask your GroNext salesperson. They give GroNext y
 
 Your role decides what you see:
 
-| Role | Prices | Orders | Letters | Invoice and credit note PDFs |
-| --- | --- | --- | --- | --- |
-| Owner | Yes | Yes | Yes | Yes |
-| Purchaser | Yes | Yes | Yes | Yes |
-| Accounts | No | No | No | Yes |
-| Viewer | No | No | No | No |
+| Role      | Prices | Orders | Letters | Invoice and credit note PDFs |
+| --------- | ------ | ------ | ------- | ---------------------------- |
+| Owner     | Yes    | Yes    | Yes     | Yes                          |
+| Purchaser | Yes    | Yes    | Yes     | Yes                          |
+| Accounts  | No     | No     | No      | Yes                          |
+| Viewer    | No     | No     | No      | No                           |
 
 Everyone can see products, offers, outstanding, documents, notifications, the GroNext team card, and Report a problem. If you see "Prices are not shown on this login", your role does not include prices.
 
 Stock is never shown to stores.
+
+
+**Opening the app.** While the app starts it shows the myGroNext logo on a white screen. On a slower phone a small spinner appears under the logo after a moment; the app then opens Home (or the sign-in screen).
 
 ## 2. Install
 
@@ -133,6 +136,7 @@ On an invoice you can see Invoiced, Dispatched, Out for delivery and Delivered, 
 
 - The bell on Home and the Notifications list show new invoices, credit notes, receipts, dispatches, deliveries, order updates, offers, launches, letters and messages from GroNext.
 - Alert groups, quiet hours and amounts are set by GroNext, not on your screen: from the app version with Schemes there is no alert settings page. What you chose earlier stays in force. Schemes alerts (new scheme, reward reached or confirmed, ending soon) arrive with the other alerts.
+- Tapping an invoice, credit note or delivered notice (in the list, or on the push when you tap it) opens that exact document. If it is not in your list yet, Documents opens searched for it with a short note; it appears within a few minutes. Delivery status in myGroNext follows GroNext within about 2 to 3 minutes.
 - A message from GroNext (an announcement or a letter) shows in the list; tapping it opens Home, a product, a brand, a scheme or a letter, as GroNext chose.
 - **Notifications on this phone**: switch push on. If it says notifications are off in your phone's settings, tap **Open settings** and allow them.
 - Reply STOP to a GroNext WhatsApp message to stop messages.

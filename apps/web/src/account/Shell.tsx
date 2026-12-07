@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { z } from 'zod';
 import {
+  DOC_MISSING,
   SwitchFirmResponse,
   brandFromHash,
   brandHash,
@@ -11,10 +12,12 @@ import {
   SWITCH_FAILED,
   switchedText,
   YOU_LABEL,
+  type DocumentRow,
   type ListQuery,
   type Role,
 } from '@mygronext/shared';
 import { apiPost } from '../api/client';
+import { lookUpDocument } from './openDocument';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import logoDark from '../assets/brand/mygronext-lockup-dark.svg';
 import { useMe, useSession } from '../session';
@@ -316,7 +319,12 @@ export function Shell() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const hint = useSearchHint();
-  const [docQuery, setDocQuery] = useState<{ q: string; n: number }>({ q: '', n: 0 });
+  const [docQuery, setDocQuery] = useState<{
+    q: string;
+    n: number;
+    open: DocumentRow | null;
+    note: string;
+  }>({ q: '', n: 0, open: null, note: '' });
   const [offer, setOffer] = useState(false);
   // Ruling 439: on a phone width the open search is its own screen (back arrow, box, clear)
   const phone = usePhoneWidth();
@@ -568,11 +576,29 @@ export function Shell() {
     runSearch(words.trim().replace(/\s+/g, ' '));
   };
   /** A document-like number also opens Documents with that number, as the band did before. */
-  const findDocument = (n: string) => {
+  const showDocuments = (q: string, open: DocumentRow | null, note: string) => {
     setOffer(false);
-    setDocQuery((d) => ({ q: n, n: d.n + 1 }));
+    setDocQuery((d) => ({ q, n: d.n + 1, open, note }));
     window.history.replaceState(null, '', '#documents');
     setRoute({ page: 'documents', arg: '' });
+  };
+  /**
+   * A document number opens Documents searched for it. With its type (a notice) it opens that
+   * exact document; not synced yet, the search with a short note.
+   */
+  const findDocument = (n: string, code?: 'IN' | 'CN' | 'GR') => {
+    if (code === undefined || !can(me.role, 'documents.pdf')) return showDocuments(n, null, '');
+    void lookUpDocument({ code, number: n }).then((r) =>
+      'doc' in r
+        ? showDocuments('', r.doc, '')
+        : showDocuments(
+            n,
+            null,
+            r.note === DOC_MISSING
+              ? 'This document is not in your list yet. It appears within a few minutes.'
+              : '',
+          ),
+    );
   };
 
   return (
@@ -863,7 +889,12 @@ export function Shell() {
             ) : page === 'outstanding' ? (
               <Outstanding />
             ) : page === 'documents' ? (
-              <Documents key={docQuery.n} initialQuery={docQuery.q} />
+              <Documents
+                key={docQuery.n}
+                initialQuery={docQuery.q}
+                initialOpen={docQuery.open}
+                initialNote={docQuery.note}
+              />
             ) : (
               <Home />
             )}

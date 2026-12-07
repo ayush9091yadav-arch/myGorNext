@@ -185,6 +185,7 @@ export function DocumentsScreen({
   initialQuery = '',
   openProduct,
   initialOpen = null,
+  initialNote = '',
   onCloseOpen,
   onBack,
   role,
@@ -196,6 +197,8 @@ export function DocumentsScreen({
   initialQuery?: string;
   /** A document opened straight from the You page's Recent invoices (Ruling 348). */
   initialOpen?: DocumentRow | null;
+  /** A short line above the list (a notice's document is not synced yet). */
+  initialNote?: string;
   /** Back from that document: to the You page, not the list. */
   onCloseOpen?: () => void;
   /** Back to the You page (Ruling 348). */
@@ -284,7 +287,8 @@ export function DocumentsScreen({
 
   // Ruling 489 (owner 02-12-2026): on a two-pane window the first document in the list opens on
   // the right, so the document pane is never an empty "Select a document"
-  const paneDoc = opened ?? (split ? (groupByMonth(items, (x) => x.date)[0]?.rows[0] ?? null) : null);
+  const paneDoc =
+    opened ?? (split ? (groupByMonth(items, (x) => x.date)[0]?.rows[0] ?? null) : null);
   const closeOpen = () => {
     if (outside && onCloseOpen) onCloseOpen();
     else setOpened(null);
@@ -312,6 +316,11 @@ export function DocumentsScreen({
       automaticallyAdjustKeyboardInsets
     >
       <PageHead title="Documents" sub="Totals include GST" onBack={onBack} />
+      {initialNote !== '' && (
+        <Text style={d.note} accessibilityRole="alert">
+          {initialNote}
+        </Text>
+      )}
       <Band style={d.filters}>
         <DocSearch text={text} onText={setText} />
         <PeriodPicker value={range} onChange={setRange} today={today} until="today" />
@@ -451,6 +460,13 @@ export function DocumentsScreen({
 }
 
 const d = StyleSheet.create({
+  note: {
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    color: t.ink700,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
   fill: { flex: 1 },
   row: { flexDirection: 'row' },
   listPane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', overflow: 'hidden' },

@@ -503,7 +503,12 @@ export const MESSAGE_MAX_TRIES = 5;
 // ---------------------------------------------------------------- API shapes
 
 export const NotificationLink = z.discriminatedUnion('page', [
-  z.object({ page: z.literal('documents'), number: z.string().min(1).max(30) }),
+  // `code` (IN, CN or GR) lets an app open that exact document; an older app ignores it.
+  z.object({
+    page: z.literal('documents'),
+    number: z.string().min(1).max(30),
+    code: z.enum(['IN', 'CN', 'GR']).optional(),
+  }),
   // Ruling 399: a receipt opens Outstanding (there is no ledger page any more).
   z.object({ page: z.literal('outstanding') }),
   z.object({ page: z.literal('offer'), id: z.uuid() }),
