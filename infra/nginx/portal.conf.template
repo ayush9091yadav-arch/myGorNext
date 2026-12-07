@@ -64,9 +64,9 @@ server {
     add_header Cache-Control $portal_cache;
 
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    # img-src: HP's two picture hosts (HP product pictures on a product page, links kept on HP; keep in step with HP_CONTENT_HOSTS), the portal, blob: (the Share card is drawn in the browser and shown from a blob: URL; without it the card is a broken image) and data: (inline icons in the CSS, e.g. the select arrows), and the login-slide CDN (SLIDES_CDN_ORIGIN, Task 12c), filled in at
+    # img-src: HP's three picture hosts (HP product pictures on a product page, links kept on HP; keep in step with HP_CONTENT_HOSTS), the portal, blob: (the Share card is drawn in the browser and shown from a blob: URL; without it the card is a broken image) and data: (inline icons in the CSS, e.g. the select arrows), and the login-slide CDN (SLIDES_CDN_ORIGIN, Task 12c), filled in at
     # start by the image's envsubst step (compose NGINX_ENVSUBST_FILTER passes only that one).
-    add_header Content-Security-Policy "default-src 'self'; img-src 'self' blob: data: https://product-images.www8-hp.com https://ssl-product-images.www8-hp.com ${SLIDES_CDN_ORIGIN}; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' blob: data: https://product-images.www8-hp.com https://ssl-product-images.www8-hp.com https://hp.widen.net ${SLIDES_CDN_ORIGIN}; script-src 'self' https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;
 

@@ -21,7 +21,8 @@ function render(env: Record<string, string>): string {
   );
 }
 /** HP's picture hosts (product pictures on a product page); the document host is a plain link. */
-const HP_IMG = 'https://product-images.www8-hp.com https://ssl-product-images.www8-hp.com';
+const HP_IMG =
+  'https://product-images.www8-hp.com https://ssl-product-images.www8-hp.com https://hp.widen.net';
 const csp = (conf: string) =>
   /add_header Content-Security-Policy "([^"]+)"/
     .exec(conf)?.[1]
@@ -45,6 +46,7 @@ describe('web CSP (nginx template, Task 12c)', () => {
     const img = csp(render({ SLIDES_CDN_ORIGIN: '' }))?.find((x) => x.startsWith('img-src')) ?? '';
     expect(img).toContain('https://product-images.www8-hp.com');
     expect(img).toContain('https://ssl-product-images.www8-hp.com');
+    expect(img).toContain('https://hp.widen.net');
     expect(img).not.toContain('h20195.www2.hp.com');
     expect(img).not.toMatch(/\*/);
   });

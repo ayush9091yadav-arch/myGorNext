@@ -136,7 +136,7 @@ Sales Connect sends it. Code: `HpContent`, `parseHp`, `restrictHpHosts` in `pack
 | `hp.sku`        | string, at most 20 characters                                                                                                                                  |
 | `hp.name`       | string, at most 200                                                                                                                                            |
 | `hp.overview`   | string, at most 1000                                                                                                                                           |
-| `hp.ksps`       | array of at most 8 of `{ headline` (at most 80), `description` (at most 240) `}`                                                                               |
+| `hp.ksps`       | array of at most 8 of `{ headline` (at most 80), `description` (optional, at most 240) `}`                                                                            |
 | `hp.keySpecs`   | array of at most 10 of `{ name, value }` (value at most 140)                                                                                                   |
 | `hp.specs`      | array of at most 12 groups of `{ group, items }`, `items` at most 40 of `{ name, value }`                                                                      |
 | `hp.facets`     | object, each optional: `processor` (string), `ramGb` (int), `storage` (string), `storageGb` (int), `screenInches` (number), `graphics` (string), `os` (string) |
@@ -155,7 +155,7 @@ Rules:
   `https`) drops **only that item's HP content**, never the item and never the run. The worker logs one line per run
   with the count and the key paths (never values), `catalogue hp content dropped`; no alert is raised.
 - Links stay on HP's hosts. The worker keeps a picture, document or video link only when its host is in
-  `HP_CONTENT_HOSTS` (default `product-images.www8-hp.com`, `ssl-product-images.www8-hp.com`, `h20195.www2.hp.com`;
+  `HP_CONTENT_HOSTS` (default `product-images.www8-hp.com`, `ssl-product-images.www8-hp.com`, `hp.widen.net`, `h20195.www2.hp.com`;
   `docs/reference/configuration.md`). A link on any other host is dropped; a list left empty is left out. The portal
   never fetches or re-encodes HP's files: browsers and the app load them from HP.
 - The worker stores the object (`catalogue.item.hp`, migration 089) and replaces it on every run: an item whose feed
@@ -163,6 +163,11 @@ Rules:
 /v1/catalogue/products/:id`, field `hp`), never in lists. It leaves out `hp.warranty` and `hp.facets`, merges `image`
   and `gallery` into one `pictures` list, and turns `companions` into our own product cards (recommended first, at most
   6, only items in the catalogue now, never the item itself, priced as every card).
+- A key selling point needs a headline; its `description` is optional (HP's text can be empty), so one empty field never
+  drops the item's HP content.
+- A unit row follows its number in HP's table ("Processor maximum frequency" = `4.7`, then "Processor maximum frequency uom" =
+  `GHz`). `parseHp` and the API read (`readHp`) fold a row named `<name> uom` (or `<name> uom 01`) into the row with the
+  same name (`4.7 GHz`) and drop the unit row, so Sales Connect may send them raw; rows already stored are fixed on read.
 - `hp.facets` only fill a computer's key specs the item-name reader could not read (`fillComputerSpecs`); a value the
   name gave is never overridden.
 - HP content is shown beside GroNext's own price, stock, warranty and name, never instead of them.

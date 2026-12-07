@@ -27,7 +27,7 @@ export function HpAbout({ hp }: { hp: ProductHp | undefined }) {
           {hp.ksps.map((k) => (
             <li key={k.headline}>
               <b>{k.headline}</b>
-              {k.description !== '' && <span> {k.description}</span>}
+              {k.description !== undefined && k.description !== '' && <span> {k.description}</span>}
             </li>
           ))}
         </ul>
