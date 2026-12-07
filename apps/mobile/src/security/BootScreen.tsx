@@ -35,8 +35,8 @@ const s = StyleSheet.create({
     padding: 24,
     backgroundColor: ink.white,
   },
-  // the lockup is 140 x 24.7 (its 420 x 74 @3x art)
-  logo: { width: 200, height: 35 },
+  // the lockup art is 420 x 74 at @3x: 160 pt wide keeps it sharp on a 2.6x Android screen
+  logo: { width: 160, height: 28 },
   // a fixed slot, so the logo does not move when the spinner appears
   spinner: { height: 28, marginTop: 28, justifyContent: 'center' },
 });
