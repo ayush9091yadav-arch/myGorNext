@@ -5,6 +5,7 @@ import {
   NOTICE_IN_APP_ON_SQL,
   clientReadsNewNotifications,
   DEFAULT_ON,
+  DEFAULT_QUIET,
   NOTIFY_COUNT_CAP,
   NOTIFY_LIST_DAYS,
   NOTIFY_LIST_MAX,
@@ -29,6 +30,7 @@ import {
   type Role,
   can,
   orderRef,
+  wireKindOf,
 } from '@mygronext/shared';
 import {
   BadRequestException,
@@ -91,7 +93,7 @@ interface Row {
  * covers a listed product and the offers feed is fresh (Rulings 119-123), the item is in the
  * catalogue. $1 firm, $2 person, $3 kinds, $4 IST today, $5 now, $6 offers fresh after.
  */
-const VISIBLE = `
+export const VISIBLE = `
   FROM dealer.notification n
   LEFT JOIN dealer.notification_read r ON r.notification_id = n.id AND r.person_id = $2
   LEFT JOIN dealer.document d ON d.id = n.doc_id
@@ -126,7 +128,7 @@ const VISIBLE = `
        END`;
 
 /** The parameters of VISIBLE ($1-$6) for this session at `now`. */
-function visibleParams(s: SessionData, cfg: AppConfig, now: Date, modern = true): unknown[] {
+export function visibleParams(s: SessionData, cfg: AppConfig, now: Date, modern = true): unknown[] {
   return [
     s.firmId,
     s.personId,
@@ -160,7 +162,20 @@ export async function visibleNotificationKinds(
   return new Map(r.rows.map((x) => [x.id, x.kind]));
 }
 
-function linkOf(r: Row, role: Role): NotificationLink {
+/**
+ * Where a broadcast opens for an installed 1.0.1 app, with the links it knows only: a product, or
+ * a letter the role may read. Every other target (home, a brand, a scheme, or one that is gone) is
+ * `deliveries`: that app has no screen for it on a phone, so the tap stays on the Notifications
+ * list where the full text is shown; the web opens Deliveries (Home while deliveries are off).
+ */
+function legacyBroadcastLink(r: Row, role: Role): NotificationLink {
+  if (r.opens === 'product' && r.item_id !== null) return { page: 'product', id: r.item_id };
+  if (r.opens === 'letter' && r.letter_id !== null && can(role, 'letters.view'))
+    return { page: 'letter', id: r.letter_id };
+  return { page: 'deliveries' };
+}
+
+function linkOf(r: Row, role: Role, modern: boolean): NotificationLink {
   switch (r.kind) {
     case 'invoice':
     case 'credit_note':
@@ -183,6 +198,7 @@ function linkOf(r: Row, role: Role): NotificationLink {
     case 'scheme':
       return { page: 'scheme', code: r.ref ?? '' };
     case 'broadcast': {
+      if (!modern) return legacyBroadcastLink(r, role);
       // Where a tap opens; a target that is gone, or a page this role may not open, is Home.
       if (r.opens === 'product' && r.item_id !== null) return { page: 'product', id: r.item_id };
       if (r.opens === 'brand' && r.brand_slug !== null)
@@ -196,7 +212,7 @@ function linkOf(r: Row, role: Role): NotificationLink {
   }
 }
 
-function toItem(r: Row, role: Role): Notification {
+function toItem(r: Row, role: Role, modern: boolean): Notification {
   const t = notificationText({
     kind: r.kind,
     docCode: r.doc_code,
@@ -213,12 +229,13 @@ function toItem(r: Row, role: Role): Notification {
   });
   return {
     id: r.id,
-    kind: r.kind,
+    // A stored kind an installed 1.0.1 app does not know (broadcast) is served as one it does.
+    kind: wireKindOf(r.kind, modern),
     title: t.title,
     body: t.body,
     at: r.created_at.toISOString(),
     read: r.read,
-    link: linkOf(r, role),
+    link: linkOf(r, role, modern),
   };
 }
 
@@ -261,6 +278,7 @@ export class NotificationsController {
     @CurrentSession() s: SessionData,
     @Req() req: FastifyRequest,
   ): Promise<NotificationsResponse> {
+    const isModern = modern(req);
     const p = this.params(s, req);
     const out = await this.db.run(
       s,
@@ -280,7 +298,7 @@ export class NotificationsController {
       { snapshot: true },
     );
     return NotificationsResponse.parse({
-      data: { items: out.rows.map((x) => toItem(x, s.role)), unread: out.unread },
+      data: { items: out.rows.map((x) => toItem(x, s.role, isModern)), unread: out.unread },
       asOf: new Date(this.clock.now()).toISOString(),
     });
   }
@@ -367,7 +385,7 @@ export class NotificationsController {
     const on = (row?.enabled ?? DEFAULT_ON) as NotifyCategory[];
     const quiet =
       row === null
-        ? null
+        ? DEFAULT_QUIET
         : row.quiet_from === null || row.quiet_to === null
           ? null
           : { from: hhmm(row.quiet_from), to: hhmm(row.quiet_to) };

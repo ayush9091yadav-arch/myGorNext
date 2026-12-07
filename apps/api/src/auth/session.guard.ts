@@ -177,7 +177,7 @@ export class SessionGuard implements CanActivate {
    */
   private abroadCountry(req: FastifyRequest, s: SessionData): string | null {
     if (this.cfg.countryHeader === undefined || s.country !== ALLOWED_COUNTRY) return null;
-    const c = country(req, this.cfg.countryHeader);
+    const c = country(req, this.cfg.countryHeader, this.cfg.trustedPeer);
     return c !== null && c !== ALLOWED_COUNTRY ? c : null;
   }
 
@@ -197,7 +197,7 @@ export class SessionGuard implements CanActivate {
       transport === 'bearer' ? 'app' : browserFamily(req.headers['user-agent']);
     if (family !== s.uaFamily) return 'ua_family';
     if (this.cfg.countryHeader !== undefined && !abroad) {
-      const c = country(req, this.cfg.countryHeader);
+      const c = country(req, this.cfg.countryHeader, this.cfg.trustedPeer);
       if (c !== ALLOWED_COUNTRY || (s.country !== null && s.country !== c)) return 'country';
     }
     return null;

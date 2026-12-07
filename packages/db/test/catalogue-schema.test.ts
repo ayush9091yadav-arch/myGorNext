@@ -306,7 +306,7 @@ describe('catalogue schema (migration 019)', () => {
         WHERE table_schema IN ('catalogue', 'dealer')`,
     );
     expect(r.rows.some((c) => c.table_schema === 'catalogue')).toBe(true);
-    // The schemes' own thresholds (migration 080: from_qty, to_qty, free_qty, limit_qty) are not stock.
+    // The schemes' own thresholds (migration 085: from_qty, to_qty, free_qty, limit_qty) are not stock.
     const SCHEME_THRESHOLDS = new Set([
       'catalogue.scheme_slab.from_qty',
       'catalogue.scheme_slab.to_qty',

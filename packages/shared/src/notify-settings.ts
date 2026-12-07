@@ -7,17 +7,17 @@ import { cleanText, plainTextProblem } from './offers.js';
  * by the sync worker (docs/notify-settings-contract.md):
  *  - settings feed `sales_connect.portal.settings_feed?v=1`: which notification types send a push
  *    and show in-app, whether amounts show, quiet hours, the broadcast daily cap;
- *  - broadcasts feed `sales_connect.portal.broadcasts_feed?v=1`: approved, due, not-yet-expired
+ *  - broadcasts feed `sales_connect.portal.broadcasts_feed?v=1`: sent, due, not-yet-expired
  *    "Send notification" items (and announcements / letters pushed on request) with the audience
  *    already resolved to card codes.
- * Both are signed as the catalogue feed. Wire names are snake_case, as the schemes feed.
+ * Both are signed as the catalogue feed. Wire names are snake_case.
  */
 
 // ---------------------------------------------------------------- settings feed
 
 /**
- * The notification types GroNext's settings list. `scheme_*` are the four scheme events;
- * `announcement`, `letter` and `broadcast` are the three broadcast types.
+ * The notification types GroNext's settings list. `announcement`, `letter` and `broadcast` are
+ * the three broadcast types. `scheme_*` are the four scheme events of the Schemes module.
  */
 export const NOTIFY_SETTING_KINDS = [
   'invoice',
@@ -82,7 +82,10 @@ export const DEFAULT_TYPE_SETTING: NotifyTypeSetting = {
 
 export type BroadcastType = 'broadcast' | 'announcement' | 'letter';
 
-/** The settings kind that governs a notice (by its kind, scheme event or broadcast type). */
+/**
+ * The settings kind that governs a stored notice: its kind, or for a broadcast its type
+ * (`ann:` ids are `announcement`, `let:` ids `letter`, the rest `broadcast`).
+ */
 export function noticeSettingKey(n: {
   kind: string;
   schemeEvent?: string | null;
@@ -108,7 +111,7 @@ export function noticeSettingKey(n: {
       : n.broadcastType === 'letter'
         ? 'letter'
         : 'broadcast';
-  const parsed = NotifySettingKind.safeParse(n.kind === 'credit_note' ? 'credit_note' : n.kind);
+  const parsed = NotifySettingKind.safeParse(n.kind);
   return parsed.success ? parsed.data : null;
 }
 
@@ -153,6 +156,30 @@ export const BroadcastsFeed = z.strictObject({
 });
 export type BroadcastsFeed = z.infer<typeof BroadcastsFeed>;
 
+/**
+ * Keys a broadcasts document must never carry (stock, cost, credit or approval data): any one
+ * rejects the run. The strict shape refuses unknown keys anyway; this names the reason.
+ */
+export const BROADCAST_FORBIDDEN_KEY =
+  /nlc|cost|fund|deviation|approver|approved_by|internal|credit_?limit|margin|stock|warehouse|on_?hand|open_?box|available/i;
+
+/** Paths of every object key in raw JSON that matches BROADCAST_FORBIDDEN_KEY. */
+export function broadcastForbiddenKeysIn(value: unknown, path = ''): string[] {
+  if (Array.isArray(value))
+    return value.flatMap((v, i) => broadcastForbiddenKeysIn(v, `${path}${i}.`));
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([k, v]) => [
+    ...(BROADCAST_FORBIDDEN_KEY.test(k) ? [`${path}${k}`] : []),
+    ...broadcastForbiddenKeysIn(v, `${path}${k}.`),
+  ]);
+}
+
+/**
+ * A broadcast older than this (from its send_at) is never made into a notice, even when the feed
+ * still lists it: a push a day late is noise. Matches the push expiry (MESSAGE_EXPIRY_HOURS).
+ */
+export const BROADCAST_MAX_AGE_HOURS = 24;
+
 export const broadcastTypeOf = (id: string): BroadcastType =>
   id.startsWith('ann:') ? 'announcement' : id.startsWith('let:') ? 'letter' : 'broadcast';
 
@@ -192,13 +219,15 @@ export const NOTICE_IN_APP_ON_SQL = `NOT EXISTS (
 
 /**
  * Installed apps (1.0.1) parse every API answer with strict schemas and reject an unknown value.
- * The notification kinds, alert groups and link pages added for schemes and broadcasts are
- * therefore served only to a client that can read them: the web (no version header) and an app
- * at or above this version (the next OTA). An older app keeps getting exactly what it got.
+ * The notice kind `scheme`, the alert group `schemes` and the link pages that only schemes and
+ * broadcasts use (home, brand, scheme) are therefore served only to a client that can read them:
+ * the web (no version header) and an app at or above this version (the next OTA). An older app
+ * keeps getting exactly what it got: a broadcast as a `letter` notice with a link it knows
+ * (docs/notify-settings-contract.md, "Old apps"), and no scheme notice at all.
  */
 export const NEW_NOTIFICATIONS_MIN_APP_VERSION = '1.0.2';
-export const NEW_NOTIFICATION_KINDS = ['scheme', 'broadcast'] as const;
-export const NEW_NOTIFY_CATEGORIES = ['schemes', 'announcements'] as const;
+export const NEW_NOTIFICATION_KINDS = ['scheme'] as const;
+export const NEW_NOTIFY_CATEGORIES = ['schemes'] as const;
 
 /** True for the web (no header) and for an app version that can read the new kinds. */
 export function clientReadsNewNotifications(appVersionHeader: unknown): boolean {

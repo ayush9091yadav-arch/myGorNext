@@ -1,4 +1,4 @@
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 import { DEVICE_BROWSERS, DEVICE_OSES, plainCity, UNKNOWN_DEVICE } from '@mygronext/shared';
 import type { SessionKind } from './session.store.js';
 
@@ -27,12 +27,67 @@ function single(v: string | string[] | undefined): string | undefined {
   return typeof v === 'string' ? v : undefined;
 }
 
+/** Peers whose proxy headers are believed by default: loopback, RFC 1918 and IPv6 loopback/ULA. */
+export const DEFAULT_TRUSTED_PROXY_CIDRS: readonly string[] = [
+  '127.0.0.0/8',
+  '10.0.0.0/8',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  '::1/128',
+  'fc00::/7',
+];
+
+/** Decides whether the TCP peer (the socket address) is a proxy we run. */
+export type TrustedPeer = (peer: string) => boolean;
+
+/** A CIDR or a single address as [network, prefix]; null when it is neither. */
+export function parseCidr(entry: string): [string, number, 'ipv4' | 'ipv6'] | null {
+  const [addr = '', bits, extra] = entry.trim().split('/');
+  if (extra !== undefined) return null;
+  const kind = isIP(addr);
+  if (kind === 0) return null;
+  const max = kind === 4 ? 32 : 128;
+  const prefix = bits === undefined ? max : /^\d{1,3}$/.test(bits) ? Number(bits) : -1;
+  if (prefix < 0 || prefix > max) return null;
+  return [addr, prefix, kind === 4 ? 'ipv4' : 'ipv6'];
+}
+
+/** Builds the peer test from CIDR entries (already validated by the config). */
+export function trustedPeerFrom(cidrs: readonly string[]): TrustedPeer {
+  const list = new BlockList();
+  for (const c of cidrs) {
+    const p = parseCidr(c);
+    if (p !== null) list.addSubnet(p[0], p[1], p[2]);
+  }
+  return (peer) => {
+    const bare = stripZone(peer);
+    const kind = isIP(bare);
+    if (kind === 0) return false;
+    if (kind === 6) {
+      // ::ffff:10.0.0.1 is the IPv4 peer 10.0.0.1 (dual-stack sockets report this form).
+      const g = v6Groups(bare);
+      if (g !== null && g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) {
+        const [hi = 0, lo = 0] = g.slice(6);
+        return list.check(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`, 'ipv4');
+      }
+    }
+    return list.check(bare, kind === 4 ? 'ipv4' : 'ipv6');
+  };
+}
+
+const defaultTrustedPeer = trustedPeerFrom(DEFAULT_TRUSTED_PROXY_CIDRS);
+
 /**
- * The client address: the first entry of the trusted proxy header when one is configured and
- * holds a valid IP, else the socket address. Never reads a header that is not configured.
+ * The client address: the first entry of the trusted proxy header when one is configured, the
+ * TCP peer is a trusted proxy and the header holds a valid IP, else the socket address. A header
+ * from any other peer is attacker-controlled and ignored. Never reads a header that is not configured.
  */
-export function clientIp(req: RequestLike, trustHeader: string | undefined): string {
-  if (trustHeader !== undefined) {
+export function clientIp(
+  req: RequestLike,
+  trustHeader: string | undefined,
+  trusted: TrustedPeer = defaultTrustedPeer,
+): string {
+  if (trustHeader !== undefined && trusted(req.ip)) {
     const first = single(req.headers[trustHeader])?.split(',')[0]?.trim();
     if (first !== undefined && isIP(stripZone(first)) !== 0) return first;
   }
@@ -160,8 +215,12 @@ export function sessionKindFor(ua: string | undefined, transport: Transport): Se
 }
 
 /** ISO country from the configured edge header (e.g. cf-ipcountry), or null. */
-export function country(req: Pick<RequestLike, 'headers'>, header?: string): string | null {
-  if (header === undefined) return null;
+export function country(
+  req: Pick<RequestLike, 'headers' | 'ip'>,
+  header?: string,
+  trusted: TrustedPeer = defaultTrustedPeer,
+): string | null {
+  if (header === undefined || !trusted(req.ip)) return null;
   const v = single(req.headers[header])?.trim().toUpperCase();
   return v !== undefined && /^[A-Z]{2}$/.test(v) ? v : null;
 }
@@ -170,7 +229,11 @@ export function country(req: Pick<RequestLike, 'headers'>, header?: string): str
  * City from the configured edge header: plain letters, spaces, dots and hyphens, at most 40,
  * else null (security M3). It goes into a WhatsApp alert, so nothing else may get through.
  */
-export function city(req: Pick<RequestLike, 'headers'>, header?: string): string | null {
-  if (header === undefined) return null;
+export function city(
+  req: Pick<RequestLike, 'headers' | 'ip'>,
+  header?: string,
+  trusted: TrustedPeer = defaultTrustedPeer,
+): string | null {
+  if (header === undefined || !trusted(req.ip)) return null;
   return plainCity(single(req.headers[header]));
 }

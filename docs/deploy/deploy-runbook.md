@@ -1,5 +1,9 @@
 # myGroNext pilot: deploy runbook (plan 5b)
 
+> **Which layout is live.** This page describes the repository's **original two-VM plan** (a DMZ VM behind a Cloudflare tunnel, and a core VM). **Production is not built this way.** Since 3 December 2026 myGroNext runs on **one host, the R440 (`10.0.0.3`)**, with Traefik in front (no Cloudflare), project `mygronext`, two API copies, and the deploy kit in `/srv/mygronext/deploy` (`compose.r440.yml`, `dc.sh`). For the live procedure read [Operations on the R440](../operations/README.md). This page is kept as the reference for the plan and for anything the single-host pages do not repeat.
+>
+> Translate when you read it: `CORE` and `DMZ` commands become `./dc.sh` in `/srv/mygronext/deploy`; `/etc/mygronext/core.env` and `dmz.env` become the one file `/srv/mygronext/config/r440.env`; `/opt/mygronext/infra` becomes `/srv/mygronext/repo/infra`; container names lose `core-` (`mygronext-postgres-1`); the Cloudflare tunnel, edge rules and `cf-*` headers do not exist (the India-only sign-in rule is off for lack of a country header); backups use cron and `backup/install-backup.sh`, not systemd timers.
+
 This runbook brings the pilot up on the R440, one step at a time. It follows the topology in Rulings
 34 and 159-171.
 
@@ -89,6 +93,16 @@ This writes the CA and the server certificate (Ruling 153). The server certifica
 
 Check: `openssl verify -CAfile ca.crt server.crt` prints `server.crt: OK`.
 
+PgBouncer, the connection pooler, needs its own certificate from the same CA
+([connection pooler](../connection-pooler.md)):
+
+```sh
+infra/tls/make-certs.sh --pgbouncer ~/mygronext-tls <core VM name> <core VM LAN IP>
+```
+
+Copy `pgbouncer.crt` and `pgbouncer.key` to the core VM's `compose/tls/`. Then run
+`sudo chown 70:70 pgbouncer.key && sudo chmod 600 pgbouncer.key`.
+
 ## 3. Env files (both VMs)
 
 ```sh
@@ -103,6 +117,7 @@ Rules (Ruling 164):
 - Make every password with `openssl rand -hex 32`. Use hex only, because compose puts the passwords
   inside the database URLs.
 - `PORTAL_API_PASSWORD` and `PORTAL_AUTH_PASSWORD` are the same on both VMs.
+- `PORTAL_POOLER_PASSWORD` (core only) is PgBouncer's lookup login and needs its own secret.
 - Each Redis has its own password.
 - `ACCOUNT_SYNC_ENABLED=false` for now (step 9). Leave `ACCOUNT_SYNC_MODE=incremental` (Ruling 95).
 - Deliveries are off by default and allowed in the read-only pilot (Ruling 345): to switch on,
@@ -110,7 +125,6 @@ Rules (Ruling 164):
   deployed first) and then `DELIVERIES_ENABLED=true` (DMZ). Off: `DELIVERIES_ENABLED=false` and
   `DELIVERY_SOURCE=off` with the feed settings empty (Rulings 92, 177).
 - Message alerts stay off for the read-only pilot: `NOTIFY_MESSAGES_ENABLED=false` with
-  `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` and `NOTIFY_WA_PHONE_NUMBER_ID` empty (DMZ), and
   `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` with the `NOTIFY_WA_*` empty (core). The checks refuse a
   switch-on while `PILOT_READ_ONLY=true` (Ruling 190). The in-app notifications need no setting.
 - Ordering (plan 13, Rulings 260-261) is allowed in the read-only pilot. Switch it on in this
@@ -148,7 +162,10 @@ every later change of an env file.
 CORE up -d --wait postgres redis
 CORE run --rm migrate             # bootstrap (roles, passwords) + every migration, as portal_owner
 CORE run --rm migrate status      # -> "migrations: N applied, 0 pending"
-CORE up -d --wait sync-worker
+# Migration 083 (performance indexes, docs/performance.md) builds six indexes in one transaction and
+# takes a SHARE lock per table for the build (reads continue, writes wait): run it while the account
+# sync is idle; at 5,000 stores / 4 M documents the largest build took about 15 s.
+CORE up -d --wait pgbouncer sync-worker
 CORE ps                           # every service "healthy"
 ```
 
@@ -162,7 +179,9 @@ docker run --rm -v /opt/mygronext/infra/compose/tls/ca.crt:/ca.crt:ro postgres:1
   psql "postgresql://portal_api:<pw>@<CORE_DB_HOST>/mygronext?sslmode=verify-full&sslrootcert=/ca.crt" -Atc 'select 1'
 ```
 
-It must print `1`. With `sslmode=disable` it must be refused.
+It must print `1`. With `sslmode=disable` it must be refused. Run the same check on port `6432`
+(PgBouncer) as well. It must print `1` there too. Then check `SHOW POOLS` as described in
+[connection pooler](../connection-pooler.md#checking-it).
 
 ## 5. DMZ VM: API, web, Redis
 
@@ -217,15 +236,33 @@ infra/backup/restore-test.sh <newest backup> <age identity>   # -> "restore chec
 Deploy SC-1 in Sales Connect under its own process: a live-backup rehearsal and the owner's go.
 Then:
 
-1. Put the same `PROVISIONING_KEYS` and the receiver address
-   `http://<CORE_VM_ADDR>:4102/provisioning/v1/events` into Sales Connect.
-2. Provision one internal test partner and check that the worker log shows the event applied.
-3. Run the kill-switch drill (infra/README.md) on this stack and note the date in the checklist.
+1. Sales Connect posts only over https (it never sends a signed event over plain http off
+   localhost), so the receiver serves TLS with the host certificate of the private CA (its SAN must
+   hold the address Sales Connect dials):
+   - Give the worker its own copy of the key, readable by the container user (`node`, uid 1000), and
+     leave Postgres's `server.key` (uid 999, 0600) as it is:
+     ```sh
+     docker run --rm --user 0 --entrypoint sh -v /srv/mygronext/tls:/d postgres-image-in-use \
+       -c 'install -o 1000 -g 1000 -m 0400 /d/server.key /d/worker-server.key'
+     ```
+     (or `sudo install -o 1000 -g 1000 -m 0400 ...`). Repeat after every certificate renewal.
+   - Mount `server.crt` and `worker-server.key` read-only into `sync-worker` **and** `check-config`
+     at `/etc/mygronext/tls/provisioning.crt` and `/etc/mygronext/tls/provisioning.key`, and set
+     `PROVISIONING_TLS_CERT_FILE` / `PROVISIONING_TLS_KEY_FILE` to those paths (both or neither).
+   - `check-config` refuses one of the two alone, an unreadable file, a key readable by group or
+     others, a key that does not match the certificate. The worker logs
+     `provisioning receiver listening` with `transport: https`.
+2. Put the same `PROVISIONING_KEYS`, the receiver address
+   `https://<CORE_VM_ADDR>:4102/provisioning/v1/events` and the private CA certificate (`ca.crt`,
+   copied into the site's private folder, site_config `partner_portal_provisioning_ca`) into Sales
+   Connect.
+3. Provision one internal test partner and check that the worker log shows the event applied.
+4. Run the kill-switch drill (infra/README.md) on this stack and note the date in the checklist.
 
 ## 9. Pilot firms and the account sync
 
 ```sh
-CORE exec sync-worker node dist/cli/admin.js firm:activate <CardCode> --group <key>    # per pilot firm
+CORE exec sync-worker node dist/cli/admin.js firm:activate <CardCode> --group <key>    # optional: a store activates itself on its first approved login (Ruling 530)
 sudoedit /etc/mygronext/core.env      # ACCOUNT_SYNC_ENABLED=true
 CORE up -d --wait sync-worker         # recreated with the new setting
 CORE logs --since 20m sync-worker | grep -E 'account_sync|sync_mismatch|pdf_publish|job failed'
@@ -281,10 +318,17 @@ VMs (rollback runbook).
 1. Build, test and rehearse the new images (step 1), and load them on both VMs.
 2. Take a backup: `sudo systemctl start mygronext-backup.service`.
 3. Copy the new `infra/` to `/opt/mygronext/infra` on both VMs. Keep `compose/tls/` and
-   `postgres/pg_hba.conf` (render `pg_hba.conf` again only when its template changed).
+   `postgres/pg_hba.conf` (render `pg_hba.conf` again only when its template changed, with `>` into
+   the same file: it is mounted as a single file, and `sed -i` or `mv` leaves Postgres on the old one).
 4. Copy each env file (`sudo cp -p core.env core.env.<date>`), set `MYGRONEXT_TAG=<tag>` and any new
    setting of the release, then run both `check-config` commands of step 3.
 5. Core VM: `CORE run --rm migrate`, `CORE run --rm migrate status`, then `CORE up -d --wait`.
+   If an API role's password changed, also run `CORE restart pgbouncer`, because PgBouncer keeps
+   the verifier it looked up ([connection pooler](../connection-pooler.md#authentication)).
 6. DMZ VM: `DMZ up -d --wait`, then the checks of step 5 and the smoke test of step 10.
+
+nginx's per-IP request limits ship in `infra/nginx/portal.conf.template` (`nginx-ip-limits.md`). On
+the single-host R440 the template is the rewritten copy, so re-run `make-nginx-template.sh` (or
+`setup-r440.sh`) and recreate the `nginx` container for any release that changes it.
 
 If a check fails, use the rollback runbook, section 2.

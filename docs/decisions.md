@@ -48,7 +48,7 @@ Rulings and owner decisions made while building the foundation (plan 1) and logi
 26. Light mode only for launch (owner decision 3).
 27. Never show a credit limit or available credit to partners (owner decision 4).
 28. CI runs `semgrep scan --error --metrics=off` instead of `semgrep ci`; it gates the same rules without an account token.
-29. The audit gate stays strict. Only GHSA-fc5q-39xc-vjpf (picomatch, used by Expo build tooling, not shipped at run time) is ignored, with a review date of 31-01-2027.
+29. The audit gate stays strict: no advisory is ignored. (The picomatch advisory GHSA-fc5q-39xc-vjpf that was ignored until 05-12-2026 was withdrawn upstream, so its ignore was removed.)
 30. Branch protection is not available on the GitHub Free plan for a private repo. It needs GitHub Team; until then, "merge only on green" and owner review are not enforced by GitHub.
 31. Font is Inter, replacing Montserrat (owner decision 5).
 32. Partners never see stock (owner decision 6).
@@ -344,7 +344,7 @@ Recorded 22-11-2026 on branch `feat/deploy-readiness` (from `feat/team-and-issue
 159. **The provisioning receiver on the core network (plan 5 code I3).** The worker has a fixed address (`CORE_WORKER_IP`, default 172.30.0.10) on the pinned core network; `PROVISIONING_HOST` is that address (never 0.0.0.0, as before) and compose publishes `CORE_VM_ADDR:4102` only. Traffic from Xcelerate is DNAT-ed with its source address kept, so `PROVISIONING_ALLOWED_IPS` is Xcelerate's address; the FortiGate rule limits 4102 to it as well. Why: the receiver must be reachable from Sales Connect and from nothing else. Undo: nil.
 160. **Core compose: pinned network, fixed database, hardened Postgres (closes the plan 5 pg_hba and Postgres items).** The core compose network is pinned (`CORE_DOCKER_SUBNET`, default 172.30.0.0/24) and `pg_hba` names it for `portal_sync`, `portal_owner` and the bootstrap superuser (`hostssl` + SCRAM); `CORE_CIDR` is gone (Postgres sees the bridge address, never the LAN one). The DMZ roles stay limited to `DMZ_CIDR`. Plain `host` connections and `hostssl` from anywhere else are rejected. The database is always `mygronext` and the superuser `postgres` (no compose override), so `pg_hba` cannot drift from compose. Postgres runs as uid 999 from the start with `cap_drop: ALL` and `no-new-privileges`, TLS 1.2 or later, and with statement and parameter logging off (`log_statement=none`, `log_min_duration_statement=-1`, `log_min_error_statement=panic`, `log_parameter_max_length[_on_error]=0`; Ruling 64); connections are logged. Why: the carried items, and codes must never reach a log. Undo: nil.
 161. **The web image.** `apps/web/Dockerfile` builds `mygronext-web`: nginx-unprivileged (uid 101) with the built web, the CSP template and the slides-origin check baked in, replacing the bind mount of `apps/web/dist`. The default is the release build (`build:release`: real Turnstile site key, help number, privacy texts); `WEB_BUILD=check` (Cloudflare's test key) is for CI and the local rehearsal only, and the label `in.gronext.web-build` says which, so the runbook refuses a check image. Why: the image that was tested is the image that runs. Undo: the bind mount.
-162. **Images: pinned bases, release tags, no registry.** Third-party images are pinned by digest: `postgres:19.0`, `redis:8.12.0-alpine`, `nginxinc/nginx-unprivileged:1.28-alpine` (1.28 stable replaces 1.27, which is no longer maintained) and `node:26.13.1-alpine` for the builds. Our three images carry a release tag `YYYYMMDD-<short sha>` (`MYGRONEXT_TAG`, required by compose; no `:latest`). They are built on the build PC from a clean committed tree and moved to the VMs with `docker save | gzip` plus a SHA-256 file, then `docker load`; there is no image registry for the pilot. `compose.test.sh` fails on any unpinned image. Why: plan 5 image item; an on-site pilot needs no registry. Undo: a registry later.
+162. **Images: pinned bases, release tags, no registry.** Third-party images are pinned by digest: `postgres:19.0`, `redis:8.12.0-alpine`, `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` (the 1.28 tags stop at nginx 1.28.2, which has fixable critical CVEs; 1.30 is the current stable line; updated 05-12-2026) and `node:26.13.1-alpine` for the builds. The api and worker images delete the bundled npm, npx, corepack and yarn from the runtime stage (nothing runs them). Our three images carry a release tag `YYYYMMDD-<short sha>` (`MYGRONEXT_TAG`, required by compose; no `:latest`). They are built on the build PC from a clean committed tree and moved to the VMs with `docker save | gzip` plus a SHA-256 file, then `docker load`; there is no image registry for the pilot. `compose.test.sh` fails on any unpinned image. Why: plan 5 image item; an on-site pilot needs no registry. Undo: a registry later.
 163. **Compose drift guard (plan 5 code I3).** A test in the API and the worker reads `dmz.yml` / `core.yml` and fails when a setting the schema reads is not passed by compose (except the development-only fixture directories and the loopback health host), when compose passes a key the service does not read, or when a required production setting is not `${VAR:?}`. Every setting the production checks need is now passed: the API's headers, Turnstile and desk lines; the worker's providers, `WA_*`, SMTP, recipients, back-office phone, provisioning keys and allow-list, account sync (required, explicit), feeds, the issue push and retention. Why: the roadmap risk "drift between compose and the config checks". Undo: nil.
 164. **Secrets for the pilot without SOPS.** Each VM keeps its own env file outside git: `/etc/mygronext/{dmz,core,backup}.env`, root, mode 0600, from `infra/env/*.env.example`; secrets made with `openssl rand -hex 32`; the DMZ file holds no SAP, superuser or provisioning value. SOPS (or another secret store) is deferred until there is more than one operator. Why: two VMs and one operator; SOPS adds a key to lose. Undo: adopt SOPS.
 165. **Backups.** Nightly at 02:30 IST (systemd timer `mygronext-backup`): `pg_dump -Fc` inside the core Postgres container as `postgres` over its local socket (the backup identity: no network role, nothing leaves the VM in plain text; `BACKUP_CONTAINER`), piped to `age` with the public key; files mode 0600; then `rsync` to an off-box target (the R440 has one disk) and pruning after 30 days, always keeping the newest 7. The age identity never lives on the core VM: it sits on the drill machine with an offline copy. Why: plan 5 backup item. Undo: the timer.
@@ -373,7 +373,7 @@ Decided on the owner's behalf from the roadmap defaults (B7, B14, B15). Contract
 190. **Off in the pilot.** Worker `NOTIFY_WHATSAPP=off|fake|meta` (default off; fake development and test only; meta refused while `PILOT_READ_ONLY` in every environment). `NOTIFY_EMAIL=on` refused in production while `PILOT_READ_ONLY`. API `NOTIFY_MESSAGES_ENABLED` (the settings routes and `features.messages`) refused while `PILOT_READ_ONLY`. The in-app centre is on. Why: the read-only pilot sends nothing new to partners (Rulings 58, 92). Undo: the flags, after the owner's OK.
 191. **Sender.** `NotifySender` with `FakeNotifySender` (refuses to exist outside development and test) and `MetaCloudNotifySender` (the OTP sender's Cloud API call, its own `NOTIFY_WA_*` settings, a template per kind in `NOTIFY_WA_TEMPLATES`). The notification number must differ from `WA_PHONE_NUMBER_ID`. Parameters must pass `messageParamsProblem`, else the message fails with a `notify_params_refused` alert (ids only). Why: system values only (B7). Undo: nil.
 192. **Who gets a message.** Active person, active membership, active non-internal firm, a role that may see the kind, the group on in their settings (Documents, Payments, Deliveries on by default; Offers and New launches opt-in, at most 2 a person a week), number not stopped. Quiet hours default 21:00-09:00 IST and hold a message until they end. Settings and role are checked again at send time. A message expires 24 hours after its notice; 5 tries with backoff (1, 5, 30, 60 minutes), then `notify_send_failed` (once a day). Why: roadmap defaults. Undo: constants.
-193. **STOP.** The Meta webhook at `/v1/public/whatsapp` (GET verify, POST events) answers 404 unless `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` (16+ characters) and `NOTIFY_WA_PHONE_NUMBER_ID` are all set; refused while `PILOT_READ_ONLY`. `X-Hub-Signature-256` is checked on the raw body (Nest `rawBody`); the CSRF check skips this one matched route when no portal cookie is sent. Only events for the notification number count. STOP, UNSUBSCRIBE or "Stop promotions" alone stops every message alert to that number, START resumes, through `core.record_wa_keyword` (SECURITY DEFINER, portal_auth only); the reply is always 200 and nothing of the message is logged. Why: STOP must work without the app. Undo: nil.
+193. **STOP.** _(Superseded by Ruling 531: the webhook is removed; opt-out is staff-run.)_ The Meta webhook at `/v1/public/whatsapp` (GET verify, POST events) answers 404 unless `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` (16+ characters) and `NOTIFY_WA_PHONE_NUMBER_ID` are all set; refused while `PILOT_READ_ONLY`. `X-Hub-Signature-256` is checked on the raw body (Nest `rawBody`); the CSRF check skips this one matched route when no portal cookie is sent. Only events for the notification number count. STOP, UNSUBSCRIBE or "Stop promotions" alone stops every message alert to that number, START resumes, through `core.record_wa_keyword` (SECURITY DEFINER, portal_auth only); the reply is always 200 and nothing of the message is logged. Why: STOP must work without the app. Undo: nil.
 194. **E-mail copy.** When on, each recipient with an e-mail gets the in-app words as plain text, no links or amounts, subject "myGroNext: <title>". The nightly invoice e-mail from Sales Connect stays (decision 31). Undo: the flag.
 195. **Where it shows.** Web: a bell before "Call GroNext" with the unread count ("9+" past 9, no badge at 0), asked on open, every 60 s while visible and when the tab returns; a failed ask keeps the last count and never shows an error. `#notifications` sits under the Home tab with unread dots and "Mark all as read"; opening a notice marks it read and opens Documents with the number, Ledger, the offer, the product or Deliveries. App: the same bell and a Notifications screen under Home (Android Back closes it). The message settings show only when `features.messages`. A firm switch or sign-out drops the list and count (memory only). Why: Amazon-style bell. Undo: per block.
 196. **Purge and retention (amends 176, 182).** Deactivation and the purge safety net delete the firm's `dealer.notification`, `dealer.notification_read`, `dealer.notify_pref`, `core.notify_message`, `core.notify_seen` and `core.notify_firm_state`. Ended messages go after 30 days and notices after 90 (daily 03:30 IST). `core.wa_stop` is kept (the person's choice). Why: data minimisation. Undo: the lists.
@@ -382,8 +382,8 @@ Decided on the owner's behalf from the roadmap defaults (B7, B14, B15). Contract
 The review of the branch (22-11-2026) added 198-207, decided on the owner's behalf. Its migration is **026** (`026_notifications_review.sql`; 001-025 are immutable).
 
 198. **One message run at a time.** The message run (fan-out and sends) holds a session advisory lock, as the other outboxes do; a second worker's run returns `busy`. Every end state is written only while the row is still pending. Why: two workers (a deploy overlap, a dev script beside the worker) both read the same pending rows and each sent them, so a partner got the same WhatsApp message twice. Undo: nil.
-199. **STOP and START count in message order (amends 193).** `core.record_wa_keyword(mobile, stop, at)` takes the message's own time (Meta's `timestamp`) and applies a keyword only when it is newer than the last one applied for that number (`core.wa_keyword_seen`, kept 8 days); at the same second STOP wins. A message with no time, a time over 10 minutes ahead or over 8 days old is ignored. The two-argument function is dropped. Why: Meta delivers an event again, late and in any order, and a signed body can be replayed; a late START undid a later STOP and messages resumed against the person's wish. Undo: nil.
-200. **The webhook applies at most 50 keywords a request.** The rest of an oversized batch is dropped with a `whatsapp_webhook_capped` warning. The body limit stays 1 MB (API and nginx). Why: 100 entries x 100 changes x 100 messages could become a million database calls from one signed body. Undo: the constant.
+199. _(Webhook removed, Ruling 531; the staff command ignores message order.)_ **STOP and START count in message order (amends 193).** `core.record_wa_keyword(mobile, stop, at)` takes the message's own time (Meta's `timestamp`) and applies a keyword only when it is newer than the last one applied for that number (`core.wa_keyword_seen`, kept 8 days); at the same second STOP wins. A message with no time, a time over 10 minutes ahead or over 8 days old is ignored. The two-argument function is dropped. Why: Meta delivers an event again, late and in any order, and a signed body can be replayed; a late START undid a later STOP and messages resumed against the person's wish. Undo: nil.
+200. _(Removed with the webhook, Ruling 531.)_ **The webhook applies at most 50 keywords a request.** The rest of an oversized batch is dropped with a `whatsapp_webhook_capped` warning. The body limit stays 1 MB (API and nginx). Why: 100 entries x 100 changes x 100 messages could become a million database calls from one signed body. Undo: the constant.
 201. **A silent baseline per feed (amends 186).** Offers and launches each record what exists, without a notice, on the first run that sees their own feed fresh (`core.notify_global_state.offers_baseline_at`, `launches_baseline_at`). Why: with one global baseline, a feed that was stale, empty or not yet started on the worker's first run announced every live offer (and ten launches a firm) to every firm the day it arrived. Undo: nil.
 202. **Delivery notices start on the switch-on day (amends 186).** `core.notify_firm_state.deliveries_from` holds the IST day the delivery source was first seen on for the firm (null while it is off; a new day when it comes back). A dispatch or delivery dated before it is recorded and never announced. Why: switching deliveries on announced a week of past dispatches and deliveries to every firm, and, with messages on, sent them. A date floor holds whatever order the delivery sync and the deriver run in. Undo: nil.
 203. **An odd catalogue row is skipped.** An offer or item becomes an event only when its code is 1-64 characters with no space and its brand and name are not blank. Why: one such row failed the insert, and with it the whole offers-and-launches run, for every firm, on every run. Undo: nil.
@@ -3916,6 +3916,55 @@ Deliveries card does not count them as awaiting) and an order's delivery step. A
 - **Why.** Old invoices are long delivered but the feed never reports them. Undo: set
   `DELIVERED_BEFORE` back to a date before the oldest invoice (or remove the three SQL clauses).
 
+## Ruling 530 (owner 04-12-2026): stores auto-activate on the first approved login
+
+"Automatically, I do not want to do it for each store." A Sales Connect `user.upsert` for a store
+(SAP CardCode) with no `core.firm` row now activates it in the same transaction, after a read-only
+SAP lookup (customer, not group 109/110): name from SAP, group key = the group of the person's
+other already-activated stores, else the lowest CardCode among the person's stores. Audit row
+`provisioning.firm_auto_activate`. Not in SAP: quarantine `firm_unknown_in_sap`; internal SAP group:
+`firm_not_activated`; SAP unreachable: the event rolls back and the receiver answers 500, so Sales
+Connect retries the same event id. A firm row with `active = false` (`firm:deactivate`) is never
+reactivated automatically, and an existing firm's group is never changed. `firm:activate` stays as an
+optional manual command.
+
+- **Why.** The Credit Head's approval in Sales Connect is the per-store check. Undo: leave the
+  `sap` dependency out of `buildProvisioningServer` (main.ts): unknown stores quarantine as before.
+
+## Ruling 531 (owner 04-12-2026): no inbound WhatsApp endpoint; opt-out by issue, run by staff
+
+"myGroNext must not expose any WhatsApp webhook." The public Meta webhook (`GET`/`POST
+/v1/public/whatsapp`, the STOP/START keywords, its signature check, CSRF exemption and raw-body
+capture, `WA_WEBHOOK_*`) is removed, and `waKeyword` with it. The API answers 404 for that path and
+refuses to start while `WA_WEBHOOK_APP_SECRET` or `WA_WEBHOOK_VERIFY_TOKEN` is set (a stale env is
+noticed, not silently ignored; empty values are fine). A person who wants alerts stopped asks in an
+issue; GroNext staff run `admin whatsapp-alerts:stop <mobile>` (or `:start`), audited, which sets
+the same `core.wa_stop` state through `core.staff_set_wa_stop` (migration 081). The sender, the
+erase-keeps-the-STOP rule (Ruling in migration 077) and the old tables and functions are unchanged.
+
+- **Why.** One less public, internet-facing route. Undo: restore the controller, config and
+  CSRF exemption from the commit before this ruling.
+- **Deploy.** Remove `WA_WEBHOOK_APP_SECRET`, `WA_WEBHOOK_VERIFY_TOKEN` (and `NOTIFY_WA_PHONE_NUMBER_ID`,
+  which only the API webhook used) from the DMZ compose and env; a non-empty webhook value makes
+  the API refuse to start. Migration 081 is additive.
+
+## Ruling 532 (owner 05-12-2026): offer lines can be limited to selected stores
+
+A brand offer line may carry `onlyStores` (store card codes) in the offers feed (docs/offers-contract.md). The sync
+worker stores it (`catalogue.offer_line_store`, `offer_line.selected_only`, migration 084) and replaces it on every run.
+The API shows a store only the lines that are for every store or that name it; an offer with no visible line for a
+store is not returned, not counted (lists, brands, categories, Home rail, hero, product badges and filters), not
+announced by notification, and is 404 on its own page. Clients get `selectedOnly: true` on such a line and never any
+store code.
+
+- **Why.** Some brand offers are agreed with named stores only.
+- **Deploy.** myGroNext first (the feed schema is strict), then Sales Connect starts sending `onlyStores`. Undo: stop
+  sending the field; the migration is additive.
+
+- **05-12-2026 (owner):** the 24-hour provisioning hold (new Owner on a store with users, unblock, contact change) is removed on live: `PROVISIONING_HOLD_HOURS=0`. The Credit Head's approval in Sales Connect is the check; notices to the person and Owners still go out. The hold can be switched back on with the setting.
+
+297. **`pdf_source_failing` waits for 30 minutes of failed reads (amends 288).** A failed manifest read stops that firm's run as before, but the alert is raised only when reads have kept failing for 30 minutes (`SOURCE_ALERT_AFTER_MS`) with no good read in between; still at most once a day. Why: on 06-12-2026 a network drop of about 15 seconds failed one read at 01:11 and paged the owner, while the next run was fine. The window is kept in the worker's memory, so a restart starts it again. Undo: set `SOURCE_ALERT_AFTER_MS` to 0.
+
 ## Scheme photos (06-12-2026): posters staff attach to a scheme are shown to the stores
 
 Sales Connect's schemes feed carries `photos` per scheme (feed change 14, contract `v` still 1). The worker fetches each
@@ -3929,3 +3978,16 @@ looks exactly as before. Details: `docs/schemes-contract.md` (the document, step
   the bytes we serve are bytes we produced (no metadata, bounded size).
 - **Undo.** Drop `photos` from the strict schema is not needed (it defaults to `[]`); delete the rows of
   `catalogue.scheme_photo` and the screens fall back to the no-photo layout by themselves.
+
+## Schemes release (07-12-2026): schemes on top of the notification settings and broadcasts of 04-12-2026
+
+The Schemes module (feat/schemes) is released on top of main. Where the two sides built the same thing, main's
+behaviour stays: GroNext's settings gate a push on top of the person's own settings, a broadcast has no alert group
+and pushes on the `orders` Android channel, and an installed 1.0.1 app is served a broadcast as a `letter` notice.
+Schemes add only: the notice kind `scheme` (never served to 1.0.1), the alert group `schemes` (on for everyone, listed
+only to clients that read it), and real links for the web and an app from 1.0.2. Migrations 085-087 (renumbered after
+main's 084). Details: `docs/notify-settings-contract.md` ("Old apps"), `docs/schemes-contract.md`.
+
+- **Not carried over from feat/schemes:** its "push has every group on and no quiet hours for a person who saved
+  nothing" default, and its alert group `announcements`: both changed behaviour that is live; the owner can decide them
+  separately.

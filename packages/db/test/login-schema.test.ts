@@ -188,7 +188,7 @@ describe('auth.person', () => {
   });
 
   it('inserting a person notifies person_changed', async () => {
-    const l = await connectAs('AUTH');
+    const l = await connectAs('AUTH_DIRECT'); // LISTEN: never through PgBouncer
     const got: string[] = [];
     let id = '';
     try {
@@ -207,7 +207,7 @@ describe('auth.person', () => {
 
 describe('trusted device changes notify (014, security M2)', () => {
   it('adding or removing a trusted device notifies person_changed with the person id', async () => {
-    const l = await connectAs('AUTH');
+    const l = await connectAs('AUTH_DIRECT'); // LISTEN: never through PgBouncer
     const got: string[] = [];
     try {
       l.on('notification', (m) => {

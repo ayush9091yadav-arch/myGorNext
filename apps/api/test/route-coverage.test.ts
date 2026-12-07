@@ -1,3 +1,4 @@
+import { CSRF_HEADER } from '@mygronext/shared';
 import { readdirSync, readFileSync } from 'node:fs';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import fastify from 'fastify';
@@ -46,14 +47,29 @@ describe('route coverage gate', () => {
       'GET /v1/public/contact',
       // Task 12c (Ruling 46): GroNext's own login pictures and alt text; no partner data.
       'GET /v1/public/login-slides',
-      // Ruling 193: Meta's STOP webhook; 404 unless set, the POST checked by its signature.
-      'GET /v1/public/whatsapp',
       'GET /v1/ready',
       'POST /v1/auth/complete',
       'POST /v1/auth/otp/request',
       'POST /v1/auth/otp/verify',
-      'POST /v1/public/whatsapp',
     ]);
+  });
+
+  it('no route under /v1/public/whatsapp exists (Ruling 531), and the old webhook answers 404', async () => {
+    const routes = listRoutes(app);
+    expect(routes.filter((r) => /\/whatsapp/i.test(r))).toEqual([]);
+    for (const method of ['GET', 'POST', 'PUT', 'DELETE'] as const) {
+      const res = await app.inject({
+        method,
+        url: '/v1/public/whatsapp?hub.mode=subscribe&hub.challenge=x',
+        headers: {
+          'content-type': 'application/json',
+          [CSRF_HEADER]: '1',
+          'x-hub-signature-256': 'sha256=00',
+        },
+        payload: method === 'GET' ? undefined : '{}',
+      });
+      expect(res.statusCode, method).toBe(404);
+    }
   });
 
   it('routes flagged public are really public', async () => {

@@ -34,6 +34,20 @@ export async function offersAsOf(tx: DealerTx): Promise<Date | null> {
 }
 
 /**
+ * A line this store may see: for every store (`selected_only` false) or limited to selected stores
+ * that include the store of this transaction. `catalogue.store_line_ids()` answers only for the
+ * transaction's own store (app.dealer_id), so no other store's code is ever read. `l` is the line
+ * alias. Nothing user-supplied is in it.
+ */
+export const lineForStoreSql = (l = 'l'): string =>
+  `(NOT ${l}.selected_only OR ${l}.id IN (SELECT catalogue.store_line_ids()))`;
+
+/** An offer with at least one line this store may see (`o` is the offer alias). */
+export const offerForStoreSql = (o = 'o'): string =>
+  `EXISTS (SELECT 1 FROM catalogue.offer_line vl
+            WHERE vl.offer_id = ${o}.id AND ${lineForStoreSql('vl')})`;
+
+/**
  * (offer_id, line_id, item_id) for every live line of every live offer and each catalogue item
  * it covers (decision 121): items of the offer's brand only, then the line's listed codes, its
  * item group or the whole brand. An offer or line outside its dates covers nothing.
@@ -46,6 +60,7 @@ export const coverSql = (today: string): string => `
     JOIN catalogue.item i ON i.brand_id = b.id
     JOIN catalogue.item_group g ON g.id = i.group_id
    WHERE o.valid_from <= ${today} AND o.valid_to >= ${today}
+     AND ${lineForStoreSql('l')}
      AND (l.line_from IS NULL OR (l.line_from <= ${today} AND l.line_to >= ${today}))
      AND CASE l.applies_to
            WHEN 'brand' THEN true
@@ -182,6 +197,7 @@ interface LineRow {
   benefit_text: string | null;
   line_to: string | null;
   partner_only: boolean;
+  selected_only: boolean;
 }
 
 const OFFER_COLUMNS = `
@@ -212,7 +228,7 @@ async function liveLines(
             (SELECT count(DISTINCT c.item_id)::int FROM c WHERE c.line_id = l.id) AS covered,
             l.upi_cashback::text, l.upi_note, l.card_cashback::text,
             l.card_cashback_pct::text, l.card_label, l.emi_type, l.emi_tenures, l.banks,
-            l.min_bill::text, l.slab_cashback::text, l.max_amount::text, l.benefit_text, l.partner_only,
+            l.min_bill::text, l.slab_cashback::text, l.max_amount::text, l.benefit_text, l.partner_only, l.selected_only,
             CASE WHEN l.line_to < o.valid_to THEN to_char(l.line_to, 'YYYY-MM-DD') END AS line_to
        FROM catalogue.offer_line l
        JOIN catalogue.offer o ON o.id = l.offer_id
@@ -253,6 +269,7 @@ const benefit = (l: LineRow): OfferBenefit => ({
   benefitText: l.benefit_text,
   validTo: l.line_to,
   ...(l.partner_only ? { partnerOnly: true as const } : {}),
+  ...(l.selected_only ? { selectedOnly: true as const } : {}),
 });
 
 const card = (o: OfferRow, lines: readonly LineRow[]): OfferCard => ({

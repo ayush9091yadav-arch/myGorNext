@@ -10,6 +10,7 @@ import {
 } from '@mygronext/shared';
 import withAppShortcuts from './plugins/app-shortcuts.ts';
 import withLargeScreens from './plugins/large-screens.ts';
+import withGoogleServicesFile from './plugins/google-services.ts';
 
 /**
  * Task 14 Minor 1, mirroring the web's `build:release` guard: a build with the `production`
@@ -289,7 +290,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const problem = appReleaseProblem(b.profile, PRIVACY_NOTICE) ?? appBuildProblem(b);
   if (problem !== null) throw new Error(`release build refused: ${problem}`);
   // App shortcuts (owner 23-11-2026): the long-press quick actions, written at `expo prebuild`.
-  return withAppShortcuts(
+  const wired = withAppShortcuts(
     withLargeScreens({
       ...config,
       name: BRAND.name,
@@ -344,9 +345,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ...(b.androidVersionCode !== undefined
           ? { versionCode: Number(b.androidVersionCode) }
           : {}),
-        ...(b.push && b.googleServicesFile !== undefined
-          ? { googleServicesFile: b.googleServicesFile }
-          : {}),
+        // Security review L1: googleServicesFile is NOT set here (it would be embedded in the app's
+        // config and name the build PC's folder); plugins/google-services.ts wires it at prebuild.
       },
       // expo-secure-store (tokens only, Ruling 43): keep its Android backup rules, so the keystore
       // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
@@ -389,4 +389,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     }),
   );
+  return b.push && b.googleServicesFile !== undefined
+    ? withGoogleServicesFile(wired, b.googleServicesFile)
+    : wired;
 };

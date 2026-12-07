@@ -12,6 +12,9 @@
  * - Anything else is tried again after 1, 5, 30, then every 60 minutes; from the 6th failed try
  *   `account_deletion_push_failing` is raised once a day; after about a week it is refused.
  *
+ * A request whose firms are all demo firms (core.firm.demo, the store-review firm; Ruling 525) is
+ * never sent: it stays pending and local, like the demo firm's orders.
+ *
  * Cancel (section 2): a request cancelled before it was ever sent is withdrawn without telling
  * anyone. One already sent gets a signed `account_deletion_cancel`: an ack cancels it; "already
  * decided" (Sales Connect decided first) drops the cancel and asks the status pull at once.
@@ -103,6 +106,10 @@ export class AccountDeletionPushJob {
          FROM auth.deletion_request
         WHERE push_state = 'pending' AND status = 'requested' AND cancel_requested_at IS NULL
           AND next_push_at <= $1
+          AND NOT (jsonb_array_length(firms) > 0 AND NOT EXISTS (
+                SELECT 1 FROM jsonb_array_elements(firms) e
+                 WHERE NOT EXISTS (
+                   SELECT 1 FROM core.firm f WHERE f.card_code = e ->> 'cardCode' AND f.demo)))
         ORDER BY created_at, id
         LIMIT $2`,
       [now, BATCH],

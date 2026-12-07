@@ -26,6 +26,7 @@ import { STALE_AFTER_MS } from '../account/account.repo.js';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import type { AppConfig } from '../config.js';
+import { offerForStoreSql } from '../catalogue/offers.repo.js';
 import { type Clock, CLOCK, CONFIG } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
@@ -176,8 +177,9 @@ export class AnnouncementsController {
       case 'offer': {
         if (ref === null) return null;
         const r = await tx.query<{ v: string }>(
-          `SELECT id::text AS v FROM catalogue.offer
-            WHERE code = $1 AND valid_from <= $2::date AND valid_to >= $2::date`,
+          `SELECT o.id::text AS v FROM catalogue.offer o
+            WHERE o.code = $1 AND o.valid_from <= $2::date AND o.valid_to >= $2::date
+              AND ${offerForStoreSql('o')}`,
           [ref, today],
         );
         const id = r.rows[0]?.v;

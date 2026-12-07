@@ -34,7 +34,13 @@ export interface CatalogueSource {
 }
 
 export type FeedRejectReason =
-  'unknown_key' | 'stale' | 'bad_signature' | 'too_large' | 'not_json' | 'http_status';
+  | 'unknown_key'
+  | 'stale'
+  | 'bad_signature'
+  | 'too_large'
+  | 'not_json'
+  | 'http_status'
+  | 'event_mismatch';
 
 /** The feed document itself is refused by the contract; the run is rejected whole. */
 export class FeedRejected extends Error {
@@ -189,7 +195,10 @@ export class HttpCatalogueSource implements CatalogueSource {
 }
 
 /** X-Catalogue-* request headers: signed with the first configured key over an empty body. */
-export function requestSignature(keys: Map<string, Buffer>, now: () => number): Record<string, string> {
+export function requestSignature(
+  keys: Map<string, Buffer>,
+  now: () => number,
+): Record<string, string> {
   const [keyId, key] = [...keys][0] ?? [];
   if (keyId === undefined || key === undefined) return {};
   const timestamp = String(Math.floor(now() / 1000));
@@ -200,6 +209,23 @@ export function requestSignature(keys: Map<string, Buffer>, now: () => number): 
     'x-catalogue-event-id': eventId,
     'x-catalogue-signature': sign(key, keyId, timestamp, eventId, Buffer.alloc(0)),
   };
+}
+
+/**
+ * FEED_REQUIRE_EVENT_ECHO=true (integration M4): a signed feed or letter-file answer must carry
+ * the event id of its request, else `event_mismatch`. Off until Sales Connect echoes it. Read at
+ * call time so a test can switch it; compose must pass the variable to switch it on.
+ */
+export function requireEventEcho(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env['FEED_REQUIRE_EVENT_ECHO'] === 'true';
+}
+
+/** The answer's event id is the request's (always true while the switch is off). */
+export function eventIdMatches(request: Record<string, string>, answerEventId: string): boolean {
+  return (
+    !requireEventEcho() ||
+    (answerEventId !== '' && answerEventId === request['x-catalogue-event-id'])
+  );
 }
 
 export interface SignedFeedRequest {
@@ -216,10 +242,11 @@ export interface SignedFeedRequest {
  * contract refuses; SourceUnavailable for a 5xx; network errors as they come.
  */
 export async function fetchSignedFeed(o: SignedFeedRequest): Promise<unknown> {
+  const signed = requestSignature(o.keys, o.now);
   const res = await o.fetch(o.url, {
     method: 'GET',
     redirect: 'error',
-    headers: { accept: 'application/json', ...requestSignature(o.keys, o.now) },
+    headers: { accept: 'application/json', ...signed },
     signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
   });
   if (res.status !== 200) {
@@ -241,11 +268,16 @@ export async function fetchSignedFeed(o: SignedFeedRequest): Promise<unknown> {
     o.now(),
   );
   if (!verdict.ok) throw new FeedRejected(verdict.reason);
+  if (!eventIdMatches(signed, h('x-catalogue-event-id'))) throw new FeedRejected('event_mismatch');
   return parseJson(body);
 }
 
 /** The body, refused as soon as it passes `max` bytes (a lying Content-Length too). */
-export async function readCapped(res: Response, max: number, tooLarge: () => Error): Promise<Buffer> {
+export async function readCapped(
+  res: Response,
+  max: number,
+  tooLarge: () => Error,
+): Promise<Buffer> {
   const declared = Number(res.headers.get('content-length') ?? '0');
   if (declared > max) {
     await res.body?.cancel().catch(() => undefined);

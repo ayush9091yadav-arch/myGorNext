@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -225,26 +227,55 @@ describe('login flow', () => {
     expect(headersOf(2).has('x-login-flow')).toBe(false);
   });
 
-  it('logout clears the session on success or 401, and keeps it on any other failure', async () => {
+  it('logout clears the session on success or 401', async () => {
     const login = await loadLogin();
     secure.set('sid', 'sid-1');
-    fetchMock.mockResolvedValueOnce(
-      json(503, { error: { code: 'x', message: 'm', requestId: 'r' } }),
-    );
-    expect(await login.logout()).toBe(false);
-    expect(secure.get('sid')).toBe('sid-1');
-    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
-    expect(await login.logout()).toBe(false);
-    expect(secure.get('sid')).toBe('sid-1');
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     expect(await login.logout()).toBe(true);
     expect(secure.has('sid')).toBe(false);
+    expect(secure.has('prv')).toBe(false);
     secure.set('sid', 'sid-2');
     fetchMock.mockResolvedValueOnce(
       json(401, { error: { code: 'unauthenticated', message: 'm', requestId: 'r' } }),
     );
     expect(await login.logout()).toBe(true);
     expect(secure.has('sid')).toBe(false);
+    expect(secure.has('prv')).toBe(false);
+  });
+  it('L5: logout offline or on a 5xx still wipes the phone and queues the revoke', async () => {
+    const login = await loadLogin();
+    secure.set('sid', 'sid-1');
+    secure.set('tdid', 'dev-1');
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    expect(await login.logout()).toBe(true);
+    expect(secure.has('sid')).toBe(false);
+    expect(secure.get('prv')).toBe('sid-1');
+    expect(secure.get('tdid')).toBe('dev-1');
+    // Still offline: the queued revoke stays.
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    await login.retryPendingRevoke();
+    expect(secure.get('prv')).toBe('sid-1');
+    // A 5xx also stays queued; a 5xx logout queues it too.
+    fetchMock.mockResolvedValueOnce(
+      json(503, { error: { code: 'x', message: 'm', requestId: 'r' } }),
+    );
+    await login.retryPendingRevoke();
+    expect(secure.get('prv')).toBe('sid-1');
+    // Online: sent with the OLD bearer, then forgotten; a new session is untouched.
+    secure.set('sid', 'sid-new');
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await login.retryPendingRevoke();
+    const last = fetchMock.mock.calls.at(-1)!;
+    expect(new Headers((last[1] as RequestInit).headers).get('authorization')).toBe('Bearer sid-1');
+    expect(secure.has('prv')).toBe(false);
+    expect(secure.get('sid')).toBe('sid-new');
+    // A 5xx on the logout itself queues too.
+    fetchMock.mockResolvedValueOnce(
+      json(503, { error: { code: 'x', message: 'm', requestId: 'r' } }),
+    );
+    expect(await login.logout()).toBe(true);
+    expect(secure.has('sid')).toBe(false);
+    expect(secure.get('prv')).toBe('sid-new');
   });
   it('a late 401 for a bearer replaced by a firm switch does not end the new session', async () => {
     const client = await load('https://my.gronext.in');
@@ -372,5 +403,31 @@ describe('review P0 62: look-ahead reads are marked', () => {
     await apiGetConditional('/catalogue/products/x', Schema);
     expect(headersOf(1).get('x-prefetch')).toBeNull();
     expect(headersOf(1).get('if-none-match')).toBeNull();
+  });
+});
+
+describe('nginx per-IP 429', () => {
+  const template = readFileSync(
+    resolve(process.cwd(), '../../infra/nginx/portal.conf.template'),
+    'utf8',
+  );
+  const bodies = [...template.matchAll(/return 429 '(\{.*\})';/g)].map((m) =>
+    (m[1] ?? '').replace('$request_id', '0123456789abcdef0123456789abcdef'),
+  );
+
+  it.each([0, 1, 2])('body %i is a rate_limited error, and keeps the session', async (i) => {
+    const { apiGet, setOnUnauthenticated } = await load('https://my.gronext.in');
+    secure.set('sid', 'sid-1');
+    const hook = vi.fn();
+    setOnUnauthenticated(hook);
+    fetchMock.mockResolvedValue(
+      new Response(bodies[i], { status: 429, headers: { 'content-type': 'application/json' } }),
+    );
+    await expect(apiGet('/catalogue/items', Schema)).rejects.toMatchObject({
+      code: 'rate_limited',
+      status: 429,
+    });
+    expect(secure.get('sid')).toBe('sid-1');
+    expect(hook).not.toHaveBeenCalled();
   });
 });

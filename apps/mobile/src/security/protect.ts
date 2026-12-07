@@ -22,7 +22,9 @@ import { apiPost } from '../api/client';
  * - on iOS the app-switcher snapshot is blurred;
  * - a screenshot the system still reports (iOS; Android 14+) is sent to the API as an audit
  *   event with the screen's name only. The partner sees nothing.
- * Report a problem, Notifications, the upgrade screen and the sign-in stay unprotected.
+ * Security review L2: Notifications (shown under the Home screen's name) and the sign-in (block
+ * only: no session yet, so no audit event) are protected too. Report a problem and the upgrade
+ * screen stay unprotected.
  */
 const KEY = 'mygronext-protected';
 /** At most one report every 5 seconds from this phone (the API caps 20 an hour, too). */
@@ -55,7 +57,11 @@ export function resetScreenshotReports(): void {
  * only whether a screen is protected, so moving from one protected screen to another (Home to
  * Shop, a list to a product) never lifts it for a moment; the listener follows the screen's name.
  */
-export function useProtectedScreen(screen: CaptureScreen | null): void {
+export function useProtectedScreen(
+  screen: CaptureScreen | null,
+  /** false: block only, no audit report (the sign-in has no session to report with). */
+  audit = true,
+): void {
   const on = screen !== null && capturePlatform() !== null;
   useEffect(() => {
     if (!on) return;
@@ -68,7 +74,7 @@ export function useProtectedScreen(screen: CaptureScreen | null): void {
     };
   }, [on]);
   useEffect(() => {
-    if (screen === null || !on) return;
+    if (screen === null || !on || !audit) return;
     let sub: { remove: () => void } | null = null;
     try {
       sub = addScreenshotListener(() => void reportScreenshot(screen));
@@ -76,5 +82,5 @@ export function useProtectedScreen(screen: CaptureScreen | null): void {
       sub = null; // no detection on this system; the block still applies
     }
     return () => sub?.remove();
-  }, [screen, on]);
+  }, [screen, on, audit]);
 }

@@ -30,11 +30,42 @@ export const NotificationKind = z.enum([
   // Ruling 401: a new letter (GroNext or a brand), in the in-app list only.
   'letter',
   // Schemes: a new scheme, a reward reached or confirmed, a scheme ending soon (push + in-app).
+  // Served only to a client that reads it (clientReadsNewNotifications).
   'scheme',
-  // GroNext's "Send notification" (also announcements and letters pushed on request).
+  // GroNext's "Send notification" from Sales Connect (also announcements and letters pushed on
+  // request). The API serves it as `letter` to an installed 1.0.1 app (wireKindOf), because that
+  // app parses the kind strictly (docs/notify-settings-contract.md, "Old apps").
   'broadcast',
 ]);
 export type NotificationKind = z.infer<typeof NotificationKind>;
+
+/**
+ * The kinds an API answer may carry: exactly what installed 1.0.1 apps parse (a new value makes
+ * them reject the whole list). A stored kind that is not here is served as one of these.
+ */
+export const WireNotificationKind = z.enum([
+  'invoice',
+  'credit_note',
+  'receipt',
+  'offer',
+  'launch',
+  'dispatched',
+  'delivered',
+  'order',
+  'issue',
+  'letter',
+]);
+export type WireNotificationKind = z.infer<typeof WireNotificationKind>;
+
+/** A broadcast is shown as a GroNext letter notice (the envelope), the closest kind 1.0.1 knows. */
+export const BROADCAST_WIRE_KIND: WireNotificationKind = 'letter';
+
+/**
+ * The kind an API answer carries for a stored kind. An installed 1.0.1 app gets a broadcast as
+ * `letter`; a client that reads the new kinds (the web, an app from 1.0.2) gets it as it is.
+ */
+export const wireKindOf = (k: NotificationKind, modern = false): NotificationKind =>
+  k === 'broadcast' && !modern ? BROADCAST_WIRE_KIND : k;
 
 /**
  * Kinds that only ever show in the in-app list (no template, no e-mail copy): no message alert
@@ -67,15 +98,10 @@ export const NotifyCategory = z.enum([
   'deliveries',
   'orders',
   'schemes',
-  'announcements',
 ]);
 export type NotifyCategory = z.infer<typeof NotifyCategory>;
 /** Groups whose kinds only push (Ruling 316): listed only while push is offered. */
-export const PUSH_ONLY_CATEGORIES: readonly NotifyCategory[] = [
-  'orders',
-  'schemes',
-  'announcements',
-];
+export const PUSH_ONLY_CATEGORIES: readonly NotifyCategory[] = ['orders', 'schemes'];
 
 /** The alert group of each kind; null = in-app only, no alert on any channel. */
 export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | null>> = {
@@ -90,8 +116,17 @@ export const CATEGORY_OF: Readonly<Record<NotificationKind, NotifyCategory | nul
   issue: null,
   letter: null,
   scheme: 'schemes',
-  broadcast: 'announcements',
+  // A broadcast is in no alert group a person switches (1.0.1's Alerts list stays as it is):
+  // GroNext's settings feed (its `broadcast` / `announcement` / `letter` rows) decides its push.
+  broadcast: null,
 };
+
+/**
+ * Kinds with no alert group that still push (GroNext's settings decide), and the existing
+ * Android channel (Ruling 459, created by every installed app) their push goes to.
+ */
+export const GROUPLESS_PUSH_KINDS: readonly NotificationKind[] = ['broadcast'];
+export const GROUPLESS_PUSH_CHANNEL: NotifyCategory = 'orders';
 
 export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = {
   documents: 'Invoices and credit notes',
@@ -101,26 +136,20 @@ export const NOTIFY_CATEGORY_LABELS: Readonly<Record<NotifyCategory, string>> = 
   deliveries: 'Deliveries',
   orders: 'Order updates',
   schemes: 'Schemes',
-  announcements: 'Announcements',
 };
 
 /** Marketing groups: messages only after the person turns them on, at most 2 a week (192). */
 export const MARKETING_CATEGORIES: readonly NotifyCategory[] = ['offers', 'launches'];
 /**
- * Groups on for a person who never saved settings (owner 04-12-2026: every group on, nothing to
- * choose; GroNext's myGroNext Settings decide what is sent). Marketing groups keep their weekly cap.
+ * Groups on until the person turns them off (192, 316). `schemes` is on for everyone: nobody had
+ * a chance to choose it, and migration 085 turns it on for people who already saved settings.
  */
-export const DEFAULT_ON: readonly NotifyCategory[] = NotifyCategory.options;
-/**
- * The groups a person who never saved settings has on for the MESSAGE channels (WhatsApp, e-mail):
- * marketing groups (offers, launches) only after they opt in, as the consent text promises. Push
- * (and the in-app list) default to every group.
- */
-export const DEFAULT_ON_MESSAGES: readonly NotifyCategory[] = [
+export const DEFAULT_ON: readonly NotifyCategory[] = [
   'documents',
   'payments',
   'deliveries',
   'orders',
+  'schemes',
 ];
 
 /** Ruling 188: the permission each kind needs, for the list, the count and the messages. */
@@ -138,7 +167,7 @@ export const NOTIFICATION_PERMISSION: Readonly<Record<NotificationKind, Permissi
   letter: 'letters.view',
   // Schemes carry amounts (support, earned credit): the price roles, as the letters.
   scheme: 'catalogue.price',
-  // A broadcast carries no price (GroNext's text is checked for that): every role.
+  // A broadcast carries no price (its text is checked for that): every role that browses.
   broadcast: 'catalogue.view',
 };
 
@@ -233,9 +262,9 @@ export interface NotificationFields {
   amount?: string | null;
   /** Ruling 405: what happened to a request for help on the order. */
   issueEvent?: IssueNoticeEvent | null;
-  /** Schemes: which event; `name` is the scheme's partner title, `ref` is not needed for words. */
+  /** Schemes: which event; `name` is the scheme's partner title. */
   schemeEvent?: SchemeNoticeEvent | null;
-  /** Broadcasts: `name` is the title; the text and which setting governs it. */
+  /** A broadcast: `name` is GroNext's title, `body` its text; the type picks the settings row. */
   body?: string | null;
   broadcastType?: BroadcastType | null;
 }
@@ -494,6 +523,7 @@ export type NotificationLink = z.infer<typeof NotificationLink>;
 
 export const Notification = z.object({
   id: z.uuid(),
+  // A client that cannot read `scheme` or `broadcast` is never sent one; see wireKindOf.
   kind: NotificationKind,
   title: z.string(),
   body: z.string(),
@@ -540,11 +570,3 @@ export type NotifyPrefsResponse = z.infer<typeof NotifyPrefsResponse>;
 
 /** The bell's label: "9+" past nine. */
 export const bellCount = (n: number): string => (n > 9 ? '9+' : String(n));
-
-/** Ruling 193: the words that stop or restart message alerts, alone in a message. */
-export function waKeyword(text: string): 'stop' | 'start' | null {
-  const t = text.trim().toLowerCase().replace(/\s+/g, ' ');
-  if (t === 'stop' || t === 'unsubscribe' || t === 'stop promotions') return 'stop';
-  if (t === 'start') return 'start';
-  return null;
-}

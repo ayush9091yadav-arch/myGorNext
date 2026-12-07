@@ -284,7 +284,10 @@ async function item(code: string, group = 'LAPTOP', created = '2026-11-21', bran
   );
 }
 
-async function offer(code: string, o: { from?: string; group?: string; category?: string } = {}) {
+async function offer(
+  code: string,
+  o: { from?: string; group?: string; category?: string; only?: string[] } = {},
+) {
   const r = await sync.query<{ id: string }>(
     `INSERT INTO catalogue.offer (code, brand_code, category, title, offer_type, audience,
                                   valid_from, valid_to)
@@ -292,12 +295,24 @@ async function offer(code: string, o: { from?: string; group?: string; category?
      RETURNING id`,
     [code, o.category ?? 'IT', o.from ?? '2026-11-20'],
   );
-  await sync.query(
-    `INSERT INTO catalogue.offer_line (offer_id, ord, applies_to, group_code, card_cashback)
-     VALUES ($1, 0, 'group', $2, 1000)`,
-    [r.rows[0]!.id, o.group ?? 'LAPTOP'],
+  const l = await sync.query<{ id: string }>(
+    `INSERT INTO catalogue.offer_line (offer_id, ord, applies_to, group_code, card_cashback, selected_only)
+     VALUES ($1, 0, 'group', $2, 1000, $3) RETURNING id`,
+    [r.rows[0]!.id, o.group ?? 'LAPTOP', (o.only ?? []).length > 0],
   );
+  for (const card of o.only ?? [])
+    await sync.query(
+      'INSERT INTO catalogue.offer_line_store (line_id, card_code) VALUES ($1, $2)',
+      [l.rows[0]!.id, card],
+    );
 }
+
+const cardOf = async (firmId: string) =>
+  (
+    await sync.query<{ card_code: string }>('SELECT card_code FROM core.firm WHERE id = $1', [
+      firmId,
+    ])
+  ).rows[0]!.card_code;
 
 async function buys(firmId: string, categories: string[]) {
   await sync.query(
@@ -330,6 +345,20 @@ describe('NotificationDeriver: offers and launches (Ruling 187)', () => {
     await deriver(TOMORROW).run();
     await deriver(TOMORROW).run();
     expect((await notes(it_)).map((n) => n.event_key)).toEqual(['offer:LATER', 'offer:NEW-1']);
+  });
+
+  it('an offer limited to selected stores is notified only to those stores', async () => {
+    await catalogue();
+    await item('HP-1');
+    const a = await firm();
+    const b = await firm();
+    await offer('OLD-1');
+    await deriver().run();
+    await offer('FOR-A', { only: [await cardOf(a)] });
+    await offer('FOR-ALL');
+    await deriver().run();
+    expect((await notes(a)).map((n) => n.event_key)).toEqual(['offer:FOR-A', 'offer:FOR-ALL']);
+    expect((await notes(b)).map((n) => n.event_key)).toEqual(['offer:FOR-ALL']);
   });
 
   it('nothing from a stale offers feed or catalogue (Ruling 123)', async () => {

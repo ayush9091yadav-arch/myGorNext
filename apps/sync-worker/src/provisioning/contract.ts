@@ -88,6 +88,7 @@ export type Outcome = 'applied' | 'held' | 'quarantined' | 'rejected' | 'duplica
 /** The fixed quarantine reason codes (codes, never personal data: alert emails may carry them). */
 export const QUARANTINE_REASONS = [
   'firm_not_activated',
+  'firm_unknown_in_sap',
   'firm_groups_differ',
   'second_approval_required',
   'mobile_in_use',

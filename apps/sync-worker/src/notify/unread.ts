@@ -22,6 +22,9 @@ const COVER = `
     JOIN catalogue.item i ON i.brand_id = b.id
     JOIN catalogue.item_group g ON g.id = i.group_id
    WHERE o.valid_from <= $4::date AND o.valid_to >= $4::date
+     AND (NOT l.selected_only OR EXISTS (
+           SELECT 1 FROM catalogue.offer_line_store ls JOIN core.firm sf ON sf.card_code = ls.card_code
+            WHERE ls.line_id = l.id AND sf.id = $1::uuid))
      AND (l.line_from IS NULL OR (l.line_from <= $4::date AND l.line_to >= $4::date))
      AND CASE l.applies_to
            WHEN 'brand' THEN true

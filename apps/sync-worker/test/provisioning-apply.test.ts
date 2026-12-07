@@ -7,6 +7,7 @@ import { runAdmin } from '../src/cli/admin.js';
 import { applyEvent, type ApplyResult } from '../src/provisioning/apply.js';
 import type { ProvisioningEvent, UserUpsert } from '../src/provisioning/contract.js';
 import { ProvisioningJobs } from '../src/provisioning/jobs.js';
+import type { FirmSap } from '../src/firm/sap-firm.js';
 import { Seeder, testMobile, useIsolatedDatabase } from './helpers/db.js';
 
 let sync: pg.Pool;
@@ -45,11 +46,15 @@ const ref = () => `PU-${String(++refN).padStart(5, '0')}-${randomUUID().slice(0,
 
 async function apply(
   ev: ProvisioningEvent,
-  o: { eventId?: string; now?: Date } = {},
+  o: { eventId?: string; now?: Date; sap?: FirmSap; holdHours?: number } = {},
 ): Promise<ApplyResult> {
   const c = await sync.connect();
   try {
-    return await applyEvent(c, o.eventId ?? randomUUID(), ev, o.now ?? new Date(), { keyId: 'k1' });
+    return await applyEvent(c, o.eventId ?? randomUUID(), ev, o.now ?? new Date(), {
+      keyId: 'k1',
+      ...(o.holdHours !== undefined && { holdHours: o.holdHours }),
+      ...(o.sap !== undefined && { sap: o.sap }),
+    });
   } finally {
     c.release();
   }
@@ -226,6 +231,20 @@ describe('applyEvent: new users', () => {
     const now = new Date();
     expect(await jobs().applyDueChanges(new Date(now.getTime() + 23 * HOUR))).toBe(0);
     expect(await jobs().applyDueChanges(new Date(now.getTime() + 24 * HOUR + 60_000))).toBe(1);
+    expect(await memberships(r)).toEqual([{ card_code: f, role: 'owner', status: 'active' }]);
+  });
+
+  it('PROVISIONING_HOLD_HOURS=0 (owner 05-12-2026): a second Owner is applied and written by the next job run', async () => {
+    const f = await firm();
+    await owner(f);
+    const r = ref();
+    const now = new Date();
+    const res = await apply(
+      upsert(r, 1, { memberships: [{ cardCode: f, role: 'owner', status: 'active' }] }),
+      { now, holdHours: 0 },
+    );
+    expect(res.outcome).toBe('applied');
+    expect(await jobs().applyDueChanges(new Date(now.getTime() + 1000))).toBe(1);
     expect(await memberships(r)).toEqual([{ card_code: f, role: 'owner', status: 'active' }]);
   });
 
@@ -452,6 +471,122 @@ describe('applyEvent: firm checks', () => {
         .outcome,
     ).toBe('applied');
     expect(await memberships(r)).toHaveLength(4);
+  });
+});
+
+/** A fake SAP: card code -> [name, group]; `fail` makes every query throw. */
+function fakeSap(bps: Record<string, [string, number]>, fail = false): FirmSap & { n: number } {
+  const f = {
+    n: 0,
+    async query<T>(_t: string, params?: Record<string, unknown>): Promise<T[]> {
+      f.n++;
+      if (fail) throw new Error('SAP down');
+      const bp = bps[String(params?.c)];
+      return (
+        bp === undefined ? [] : [{ CardCode: params?.c, CardName: bp[0], GroupCode: bp[1] }]
+      ) as T[];
+    },
+  };
+  return f;
+}
+
+describe('applyEvent: stores activate on the first approved login (owner 04-12-2026)', () => {
+  const owner = (cardCode: string) => ({
+    cardCode,
+    role: 'owner' as const,
+    status: 'active' as const,
+  });
+  const firmRow = async (c: string) =>
+    (await admin.query('SELECT group_key, active, name FROM core.firm WHERE card_code = $1', [c]))
+      .rows[0] as { group_key: string; active: boolean; name: string } | undefined;
+
+  it('an unknown store present in SAP is activated, the person applied, an audit row written', async () => {
+    const sap = fakeSap({ B100: ['Bright Traders', 105] });
+    const pr = ref();
+    const res = await apply(upsert(pr, 1, { memberships: [owner('B100')] }), { sap });
+    expect(res).toEqual({ outcome: 'applied' });
+    expect(await firmRow('B100')).toEqual({
+      group_key: 'B100',
+      active: true,
+      name: 'Bright Traders',
+    });
+    const a = await admin.query(
+      "SELECT detail FROM audit.event WHERE action = 'provisioning.firm_auto_activate'",
+    );
+    expect(a.rows).toHaveLength(1);
+    expect(a.rows[0].detail).toMatchObject({
+      cardCode: 'B100',
+      groupKey: 'B100',
+      sapGroup: 105,
+      personRef: pr,
+    });
+    expect(a.rows[0].detail.firmId).toBeTruthy();
+    expect(a.rows[0].detail.eventId).toBeTruthy();
+  });
+
+  it('two new stores of one person share a group: the lowest CardCode', async () => {
+    const sap = fakeSap({ B200: ['Two', 105], A200: ['One', 105] });
+    const res = await apply(upsert(ref(), 1, { memberships: [owner('B200'), owner('A200')] }), {
+      sap,
+    });
+    expect(res).toEqual({ outcome: 'applied' });
+    expect((await firmRow('A200'))?.group_key).toBe('A200');
+    expect((await firmRow('B200'))?.group_key).toBe('A200');
+  });
+
+  it("a new store joins the group of the person's existing store", async () => {
+    const old = await firm({ group: 'GRP-OLD' });
+    const sap = fakeSap({ A300: ['New', 105] });
+    const res = await apply(upsert(ref(), 1, { memberships: [owner(old), owner('A300')] }), {
+      sap,
+    });
+    expect(res).toEqual({ outcome: 'applied' });
+    expect((await firmRow('A300'))?.group_key).toBe('GRP-OLD');
+    expect((await firmRow(old))?.group_key).toBe('GRP-OLD');
+  });
+
+  it('a store switched off on purpose is never reactivated', async () => {
+    const off = await firm({ active: false });
+    const sap = fakeSap({ [off]: ['Off', 105] });
+    const res = await apply(upsert(ref(), 1, { memberships: [owner(off)] }), { sap });
+    expect(res).toEqual({ outcome: 'quarantined', reason: 'firm_not_activated' });
+    expect((await firmRow(off))?.active).toBe(false);
+    expect(sap.n).toBe(0);
+  });
+
+  it('an internal SAP group is quarantined and nothing is created', async () => {
+    const sap = fakeSap({ I400: ['Own account', 110] });
+    const res = await apply(upsert(ref(), 1, { memberships: [owner('I400')] }), { sap });
+    expect(res).toEqual({ outcome: 'quarantined', reason: 'firm_not_activated' });
+    expect(await firmRow('I400')).toBeUndefined();
+  });
+
+  it('a store SAP does not know is quarantined firm_unknown_in_sap', async () => {
+    const res = await apply(upsert(ref(), 1, { memberships: [owner('Z999')] }), {
+      sap: fakeSap({}),
+    });
+    expect(res).toEqual({ outcome: 'quarantined', reason: 'firm_unknown_in_sap' });
+    expect(await firmRow('Z999')).toBeUndefined();
+  });
+
+  it('a SAP failure throws (receiver answers 500, Sales Connect retries) and leaves nothing behind', async () => {
+    const eventId = randomUUID();
+    const ev = upsert(ref(), 1, { memberships: [owner('B500')] });
+    await expect(apply(ev, { eventId, sap: fakeSap({}, true) })).rejects.toThrow('SAP down');
+    expect(await firmRow('B500')).toBeUndefined();
+    const seen = await admin.query('SELECT 1 FROM provisioning.event WHERE event_id = $1', [
+      eventId,
+    ]);
+    expect(seen.rowCount).toBe(0);
+    // The retry with the same event id applies once SAP is back.
+    expect(await apply(ev, { eventId, sap: fakeSap({ B500: ['Back', 105] }) })).toEqual({
+      outcome: 'applied',
+    });
+  });
+
+  it('without a SAP client an unknown store is still firm_not_activated', async () => {
+    const res = await apply(upsert(ref(), 1, { memberships: [owner('B600')] }));
+    expect(res).toEqual({ outcome: 'quarantined', reason: 'firm_not_activated' });
   });
 });
 

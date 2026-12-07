@@ -125,7 +125,7 @@ Field rules (beyond the types):
      rule refuses is stored as no caption; the picture stays.
    - A photo the feed no longer lists is deleted (also when it was replaced under a new `sha256`); a scheme that leaves the
      feed takes its photos with it (`ON DELETE CASCADE`).
-   - Storage: `catalogue.scheme_photo` (migration `083_scheme_photos.sql`): `scheme_id`, `ord`, `sha256`, `caption`,
+   - Storage: `catalogue.scheme_photo` (migration `087_scheme_photos.sql`): `scheme_id`, `ord`, `sha256`, `caption`,
      `width`, `height`, `full_webp`, `thumb_webp`, unique `(scheme_id, sha256)`. A row exists only once its bytes are held.
    - In development and test, `FixtureSchemesSource.photo` reads `<fixture dir>/scheme-photos/<sha256>`.
 

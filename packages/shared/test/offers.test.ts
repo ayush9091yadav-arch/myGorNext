@@ -96,6 +96,23 @@ describe('offers feed (SC-2 offers v1)', () => {
     );
   });
 
+  test('onlyStores: 1-5000 card codes, or null/absent for every store; anything else is refused', () => {
+    const ok = (onlyStores: unknown) =>
+      OffersFeed.safeParse(feed({ offers: [offer({ lines: [line({ onlyStores })] })] })).success;
+    expect(ok(['C00138'])).toBe(true);
+    expect(ok(['C00138', 'C00138', 'TST-ab12_3.4'])).toBe(true); // duplicates are the worker's to drop
+    expect(ok(null)).toBe(true);
+    expect(OffersFeed.safeParse(feed()).success).toBe(true); // absent
+    expect(ok(Array.from({ length: 5000 }, (_, i) => `C${i}`))).toBe(true);
+    expect(ok(Array.from({ length: 5001 }, (_, i) => `C${i}`))).toBe(false);
+    expect(ok([])).toBe(false);
+    expect(ok('C00138')).toBe(false);
+    for (const bad of ['', ' C1', 'C 1', 'C1;DROP', '<b>', 'x'.repeat(33), 'C\n1'])
+      expect(ok([bad]), JSON.stringify(bad)).toBe(false);
+    expect(ok([1])).toBe(false);
+    expect(ok([null])).toBe(false);
+  });
+
   test('a line names items only when it applies to items, a group only for a group', () => {
     const ok = (l: Record<string, unknown>) =>
       OffersFeed.safeParse(feed({ offers: [offer({ lines: [line(l)] })] })).success;

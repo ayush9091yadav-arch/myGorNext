@@ -244,9 +244,7 @@ describe('Android channels (Rulings 323, 459)', () => {
       ['orders', 'high'],
       ['offers', 'default'],
       ['launches', 'default'],
-      // schemes and broadcasts (announcements)
       ['schemes', 'high'],
-      ['announcements', 'high'],
     ]);
     expect(LEGACY_PUSH_CHANNEL).toBe('alerts');
   });

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { CSRF_HEADER } from '@mygronext/shared';
 import {
   NotificationCountResponse,
   NotificationsResponse,
@@ -400,9 +400,8 @@ describe('GET /v1/notifications/prefs', () => {
       expect((await m.prefs(a)).on).toEqual(['payments']);
       // Another person (another firm) keeps the defaults.
       expect(await m.prefs(b)).toEqual({
-        // owner 04-12-2026: every group on and no quiet hours until the person saves settings
-        on: ['documents', 'payments', 'offers', 'launches'],
-        quiet: null,
+        on: ['documents', 'payments'],
+        quiet: { from: '21:00', to: '09:00' },
         categories: ['documents', 'payments', 'offers', 'launches'],
       });
       const me = await m.on.inject({
@@ -432,11 +431,7 @@ describe('GET /v1/notifications/prefs', () => {
         purchaser: ['documents', 'offers', 'launches'],
         viewer: ['documents', 'offers', 'launches'],
       });
-      expect((await m.prefs(await m.login('viewer'))).on).toEqual([
-        'documents',
-        'offers',
-        'launches',
-      ]);
+      expect((await m.prefs(await m.login('viewer'))).on).toEqual(['documents']);
     } finally {
       await m.on.close();
     }
@@ -456,7 +451,7 @@ describe('PUT /v1/notifications/prefs', () => {
       expect((await m.send('PUT', a, { on: [], quiet: null, firmId: firmB })).statusCode).toBe(400);
       await m.send('PUT', a, { on: [], quiet: null });
       expect(await m.prefs(a)).toMatchObject({ on: [], quiet: null });
-      expect((await m.prefs(a2)).on).toEqual(['documents', 'payments', 'offers', 'launches']);
+      expect((await m.prefs(a2)).on).toEqual(['documents', 'payments']);
     } finally {
       await m.on.close();
     }
@@ -533,29 +528,18 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
         groups[role] = NotifyPrefsResponse.parse(res.json()).data.categories;
       }
       expect(groups).toEqual({
-        owner: [
-          'documents',
-          'payments',
-          'offers',
-          'launches',
-          'orders',
-          'schemes',
-          'announcements',
-        ],
-        accounts: ['documents', 'payments', 'offers', 'launches', 'announcements'],
-        purchaser: ['documents', 'offers', 'launches', 'orders', 'schemes', 'announcements'],
-        viewer: ['documents', 'offers', 'launches', 'announcements'],
+        // Schemes: the price roles, push only (a client that reads the group: no version header)
+        owner: ['documents', 'payments', 'offers', 'launches', 'orders', 'schemes'],
+        accounts: ['documents', 'payments', 'offers', 'launches'],
+        purchaser: ['documents', 'offers', 'launches', 'orders', 'schemes'],
+        viewer: ['documents', 'offers', 'launches'],
       });
       const owner = creds.owner!;
-      // owner 04-12-2026: a person who never saved settings has every group on
       expect(NotifyPrefsResponse.parse((await send('GET', owner)).json()).data.on).toEqual([
         'documents',
         'payments',
-        'offers',
-        'launches',
         'orders',
         'schemes',
-        'announcements',
       ]);
       expect((await send('PUT', owner, { on: ['documents'], quiet: null })).statusCode).toBe(200);
       // Push no longer offered: message alerts on keep the settings, without Order updates.
@@ -590,13 +574,7 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
           'SELECT enabled FROM dealer.notify_pref WHERE person_id = $1',
           [p],
         );
-        expect(saved.rows[0]?.enabled).toEqual([
-          'payments',
-          'deliveries',
-          'orders',
-          'schemes',
-          'announcements',
-        ]);
+        expect(saved.rows[0]?.enabled).toEqual(['payments', 'deliveries', 'orders', 'schemes']);
       } finally {
         await msgs.close();
       }
@@ -690,164 +668,33 @@ describe('Show amounts in notifications (Ruling 457)', () => {
   });
 });
 
-describe('WhatsApp webhook (Ruling 193)', () => {
-  const SECRET = 'webhook-app-secret-0123456789';
-  const VERIFY = 'verify-token-abcdefghijkl';
-  const PHONE_ID = '1234567890';
-  const hookEnv = {
-    PILOT_READ_ONLY: 'false',
-    WA_WEBHOOK_APP_SECRET: SECRET,
-    WA_WEBHOOK_VERIFY_TOKEN: VERIFY,
-    NOTIFY_WA_PHONE_NUMBER_ID: PHONE_ID,
-  };
-  /** Unix seconds, `ago` seconds before now (the function compares with the database clock). */
-  const sent = (ago = 0) => String(Math.floor(Date.now() / 1000) - ago);
-  const body = (from: string, text: string, phoneId = PHONE_ID, timestamp: unknown = sent()) =>
-    JSON.stringify({
-      object: 'whatsapp_business_account',
-      entry: [
-        {
-          changes: [
-            {
-              value: {
-                metadata: { phone_number_id: phoneId },
-                messages: [{ from, timestamp, type: 'text', text: { body: text } }],
-              },
-            },
-          ],
-        },
-      ],
-    });
-  const sign = (b: string, secret = SECRET) =>
-    'sha256=' + createHmac('sha256', secret).update(b).digest('hex');
-  const stopped = async (mobile: string) =>
-    (await seed.sync.query('SELECT 1 FROM core.wa_stop WHERE mobile = $1', [mobile])).rowCount;
-  // A run starts with no keyword on record (the last one applied is kept for 8 days).
-  beforeEach(async () => {
-    await seed.admin.query(
-      `DELETE FROM core.wa_keyword_seen WHERE mobile LIKE '+9100000002%';
-       DELETE FROM core.wa_stop WHERE mobile LIKE '+9100000002%'`,
-    );
-  });
-
-  it('answers 404 while the webhook is not set (the pilot)', async () => {
-    expect((await app.inject({ method: 'GET', url: '/v1/public/whatsapp' })).statusCode).toBe(404);
-    const b = body('910000000201', 'STOP');
-    const r = await app.inject({
+describe('no WhatsApp webhook (Ruling 531)', () => {
+  it('the old webhook path answers 404 whatever is sent', async () => {
+    const b = '{"entry":[]}';
+    const post = await app.inject({
       method: 'POST',
       url: '/v1/public/whatsapp',
-      headers: { 'content-type': 'application/json', 'x-hub-signature-256': sign(b) },
+      headers: {
+        'content-type': 'application/json',
+        [CSRF_HEADER]: '1',
+        'x-hub-signature-256': 'sha256=00',
+      },
       payload: b,
     });
-    expect(r.statusCode).toBe(404);
-    expect(await stopped('+910000000201')).toBe(0);
+    expect(post.statusCode).toBe(404);
+    const get = await app.inject({
+      method: 'GET',
+      url: '/v1/public/whatsapp?hub.mode=subscribe&hub.verify_token=x&hub.challenge=abc',
+    });
+    expect(get.statusCode).toBe(404);
   });
 
-  it('verifies, then records STOP and START from signed events for its own number only', async () => {
-    const hook = await makeApp(hookEnv, undefined, { clock: { now: () => clock } });
-    try {
-      const v = await hook.inject({
-        method: 'GET',
-        url: `/v1/public/whatsapp?hub.mode=subscribe&hub.verify_token=${VERIFY}&hub.challenge=abc123`,
-      });
-      expect(v.statusCode).toBe(200);
-      expect(v.body).toBe('abc123');
-      const bad = await hook.inject({
-        method: 'GET',
-        url: '/v1/public/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc',
-      });
-      expect(bad.statusCode).toBe(404);
-      const post = (b: string, sig: string) =>
-        hook.inject({
-          method: 'POST',
-          url: '/v1/public/whatsapp',
-          headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
-          payload: b,
-        });
-      const stop = body('910000000202', ' Stop ', PHONE_ID, sent(60));
-      expect((await post(stop, sign(stop, 'another-secret-xxxxxxxx'))).statusCode).toBe(404);
-      expect(await stopped('+910000000202')).toBe(0);
-      expect((await post(stop, sign(stop))).statusCode).toBe(200);
-      expect(await stopped('+910000000202')).toBe(1);
-      // Another number's events and other words change nothing.
-      const otherNumber = body('910000000203', 'STOP', '999999');
-      await post(otherNumber, sign(otherNumber));
-      expect(await stopped('+910000000203')).toBe(0);
-      const hello = body('910000000202', 'hello, START please');
-      await post(hello, sign(hello));
-      expect(await stopped('+910000000202')).toBe(1);
-      const start = body('910000000202', 'START', PHONE_ID, sent(30));
-      expect((await post(start, sign(start))).statusCode).toBe(200);
-      expect(await stopped('+910000000202')).toBe(0);
-    } finally {
-      await hook.close();
-    }
-  });
-
-  it('a replayed or late START never undoes a later STOP; a message with no time is ignored (Ruling 199)', async () => {
-    const hook = await makeApp(hookEnv, undefined, { clock: { now: () => clock } });
-    try {
-      const post = async (b: string) =>
-        (
-          await hook.inject({
-            method: 'POST',
-            url: '/v1/public/whatsapp',
-            headers: { 'content-type': 'application/json', 'x-hub-signature-256': sign(b) },
-            payload: b,
-          })
-        ).statusCode;
-      const M = '910000000204';
-      const start = body(M, 'START', PHONE_ID, sent(600));
-      const stop = body(M, 'STOP', PHONE_ID, sent(300));
-      expect(await post(start)).toBe(200);
-      expect(await post(stop)).toBe(200);
-      expect(await stopped(`+${M}`)).toBe(1);
-      // The same signed START again (a replay, or Meta's late retry): still 200, still stopped.
-      expect(await post(start)).toBe(200);
-      expect(await stopped(`+${M}`)).toBe(1);
-      for (const t of [null, 'yesterday', sent(-3600), sent(9 * 86_400)]) {
-        expect(await post(body(M, 'START', PHONE_ID, t))).toBe(200);
-        expect(await stopped(`+${M}`), String(t)).toBe(1);
-      }
-    } finally {
-      await hook.close();
-    }
-  });
-
-  it('one request applies at most 50 keywords (Ruling 200)', async () => {
-    const hook = await makeApp(hookEnv, undefined, { clock: { now: () => clock } });
-    try {
-      const messages = Array.from({ length: 60 }, (_, i) => ({
-        from: `9100000002${String(10 + i)}`,
-        timestamp: sent(),
-        type: 'text',
-        text: { body: 'STOP' },
-      }));
-      const b = JSON.stringify({
-        entry: [{ changes: [{ value: { metadata: { phone_number_id: PHONE_ID }, messages } }] }],
-      });
-      const r = await hook.inject({
-        method: 'POST',
-        url: '/v1/public/whatsapp',
-        headers: { 'content-type': 'application/json', 'x-hub-signature-256': sign(b) },
-        payload: b,
-      });
-      expect(r.statusCode).toBe(200);
-      const n = await seed.sync.query(
-        `SELECT 1 FROM core.wa_stop WHERE mobile LIKE '+9100000002%'`,
-      );
-      expect(n.rowCount).toBe(50);
-    } finally {
-      await hook.close();
-    }
-  });
-
-  it('the webhook settings are refused while the pilot runs, and all three are needed', async () => {
-    await expect(makeApp({ ...hookEnv, PILOT_READ_ONLY: 'true' })).rejects.toThrow(
-      /webhook is refused while PILOT_READ_ONLY/,
+  it('a stale webhook setting in the env is refused at start, so it is noticed', async () => {
+    await expect(makeApp({ WA_WEBHOOK_APP_SECRET: 'meta-app-secret-0123456789' })).rejects.toThrow(
+      /WA_WEBHOOK_APP_SECRET is no longer used/,
     );
-    await expect(makeApp({ ...hookEnv, WA_WEBHOOK_VERIFY_TOKEN: '' })).rejects.toThrow(
-      /WA_WEBHOOK_VERIFY_TOKEN is required/,
+    await expect(makeApp({ WA_WEBHOOK_VERIFY_TOKEN: 'verify-token-0123456789' })).rejects.toThrow(
+      /WA_WEBHOOK_VERIFY_TOKEN is no longer used/,
     );
     await expect(
       makeApp({ PILOT_READ_ONLY: 'true', NOTIFY_MESSAGES_ENABLED: 'true' }),

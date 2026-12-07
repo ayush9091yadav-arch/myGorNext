@@ -524,6 +524,8 @@ export const catalogueOfferLine = catalogue.table(
     lineTo: date('line_to'),
     // 064: a line the customer explainer and share card never show (owner 28-11-2026).
     partnerOnly: boolean('partner_only').notNull().default(false),
+    // 084: the line is limited to the stores in offer_line_store.
+    selectedOnly: boolean('selected_only').notNull().default(false),
   },
   (t) => [unique().on(t.offerId, t.ord), index('offer_line_group_idx').on(t.groupCode)],
 );
@@ -539,6 +541,21 @@ export const catalogueOfferLineItem = catalogue.table(
   (t) => [
     primaryKey({ columns: [t.lineId, t.itemCode] }),
     index('offer_line_item_code_idx').on(t.itemCode),
+  ],
+);
+
+/** 084: the stores (card codes) a line is limited to; a line with no row here is for every store. */
+export const catalogueOfferLineStore = catalogue.table(
+  'offer_line_store',
+  {
+    lineId: uuid('line_id')
+      .notNull()
+      .references(() => catalogueOfferLine.id, { onDelete: 'cascade' }),
+    cardCode: text('card_code').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.lineId, t.cardCode] }),
+    index('offer_line_store_code_idx').on(t.cardCode),
   ],
 );
 
@@ -729,9 +746,9 @@ export const notification = dealer.table(
     // 060 (Ruling 405): a reply to, or the closing of, a request for help on an order.
     issueId: uuid('issue_id'),
     issueEvent: text('issue_event'),
-    // 080: a scheme notice's event (new, reward, confirmed, ending).
+    // 085: a scheme notice's event (new, reward, confirmed, ending).
     schemeEvent: text('scheme_event'),
-    // 081: a broadcast's text, where a tap opens, and which settings row governs it.
+    // 080: a broadcast's text, where a tap opens, and which settings row governs it.
     body: text('body'),
     opens: text('opens'),
     broadcastType: text('broadcast_type'),
@@ -1196,7 +1213,7 @@ export const catalogueAnnouncementSyncState = catalogue.table('announcement_sync
   announcements: integer('announcements').notNull(),
 });
 
-/** GroNext Schemes from Sales Connect's Scheme Master (migration 080). Shared, no firm, no RLS. */
+/** GroNext Schemes from Sales Connect's Scheme Master (migrations 085-087). Shared, no firm, no RLS. */
 export const catalogueScheme = catalogue.table('scheme', {
   id: uuid('id').primaryKey().defaultRandom(),
   code: text('code').notNull().unique(),
@@ -1260,7 +1277,7 @@ export const catalogueSchemeSyncState = catalogue.table('scheme_sync_state', {
   progress: integer('progress').notNull(),
 });
 
-/** GroNext's notification settings: the last good copy of the settings feed (migration 081). */
+/** GroNext's notification settings: the last good copy of the settings feed (migration 080). */
 export const catalogueNotifySettings = catalogue.table('notify_settings', {
   id: boolean('id').primaryKey().default(true),
   syncedAt: ts('synced_at').notNull(),
@@ -1272,7 +1289,7 @@ export const catalogueNotifySettings = catalogue.table('notify_settings', {
   broadcastDailyCap: smallint('broadcast_daily_cap').notNull().default(2),
 });
 
-/** One eligible (firm, scheme) with its counted progress (migration 080). Forced RLS. */
+/** One eligible (firm, scheme) with its counted progress (migration 085). Forced RLS. */
 export const schemeProgress = dealer.table(
   'scheme_progress',
   {
@@ -1298,7 +1315,7 @@ export const schemeProgress = dealer.table(
   (t) => [unique().on(t.firmId, t.schemeId)],
 );
 
-/** The tracking ledger of a scheme progress (migration 080). Forced RLS. */
+/** The tracking ledger of a scheme progress (migration 085). Forced RLS. */
 export const schemeLine = dealer.table(
   'scheme_line',
   {
@@ -1317,7 +1334,7 @@ export const schemeLine = dealer.table(
   (t) => [unique().on(t.progressId, t.ord)],
 );
 
-/** Scheme pop-ups already shown, per person within the firm (migration 080). Forced RLS. */
+/** Scheme pop-ups already shown, per person within the firm (migration 085). Forced RLS. */
 export const schemeSeen = dealer.table(
   'scheme_seen',
   {

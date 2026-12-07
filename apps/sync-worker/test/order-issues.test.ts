@@ -7,6 +7,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FakeOrderChannel, HttpOrderChannel } from '../src/orders/channel.js';
 import { OrderIssuePushJob } from '../src/order-issues/push.js';
+import { purgeRefusedOrderIssuePhotos } from '../src/order-issues/retention.js';
 import { OrderIssueStatusJob } from '../src/order-issues/status.js';
 import { createLogger } from '../src/logger.js';
 import { sign, verifySignature } from '../src/provisioning/signature.js';
@@ -298,6 +299,32 @@ describe('OrderIssuePushJob', () => {
     await pushJob(fake).runOnce();
     expect((await row(id)).push_state).toBe('sent');
     expect(fake.gotIssues.map((g) => [g.id, g.photos])).toEqual([[id, 1]]);
+  });
+});
+
+describe('purgeRefusedOrderIssuePhotos (privacy: 30 days)', () => {
+  const DAY = 86_400_000;
+  const later = (days: number) => new Date(NOW.getTime() + days * DAY);
+
+  it('deletes the photos of refused issues after 30 days, never those of sent or pending ones', async () => {
+    const o = await order('sent');
+    const refused = await issue(o);
+    const pending = await issue(o);
+    const acked = await issue(o);
+    await admin.query(`UPDATE dealer.order_issue SET push_state = 'refused' WHERE id = $1`, [
+      refused,
+    ]);
+    await sent(acked);
+    // Day 29: nothing yet.
+    expect(await purgeRefusedOrderIssuePhotos(sync, later(29))).toBe(0);
+    // Day 31: only the refused one's photo goes; the issue itself stays.
+    expect(await purgeRefusedOrderIssuePhotos(sync, later(31))).toBe(1);
+    expect((await row(refused)).photos).toBe(0);
+    expect(await row(refused)).toMatchObject({ push_state: 'refused' });
+    expect((await row(pending)).photos).toBe(1);
+    expect((await row(acked)).photos).toBe(1);
+    // Idempotent.
+    expect(await purgeRefusedOrderIssuePhotos(sync, later(40))).toBe(0);
   });
 });
 

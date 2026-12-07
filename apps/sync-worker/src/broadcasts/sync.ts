@@ -4,31 +4,36 @@
  * eligible firm (dealer.notification kind `broadcast`), which the push fan-out then sends to each
  * person of the firm (the settings' type row and quiet hours apply there). Every 2 minutes.
  *
- * The feed carries approved, due, not yet expired items with the audience already resolved to
- * card codes. Here: the document is checked strictly (a forbidden stock/cost key or a bad shape
+ * The feed carries sent, due, not yet expired items with the audience already resolved to
+ * card codes (Sales Connect has no approval step for them: only the CE, IT and SDA Heads send;
+ * nothing here reads an approval field). Here: the document is checked strictly (a forbidden stock/cost key or a bad shape
  * rejects the run: nothing is written, one `broadcasts_feed_rejected` alert a day); a duplicate id
  * rejects it. Each broadcast is then checked on its own: title and text pass the partner rules
  * (no price, link, contact, NLC, stock, credit limit, firm or portal wording), else it is dropped
- * with one `broadcasts_text_refused` alert a day naming the ids. Due means send_at <= now < expires_at.
+ * with one `broadcasts_text_refused` alert a day naming the ids. Due means send_at <= now <
+ * expires_at, and send_at at most 24 hours ago (BROADCAST_MAX_AGE_HOURS).
  *
  * One notice per (firm, broadcast id): the event key is `broadcast:<id>`, so a re-run or a
  * resend of the same id changes nothing; editing a sent broadcast never resends it. A firm gets
  * at most the settings' daily cap (default 2) of broadcasts per IST day: one over the cap waits,
- * and is made on a later run if it is still unexpired when the next day's count starts. Only
+ * and is made on a later run if it is still due when the next day's count starts. Only
  * active firms named by card code are reached; unknown cards are left out. The notice carries a
  * target in `opens` (home, product, brand, scheme or letter) and its code in `ref`.
  *
  * The run holds a session advisory lock; a second run returns `busy`. Logs carry counts and ids.
  */
 import {
+  BROADCAST_MAX_AGE_HOURS,
   BROADCAST_TEXT_MAX,
   BROADCAST_TITLE_MAX,
   BroadcastsFeed,
+  DEFAULT_TYPE_SETTING,
+  type NotifyTypeSetting,
+  broadcastForbiddenKeysIn,
   broadcastTextProblem,
   broadcastTypeOf,
   cleanText,
   istToday,
-  schemeForbiddenKeysIn,
 } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
@@ -92,7 +97,7 @@ export class BroadcastsSync {
       if (err instanceof FeedRejected) return this.reject(now, err.reason);
       throw err;
     }
-    const forbidden = schemeForbiddenKeysIn(raw).filter((p) => !/card_codes/.test(p));
+    const forbidden = broadcastForbiddenKeysIn(raw);
     if (forbidden.length > 0) return this.reject(now, 'forbidden_key', forbidden);
     const parsed = BroadcastsFeed.safeParse(raw);
     if (!parsed.success)
@@ -112,7 +117,12 @@ export class BroadcastsSync {
     const refused: string[] = [];
     const due = [];
     for (const b of parsed.data.broadcasts) {
-      if (Date.parse(b.send_at) > now.getTime() || Date.parse(b.expires_at) <= now.getTime())
+      // Not yet due, expired, or sent more than a day ago (a late push is noise): skipped.
+      if (
+        Date.parse(b.send_at) > now.getTime() ||
+        Date.parse(b.expires_at) <= now.getTime() ||
+        now.getTime() - Date.parse(b.send_at) > BROADCAST_MAX_AGE_HOURS * 3600_000
+      )
         continue;
       if (
         broadcastTextProblem(b.title, BROADCAST_TITLE_MAX) !== null ||
@@ -148,6 +158,7 @@ export class BroadcastsSync {
       title: string;
       text: string;
       opens: { kind: string; ref: string | null } | null;
+      send_at: string;
       card_codes: string[];
     }[],
   ): Promise<number> {
@@ -155,15 +166,21 @@ export class BroadcastsSync {
     const today = istToday(now);
     // IST day bounds as instants, for the daily cap.
     const dayStart = new Date(Date.parse(`${today}T00:00:00Z`) - 330 * 60_000);
-    const settings = await c.query<{ broadcast_daily_cap: number }>(
-      'SELECT broadcast_daily_cap FROM catalogue.notify_settings WHERE id',
-    );
+    const settings = await c.query<{
+      broadcast_daily_cap: number;
+      types: Record<string, NotifyTypeSetting>;
+    }>('SELECT broadcast_daily_cap, types FROM catalogue.notify_settings WHERE id');
     const cap = settings.rows[0]?.broadcast_daily_cap ?? DEFAULT_CAP;
+    const types = settings.rows[0]?.types ?? {};
     let made = 0;
     try {
       await c.query('BEGIN');
       // Oldest first, so a firm over its cap keeps the earlier ones of the day.
-      for (const b of due) {
+      for (const b of [...due].sort((x, y) => Date.parse(x.send_at) - Date.parse(y.send_at))) {
+        // A type GroNext switched off for both push and the in-app list makes no notice at all
+        // (made later if it is switched back on while the broadcast is still due).
+        const t = types[broadcastTypeOf(b.id)] ?? DEFAULT_TYPE_SETTING;
+        if (!t.push && !t.in_app) continue;
         const cards = [...new Set(b.card_codes)];
         for (let i = 0; i < cards.length; i += CHUNK) {
           const r = await c.query(

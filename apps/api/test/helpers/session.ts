@@ -97,7 +97,9 @@ export interface SeedOpenItem {
 /** Shared by every test file using the dev DB; the db package's roles test takes it exclusively. */
 export { ROLE_DRIFT_LOCK };
 
-const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'SYNC'].map((r) => `DATABASE_URL_${r}`);
+const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'AUTH_DIRECT', 'SYNC'].map(
+  (r) => `DATABASE_URL_${r}`,
+);
 
 /**
  * Points every DATABASE_URL_* of this test file at its own database, `mygronext_test_<name>`
@@ -517,5 +519,17 @@ export class Seeder {
     await q('DELETE FROM core.notify_firm_state WHERE firm_id = ANY($1)', this.firms);
     await q('DELETE FROM core.firm WHERE id = ANY($1)', this.firms);
     await Promise.all([this.sync.end(), this.admin.end()]);
+  }
+}
+
+/**
+ * Forgets every per-session search budget (the 30 a minute of finding M3), for a test that runs
+ * far more searches than a person would in a minute.
+ */
+export async function clearSearchBuckets(app: NestFastifyApplication): Promise<void> {
+  const redis = app.get(Infra).redis;
+  for (const prefix of ['rate:sess:search:', 'rate:sess:suggest:']) {
+    const keys = await redis.keys(`${prefix}*`);
+    if (keys.length > 0) await redis.del(...keys);
   }
 }

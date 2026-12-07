@@ -1,5 +1,5 @@
--- 083: scheme photos (posters / creatives staff attach in Scheme Master; feed change 14, 06-12-2026).
--- 001-082 are untouched; additive only.
+-- 087: scheme photos (posters / creatives staff attach in Scheme Master; feed change 14, 06-12-2026).
+-- 001-086 are untouched; additive only.
 --
 -- The sync worker downloads each photo through the signed fetch (as letter files), checks its SHA-256
 -- and re-encodes it as WebP (a wide copy and a thumbnail, as the catalogue photos); the original bytes

@@ -39,6 +39,15 @@ describe('web CSP (nginx template, Task 12c)', () => {
     expect(d).toContain("form-action 'self'");
   });
 
+  it('upgrades insecure requests, and the access log never holds a query string', () => {
+    expect(csp(render({ SLIDES_CDN_ORIGIN: '' }))).toContain('upgrade-insecure-requests');
+    const fmt = /log_format mgn_main ([^;]+);/.exec(template)?.[1] ?? '';
+    expect(fmt).toContain('$uri');
+    expect(fmt).not.toMatch(/\$request(?![_a-z])|\$args|\$query_string|\$request_uri/);
+    expect(fmt).toContain('$request_id');
+    expect(template).toMatch(/access_log \S+ mgn_main;/);
+  });
+
   it('img-src allows blob: (the Share card is shown from a blob: URL) and data: (inline CSS icons)', () => {
     // 03-12-2026: without blob: the card in "Share with your customer" was a broken image on live.
     for (const origin of ['', 'https://cdn.gronext.in']) {
@@ -82,7 +91,8 @@ describe('file viewer (Ruling 401)', () => {
     expect(block).toContain('Referrer-Policy "no-referrer"');
     expect(block).toContain('proxy_set_header cf-connecting-ip $http_cf_connecting_ip;');
     // The other regex location (order-issue body size) adds no header of its own.
-    expect(template.match(/location ~/g)).toHaveLength(2);
+    // (The sign-in, public-page and app-update-download regex locations, per-IP limits, add none either.)
+    expect(template.match(/location ~/g)).toHaveLength(5);
   });
 });
 
@@ -110,9 +120,12 @@ describe('order-issue body size (nginx template)', () => {
 
   it('proxies exactly as /v1/ does and adds no header, so the server headers (CSP etc.) apply', () => {
     expect(v1).not.toBe('');
-    expect(directives(issues).filter((d) => !d.startsWith('client_max_body_size'))).toEqual(
-      directives(v1),
-    );
+    // Their own limit_req lines (per-IP limits, docs/deploy/nginx-ip-limits.md) are the other difference.
+    const bare = (b: string) =>
+      directives(b).filter(
+        (d) => !d.startsWith('client_max_body_size') && !d.startsWith('limit_req'),
+      );
+    expect(bare(issues)).toEqual(bare(v1));
     expect(issues).not.toContain('add_header');
     expect(v1).not.toContain('add_header');
   });

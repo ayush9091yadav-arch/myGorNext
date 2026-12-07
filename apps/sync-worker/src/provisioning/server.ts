@@ -9,17 +9,23 @@ import {
   PROVISIONING_HEADERS as H,
   ProvisioningEvent,
 } from './contract.js';
+import type { FirmSap } from '../firm/sap-firm.js';
 import { verifySignature } from './signature.js';
+import { type ProvisioningTls, TLS_MIN_VERSION } from './tls.js';
 
 export interface ProvisioningServerDeps {
+  /** Read-only SAP: a store's first approved login activates it (owner 04-12-2026). */
+  sap?: FirmSap;
   /** portal_sync */
   pool: pg.Pool;
   keys: Map<string, Buffer>;
   /** Xcelerate's source addresses (PROVISIONING_ALLOWED_IPS). */
   allowedIps: string[];
   log: Logger;
-  limits: { dailyNewUsers: number; dailyContactChanges: number };
+  limits: { dailyNewUsers: number; dailyContactChanges: number; holdHours?: number };
   now?: () => number;
+  /** Serve https with this certificate and key (TLS 1.2+); absent: plain http as before. */
+  tls?: ProvisioningTls;
 }
 
 /** `::ffff:10.0.0.7` (an IPv4 client on a dual-stack socket) is `10.0.0.7`. */
@@ -36,7 +42,15 @@ const normalise = (ip: string): string =>
 export function buildProvisioningServer(deps: ProvisioningServerDeps): FastifyInstance {
   const now = deps.now ?? Date.now;
   const allowed = new Set(deps.allowedIps.map(normalise));
-  const app = Fastify({ logger: false, bodyLimit: MAX_BODY_BYTES });
+  // Same routes, hooks and limits either way; only the transport differs. The cast keeps one
+  // instance type for callers (https and http Fastify instances differ only in the raw server).
+  const app = (deps.tls === undefined
+    ? Fastify({ logger: false, bodyLimit: MAX_BODY_BYTES })
+    : Fastify({
+        logger: false,
+        bodyLimit: MAX_BODY_BYTES,
+        https: { cert: deps.tls.cert, key: deps.tls.key, minVersion: TLS_MIN_VERSION },
+      })) as unknown as FastifyInstance;
 
   app.addHook('onRequest', async (req, reply) => {
     if (!allowed.has(normalise(req.socket.remoteAddress ?? ''))) {
@@ -99,6 +113,7 @@ export function buildProvisioningServer(deps: ProvisioningServerDeps): FastifyIn
         const res = await applyEvent(db, eventId, ev, new Date(now()), {
           keyId: verdict.keyId,
           ...deps.limits,
+          ...(deps.sap !== undefined && { sap: deps.sap }),
         });
         deps.log.info(
           { eventId, type: ev.type, personRef: 'personRef' in ev ? ev.personRef : null, ...res },

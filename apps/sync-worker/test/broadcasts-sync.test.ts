@@ -207,6 +207,55 @@ describe('BroadcastsSync', () => {
     ]);
   });
 
+  it('a broadcast sent more than 24 hours ago is never made, even while the feed still lists it unexpired', async () => {
+    const s = setup(
+      feed([
+        bc('OLD', {
+          send_at: new Date(T0.getTime() - 25 * HOUR).toISOString(),
+          expires_at: new Date(T0.getTime() + 48 * HOUR).toISOString(),
+        }),
+        bc('DAY', { send_at: new Date(T0.getTime() - 23 * HOUR).toISOString() }),
+      ]),
+    );
+    expect(await s.run()).toMatchObject({ outcome: 'ok', broadcasts: 1, notices: 2 });
+    expect(new Set((await notes()).map((n) => n.event_key))).toEqual(new Set(['broadcast:DAY']));
+  });
+
+  it('a type GroNext switched off (push and in-app) makes no notice; push off alone still makes the in-app one', async () => {
+    await admin.query(
+      `INSERT INTO catalogue.notify_settings (id, synced_at, types, broadcast_daily_cap)
+       VALUES (true, now(), $1::jsonb, 10)`,
+      [
+        JSON.stringify({
+          broadcast: { push: false, in_app: false, show_amounts: false },
+          announcement: { push: false, in_app: true, show_amounts: false },
+        }),
+      ],
+    );
+    const s = setup(feed([bc('OFF'), bc('ann:ANN-1')]));
+    expect(await s.run()).toMatchObject({ outcome: 'ok', notices: 2 });
+    expect(new Set((await notes()).map((n) => n.event_key))).toEqual(
+      new Set(['broadcast:ann:ANN-1']),
+    );
+    // switched back on while still due: made on the next run
+    await admin.query(`UPDATE catalogue.notify_settings SET types = '{}'`);
+    expect(await s.run()).toMatchObject({ notices: 2 });
+  });
+
+  it('the cap keeps the earliest sent of the day, whatever the feed order', async () => {
+    const s = setup(
+      feed([
+        bc('LATE', { send_at: new Date(T0.getTime() - HOUR).toISOString() }),
+        bc('EARLY1', { send_at: new Date(T0.getTime() - 3 * HOUR).toISOString() }),
+        bc('EARLY2', { send_at: new Date(T0.getTime() - 2 * HOUR).toISOString() }),
+      ]),
+    );
+    await s.run();
+    expect(new Set((await notes()).map((n) => n.event_key))).toEqual(
+      new Set(['broadcast:EARLY1', 'broadcast:EARLY2']),
+    );
+  });
+
   it('a firm gets at most 2 broadcasts a day (the settings cap when set); one over the cap waits for the next day', async () => {
     const s = setup(
       feed([

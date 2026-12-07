@@ -30,7 +30,6 @@ import {
   messageParamsProblem,
   notificationText,
   quietEndsAt,
-  waKeyword,
 } from '../src/index.js';
 
 const ROLES = Role.options;
@@ -41,7 +40,7 @@ describe('order notices (plan 13, Ruling 259)', () => {
   it('order is in-app and push only (no message), for owner and purchaser, and only while ordering is on', () => {
     expect(IN_APP_ONLY_KINDS).toEqual(['order', 'issue', 'letter', 'scheme', 'broadcast']);
     expect(PUSH_ONLY_KINDS).toEqual(['order', 'scheme', 'broadcast']);
-    expect(PUSH_ONLY_CATEGORIES).toEqual(['orders', 'schemes', 'announcements']);
+    expect(PUSH_ONLY_CATEGORIES).toEqual(['orders', 'schemes']);
     expect(CATEGORY_OF.order).toBe('orders');
     expect(NOTIFY_CATEGORY_LABELS.orders).toBe('Order updates');
     expect(MESSAGE_KINDS).not.toContain('order');
@@ -79,7 +78,8 @@ describe('order notices (plan 13, Ruling 259)', () => {
 describe('notification kinds and roles (Ruling 188)', () => {
   it('every kind has a category (or is in-app only) and a permission', () => {
     for (const k of NotificationKind.options) {
-      if (IN_APP_ONLY_KINDS.includes(k) && !PUSH_ONLY_KINDS.includes(k))
+      // a broadcast pushes with no group a person switches (GroNext's settings decide)
+      if ((IN_APP_ONLY_KINDS.includes(k) && !PUSH_ONLY_KINDS.includes(k)) || k === 'broadcast')
         expect(CATEGORY_OF[k]).toBeNull();
       else expect(NotifyCategory.options).toContain(CATEGORY_OF[k]);
       expect(Object.keys(PERMISSIONS.owner)).toBeDefined();
@@ -134,7 +134,8 @@ describe('notification kinds and roles (Ruling 188)', () => {
 
   it('offers and launches are marketing and off by default (Ruling 192)', () => {
     expect(MARKETING_CATEGORIES).toEqual(['offers', 'launches']);
-    expect(DEFAULT_ON).toEqual(NotifyCategory.options);
+    // marketing groups are not in the default; Schemes is (nobody had a chance to choose it)
+    expect(DEFAULT_ON).toEqual(['documents', 'payments', 'deliveries', 'orders', 'schemes']);
     expect(DEFAULT_QUIET).toEqual({ from: '21:00', to: '09:00' });
   });
 });
@@ -160,15 +161,13 @@ describe('push groups (plan 15, Rulings 316, 317)', () => {
       'launches',
       'orders',
       'schemes',
-      'announcements',
     ]);
-    // the Announcements group (broadcasts) is every role's, while push is offered
+    // an Accounts login has no price role: no Schemes group
     expect(categoriesFor('accounts', ORD, both)).toEqual([
       'documents',
       'payments',
       'offers',
       'launches',
-      'announcements',
     ]);
   });
 
@@ -455,15 +454,5 @@ describe('API shapes', () => {
     expect(Me.parse({ ...base, features: { deliveries: false, push: true } }).features.push).toBe(
       true,
     );
-  });
-});
-
-describe('STOP keywords (Ruling 193)', () => {
-  it('stop, unsubscribe and the stop-promotions button; start resumes', () => {
-    for (const t of ['STOP', 'stop', ' Stop ', 'UNSUBSCRIBE', 'Stop promotions'])
-      expect(waKeyword(t)).toBe('stop');
-    expect(waKeyword('START')).toBe('start');
-    for (const t of ['stop it', 'please stop', 'hello', '', 'STOPPED'])
-      expect(waKeyword(t)).toBeNull();
   });
 });

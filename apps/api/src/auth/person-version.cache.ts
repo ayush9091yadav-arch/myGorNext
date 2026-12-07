@@ -34,9 +34,9 @@ const BACKOFF_MAX_MS = 5_000;
 
 /**
  * Per-person access facts (status, version, memberships, firm active), cached ≤ 15 s.
- * A dedicated auth-pool connection LISTENs on person_changed and evicts at once. If that
- * connection fails, the whole cache is cleared and it reconnects with backoff; the TTL still
- * caps staleness while it is down.
+ * A dedicated direct connection (Infra.listenPool, never PgBouncer) LISTENs on person_changed
+ * and evicts at once. If that connection fails, the whole cache is cleared and it reconnects
+ * with backoff; the TTL still caps staleness while it is down.
  */
 @Injectable()
 export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
@@ -191,7 +191,8 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
       if (wasActive) this.scheduleListen();
     };
     try {
-      client = await this.infra.authPool.connect();
+      // Direct to Postgres: a LISTEN through PgBouncer's transaction pooling would be lost.
+      client = await this.infra.listenPool.connect();
       client.on('notification', (msg: pg.Notification) => {
         if (msg.channel === CHANNEL && msg.payload) this.evict(msg.payload);
       });

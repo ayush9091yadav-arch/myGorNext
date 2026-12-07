@@ -1,7 +1,12 @@
 import sql from 'mssql';
 import type { Logger } from 'pino';
 import { describe, expect, it } from 'vitest';
-import { SapReader, sapPoolConfig, type SqlPool } from '../src/sap/sap-reader.js';
+import {
+  SapReader,
+  sapPoolConfig,
+  SAP_TLS_NAME_FOR_IP,
+  type SqlPool,
+} from '../src/sap/sap-reader.js';
 import { ReadOnlyViolation } from '../src/sap/sql-guard.js';
 
 interface FakeOpts {
@@ -150,5 +155,15 @@ describe('sapPoolConfig', () => {
     expect(c.options?.appName).toBe('mygronext-sync');
     expect(c.requestTimeout).toBe(30000);
     expect(c.pool?.max).toBe(2);
+    expect(c.options?.serverName).toBeUndefined();
+  });
+
+  it('sends a TLS name instead of an IP host (Node refuses an IP as the TLS server name)', () => {
+    const base = { database: 'd', user: 'u', password: 'p', trustServerCertificate: true };
+    expect(sapPoolConfig({ ...base, host: '10.1.2.3' }).options?.serverName).toBe(
+      SAP_TLS_NAME_FOR_IP,
+    );
+    expect(sapPoolConfig({ ...base, host: '::1' }).options?.serverName).toBe(SAP_TLS_NAME_FOR_IP);
+    expect(sapPoolConfig({ ...base, host: 'sap.gronext.lan' }).options?.serverName).toBeUndefined();
   });
 });

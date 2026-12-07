@@ -1,7 +1,9 @@
 import {
   CATEGORY_OF,
   DEFAULT_ON,
-  DEFAULT_ON_MESSAGES,
+  DEFAULT_TYPE_SETTING,
+  GROUPLESS_PUSH_CHANNEL,
+  GROUPLESS_PUSH_KINDS,
   DEFAULT_QUIET,
   MARKETING_CATEGORIES,
   MARKETING_WEEKLY_CAP,
@@ -14,21 +16,20 @@ import {
   canSeePushAmount,
   type NotificationFields,
   type NotificationKind,
+  type BroadcastType,
+  type SchemeNoticeEvent,
   type NotifyCategory,
+  type NotifyTypeSetting,
   type OrderNoticeState,
   type PushPlatform,
   type QuietHours,
-  type SchemeNoticeEvent,
-  type BroadcastType,
-  DEFAULT_TYPE_SETTING,
-  type NotifyTypeSetting,
-  noticeSettingKey,
   type Role,
   emailCopy,
   inQuietHours,
   kindsFor,
   messageParams,
   messageParamsProblem,
+  noticeSettingKey,
   orderRef,
   pushText,
   pushTextProblem,
@@ -82,6 +83,8 @@ const BACKOFF_MIN = [1, 5, 30, 60];
 interface Prefs {
   on: readonly NotifyCategory[];
   quiet: QuietHours | null;
+  /** GroNext's global quiet hours (settings feed), push only; held as the person's are. */
+  globalQuiet?: QuietHours | null;
   /** Ruling 457: "Show amounts in notifications"; off unless the person turned it on. */
   amounts: boolean;
 }
@@ -90,23 +93,14 @@ const hhmm = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 /** A settings row, or the defaults when the person never saved any (Ruling 192). */
-function prefsOf(
-  row: {
+function prefsOf(row: {
   enabled: string[] | null;
   quiet_from: number | null;
   quiet_to: number | null;
-    has_pref: boolean;
-    push_amounts?: boolean | null;
-  },
-  channel: Channel = 'push',
-): Prefs {
-  if (!row.has_pref)
-    // Owner 04-12-2026: push has every group on and no quiet hours unless GroNext's settings (or
-    // the person) set them. The message channels keep the consent defaults: marketing groups off
-    // until the person opts in, quiet hours 21:00-09:00.
-    return channel === 'push'
-      ? { on: DEFAULT_ON, quiet: null, amounts: false }
-      : { on: DEFAULT_ON_MESSAGES, quiet: DEFAULT_QUIET, amounts: false };
+  has_pref: boolean;
+  push_amounts?: boolean | null;
+}): Prefs {
+  if (!row.has_pref) return { on: DEFAULT_ON, quiet: DEFAULT_QUIET, amounts: false };
   return {
     amounts: row.push_amounts === true,
     on: (row.enabled ?? []) as NotifyCategory[],
@@ -123,15 +117,41 @@ const PREF_COLUMNS = `pr.enabled, pr.quiet_from, pr.quiet_to, (pr.person_id IS N
 type Channel = 'whatsapp' | 'email' | 'push';
 
 /**
- * GroNext's settings (catalogue.notify_settings, the last good copy of the settings feed): per type
- * push / in-app / amounts, and the global quiet hours. Once a copy exists it decides the PUSH
- * channel (the person's own settings no longer gate a push); with none, the defaults apply:
- * every group on, amounts off, no quiet hours (and a person's saved settings still count).
+ * GroNext's settings (catalogue.notify_settings, the last good copy of the settings feed,
+ * docs/notify-settings-contract.md): per type push / in-app / amounts, and the global quiet hours.
+ * They gate the PUSH channel on top of the person's own settings, which installed apps still show
+ * and save: a type whose row says push off sends none, the global quiet hours hold a push as the
+ * person's do, and an amount shows only while both the type row and the person allow it. With no
+ * copy ever synced, nothing changes: every type is on and the person's settings alone decide.
  */
 interface Settings {
   types: Record<string, NotifyTypeSetting>;
   quiet: QuietHours | null;
 }
+
+/** The type row that governs a notice: its own, or the defaults (all on, amounts off). */
+function typeSetting(
+  st: Settings,
+  n: {
+    kind: NotificationKind;
+    scheme_event?: SchemeNoticeEvent | null;
+    broadcast_type?: BroadcastType | null;
+  },
+): NotifyTypeSetting {
+  const key = noticeSettingKey({
+    kind: n.kind,
+    schemeEvent: n.scheme_event ?? null,
+    broadcastType: n.broadcast_type ?? null,
+  });
+  return (key === null ? undefined : st.types[key]) ?? DEFAULT_TYPE_SETTING;
+}
+
+/**
+ * The alert group of a kind, for the person's settings and the Android channel; a group-less kind
+ * that pushes (a broadcast) has no group to switch and the existing channel GROUPLESS_PUSH_CHANNEL.
+ */
+const groupOf = (k: NotificationKind): NotifyCategory | null => CATEGORY_OF[k];
+const pushesWithoutGroup = (k: NotificationKind): boolean => GROUPLESS_PUSH_KINDS.includes(k);
 
 interface DueRow {
   id: string;
@@ -145,9 +165,9 @@ interface DueRow {
   kind: NotificationKind;
   order_id: string | null;
   order_state: OrderNoticeState | null;
+  body: string | null;
   scheme_event: SchemeNoticeEvent | null;
   broadcast_type: BroadcastType | null;
-  body: string | null;
   doc_code: string | null;
   doc_number: string | null;
   doc_date: string | null;
@@ -178,9 +198,9 @@ function fieldsOf(r: DueRow): NotificationFields {
     name: r.name,
     orderRef: r.order_id !== null ? orderRef(r.order_id) : null,
     orderState: r.order_state,
+    body: r.body,
     schemeEvent: r.scheme_event,
     broadcastType: r.broadcast_type,
-    body: r.body,
   };
 }
 
@@ -288,8 +308,12 @@ export class NotificationMessages {
       const c = await pool.connect();
       try {
         await c.query('BEGIN');
-        const category = CATEGORY_OF[n.kind] as NotifyCategory | null;
-        if (n.created_at > expiry && channels.length > 0 && category !== null) {
+        const category = groupOf(n.kind);
+        if (
+          n.created_at > expiry &&
+          channels.length > 0 &&
+          (category !== null || pushesWithoutGroup(n.kind))
+        ) {
           const { rows: people } = await c.query<{
             id: string;
             email: string | null;
@@ -313,34 +337,35 @@ export class NotificationMessages {
               WHERE m.firm_id = $1 AND m.status = 'active'`,
             [n.firm_id, this.platforms(), now, PUSH_DEVICE_IDLE_DAYS],
           );
-          const marketing = MARKETING_CATEGORIES.includes(category);
-          const key = noticeSettingKey({
-            kind: n.kind,
-            schemeEvent: n.scheme_event,
-            broadcastType: n.broadcast_type,
-          });
-          const pushAllowed = st === null || (st.types[key ?? ''] ?? DEFAULT_TYPE_SETTING).push;
+          const marketing = category !== null && MARKETING_CATEGORIES.includes(category);
+          // GroNext's settings: a type whose push is off makes no push rows.
+          const pushOn = st === null || typeSetting(st, n).push;
+          const rowsPerson: string[] = [];
+          const rowsChannel: Channel[] = [];
           for (const p of people) {
+            if (category !== null && !prefsOf(p).on.includes(category)) continue;
             for (const ch of channels) {
-              const optedIn = prefsOf(p, ch).on.includes(category);
-              // GroNext's settings decide push once they exist; the person's own still decide
-              // the message channels (consent) and push while no settings ever synced.
-              if (ch === 'push' ? st === null && !optedIn : !optedIn) continue;
-              if (ch === 'push' && !pushAllowed) continue;
-              // Plan 13 (Ruling 259, amended by 316): an order notice pushes, never a message.
+              // Plan 13 (Ruling 259, amended by 316): an order notice pushes, never a message
+              // (a broadcast too).
               if (!this.kinds(p.role, ch).includes(n.kind)) continue;
+              if (ch === 'push' && !pushOn) continue;
               if (ch === 'email' && p.email === null) continue;
               // Ruling 321: a push row only for a person with a live subscription.
               if (ch === 'push' && !p.has_push) continue;
-              await c.query(
-                `INSERT INTO core.notify_message (notification_id, firm_id, person_id, channel,
-                                                  marketing, next_at, created_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $6)
-                 ON CONFLICT (notification_id, person_id, channel) DO NOTHING`,
-                [n.id, n.firm_id, p.id, ch, marketing, now],
-              );
+              rowsPerson.push(p.id);
+              rowsChannel.push(ch);
             }
           }
+          // One statement for all the store's people (was one INSERT per person and channel).
+          if (rowsPerson.length > 0)
+            await c.query(
+              `INSERT INTO core.notify_message (notification_id, firm_id, person_id, channel,
+                                                marketing, next_at, created_at)
+               SELECT $1, $2, t.person_id, t.channel, $3, $4, $4
+                 FROM unnest($5::uuid[], $6::text[]) AS t (person_id, channel)
+               ON CONFLICT (notification_id, person_id, channel) DO NOTHING`,
+              [n.id, n.firm_id, marketing, now, rowsPerson, rowsChannel],
+            );
         }
         await c.query('UPDATE dealer.notification SET fanned_out = true WHERE id = $1', [n.id]);
         await c.query('COMMIT');
@@ -364,7 +389,7 @@ export class NotificationMessages {
     const st = await this.settings();
     const { rows } = await pool.query<DueRow>(
       `SELECT q.id, q.notification_id, q.firm_id, q.person_id, q.channel, q.marketing, q.tries,
-              q.delivered, n.order_id, n.order_state, n.scheme_event, n.broadcast_type, n.body,
+              q.delivered, n.order_id, n.order_state, n.body, n.scheme_event, n.broadcast_type,
               n.kind, n.doc_code, n.doc_number, to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date,
               n.brand, n.name, n.created_at AS note_at,
               p.mobile, p.email, (p.id IS NOT NULL) AS person_active, m.role,
@@ -397,7 +422,7 @@ export class NotificationMessages {
     );
   }
 
-  private async one(r: DueRow, now: Date, st: Settings | null): Promise<boolean> {
+  private async one(r: DueRow, now: Date, st: Settings | null = null): Promise<boolean> {
     const expiry = r.note_at.getTime() + MESSAGE_EXPIRY_HOURS * 3600_000;
     if (now.getTime() >= expiry) {
       await this.finish(r.id, 'expired', 'expired');
@@ -453,33 +478,30 @@ export class NotificationMessages {
     return true;
   }
 
-  /** The role, the group and the settings, checked again at send; null when it ended here. */
+  /**
+   * The role, the group and the settings (the person's, and GroNext's for a push), checked again
+   * at send; null when it ended here.
+   */
   private async allowed(r: DueRow, st: Settings | null): Promise<Prefs | null> {
     if (!r.person_active || r.role === null || !this.kinds(r.role, r.channel).includes(r.kind)) {
       await this.finish(r.id, 'skipped', 'no_access');
       return null;
     }
-    const prefs = prefsOf(r, r.channel);
-    const category = CATEGORY_OF[r.kind] as NotifyCategory | null;
-    if (category === null) {
+    let prefs = prefsOf(r);
+    const category = groupOf(r.kind);
+    if (category === null && !(r.channel === 'push' && pushesWithoutGroup(r.kind))) {
       await this.finish(r.id, 'skipped', 'no_access');
       return null;
     }
     if (r.channel === 'push' && st !== null) {
-      // GroNext's settings decide the push: the type's row, the global quiet hours, the amounts.
-      const key = noticeSettingKey({
-        kind: r.kind,
-        schemeEvent: r.scheme_event,
-        broadcastType: r.broadcast_type,
-      });
-      const t = st.types[key ?? ''] ?? DEFAULT_TYPE_SETTING;
+      const t = typeSetting(st, r);
       if (!t.push) {
         await this.finish(r.id, 'skipped', 'type_off');
         return null;
       }
-      return { on: DEFAULT_ON, quiet: st.quiet, amounts: t.show_amounts };
+      prefs = { ...prefs, amounts: prefs.amounts && t.show_amounts, globalQuiet: st.quiet };
     }
-    if (!prefs.on.includes(category)) {
+    if (category !== null && !prefs.on.includes(category)) {
       await this.finish(r.id, 'skipped', 'opted_out');
       return null;
     }
@@ -488,10 +510,12 @@ export class NotificationMessages {
 
   /** Quiet hours hold it; the marketing cap (per channel) ends it. False when not sent now. */
   private async timely(r: DueRow, prefs: Prefs, now: Date): Promise<boolean> {
-    if (inQuietHours(prefs.quiet, now) && prefs.quiet !== null) {
+    // The person's quiet hours, then GroNext's (push): each holds the message to its end.
+    for (const q of [prefs.quiet, prefs.globalQuiet ?? null]) {
+      if (q === null || !inQuietHours(q, now)) continue;
       await this.deps.pool.query('UPDATE core.notify_message SET next_at = $2 WHERE id = $1', [
         r.id,
-        quietEndsAt(prefs.quiet, now),
+        quietEndsAt(q, now),
       ]);
       return false;
     }
@@ -633,8 +657,8 @@ export class NotificationMessages {
       data: { n: r.notification_id, firm: r.firm_id },
       ttlSeconds: Math.max(1, Math.floor((expiry - now.getTime()) / 1000)),
       marketing: r.marketing,
-      // Ruling 459: the group names the Android channel.
-      ...(CATEGORY_OF[r.kind] !== null && { channel: CATEGORY_OF[r.kind] as NotifyCategory }),
+      // Ruling 459: the group names the Android channel; a broadcast uses an existing one.
+      channel: groupOf(r.kind) ?? GROUPLESS_PUSH_CHANNEL,
       // Ruling 458: the same count the bell shows; a failed read sends no badge.
       ...(await this.badgeOf(r, now)),
     };

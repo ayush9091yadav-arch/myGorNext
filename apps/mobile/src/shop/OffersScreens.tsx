@@ -318,6 +318,7 @@ export function OfferView({
                     {row}
                   </Text>
                 ))}
+                {l.selectedOnly === true && <Text style={o_.selected}>For selected stores</Text>}
               </View>
             </View>
           );
@@ -491,6 +492,7 @@ const o_ = StyleSheet.create({
   storeLink: { fontFamily: fontFamily.semibold, fontSize: 14 },
   rowLead: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21, color: t.ink900 },
   row: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  selected: { fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 18, color: t.ink700 },
   note: {
     marginTop: 12,
     padding: 12,

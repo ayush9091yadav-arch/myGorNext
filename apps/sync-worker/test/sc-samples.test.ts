@@ -5,6 +5,7 @@ import {
   BroadcastsFeed,
   SchemesFeed,
   SettingsFeed,
+  broadcastForbiddenKeysIn,
   broadcastTextProblem,
   schemeForbiddenKeysIn,
   schemeTextProblem,
@@ -45,7 +46,11 @@ describe("Sales Connect's sample feeds", () => {
     const settings = SettingsFeed.parse(read('settings.json'));
     expect(settings.notification_types).toHaveLength(16);
     expect(settings.contact).toBeNull();
-    const b = BroadcastsFeed.parse(read('broadcasts.json'));
+    expect(settings.quiet_hours).toBeNull();
+    const raw = read('broadcasts.json');
+    expect(broadcastForbiddenKeysIn(raw)).toEqual([]);
+    expect(JSON.stringify(raw)).not.toMatch(/approv/i);
+    const b = BroadcastsFeed.parse(raw);
     for (const x of b.broadcasts) {
       expect(x.opens).not.toBeNull();
       expect(broadcastTextProblem(x.title, 60)).toBeNull();
@@ -142,6 +147,7 @@ describe("Sales Connect's sample feeds", () => {
         { broadcast_type: 'broadcast', opens: 'home', ref: null },
         { broadcast_type: 'broadcast', opens: 'home', ref: null },
       ]);
+      expect(await admin.query(`SELECT 1 FROM audit.alert`)).toMatchObject({ rowCount: 0 });
     });
   });
 });

@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { z } from 'zod';
 import {
   databaseUrlProblem,
+  directUrlProblem,
   type FileReadable,
   fileReadable,
   isProduction,
@@ -16,6 +17,7 @@ import {
   type MessageKind,
 } from '@mygronext/shared';
 import { parseKeys } from './provisioning/signature.js';
+import { provisioningTlsProblems } from './provisioning/tls.js';
 import { type PushConfig, pushConfigOf, pushProblems } from './notify/push-config.js';
 
 const bool = z
@@ -92,6 +94,9 @@ const Env = z.object({
   ),
   PROVISIONING_ALLOWED_IPS: list,
   PROVISIONING_KEYS: z.string().optional(),
+  /** Optional https for the receiver: PEM certificate + private key files, both or neither. */
+  PROVISIONING_TLS_CERT_FILE: optionalText,
+  PROVISIONING_TLS_KEY_FILE: optionalText,
   PROVISIONING_DAILY_NEW_USERS: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(0).default(10),
@@ -99,6 +104,14 @@ const Env = z.object({
   PROVISIONING_DAILY_CONTACT_CHANGES: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(0).default(3),
+  ),
+  /**
+   * Owner 05-12-2026: hours a new Owner on a store that has users, an unblock or a contact change
+   * waits before it applies. 0 = applies at once (the Credit Head's approval is the check).
+   */
+  PROVISIONING_HOLD_HOURS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(0).max(24).default(24),
   ),
   DIGEST_EMAILS: list,
   /**
@@ -234,15 +247,15 @@ const Env = z.object({
    */
   SCHEMES_FEED_URL: optionalText,
   /**
-   * docs/notify-settings-contract.md: the broadcasts feed ("Send notification"), signed with CATALOGUE_KEYS; https outside
-   * development/test. Absent with CATALOGUE_SOURCE=http: off. With CATALOGUE_SOURCE=fixture it is
-   * `<CATALOGUE_FIXTURE_DIR>/broadcasts.json` when present.
+   * docs/notify-settings-contract.md: the broadcasts feed ("Send notification"), signed with
+   * CATALOGUE_KEYS; https outside development/test. Absent with CATALOGUE_SOURCE=http: off. With
+   * CATALOGUE_SOURCE=fixture it is `<CATALOGUE_FIXTURE_DIR>/broadcasts.json` when present.
    */
   BROADCASTS_FEED_URL: optionalText,
   /**
-   * docs/notify-settings-contract.md: the notification settings feed ("myGroNext Settings"), signed with CATALOGUE_KEYS; https outside
-   * development/test. Absent with CATALOGUE_SOURCE=http: off. With CATALOGUE_SOURCE=fixture it is
-   * `<CATALOGUE_FIXTURE_DIR>/settings.json` when present.
+   * docs/notify-settings-contract.md: the notification settings feed ("myGroNext Settings"),
+   * signed with CATALOGUE_KEYS; https outside development/test. Absent with CATALOGUE_SOURCE=http:
+   * off. With CATALOGUE_SOURCE=fixture it is `<CATALOGUE_FIXTURE_DIR>/settings.json` when present.
    */
   SETTINGS_FEED_URL: optionalText,
   /**
@@ -496,6 +509,9 @@ export interface SyncConfig {
     keys: Map<string, Buffer>;
     dailyNewUsers: number;
     dailyContactChanges: number;
+    holdHours: number;
+    /** https when both files are set (PROVISIONING_TLS_*); plain http when absent. */
+    tls?: { certFile: string; keyFile: string };
   };
   /** Daily provisioning digest (security owner and business owner). */
   digestEmails: string[];
@@ -540,9 +556,9 @@ export interface SyncConfig {
     announcements?: { url: string } | { fixtureDir: string };
     /** GroNext Schemes: every 15 minutes on its own; absent = off. */
     schemes?: { url: string } | { fixtureDir: string };
-    /** the broadcasts feed ("Send notification"): every 2 minutes on its own; absent = off. */
+    /** The broadcasts feed ("Send notification"): every 2 minutes on its own; absent = off. */
     broadcasts?: { url: string } | { fixtureDir: string };
-    /** the notification settings feed ("myGroNext Settings"): every 5 minutes on its own; absent = off. */
+    /** The notification settings feed ("myGroNext Settings"): every 5 minutes; absent = off. */
     settings?: { url: string } | { fixtureDir: string };
     /** Ruling 525: the contact feed, every 5 minutes on its own; absent = off. */
     contact?: { url: string } | { fixtureDir: string };
@@ -608,6 +624,9 @@ export function loadConfig(
     const prod = !devOrTest;
     const issue = (key: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [key], message });
+    // The worker LISTENs (otp_send) and takes session advisory locks: never through PgBouncer.
+    const direct = directUrlProblem('DATABASE_URL_SYNC', v.DATABASE_URL_SYNC);
+    if (direct !== null) issue('DATABASE_URL_SYNC', direct);
     if (prod) {
       // Ruling 153: TLS with the private CA, the sync role, no shipped passwords.
       const db = databaseUrlProblem(
@@ -802,46 +821,15 @@ export function loadConfig(
       else if (url.username !== '' || url.password !== '')
         issue(K, `${K} must not carry credentials`);
     }
-    if (v.SCHEMES_FEED_URL !== undefined) {
+    for (const K of ['SCHEMES_FEED_URL', 'SETTINGS_FEED_URL', 'BROADCASTS_FEED_URL'] as const) {
+      const raw = v[K];
+      if (raw === undefined) continue;
       let url: URL | undefined;
       try {
-        url = new URL(v.SCHEMES_FEED_URL);
+        url = new URL(raw);
       } catch {
         url = undefined;
       }
-      const K = 'SCHEMES_FEED_URL';
-      if (v.CATALOGUE_SOURCE !== 'http')
-        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
-      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
-        issue(K, `${K} must be a URL`);
-      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
-      else if (url.username !== '' || url.password !== '')
-        issue(K, `${K} must not carry credentials`);
-    }
-    if (v.SETTINGS_FEED_URL !== undefined) {
-      let url: URL | undefined;
-      try {
-        url = new URL(v.SETTINGS_FEED_URL);
-      } catch {
-        url = undefined;
-      }
-      const K = 'SETTINGS_FEED_URL';
-      if (v.CATALOGUE_SOURCE !== 'http')
-        issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
-      else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
-        issue(K, `${K} must be a URL`);
-      else if (url.protocol !== 'https:' && !devOrTest) issue(K, `${K} must be https`);
-      else if (url.username !== '' || url.password !== '')
-        issue(K, `${K} must not carry credentials`);
-    }
-    if (v.BROADCASTS_FEED_URL !== undefined) {
-      let url: URL | undefined;
-      try {
-        url = new URL(v.BROADCASTS_FEED_URL);
-      } catch {
-        url = undefined;
-      }
-      const K = 'BROADCASTS_FEED_URL';
       if (v.CATALOGUE_SOURCE !== 'http')
         issue(K, `${K} is used only when CATALOGUE_SOURCE is http`);
       else if (url === undefined || !['https:', 'http:'].includes(url.protocol))
@@ -1143,6 +1131,12 @@ export function loadConfig(
     for (const ip of v.PROVISIONING_ALLOWED_IPS)
       if (isIP(ip) === 0)
         issue('PROVISIONING_ALLOWED_IPS', 'PROVISIONING_ALLOWED_IPS must be IP addresses');
+    for (const [key, message] of provisioningTlsProblems(
+      v.PROVISIONING_TLS_CERT_FILE,
+      v.PROVISIONING_TLS_KEY_FILE,
+      prod,
+    ))
+      issue(key, message);
     let keys = new Map<string, Buffer>();
     try {
       keys = parseKeys(v.PROVISIONING_KEYS ?? '');
@@ -1290,6 +1284,11 @@ export function loadConfig(
       keys: parseKeys(e.PROVISIONING_KEYS ?? ''),
       dailyNewUsers: e.PROVISIONING_DAILY_NEW_USERS,
       dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
+      holdHours: e.PROVISIONING_HOLD_HOURS,
+      ...(e.PROVISIONING_TLS_CERT_FILE !== undefined &&
+        e.PROVISIONING_TLS_KEY_FILE !== undefined && {
+          tls: { certFile: e.PROVISIONING_TLS_CERT_FILE, keyFile: e.PROVISIONING_TLS_KEY_FILE },
+        }),
     },
     digestEmails: e.DIGEST_EMAILS,
     otpDailyCap: e.OTP_GLOBAL_DAILY_CAP,

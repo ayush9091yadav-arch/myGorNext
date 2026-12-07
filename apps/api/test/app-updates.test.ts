@@ -176,6 +176,7 @@ describe('app updates: feature switch and request checks (Ruling 512)', () => {
       PORTAL_ORIGINS: 'https://my.gronext.in',
       DATABASE_URL_API: 'postgres://x',
       DATABASE_URL_AUTH: 'postgres://y',
+      DATABASE_URL_AUTH_DIRECT: 'postgres://y2',
       REDIS_URL: 'redis://z',
     };
     expect(() => loadConfig({ ...env, APP_UPDATES_DIR: 'relative/dir' })).toThrow(/absolute/);

@@ -49,6 +49,7 @@ import { AccountDeletionStatusJob } from './account-deletion/status.js';
 import { OrderIssuePushJob } from './order-issues/push.js';
 import { OrderIssueStatusJob } from './order-issues/status.js';
 import { OrderPushJob } from './orders/push.js';
+import { purgeRefusedOrderIssuePhotos } from './order-issues/retention.js';
 import { purgeOldOrders } from './orders/retention.js';
 import { purgeOldUsageEvents } from './usage/usage.js';
 import { OrderStatusJob } from './orders/status.js';
@@ -67,6 +68,7 @@ import { FixtureContactSource, HttpContactSource } from './contact/source.js';
 import { ContactSync } from './contact/sync.js';
 import { TeamSync } from './team/sync.js';
 import { buildHealthServer } from './health.js';
+import { createDbPools } from './db-pools.js';
 import { createLogger } from './logger.js';
 import { AlertDispatcher } from './notify/alert-dispatcher.js';
 import { devInboxSource } from './notify/dev-inbox.js';
@@ -90,6 +92,7 @@ import {
 } from './notify/whatsapp.js';
 import { ProvisioningJobs } from './provisioning/jobs.js';
 import { buildProvisioningServer } from './provisioning/server.js';
+import { loadProvisioningTls } from './provisioning/tls.js';
 import { createSyncQueue } from './queues.js';
 import { SapReader } from './sap/sap-reader.js';
 import { dailyAtIst, every, type Stoppable } from './schedule.js';
@@ -115,12 +118,11 @@ async function main(): Promise<void> {
     maxRetriesPerRequest: 1,
   });
   healthRedis.on('error', () => undefined);
-  const db = new pg.Pool({
-    connectionString: config.databaseUrl,
-    max: 4,
-    connectionTimeoutMillis: 2000,
-  });
-  db.on('error', (err) => log.warn({ err }, 'postgres pool error'));
+  // Login codes and security alerts have their own small pool (db-pools.ts), so a long job that
+  // holds all of `db` can never make a partner wait for a code (resilience M1).
+  const { jobs: db, urgent: urgentDb } = createDbPools(config.databaseUrl, (err, pool) =>
+    log.warn({ err, pool }, 'postgres pool error'),
+  );
   const syncQueue = createSyncQueue(redis);
   // Lazy: connects to SAP on first query. The only SAP client in the whole system.
   const sap = SapReader.fromConfig(config.sap, log);
@@ -128,7 +130,7 @@ async function main(): Promise<void> {
   const { whatsapp, mailer } = providers(config);
   // Ruling 391: the global daily cap of login codes comes from the environment.
   await applyOtpDailyCap(db, config.otpDailyCap, log);
-  const otp = new OtpDispatcher({ pool: db, sender: whatsapp, log });
+  const otp = new OtpDispatcher({ pool: urgentDb, sender: whatsapp, log });
   await otp.start(new pg.Client({ connectionString: config.databaseUrl }));
   const messages = new MessageDispatcher({
     pool: db,
@@ -138,7 +140,7 @@ async function main(): Promise<void> {
     backofficePhone: config.backofficePhone,
   });
   const alerts = new AlertDispatcher({
-    pool: db,
+    pool: urgentDb,
     whatsapp,
     mailer,
     log,
@@ -153,15 +155,24 @@ async function main(): Promise<void> {
   // Provisioning receiver (Xcelerate -> portal-core) and its jobs.
   const provisioning = buildProvisioningServer({
     pool: db,
+    sap,
     keys: config.provisioning.keys,
     allowedIps: config.provisioning.allowedIps,
     log,
     limits: {
       dailyNewUsers: config.provisioning.dailyNewUsers,
       dailyContactChanges: config.provisioning.dailyContactChanges,
+      holdHours: config.provisioning.holdHours,
     },
+    ...(config.provisioning.tls !== undefined && {
+      tls: loadProvisioningTls(config.provisioning.tls.certFile, config.provisioning.tls.keyFile),
+    }),
   });
   await provisioning.listen({ host: config.provisioning.host, port: config.provisioning.port });
+  log.info(
+    { transport: config.provisioning.tls === undefined ? 'http' : 'https' },
+    'provisioning receiver listening',
+  );
   const provisioningJobs = new ProvisioningJobs({
     pool: db,
     log,
@@ -200,6 +211,17 @@ async function main(): Promise<void> {
       async () => {
         const deleted = await purgeOldOrders(db);
         log.info({ job: 'purge_old_orders', deleted }, 'retention run');
+      },
+      log,
+    ),
+    // Photos of order issues that Sales Connect never received are deleted after 30 days.
+    dailyAtIst(
+      'purge_refused_issue_photos',
+      3,
+      22,
+      async () => {
+        const deleted = await purgeRefusedOrderIssuePhotos(db);
+        log.info({ job: 'purge_refused_issue_photos', deleted }, 'retention run');
       },
       log,
     ),
@@ -878,6 +900,7 @@ async function main(): Promise<void> {
       await sap.close();
       if (mailer instanceof SmtpMailer) mailer.close();
       await db.end();
+      await urgentDb.end();
       redis.disconnect();
       healthRedis.disconnect();
     } catch (err) {

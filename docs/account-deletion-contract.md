@@ -99,8 +99,10 @@ and alerted.
 
 In one transaction, for the `personRef`:
 
-- every session and trusted device ends; push tokens, notification settings and quiet hours, cart, wishlist, recent
-  searches, notifications and the login lock history are deleted;
+- every session and trusted device ends; push tokens, notification settings and quiet hours, cart, wishlist, saved
+  lines, recent views and searches, notifications and read marks, letter and announcement marks, usage events, held
+  provisioning changes, admin and membership blocks, every membership, and the sign-in history and message queue of the
+  number (`auth.erase_login_data`) are deleted;
 - the person row keeps only `personRef` (a tombstone) and `erased_at`; mobile, email and display name are cleared;
 - orders and order help the person placed keep `placedBy.ref` but show **"Former user"** instead of the name;
 - a `provisioning.user_erased` audit event (personRef, time, the Sales Connect document name; no personal data);

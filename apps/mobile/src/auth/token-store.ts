@@ -16,6 +16,8 @@ const OFFLINE_KEY = 'ock';
 const CONTACT = 'gronext-contact';
 /** The notification explainer was shown on this phone (owner 04-12-2026): never shown again. */
 const PUSH_ASKED = 'pask';
+/** Security review L5: a session whose server revoke could not be sent (logged out offline). */
+const PENDING_REVOKE = 'prv';
 
 async function read(key: string): Promise<string | null> {
   try {
@@ -48,5 +50,9 @@ export const tokenStore = {
   /** Whether the notification explainer was ever shown on this phone (a flag, not partner data). */
   getPushAsked: async (): Promise<boolean> => (await read(PUSH_ASKED)) === '1',
   setPushAsked: (): Promise<void> => SecureStore.setItemAsync(PUSH_ASKED, '1', OPTS),
+  /** The bearer of a session logged out on the phone whose server revoke is still to be sent. */
+  getPendingRevoke: (): Promise<string | null> => read(PENDING_REVOKE),
+  setPendingRevoke: (t: string): Promise<void> => SecureStore.setItemAsync(PENDING_REVOKE, t, OPTS),
+  clearPendingRevoke: (): Promise<void> => SecureStore.deleteItemAsync(PENDING_REVOKE, OPTS),
   clearOfflineKey: (): Promise<void> => SecureStore.deleteItemAsync(OFFLINE_KEY, OPTS),
 };

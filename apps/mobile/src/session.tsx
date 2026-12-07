@@ -15,7 +15,7 @@ import { setOnErased } from './account/erased';
 import { forgetErasedLogin } from './account/forget-login';
 import { clearPdfs } from './account/pdf';
 import { openFirm } from './auth/firm-switch';
-import { logout as logoutCall } from './auth/login-api';
+import { logout as logoutCall, retryPendingRevoke } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
 import { queryCache, wipeOffline } from './offline/cache';
 import { recordUsage, startUsageFlush, usage } from './usage';
@@ -82,6 +82,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reload = useCallback(async () => {
+    void retryPendingRevoke(); // L5: a revoke queued by a log out done offline
     if (!(await tokenStore.getSession())) {
       boot.current = false;
       signedOut();
@@ -127,6 +128,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [signedOut]);
 
   const logout = useCallback(async () => {
+    // Security review L5: the phone is wiped and signed out even when the server cannot be reached.
     const out = await logoutCall();
     if (out) {
       // Plan 15 (Ruling 319): a tapped notice waits through a sign-in (a cold start without a

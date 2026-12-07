@@ -8,13 +8,18 @@ import {
   broadcastTextProblem,
   broadcastTypeOf,
   clientReadsNewNotifications,
+  broadcastForbiddenKeysIn,
   noticeSettingKey,
   notificationText,
   pushText,
   pushTextProblem,
   CATEGORY_OF,
+  GROUPLESS_PUSH_CHANNEL,
+  GROUPLESS_PUSH_KINDS,
   NOTIFICATION_PERMISSION,
+  PUSH_CHANNELS,
   can,
+  wireKindOf,
 } from '../src/index.js';
 
 const settings = (o: Record<string, unknown> = {}) => ({
@@ -61,16 +66,18 @@ describe('settings feed', () => {
     expect(SettingsFeed.safeParse(settings({ contact: { phone: '1800' } })).success).toBe(true);
   });
 
-  it('every notification kind has a settings kind; schemes and broadcasts map by event and type', () => {
+  it('every stored notification kind has a settings kind; schemes and broadcasts map by event and type', () => {
     for (const k of NotificationKind.options) {
       const key = noticeSettingKey({ kind: k, schemeEvent: 'new', broadcastType: 'broadcast' });
       expect(NOTIFY_SETTING_KINDS, k).toContain(key);
     }
+    expect(NOTIFY_SETTING_KINDS).toEqual(expect.arrayContaining(['scheme_new', 'scheme_ending']));
     expect(noticeSettingKey({ kind: 'scheme', schemeEvent: 'reward' })).toBe('scheme_reward');
     expect(noticeSettingKey({ kind: 'scheme', schemeEvent: 'confirmed' })).toBe(
       'scheme_reward_confirmed',
     );
     expect(noticeSettingKey({ kind: 'scheme', schemeEvent: 'ending' })).toBe('scheme_ending');
+    expect(noticeSettingKey({ kind: 'broadcast' })).toBe('broadcast');
     expect(noticeSettingKey({ kind: 'broadcast', broadcastType: 'announcement' })).toBe(
       'announcement',
     );
@@ -152,10 +159,31 @@ describe('broadcasts feed', () => {
     expect(long.body).toHaveLength(120);
     expect(pushTextProblem({ ...f, body: 'x'.repeat(180) })).toBeNull();
     expect(pushTextProblem({ ...f, body: ' ' })).toBe('name');
-    expect(pushTextProblem({ ...f, broadcastType: null })).toBe('event');
-    expect(CATEGORY_OF.broadcast).toBe('announcements');
+    expect(pushTextProblem({ ...f, broadcastType: null })).toBe('type');
+    // no alert group (1.0.1's Alerts list is unchanged); it pushes on an existing Android channel
+    expect(CATEGORY_OF.broadcast).toBeNull();
+    expect(GROUPLESS_PUSH_KINDS).toEqual(['broadcast']);
+    expect(PUSH_CHANNELS.map((c) => c.id)).toContain(GROUPLESS_PUSH_CHANNEL);
+    // served as a letter notice (a kind 1.0.1 knows)
+    expect(wireKindOf('broadcast')).toBe('letter');
+    expect(wireKindOf('broadcast', true)).toBe('broadcast');
+    expect(wireKindOf('invoice')).toBe('invoice');
     for (const r of ['owner', 'accounts', 'purchaser', 'viewer'] as const)
       expect(can(r, NOTIFICATION_PERMISSION.broadcast)).toBe(true);
+  });
+
+  it('forbidden keys anywhere in the document are named by path; approval fields are not needed', () => {
+    expect(broadcastForbiddenKeysIn({ broadcasts: [bcast()] })).toEqual([]);
+    expect(
+      broadcastForbiddenKeysIn({ broadcasts: [{ ...bcast(), nlc: 1, x: { stock_qty: 2 } }] }),
+    ).toEqual(['broadcasts.0.nlc', 'broadcasts.0.x.stock_qty']);
+    // a broadcast with no approval field parses (Sales Connect has no approval step)
+    const b = bcast();
+    expect(Object.keys(b).some((k) => /approv/i.test(k))).toBe(false);
+    expect(
+      BroadcastsFeed.safeParse({ v: 1, generated_at: '2026-12-04T05:55:00Z', broadcasts: [b] })
+        .success,
+    ).toBe(true);
   });
 });
 

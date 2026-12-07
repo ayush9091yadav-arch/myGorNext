@@ -696,6 +696,34 @@ describe('push amounts, badge and channel (Rulings 457-459)', () => {
   beforeEach(clean);
   afterAll(clean);
 
+  it("GroNext's settings: an amount needs both the type row's show_amounts and the person's switch", async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await amountsOn(t.firm, t.owner.id);
+    const { m, app } = setup();
+    await admin.query(
+      `INSERT INTO catalogue.notify_settings (id, synced_at, types)
+       VALUES (true, now(), '{"invoice":{"push":true,"in_app":true,"show_amounts":false},
+                              "credit_note":{"push":true,"in_app":true,"show_amounts":true}}')`,
+    );
+    await docNote(t.firm, { code: 'IN', total: '123456.00' });
+    await docNote(t.firm, { code: 'CN', total: '2500.50' });
+    await m.runOnce();
+    expect(app.pushes.map((p) => p.body).sort()).toEqual(
+      [
+        'Dated 22-11-2026. See it in Documents.',
+        '₹2,500.50 · Dated 22-11-2026. See it in Documents.',
+      ].sort(),
+    );
+    // the person's switch off: no amount even where GroNext allows it
+    await admin.query('TRUNCATE core.notify_message, dealer.notification CASCADE');
+    await admin.query('UPDATE dealer.notify_pref SET push_amounts = false');
+    app.pushes.length = 0;
+    await docNote(t.firm, { code: 'CN', total: '2500.50' });
+    await m.runOnce();
+    expect(app.pushes.map((p) => p.body)).toEqual(['Dated 22-11-2026. See it in Documents.']);
+  });
+
   it('the setting is off by default: an invoice push has no amount', async () => {
     const t = await team();
     await sub(t.owner.id);
@@ -962,9 +990,9 @@ describe('scheme notices push (the Schemes group)', () => {
   });
 });
 
-// GroNext's settings (the settings feed's last good copy) decide the push once they exist; with
-// none ever, every group is on, amounts are off and there are no quiet hours.
-describe("GroNext's notification settings decide the push", () => {
+// docs/notify-settings-contract.md: GroNext's settings (the settings feed's last good copy) gate
+// the push on top of the person's own settings; broadcasts push to every role of the firm.
+describe("GroNext's notification settings and broadcasts (push)", () => {
   const setSettings = (
     types: Record<string, { push: boolean; in_app?: boolean; show_amounts?: boolean }>,
     quiet: [number, number] | null = null,
@@ -984,52 +1012,63 @@ describe("GroNext's notification settings decide the push", () => {
         quiet?.[1] ?? null,
       ],
     );
-  const bcast = async (firm: string, type: 'broadcast' | 'announcement' | 'letter' = 'broadcast') =>
+  const bcast = async (
+    firm: string,
+    type: 'broadcast' | 'announcement' | 'letter' = 'broadcast',
+    createdAt = NOW,
+  ) =>
     (
       await sync.query<{ id: string }>(
         `INSERT INTO dealer.notification (firm_id, kind, event_key, name, body, opens, broadcast_type,
                                           created_at)
          VALUES ($1, 'broadcast', $2, 'Cut-off today', 'Orders after 6 PM go next day', 'home', $3, $4)
          RETURNING id`,
-        [firm, `broadcast:${type}-${Math.random().toString(36).slice(2, 8)}`, type, NOW],
+        [firm, `broadcast:${type}-${Math.random().toString(36).slice(2, 8)}`, type, createdAt],
       )
     ).rows[0]!.id;
+  /** A saved settings row for the person: these groups, no quiet hours. */
+  const prefs = (firm: string, person: string, groups: string[]) =>
+    admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, $3)`,
+      [firm, person, groups],
+    );
 
-  it('no settings ever: every group is on for a person who saved nothing (offers and launches too), no quiet hours', async () => {
-    const t = await team();
-    await sub(t.viewer.id);
-    const { m, app, setNow } = setup();
-    setNow(new Date('2026-11-22T17:00:00.000Z')); // 22:30 IST: no default quiet hours
-    await note(t.firm, {
-      kind: 'offer',
-      brand: 'HP',
-      createdAt: new Date('2026-11-22T17:00:00.000Z'),
-    });
-    await m.runOnce();
-    expect(app.pushes).toHaveLength(1);
-    expect(app.pushes[0]?.title).toBe('New customer offer from HP');
-  });
-
-  it("a type switched off in the settings sends no push for that type only; the person's own settings no longer decide", async () => {
+  it('no settings ever synced: nothing changes (the person decides; default quiet hours hold)', async () => {
     const t = await team();
     await sub(t.owner.id);
-    // the person's saved settings say "documents only": they no longer gate the push
-    await admin.query(
-      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{documents}')`,
-      [t.firm, t.owner.id],
-    );
+    await sub(t.viewer.id);
+    await prefs(t.firm, t.viewer.id, ['payments']);
+    const { m, app } = setup();
+    await note(t.firm); // an invoice: the owner (defaults) yes, the viewer (payments only) no
+    await m.runOnce();
+    expect((await pushRows()).map((r) => r.person_id)).toEqual([t.owner.id]);
+    expect(app.pushes).toHaveLength(1);
+  });
+
+  it("a type switched off sends no push for that type only; the person's own groups still count", async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await prefs(t.firm, t.owner.id, ['documents', 'payments']);
     await setSettings({ invoice: { push: false } });
     const { m, app } = setup();
-    await note(t.firm); // an invoice: off
-    await note(t.firm, { kind: 'receipt' }); // payments, not in the person's own list: on
+    await note(t.firm); // invoice: GroNext off
+    await note(t.firm, { kind: 'receipt' }); // payments: on
     await m.runOnce();
     expect(app.pushes.map((p) => p.title)).toEqual(['Payment received: RCT 12345']);
     expect(await pushRows()).toHaveLength(1);
+    // the person turned payments off: GroNext's "on" does not override them
+    await admin.query('TRUNCATE core.notify_message, dealer.notification CASCADE');
+    await admin.query(`UPDATE dealer.notify_pref SET enabled = '{documents}'`);
+    app.pushes.length = 0;
+    await note(t.firm, { kind: 'receipt' });
+    await m.runOnce();
+    expect(app.pushes).toEqual([]);
   });
 
-  it('settings are checked again at send: a type turned off after the fan-out is skipped as type_off', async () => {
+  it('checked again at send: a type turned off after the fan-out is skipped as type_off', async () => {
     const t = await team();
     await sub(t.owner.id);
+    await prefs(t.firm, t.owner.id, ['documents']);
     const { m, app } = setup();
     await note(t.firm);
     await m.fanOut();
@@ -1039,36 +1078,53 @@ describe("GroNext's notification settings decide the push", () => {
     expect(await pushRows()).toMatchObject([{ state: 'skipped', reason: 'type_off' }]);
   });
 
-  it('quiet hours and amounts come from the settings', async () => {
+  it("GroNext's quiet hours hold the push until they end", async () => {
     const t = await team();
     await sub(t.owner.id);
-    await setSettings({ invoice: { push: true, show_amounts: true } }, [1260, 540]);
+    await prefs(t.firm, t.owner.id, ['documents']); // no quiet hours of the person's own
+    await setSettings({}, [1260, 540]); // 21:00-09:00 IST
+    const night = new Date('2026-11-22T17:30:00.000Z'); // 23:00 IST
     const { m, app, setNow } = setup();
-    setNow(new Date('2026-11-22T17:00:00.000Z'));
-    await note(t.firm, { createdAt: new Date('2026-11-22T17:00:00.000Z') });
+    setNow(night);
+    await note(t.firm, { createdAt: night });
+    await bcast(t.firm, 'broadcast', night);
     await m.runOnce();
     expect(app.pushes).toEqual([]);
-    expect((await pushRows())[0]).toMatchObject({ state: 'pending' });
+    const held = await pushRows();
+    expect(held.map((r) => [r.state, r.next_at.toISOString()])).toEqual([
+      ['pending', '2026-11-23T03:30:00.000Z'],
+      ['pending', '2026-11-23T03:30:00.000Z'],
+    ]);
+    setNow(new Date('2026-11-23T03:31:00.000Z'));
+    await m.runOnce();
+    expect(app.pushes).toHaveLength(2);
   });
 
-  it('a broadcast pushes to every role of the firm, with its title and text, in the Announcements channel', async () => {
+  it('a broadcast pushes to every role of the firm, its own words, on the existing Order updates channel; never WhatsApp or e-mail', async () => {
     const t = await team();
     for (const p of [t.owner, t.accounts, t.purchaser, t.viewer]) await sub(p.id);
-    const { m, app } = setup();
+    // a person whose own groups are all off still gets it: broadcasts have no group to switch
+    await prefs(t.firm, t.viewer.id, []);
+    const { m, app, wa, mailer } = setup({ wa: true, mail: true });
     const n = await bcast(t.firm);
     await m.runOnce();
     expect(new Set((await pushRows()).map((r) => r.person_id))).toEqual(
       new Set([t.owner.id, t.accounts.id, t.purchaser.id, t.viewer.id]),
     );
+    expect((await rows()).filter((r) => r.channel !== 'push')).toEqual([]);
+    expect(wa.messages).toEqual([]);
+    expect(mailer.sent).toEqual([]);
     expect(app.pushes[0]).toMatchObject({
       title: 'Cut-off today',
       body: 'Orders after 6 PM go next day',
-      channel: 'announcements',
+      channel: 'orders',
       data: { n, firm: t.firm },
     });
+    // the data a 1.0.1 app reads on a tap: the notice and the firm, nothing else
+    expect(Object.keys(app.pushes[0]!.data).sort()).toEqual(['firm', 'n']);
   });
 
-  it('an announcement and a letter push follow their own settings rows, not the broadcast one', async () => {
+  it('broadcast, announcement and letter pushes follow their own settings rows', async () => {
     const t = await team();
     await sub(t.owner.id);
     await setSettings({
@@ -1082,7 +1138,20 @@ describe("GroNext's notification settings decide the push", () => {
     await bcast(t.firm, 'letter');
     await m.runOnce();
     expect(app.pushes).toHaveLength(1);
-    expect((await pushRows()).filter((r) => r.state === 'sent')).toHaveLength(1);
+    expect(await pushRows()).toHaveLength(1);
+  });
+
+  it('a broadcast is pushed once; a notice older than 24 hours is never pushed', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    const { m, app } = setup();
+    await bcast(t.firm);
+    await m.runOnce();
+    await m.runOnce();
+    expect(app.pushes).toHaveLength(1);
+    await bcast(t.firm, 'broadcast', new Date(NOW.getTime() - 25 * HOUR));
+    await m.runOnce();
+    expect(app.pushes).toHaveLength(1);
   });
 
   it('a long broadcast text is cut for the push body', async () => {
@@ -1097,20 +1166,5 @@ describe("GroNext's notification settings decide the push", () => {
     await m.runOnce();
     expect(app.pushes[0]?.body).toHaveLength(120);
     expect(app.pushes[0]?.body.endsWith('…')).toBe(true);
-  });
-
-  it('push off (no sender): a broadcast stays in the list and nothing is sent', async () => {
-    const t = await team();
-    await sub(t.owner.id);
-    const m = new NotificationMessages({
-      pool: sync,
-      log,
-      deliveries: false,
-      push: {},
-      now: () => NOW,
-    });
-    await bcast(t.firm);
-    await m.runOnce();
-    expect(await rows()).toEqual([]);
   });
 });

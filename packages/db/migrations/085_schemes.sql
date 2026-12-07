@@ -1,4 +1,4 @@
--- 080: GroNext Schemes (feed docs/schemes-contract.md). 001-079 are untouched; additive only.
+-- 085: GroNext Schemes (feed docs/schemes-contract.md). 001-084 are untouched; additive only.
 --
 -- Sales Connect's Scheme Master is the master; myGroNext only READS it through the signed schemes
 -- feed (sync worker, portal_sync). Three shared catalogue tables (the same for every partner, no
@@ -139,6 +139,7 @@ GRANT SELECT, DELETE ON dealer.scheme_seen TO portal_sync;
 -- GroNext, a scheme ending soon (scheme_event). It names the scheme by CODE (ref) and carries the
 -- partner title (name, plain-text checked by the worker); no amount column exists. The worker
 -- writes it (fanned_out = false, so the push fan-out applies the group, quiet hours and caps).
+-- The constraints are 080's (which added `broadcast`) with `scheme` added.
 ALTER TABLE dealer.notification
   ADD COLUMN scheme_event text CHECK (scheme_event IN ('new', 'reward', 'confirmed', 'ending'));
 ALTER TABLE dealer.notification DROP CONSTRAINT notification_kind_check;
@@ -147,21 +148,27 @@ ALTER TABLE dealer.notification DROP CONSTRAINT notification_fields_check;
 ALTER TABLE dealer.notification
   ADD CONSTRAINT notification_kind_check
     CHECK (kind IN ('invoice', 'credit_note', 'receipt', 'offer', 'launch', 'dispatched',
-                    'delivered', 'order', 'letter', 'issue', 'scheme')),
+                    'delivered', 'order', 'letter', 'issue', 'broadcast', 'scheme')),
   ADD CONSTRAINT notification_ref_kind_check
-    CHECK ((kind IN ('offer', 'launch', 'letter', 'scheme')) = (ref IS NOT NULL)),
+    CHECK (kind = 'broadcast'
+           OR (kind IN ('offer', 'launch', 'letter', 'scheme')) = (ref IS NOT NULL)),
   ADD CONSTRAINT notification_fields_check
     CHECK ((kind = 'order') = (order_id IS NOT NULL AND order_state IS NOT NULL
                                 AND issue_id IS NULL)
            AND (kind = 'issue') = (order_id IS NOT NULL AND issue_id IS NOT NULL
                                    AND issue_event IS NOT NULL AND order_state IS NULL)
            AND (kind = 'scheme') = (scheme_event IS NOT NULL)
-           AND (kind IN ('offer', 'launch', 'order', 'letter', 'issue', 'scheme')
+           AND (kind = 'broadcast') = (opens IS NOT NULL AND body IS NOT NULL
+                                       AND broadcast_type IS NOT NULL AND name IS NOT NULL)
+           AND (opens IS NULL OR (opens = 'home') = (ref IS NULL))
+           AND (kind = 'broadcast' OR (opens IS NULL AND body IS NULL AND broadcast_type IS NULL))
+           AND (kind IN ('offer', 'launch', 'order', 'letter', 'issue', 'broadcast', 'scheme')
                 OR (doc_code IS NOT NULL AND doc_number IS NOT NULL AND doc_date IS NOT NULL)));
 GRANT SELECT (scheme_event) ON dealer.notification TO portal_api;
 
 -- A new alert group, `schemes` (push only, on by default, as `orders` in 065): people who already
 -- saved their settings get it on too (it did not exist when they chose; they can turn it off).
+-- Installed 1.0.1 apps never see the group (the API lists it only to a client that reads it).
 ALTER TABLE dealer.notify_pref DROP CONSTRAINT notify_pref_enabled_check;
 ALTER TABLE dealer.notify_pref ADD CONSTRAINT notify_pref_enabled_check
   CHECK (enabled <@ ARRAY['documents', 'payments', 'offers', 'launches', 'deliveries', 'orders',

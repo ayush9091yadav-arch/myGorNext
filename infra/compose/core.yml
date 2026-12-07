@@ -38,6 +38,10 @@ services:
     security_opt: ['no-new-privileges:true']
     logging: *logging
     shm_size: 256m
+    # Resource caps (audit L4): one runaway container must not starve Postgres, nor Postgres the
+    # host. max_connections 100 is about 100 backend processes plus workers.
+    mem_limit: 4g
+    pids_limit: 512
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -77,6 +81,10 @@ services:
       - log_connections=on
       - -c
       - log_disconnections=on
+      # Privacy audit L3: error lines carry the message only, never the DETAIL/CONTEXT/QUERY
+      # lines (those can quote row values, mobiles or code hashes from a failed statement).
+      - -c
+      - log_error_verbosity=terse
     volumes:
       - pgdata:/var/lib/postgresql
       - ../postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
@@ -88,18 +96,76 @@ services:
       timeout: 3s
       retries: 5
 
+  # Transaction pooling for the DMZ API's request pools only (docs/connection-pooler.md). The
+  # API's LISTEN, the worker, migrate and backups use Postgres (5432) directly. TLS both ways
+  # with the private CA: pgbouncer.crt/.key (owned by uid 70, the image's user, mode 0600) carry
+  # "pgbouncer" and CORE_DB_HOST in their SAN (infra/tls/make-certs.sh --pgbouncer).
+  pgbouncer:
+    <<: *hardening
+    image: edoburu/pgbouncer:v1.26.1-p0@sha256:488422e38cff912895d0d65d8963fcd306e6ac589a724398b6eb8e294e94d624
+    user: '70:70'
+    mem_limit: 256m
+    pids_limit: 64
+    networks: [core]
+    # max_client_conn 2000 needs more than the default 1024 file descriptors.
+    ulimits:
+      nofile: { soft: 8192, hard: 8192 }
+    ports:
+      - '${CORE_VM_ADDR:?set CORE_VM_ADDR}:6432:6432' # the core VM address, DMZ API only
+    # portal_pooler's own password on the tmpfs only; the API roles' SCRAM verifiers come from
+    # Postgres (auth_query, packages/db/sql/001_pooler.sql), never from a file.
+    entrypoint:
+      [
+        'sh',
+        '-c',
+        'umask 077; printf ''"portal_pooler" "%s"\n'' "$$PORTAL_POOLER_PASSWORD" > /tmp/userlist.txt; exec pgbouncer /etc/pgbouncer/pgbouncer.ini',
+      ]
+    environment:
+      PORTAL_POOLER_PASSWORD: ${PORTAL_POOLER_PASSWORD:?set PORTAL_POOLER_PASSWORD}
+    volumes:
+      - ../pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      - ./tls/pgbouncer.crt:/tls/pgbouncer.crt:ro
+      - ./tls/pgbouncer.key:/tls/pgbouncer.key:ro # owned by uid 70, mode 0600
+      - ./tls/ca.crt:/tls/ca.crt:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'pg_isready',
+          '-q',
+          '-h',
+          '127.0.0.1',
+          '-p',
+          '6432',
+          '-d',
+          'pgbouncer',
+          '-U',
+          'portal_pooler',
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   # Worker-private queue; the API never enqueues jobs, so nothing crosses the VM boundary (Ruling 34).
   redis:
     <<: *hardening
     image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     user: '999:999'
+    # Holds only the worker's BullMQ queues: noeviction is required (evicting a queue key would
+    # silently lose or corrupt jobs); at the cap Redis refuses writes and the worker retries.
+    # mem_limit leaves room over maxmemory for the AOF rewrite and the replication buffers.
+    mem_limit: 512m
+    pids_limit: 64
     networks: [core]
     # Password through a config file on tmpfs, not the command line (visible in ps).
     entrypoint:
       [
         'sh',
         '-c',
-        'umask 077; printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf; exec redis-server /tmp/redis.conf --appendonly yes',
+        'umask 077; printf "requirepass %s\n" "$$REDIS_PASSWORD" > /tmp/redis.conf; exec redis-server /tmp/redis.conf --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction',
       ]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
@@ -115,6 +181,8 @@ services:
   sync-worker:
     <<: *hardening
     image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
+    mem_limit: 1g
+    pids_limit: 256
     networks:
       core:
         # Ruling 159: a fixed address, so the provisioning receiver binds one IP (never 0.0.0.0)
@@ -160,8 +228,13 @@ services:
       PROVISIONING_PORT: '4102'
       PROVISIONING_ALLOWED_IPS: ${PROVISIONING_ALLOWED_IPS:?set PROVISIONING_ALLOWED_IPS}
       PROVISIONING_KEYS: ${PROVISIONING_KEYS:?set PROVISIONING_KEYS}
+      # Optional https for the receiver (both or neither; empty = plain http). Mount the PEM pair
+      # read-only first; the key must be readable by the container user (uid 1000), mode 0400/0600.
+      PROVISIONING_TLS_CERT_FILE: ${PROVISIONING_TLS_CERT_FILE:-}
+      PROVISIONING_TLS_KEY_FILE: ${PROVISIONING_TLS_KEY_FILE:-}
       PROVISIONING_DAILY_NEW_USERS: ${PROVISIONING_DAILY_NEW_USERS:-10}
       PROVISIONING_DAILY_CONTACT_CHANGES: ${PROVISIONING_DAILY_CONTACT_CHANGES:-3}
+      PROVISIONING_HOLD_HOURS: ${PROVISIONING_HOLD_HOURS:-24}
       OTP_GLOBAL_DAILY_CAP: ${OTP_GLOBAL_DAILY_CAP:-2000}
       # Plan 3: off until the go-live step turns it on (docs/deploy/go-live-checklist.md).
       ACCOUNT_SYNC_ENABLED: ${ACCOUNT_SYNC_ENABLED:?set ACCOUNT_SYNC_ENABLED (true or false)}
@@ -278,6 +351,8 @@ services:
     profiles: [tools]
     image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
     network_mode: none
+    mem_limit: 512m
+    pids_limit: 128
     command: ['node', 'dist/check-config.js']
     volumes:
       - ./tls/ca.crt:/etc/mygronext/tls/ca.crt:ro
@@ -294,6 +369,8 @@ services:
     profiles: [tools]
     image: mygronext-sync-worker:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
     networks: [core]
+    mem_limit: 512m
+    pids_limit: 128
     entrypoint: ['node', 'node_modules/@mygronext/db/dist/cli.js']
     command: ['all']
     volumes:
@@ -308,6 +385,8 @@ services:
       PORTAL_API_PASSWORD: ${PORTAL_API_PASSWORD:?set PORTAL_API_PASSWORD}
       PORTAL_AUTH_PASSWORD: ${PORTAL_AUTH_PASSWORD:?set PORTAL_AUTH_PASSWORD}
       PORTAL_SYNC_PASSWORD: ${PORTAL_SYNC_PASSWORD:?set PORTAL_SYNC_PASSWORD}
+      # PgBouncer's auth_query login (portal_pooler); bootstrap gives it LOGIN and this password.
+      PORTAL_POOLER_PASSWORD: ${PORTAL_POOLER_PASSWORD:?set PORTAL_POOLER_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy

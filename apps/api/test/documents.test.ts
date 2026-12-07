@@ -451,6 +451,10 @@ describe('documents', () => {
       expect(view.statusCode).toBe(200);
       expect(view.rawPayload.equals(PDF_A)).toBe(true);
       expect(view.headers['content-disposition']).toMatch(/^inline; filename="IN-/);
+      // The viewer frames this without an iframe sandbox (Chrome will not render a PDF in one),
+      // so the type is exact and the browser may not sniff it into anything else.
+      expect(view.headers['content-type']).toBe('application/pdf');
+      expect(view.headers['x-content-type-options']).toBe('nosniff');
       expect(view.headers['content-security-policy']).toBe("frame-ancestors 'self'");
       expect(view.headers['x-frame-options']).toBe('SAMEORIGIN');
       expect(view.headers['cache-control']).toBe('no-store');

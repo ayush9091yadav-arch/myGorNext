@@ -335,11 +335,10 @@ export class LettersSync {
         refused.push(w.code);
         continue;
       }
-      await c.query('UPDATE catalogue.letter_file SET content = $2, fetched_at = $3 WHERE id = $1', [
-        w.id,
-        bytes,
-        now,
-      ]);
+      await c.query(
+        'UPDATE catalogue.letter_file SET content = $2, fetched_at = $3 WHERE id = $1',
+        [w.id, bytes, now],
+      );
       stored += 1;
     }
     await c.query(

@@ -220,6 +220,7 @@ export function OfferPage({ id }: { id: string }) {
                             {x}
                           </p>
                         ))}
+                        {l.selectedOnly === true && <p className="op-sub">For selected stores</p>}
                       </td>
                     </tr>
                   );

@@ -1,5 +1,9 @@
 # myGroNext pilot: go-live checklist (plan 5b)
 
+> **Which layout is live.** This page describes the repository's **original two-VM plan** (a DMZ VM behind a Cloudflare tunnel, and a core VM). **Production is not built this way.** Since 3 December 2026 myGroNext runs on **one host, the R440 (`10.0.0.3`)**, with Traefik in front (no Cloudflare), project `mygronext`, two API copies, and the deploy kit in `/srv/mygronext/deploy` (`compose.r440.yml`, `dc.sh`). For the live procedure read [Operations on the R440](../operations/README.md). This page is kept as the reference for the plan and for anything the single-host pages do not repeat.
+>
+> Translate when you read it: `CORE` and `DMZ` commands become `./dc.sh` in `/srv/mygronext/deploy`; `/etc/mygronext/core.env` and `dmz.env` become the one file `/srv/mygronext/config/r440.env`; `/opt/mygronext/infra` becomes `/srv/mygronext/repo/infra`; container names lose `core-` (`mygronext-postgres-1`); the Cloudflare tunnel, edge rules and `cf-*` headers do not exist (the India-only sign-in rule is off for lack of a country header); backups use cron and `backup/install-backup.sh`, not systemd timers.
+
 The owner works through this list on the pilot day (plan 5b). Plan 5a (rulings 153-175 in
 `docs/decisions.md`) prepared everything that can be done without the owner. Every step below is an
 owner input or an owner action. No code changes on the day: the owner's texts are a content commit
@@ -103,6 +107,9 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] **SC keys exchange** with Sales Connect, one key per direction, 32 random bytes each, made
       with `openssl rand -base64 32`, never reused (Ruling 155):
   - provisioning (Sales Connect to the portal, SC-1): `PROVISIONING_KEYS=sc1:<base64>`
+    over **https** only: the receiver needs `PROVISIONING_TLS_CERT_FILE` / `PROVISIONING_TLS_KEY_FILE`
+    (host certificate of the private CA, key copy readable by uid 1000; deploy runbook step 8) and
+    Sales Connect needs `ca.crt` in its site_config `partner_portal_provisioning_ca`.
   - catalogue, offers and team feeds (Sales Connect to the portal, SC-2/SC-6): `CATALOGUE_KEYS`.
     Only needed once SC-2 is live.
   - issue push (the portal to Sales Connect, SC-6): `ISSUE_PUSH_KEYS=ip1:<base64>`, and the
@@ -127,7 +134,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       ("Application running outside AWS"). Give the **access key id** and **secret**
       (`PDF_S3_ACCESS_KEY_ID`, `PDF_S3_SECRET_ACCESS_KEY`). Never Inkwell's upload key or Sales
       Connect's key. Confirm Inkwell's hourly task is running (its `hourly-log.csv` shows `RUN DONE`).
-- [ ] **Pilot firms**: the CardCodes and business-group keys for `firm:activate`, and the pilot
+- [ ] **Pilot firms**: the CardCodes and business-group keys for `firm:activate` (optional, see Ruling 530), and the pilot
       partners' Partner Users in Sales Connect.
 
 ### A4. Texts and decisions (a content commit before the day)
@@ -170,7 +177,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
 - [ ] Core up: Postgres healthy, `migrate` run (001-028), `migrate status` shows 0 pending (step 4)
 - [ ] Deliveries (Ruling 345, allowed in the pilot): either off (`DELIVERIES_ENABLED=false` in dmz.env, `DELIVERY_SOURCE=off` in core.env), or on with Sales Connect's SC-3 feed deployed (branch `feature/portal-delivery-feed`) and its keys in site_config `partner_portal_delivery_feed_keys`, then `DELIVERY_SOURCE=http` with `DELIVERY_FEED_URL` (https, internal) and the same `DELIVERY_FEED_KEYS` in core.env, then `DELIVERIES_ENABLED=true` in dmz.env. Check one test partner's invoice: the Documents chip and the detail's Dispatch details match the Delivery Order in Xcelerate
 - [ ] Migrations 036 (document lines) and 037 (dispatch details) applied; after the first full account sync a test invoice's detail shows its items and totals (Ruling 346)
-- [ ] Message alerts off: `NOTIFY_MESSAGES_ENABLED=false` and the `WA_WEBHOOK_*` / `NOTIFY_WA_PHONE_NUMBER_ID` empty in dmz.env; `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` and the `NOTIFY_WA_*` empty in core.env (Ruling 190). The in-app bell works with no setting
+- [ ] Message alerts off: `NOTIFY_MESSAGES_ENABLED=false` and no `WA_WEBHOOK_*` in dmz.env (Ruling 531: the API refuses to start with them; the Meta app needs no callback URL); `NOTIFY_WHATSAPP=off`, `NOTIFY_EMAIL=off` and the `NOTIFY_WA_*` empty in core.env (Ruling 190). The in-app bell works with no setting
 - [ ] Ordering: either off on both VMs (`ORDERING_ENABLED=false` in dmz.env, `ORDER_PUSH=off` in core.env), or on with `ORDER_PUSH=http` in core.env **first** (with `ORDER_KEYS`, `ORDER_PUSH_URL`, `ORDER_STATUS_URL`), then `ORDERING_ENABLED=true` in dmz.env. The two checks cannot see each other (Ruling 261); one test order from the test partner reaches a Sales Order Approval in Sales Connect and comes back as Received
 - [ ] Bundles off (Ruling 445, owner 26-11-2026: "no need to show bundle in app / web for prod"): `BUNDLES_ENABLED=false` in dmz.env (the default). Signed in as the test partner, Home has no Bundles rail or shortcut, the product list has no Bundles filter, a product that Sales Connect sells as a bundle shows no "Sold as a bundle" block, and its cart line has no "Bundle +" line. The worker still syncs bundles (nothing to set on the core VM)
 - [ ] DMZ up: 4 API replicas and nginx healthy, through the tunnel `https://my.gronext.in/v1/health` = 200 (steps 5-6)
@@ -181,7 +188,7 @@ in person or over a private channel. Never send it by e-mail or WhatsApp, and ne
       `CORE exec sync-worker node dist/cli/pdf-source.js check` prints `pdf source ok` (it also
       proves a missing PDF answers "not there", i.e. the policy has ListBucket), and a pilot firm's
       invoice opens its PDF (step 9)
-- [ ] Pilot firms activated (`firm:activate`), then `ACCOUNT_SYNC_ENABLED=true` and the worker restarted. The first sync shows ok per firm and no `sync_mismatch` alert; later ticks show quiet firms `unchanged`; any `os_ledger_gap` alert explained (step 9)
+- [ ] Pilot firms: `firm:activate` is optional now (a store activates itself on its first approved login, Ruling 530; `firm:deactivate` is still the off switch). Then `ACCOUNT_SYNC_ENABLED=true` and the worker restarted. The first sync shows ok per firm and no `sync_mismatch` alert; later ticks show quiet firms `unchanged`; any `os_ledger_gap` alert explained (step 9)
 - [ ] Real-device smoke tests: Android and iPhone (Turnstile, OTP on WhatsApp, Home, Shop, no Ledger anywhere (Ruling 399), a document PDF, Report a problem, the bell and Notifications, sign out) (step 10)
 - [ ] The rollback steps are read and the previous release's images are kept on both VMs (`docs/deploy/rollback-runbook.md`)
 

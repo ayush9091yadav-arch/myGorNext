@@ -10,8 +10,9 @@ directory.
 
 ## Transport
 
-- `GET https://<Sales Connect address>/api/method/<SC-2 endpoint>?v=1`, on the internal network only, pulled by the
-  sync worker every 30 minutes. Never published through Cloudflare.
+- `GET https://<Sales Connect address>/api/method/<SC-2 endpoint>?v=1`, pulled by the
+  sync worker every 30 minutes. https only outside development and test; every request is signed (below). The worker is the only
+  caller, and it reaches Sales Connect from the host's worker network (on the R440, at Sales Connect's https address).
 - The response is one JSON document (`Content-Type: application/json`), at most 20 MB. If Sales Connect later pages
   it, each page is a full v1 document with the same `generatedAt`, and the worker applies a run only when every page
   arrived and verified. A run is all or nothing: a bad page means the old catalogue is kept.
@@ -33,12 +34,12 @@ then lives in the same secret store and is never logged.
 The response is signed with the provisioning HMAC scheme (`docs/provisioning-contract.md`, `signature.ts`), with its
 own key (never the provisioning key).
 
-| Header                  | Value                                                                     |
-| ----------------------- | ------------------------------------------------------------------------- |
-| `X-Catalogue-Key-Id`    | The id of the key used, for example `k1`.                                 |
-| `X-Catalogue-Timestamp` | Unix seconds as a decimal string. It must be within ±300 s of the worker. |
-| `X-Catalogue-Event-Id`  | A UUID (v4), new for every response.                                      |
-| `X-Catalogue-Signature` | base64 of HMAC-SHA256 over the signing string below.                      |
+| Header                  | Value                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `X-Catalogue-Key-Id`    | The id of the key used, for example `k1`.                                                                                                                              |
+| `X-Catalogue-Timestamp` | Unix seconds as a decimal string. It must be within ±300 s of the worker.                                                                                              |
+| `X-Catalogue-Event-Id`  | A UUID (v4). Planned: the request's own `X-Catalogue-Event-Id`, echoed (the worker checks it when `FEED_REQUIRE_EVENT_ECHO` is on; until then a new UUID is accepted). |
+| `X-Catalogue-Signature` | base64 of HMAC-SHA256 over the signing string below.                                                                                                                   |
 
 Signing string: `keyId + "\n" + timestamp + "\n" + eventId + "\n" + rawBody` (the body bytes as sent).
 

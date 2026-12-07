@@ -1,3 +1,12 @@
 packages:
   - apps/*
   - packages/*
+
+# Supply-chain hardening (security audit 05-12-2026). None of these change what the lockfile
+# resolves to; they apply when someone adds or updates a dependency.
+# A release must be at least 7 days old before pnpm will resolve it (minutes).
+minimumReleaseAge: 10080
+# Sub-dependencies may not come from git or tarball URLs, only from the registry.
+blockExoticSubdeps: true
+# Refuse a version whose publishing trust evidence is weaker than an earlier release's.
+trustPolicy: no-downgrade

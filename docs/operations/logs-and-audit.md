@@ -1,0 +1,102 @@
+# Logs and the audit log
+
+Who this is for: the operator who must find out what happened. It says where each log lives, how to read it, what is never written to it, and how to keep the server's own audit log.
+
+There are four different records. Do not mix them up.
+
+| Record         | What it is                                                              | Where                                 |
+| -------------- | ----------------------------------------------------------------------- | ------------------------------------- |
+| Container logs | What each program prints: errors, sync results, access lines            | Docker, per container (`docker logs`) |
+| `audit.event`  | Security and admin actions inside the database (who did what, ids only) | Postgres, schema `audit`              |
+| `audit.alert`  | The alerts that are e-mailed to you                                     | Postgres, schema `audit`              |
+| `AUDIT-LOG.md` | The history of what **people** did to the server                        | `/srv/mygronext/AUDIT-LOG.md`         |
+
+## Container logs
+
+Every container writes to standard output, and Docker keeps it with the `json-file` driver, rotated at **10 MB, 5 files per container** (about 50 MB each; older lines are gone). Read them from `/srv/mygronext/deploy`:
+
+```sh
+./dc.sh logs --since 30m sync-worker            # one service
+./dc.sh logs -f api                             # follow (both copies)
+./dc.sh logs --since 2h sync-worker | grep -E 'job failed|failed|refused'
+docker logs --since 1h mygronext-api-1          # one container by name
+```
+
+| Service                | What is in it                                                                                                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `traefik`              | Access log in JSON. `ClientHost` is the real visitor address (NAT is off on the FortiGate). Headers are dropped. Also certificate (ACME) messages.                                                        |
+| `nginx`                | Access log; the first field is the real client address.                                                                                                                                                   |
+| `api` (two containers) | JSON lines: method, path without query string, status, a request id. Errors carry a code. The level is `LOG_LEVEL` (`info`).                                                                              |
+| `sync-worker`          | JSON lines per job: `job`, `outcome`, store id. Look for `job failed`, `daily job failed`, `account_sync`, `catalogue_sync`, `otp send failed`, `message send failed`, `provisioning receiver listening`. |
+| `postgres`             | Connections and disconnections are logged. **No statements, no parameters** (`log_statement=none`, parameter logging off, `log_error_verbosity=terse` so error lines carry no DETAIL/CONTEXT/QUERY text; a mobile number in a query cannot leak).                                     |
+| `redis-*`              | Start and persistence messages only.                                                                                                                                                                      |
+
+A logged line has a `time` (milliseconds since 1970; `date -d @<seconds>` converts), a numeric `level`, and fields. Use `grep`, or pipe to `jq` if it is on your machine: `./dc.sh logs --since 10m api | jq -r 'select(.level>=40)'` (level 40 is warn, 50 is error).
+
+A request id (`x-request-id` in the response and the `id` field in the log) ties an API line to what a store saw. Ask the store for the time and the screen.
+
+## What is never logged
+
+The API and the worker mask or drop these before a line is written (`apps/api/src/logger.ts`, `apps/sync-worker/src/logger.ts`):
+
+- **Login codes, session ids, cookies, authorization headers, tokens, secrets, passwords, signatures, keys and PINs.** Any field whose name matches is replaced by `[Redacted]`. Any field ending in `code` is redacted, so a verification code cannot appear.
+- **Request bodies and query strings.** Only the method and the path.
+- **Mobile numbers**: masked to the last 4 digits (`******1234`). **E-mail addresses**: masked to the last 4 characters.
+- **Database error details**: a Postgres error's own `detail`, `where`, `hint` and query text are redacted (they can quote row values).
+- **WhatsApp and push provider answers**: only the HTTP status is kept, because the body can hold the number, the code or the token.
+- **Postgres statements and parameters** (as above).
+- **Alert e-mails and audit rows carry ids and codes only.** The digest masks mobiles to 4 digits.
+
+What **is** in the logs: store ids, person ids and references, request ids, the real client address (Traefik, nginx), last 4 digits of numbers, job names and outcomes. Treat the logs as personal data: do not paste them into chats or tickets without removing addresses and ids.
+
+## How to read the database
+
+Open a SQL shell as the database owner (local socket, no password; the login is already in the `docker` group):
+
+```sh
+cd /srv/mygronext/deploy
+./dc.sh exec -T postgres psql -U postgres -d mygronext <<'SQL'
+-- the newest alerts
+select id, at, severity, code, detail from audit.alert order by id desc limit 20;
+-- the newest audit events
+select at, action, detail from audit.event order by id desc limit 30;
+-- who changed the daily OTP cap
+select at, detail from audit.event where action = 'login.otp_daily_cap' order by id desc limit 5;
+SQL
+```
+
+These only read. Do not run anything else without a backup and a reason ([Release step 2](release.md)).
+
+### The audit tables
+
+`audit.event` has: `at`, `actor_person_id`, `firm_id`, `action`, `detail` (JSON, ids and codes only), `request_id`. `audit.alert` is described in [Monitoring and alerts](monitoring-and-alerts.md#how-an-alert-reaches-you).
+
+Examples of `action` values (not complete): `login.review` (a sign-in with the reviewer code), `login.otp_daily_cap` (the cap changed), `provisioning.held_applied`, `provisioning.unlock_login`, `provisioning.firm_auto_activate` (a store was activated from SAP on its first approved login), `document.pdf_replaced`, `device.evicted`, `session.abroad`, and every `admin.*` command run from the CLI (`firm:activate`, `person:block`, `otp:pause`, ...).
+
+**Retention:** there is **no purge job** for `audit.event` and `audit.alert`: they grow until someone prunes them (see [Security](../security.md)). The design says to keep the audit log 3 years and application logs 1 year; container logs are far shorter today (rotation above). Login records are purged daily at 03:00 IST (codes 24 hours, devices 90 days after last use), resolved reports after `ISSUE_RETENTION_DAYS` (730), usage events after `USAGE_RETENTION_MONTHS` (24), notices after 90 days.
+
+## The server audit log
+
+`/srv/mygronext/AUDIT-LOG.md` is the written history of what people did on the R440 for myGroNext. The owner asked for **every action** on the server to be recorded. A second copy is kept on the office PC.
+
+Rules:
+
+- **One entry per action**, in order, newest at the bottom. Times in IST.
+- **Say who** (the owner, or the assistant working for the owner) **and why** (the owner's word, in a few words).
+- **Never a secret**: no token, password, key, full phone number, e-mail address or store name. Names of settings are fine. Say "value not logged" when a value was set.
+- **Rows are never edited.** A mistake is fixed by a new entry that says what it corrects (the first day's log has one such correction).
+- **Reads are logged too** when they were a deliberate look at the server (the first entries are read-only checks).
+- Name the **backup folder** the change can be undone from, and the **checks** that passed.
+- Write the entry **before** a change that could break things (the release flow does it after the backup and before the change; see the template in [Release](release.md#the-audit-log-entry)), then add a line when it is done.
+
+Two styles exist in the file. The early rows are a table (`When (IST)`, `Who`, `Action`, `Why / result`). From 4 December the entries are a heading `## YYYY-MM-DD HH:MM IST: <title>` followed by short bullets (backup, settings changed, checks, rollback). Use the heading style.
+
+Other places that record changes: the pull requests (what code and why, with the test results), Sales Connect's own version history for its settings, and the decisions file for the owner's rulings.
+
+## Related
+
+- [Operations overview](README.md)
+- [Monitoring and alerts](monitoring-and-alerts.md)
+- [Release a new version](release.md)
+- [Security](../security.md)
+- [Architecture](../architecture.md)

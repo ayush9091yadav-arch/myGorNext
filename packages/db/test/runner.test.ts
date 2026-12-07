@@ -43,6 +43,16 @@ describe('migrations runner production checks (Ruling 158)', () => {
     ]);
   });
 
+  it('checks the optional PgBouncer lookup password like the others', () => {
+    expect(runnerProblems({ ...prod, PORTAL_POOLER_PASSWORD: 'l'.repeat(20) }, 'all')).toEqual([]);
+    expect(runnerProblems({ ...prod, PORTAL_POOLER_PASSWORD: 'dev_pooler_pw' }, 'all')).toEqual([
+      'PORTAL_POOLER_PASSWORD: a development password',
+    ]);
+    expect(runnerProblems({ ...prod, PORTAL_POOLER_PASSWORD: 'a'.repeat(20) }, 'all')).toEqual([
+      'PORTAL_*_PASSWORD: each role needs its own password',
+    ]);
+  });
+
   it('migrate and status need only the owner URL', () => {
     const only = { NODE_ENV: 'production', DATABASE_URL_OWNER: url('portal_owner') };
     expect(runnerProblems(only, 'migrate')).toEqual([]);
