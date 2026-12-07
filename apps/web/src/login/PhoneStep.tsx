@@ -1,14 +1,15 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   formatMobileDisplay,
   normaliseMobile,
   OtpRequestResponse,
   phoneProblem,
+  SECURITY_CHECK_RETRY_AFTER_MS,
 } from '@mygronext/shared';
 import { ApiError, apiPost } from '../api/client';
 import { type LoginWait } from '@mygronext/shared';
 import { hintFor, waitFor } from './messages';
-import { getTurnstileToken } from './turnstile';
+import { useWarmTurnstile } from './useWarmTurnstile';
 import { AlertIcon } from './icons';
 
 interface Props {
@@ -37,6 +38,24 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
   const busyRef = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const slot = useRef<HTMLDivElement>(null);
+  // The check starts when this step appears, so the tap usually finds a token ready.
+  const turnstile = useWarmTurnstile(slot);
+  const [slow, setSlow] = useState(false);
+  const [waitN, setWaitN] = useState(0);
+  useEffect(() => {
+    if (ts !== 'run') {
+      setSlow(false);
+      return;
+    }
+    const id = setTimeout(() => setSlow(true), SECURITY_CHECK_RETRY_AFTER_MS);
+    return () => clearTimeout(id);
+  }, [ts, waitN]);
+  const retryCheck = () => {
+    setSlow(false);
+    turnstile.retry();
+    // The wait starts again: Retry comes back after another 10 s.
+    setWaitN((n) => n + 1);
+  };
 
   const onChange = (raw: string) => {
     setDigits(normaliseMobile(raw));
@@ -58,9 +77,9 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
     setBusy(true);
     setHint('');
     setOffline(false);
-    setTs('run');
+    setTs(turnstile.ready() ? 'done' : 'run');
     try {
-      const turnstileToken = await getTurnstileToken(slot.current ?? document.body);
+      const turnstileToken = await turnstile.take();
       setTs('done');
       await apiPost(
         '/auth/otp/request',
@@ -145,7 +164,12 @@ export function PhoneStep({ initialMobile, initialHint, onSent, onLocked }: Prop
           {ts !== 'idle' && (
             <>
               <span className="spin" aria-hidden="true" />
-              <span>{ts === 'run' ? 'Security check' : 'Security check passed'}</span>
+              <span>{ts === 'run' ? 'Checking security…' : 'Security check passed'}</span>
+              {ts === 'run' && slow && (
+                <button type="button" className="link ts-retry" onClick={retryCheck}>
+                  Retry
+                </button>
+              )}
             </>
           )}
         </p>

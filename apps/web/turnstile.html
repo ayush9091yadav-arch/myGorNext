@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
     <title>Security check</title>
+    <!-- Fetch the Cloudflare script while the page module loads (same URL as login/turnstile.ts). -->
+    <link rel="preconnect" href="https://challenges.cloudflare.com" />
+    <link
+      rel="preload"
+      as="script"
+      href="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+    />
   </head>
   <body>
     <div id="ts"></div>

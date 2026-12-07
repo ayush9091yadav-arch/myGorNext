@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { TokenWarmer, type WarmRun } from '@mygronext/shared';
 import { isDev, PORTAL_ORIGIN } from '../api/client';
 import { fontFamily, ink } from '../theme';
 import {
@@ -14,8 +15,17 @@ import {
 import { LinkButton } from './ui';
 
 export interface TurnstileHandle {
-  /** One fresh, single-use token for the OTP request; rejects when the check does not finish. */
+  /**
+   * One single-use token for the OTP request: the warmed one when ready, else the next check's;
+   * rejects when the check does not finish.
+   */
   get(): Promise<string>;
+  /** Start a check in the background (the step just appeared), so the tap finds a token. */
+  warm(): void;
+  /** True when a token is ready (the tap will not wait). */
+  ready(): boolean;
+  /** Drop the check in progress and start a new one (the Retry link). */
+  retry(): void;
 }
 
 /** The page gives up after 30 s and posts turnstile-error; this is the app's own backstop. */
@@ -27,6 +37,8 @@ interface Pending {
   resolve: (t: string) => void;
   reject: (e: Error) => void;
   timer: ReturnType<typeof setTimeout>;
+  /** A tap waits for this check (false for a background warm-up). */
+  wanted: () => boolean;
 }
 
 /**
@@ -40,6 +52,12 @@ interface Pending {
  * remount when the screen leaves the number step, since LoginScreen renders it in two trees;
  * no check is pending across that change except Back during a resend, which is rejected
  * quietly (final review code M8).
+ *
+ * Warm-up (07-12-2026): the steps call `warm()` when they appear, so a check runs in the
+ * background (token-warmer.ts in shared) and "Get code" usually finds a token ready. Each check
+ * is still one load of turnstile.html giving one token, exactly as the page has always worked.
+ * A background check that needs interaction is dropped at once: the sheet never pops up before
+ * the tap; the tap starts a new check, which shows the sheet as before.
  */
 export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
   const insets = useSafeAreaInsets();
@@ -58,24 +76,54 @@ export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
     else p.reject(result.error);
   }, []);
 
+  const seq = useRef(0);
+  /** One check: one load of turnstile.html, answered by one bridge message. */
+  const runOnce = useCallback(
+    (ctx: WarmRun) =>
+      new Promise<string>((resolve, reject) => {
+        // Only one check runs at a time; the warmer drops the old one first (Retry).
+        if (pending.current) finish({ error: new Error('turnstile') });
+        const timer = setTimeout(
+          () => finish({ error: new Error('turnstile timeout') }),
+          APP_TIMEOUT_MS,
+        );
+        const me: Pending = { resolve, reject, timer, wanted: ctx.wanted };
+        pending.current = me;
+        ctx.onCancel(() => {
+          if (pending.current === me) finish({ error: new Error('turnstile') });
+        });
+        // A new key every time: the WebView reloads the page for every token.
+        seq.current += 1;
+        setRun(seq.current);
+      }),
+    [finish],
+  );
+  const warmer = useRef<TokenWarmer | null>(null);
+  const getWarmer = useCallback(
+    () => (warmer.current ??= new TokenWarmer({ run: runOnce })),
+    [runOnce],
+  );
+  useEffect(
+    () => () => {
+      warmer.current?.stop();
+      warmer.current = null;
+    },
+    [],
+  );
+
   useImperativeHandle(
     ref,
     () => ({
-      get: () => {
-        if (isDev()) return Promise.resolve('fake-pass');
-        // A new request replaces one still running (its token would be single use anyway).
-        if (pending.current) finish({ error: new Error('turnstile') });
-        return new Promise<string>((resolve, reject) => {
-          const timer = setTimeout(
-            () => finish({ error: new Error('turnstile timeout') }),
-            APP_TIMEOUT_MS,
-          );
-          pending.current = { resolve, reject, timer };
-          setRun((n) => n + 1);
-        });
+      get: () => (isDev() ? Promise.resolve('fake-pass') : getWarmer().take()),
+      warm: () => {
+        if (!isDev()) getWarmer().warm();
+      },
+      ready: () => isDev() || getWarmer().ready,
+      retry: () => {
+        if (!isDev()) getWarmer().retry();
       },
     }),
-    [finish],
+    [getWarmer],
   );
 
   useEffect(() => () => finish({ error: new Error('turnstile') }), [finish]);
@@ -98,6 +146,9 @@ export function TurnstileToken({ ref }: { ref: Ref<TurnstileHandle> }) {
     if (!m) return;
     if (m.kind === 'token') finish({ token: m.token });
     else if (m.kind === 'error') finish({ error: new Error('turnstile') });
+    else if (m.kind === 'interactive' && pending.current && !pending.current.wanted())
+      // A background check that needs the partner: drop it; the tap starts a visible one.
+      finish({ error: new Error('turnstile') });
     else setInteractive(m.kind === 'interactive');
   };
 

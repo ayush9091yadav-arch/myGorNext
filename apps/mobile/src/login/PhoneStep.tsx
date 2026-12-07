@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,6 +13,7 @@ import {
   normaliseMobile,
   phoneProblem,
   PRIVACY_NOTICE,
+  SECURITY_CHECK_RETRY_AFTER_MS,
 } from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { requestOtp } from '../auth/login-api';
@@ -48,6 +49,24 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
   const narrow = useWindowDimensions().width < 375;
   const busyRef = useRef(false);
   const input = useRef<TextInputInstance>(null);
+  // Token warm-up (07-12-2026): the check starts when this step appears, so the tap usually
+  // finds a token ready. With none ready the tap waits: "Checking security…", Retry after 10 s.
+  const [checking, setChecking] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [waitN, setWaitN] = useState(0);
+  useEffect(() => {
+    turnstile.current?.warm();
+  }, [turnstile]);
+  useEffect(() => {
+    setSlow(false);
+    if (!checking) return;
+    const id = setTimeout(() => setSlow(true), SECURITY_CHECK_RETRY_AFTER_MS);
+    return () => clearTimeout(id);
+  }, [checking, waitN]);
+  const retryCheck = () => {
+    turnstile.current?.retry();
+    setWaitN((n) => n + 1);
+  };
 
   const onChange = (raw: string) => {
     setDigits(normaliseMobile(raw));
@@ -69,7 +88,10 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
     setHint('');
     setOffline(false);
     try {
-      const token = await (turnstile.current?.get() ?? Promise.reject(new Error('turnstile')));
+      const ts = turnstile.current;
+      setChecking(ts?.ready() !== true);
+      const token = await (ts?.get() ?? Promise.reject(new Error('turnstile')));
+      setChecking(false);
       await requestOtp(digits, token);
       onSent(digits);
     } catch (err) {
@@ -84,6 +106,7 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
     } finally {
       busyRef.current = false;
       setBusy(false);
+      setChecking(false);
     }
   };
 
@@ -140,6 +163,12 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
         // Ruling 434 must-fix 8: 48 pt on the number step (still above the 44 pt target)
         style={s.getCode}
       />
+      {checking && (
+        <View style={s.check} accessibilityLiveRegion="polite">
+          <Text style={s.checkText}>Checking security…</Text>
+          {slow && <LinkButton label="Retry" onPress={retryCheck} />}
+        </View>
+      )}
       <Text style={s.legal}>
         By continuing, you agree to GroNext&apos;s Terms of use and Privacy notice.
       </Text>
@@ -211,6 +240,8 @@ const s = StyleSheet.create({
   },
   legalAct: { alignSelf: 'flex-start' },
   getCode: { minHeight: 48, borderRadius: 24 },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, minHeight: 44 },
+  checkText: { fontFamily: fontFamily.regular, fontSize: 13, color: ink.ink2 },
   notice: { marginTop: 12, padding: 14, gap: 10, borderRadius: 8, backgroundColor: ink.tone },
   noticeText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: ink.ink2 },
   help: {

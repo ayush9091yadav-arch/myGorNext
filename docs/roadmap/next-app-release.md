@@ -25,6 +25,7 @@ Who this is for: the owner, developers and the operator. Nothing on this page is
 - **Why:** CORS and the `Origin` check only protect browsers. A script can copy any header (see [Security](../security.md#what-protects-browsers-and-what-does-not)). Attestation is the control against non-browser callers.
 - **How it ships:** a new native build and a store review. First in **observe-only** mode (the API records whether each request would have passed, and refuses nothing). When the numbers show real users pass, switch to **enforce**.
 - **Old builds:** `MIN_APP_VERSION` is how the API stops serving older builds once enforcement is on (426 `app_upgrade_required`).
+- **Design (07-12-2026):** [App attestation for app sign-in](../specs/2026-12-07-app-attestation-design.md): App Attest and Play Integrity replace Turnstile in the app (Turnstile stays as the fallback and on the website).
 
 ## 3. Device-bound login
 

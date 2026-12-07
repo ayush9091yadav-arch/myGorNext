@@ -9,6 +9,9 @@
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The sign-in security check (Cloudflare Turnstile) starts as the number step opens: open
+         the connection early. Preconnect is not limited by the CSP; script-src allows the host. -->
+    <link rel="preconnect" href="https://challenges.cloudflare.com" />
     <!-- Static fallback; main.tsx sets document.title from BRAND at runtime. -->
     <title>myGroNext</title>
   </head>

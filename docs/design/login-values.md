@@ -72,6 +72,7 @@ The build is `apps/web/src/login/` (`login.css`, `LoginPage.tsx`, `Hero.tsx`, `P
 - The widget renders in the form, in a slot under the main button (`.ts-slot`) on the number step and under Sign in on the code step (for Resend). It is `interaction-only`, so it shows only when Cloudflare needs the partner.
 - After 30 s (`TURNSTILE_TIMEOUT_MS`) the check gives up: the widget is removed, the spinner stops, and the step shows "The security check did not finish. Try again."
 - The app's token page (`/turnstile.html`) renders in `#ts`. After the same timeout it posts `{type: 'turnstile-error'}`.
+- Warm-up (07-12-2026, [security.md](../security.md#robot-check)): the check starts when the step appears. Tapping with a token ready shows "Security check passed" at once. With none ready the line under the button reads "Checking security…" (spinner); after 10 s (`SECURITY_CHECK_RETRY_AFTER_MS`) a **Retry** link (13px, `.ts-retry`, 44px hit area) joins it. The app shows the same line and Retry under **Get code**.
 
 ## Copy
 

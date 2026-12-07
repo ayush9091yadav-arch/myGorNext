@@ -197,18 +197,20 @@ describe('OTP login: guessing, replaying and borrowing codes', () => {
     expect(await sends()).toBe(1);
   });
 
-  it('number spray: one address cannot make codes go to more than 5 different numbers a day', async () => {
+  it('number spray: one address cannot make codes go to more than 10 different numbers a day', async () => {
+    // Migration 088 (owner 07-12-2026): 10 different numbers a day per IP (was 5).
     const ip = freshIp();
     const statuses: number[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
       const p = await partner();
       statuses.push((await login.request(p.national, { ip })).statusCode);
     }
     const sent = await seed.admin.query(
       `SELECT count(DISTINCT mobile)::int AS n FROM otp.challenge`,
     );
-    expect((sent.rows[0] as { n: number }).n).toBe(5);
-    expect(statuses.slice(0, 5)).toEqual([202, 202, 202, 202, 202]);
+    expect((sent.rows[0] as { n: number }).n).toBe(10);
+    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(202));
+    expect(statuses.slice(10)).not.toContain(202);
   });
 
   it('no Turnstile pass, no code: a missing, empty or made-up token sends nothing', async () => {
