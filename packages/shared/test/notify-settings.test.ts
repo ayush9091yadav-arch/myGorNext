@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   BroadcastsFeed,
+  NEW_NOTIFICATIONS_MIN_APP_VERSION,
   NOTIFY_SETTING_KINDS,
   NotificationKind,
   SettingsFeed,
   broadcastTextProblem,
   broadcastTypeOf,
+  clientReadsNewNotifications,
   broadcastForbiddenKeysIn,
   noticeSettingKey,
   notificationText,
@@ -64,13 +66,17 @@ describe('settings feed', () => {
     expect(SettingsFeed.safeParse(settings({ contact: { phone: '1800' } })).success).toBe(true);
   });
 
-  it('every stored notification kind has a settings kind; broadcasts map by type', () => {
+  it('every stored notification kind has a settings kind; schemes and broadcasts map by event and type', () => {
     for (const k of NotificationKind.options) {
-      const key = noticeSettingKey({ kind: k, broadcastType: 'broadcast' });
+      const key = noticeSettingKey({ kind: k, schemeEvent: 'new', broadcastType: 'broadcast' });
       expect(NOTIFY_SETTING_KINDS, k).toContain(key);
     }
-    // Sales Connect's scheme rows are accepted (the Schemes module is not built yet)
     expect(NOTIFY_SETTING_KINDS).toEqual(expect.arrayContaining(['scheme_new', 'scheme_ending']));
+    expect(noticeSettingKey({ kind: 'scheme', schemeEvent: 'reward' })).toBe('scheme_reward');
+    expect(noticeSettingKey({ kind: 'scheme', schemeEvent: 'confirmed' })).toBe(
+      'scheme_reward_confirmed',
+    );
+    expect(noticeSettingKey({ kind: 'scheme', schemeEvent: 'ending' })).toBe('scheme_ending');
     expect(noticeSettingKey({ kind: 'broadcast' })).toBe('broadcast');
     expect(noticeSettingKey({ kind: 'broadcast', broadcastType: 'announcement' })).toBe(
       'announcement',
@@ -160,6 +166,7 @@ describe('broadcasts feed', () => {
     expect(PUSH_CHANNELS.map((c) => c.id)).toContain(GROUPLESS_PUSH_CHANNEL);
     // served as a letter notice (a kind 1.0.1 knows)
     expect(wireKindOf('broadcast')).toBe('letter');
+    expect(wireKindOf('broadcast', true)).toBe('broadcast');
     expect(wireKindOf('invoice')).toBe('invoice');
     for (const r of ['owner', 'accounts', 'purchaser', 'viewer'] as const)
       expect(can(r, NOTIFICATION_PERMISSION.broadcast)).toBe(true);
@@ -177,5 +184,17 @@ describe('broadcasts feed', () => {
       BroadcastsFeed.safeParse({ v: 1, generated_at: '2026-12-04T05:55:00Z', broadcasts: [b] })
         .success,
     ).toBe(true);
+  });
+});
+
+describe('old-app compatibility gate', () => {
+  it('the web (no header) and an app from the next OTA read the new kinds; older apps and unreadable versions do not', () => {
+    expect(NEW_NOTIFICATIONS_MIN_APP_VERSION).toBe('1.0.2');
+    expect(clientReadsNewNotifications(undefined)).toBe(true);
+    expect(clientReadsNewNotifications('1.0.2')).toBe(true);
+    expect(clientReadsNewNotifications('1.1.0')).toBe(true);
+    expect(clientReadsNewNotifications('1.0.1')).toBe(false);
+    expect(clientReadsNewNotifications('0.9.9')).toBe(false);
+    expect(clientReadsNewNotifications('garbage')).toBe(false);
   });
 });

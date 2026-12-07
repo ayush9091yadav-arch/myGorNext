@@ -11,6 +11,7 @@ import {
   dayBefore,
   financialYearStart,
   formatDmy,
+  maySeeSchemes,
   OPENING_CHEQUES_LABEL,
   OPENING_OPEN_LABEL,
   openGroupOf,
@@ -44,7 +45,8 @@ export type Tab = 'home' | 'shop' | 'cart' | 'account';
 
 /** The account pages pushed over the You tab (each with a back arrow to You). */
 /** Ruling 400: the Wish List too, for every role; Ruling 401: Letters for Owner and Purchaser. */
-export type YouPage = 'outstanding' | 'documents' | 'wishlist' | 'letters';
+/** Schemes (owner 04-12-2026): Owner and Purchaser (the figures are money). */
+export type YouPage = 'outstanding' | 'documents' | 'wishlist' | 'letters' | 'schemes';
 
 /** Where a link may go: a tab, or an account page (which opens over the You tab). */
 export type Dest = Tab | YouPage;
@@ -61,11 +63,14 @@ export const PAGE_LABEL: Readonly<Record<YouPage, string>> = {
   documents: 'Documents',
   wishlist: 'Your Wish List',
   letters: 'Letters',
+  schemes: 'Schemes',
 };
 
 /** An account page, or null for a tab. */
 export const youPageOf = (d: Dest): YouPage | null =>
-  d === 'outstanding' || d === 'documents' || d === 'wishlist' || d === 'letters' ? d : null;
+  d === 'outstanding' || d === 'documents' || d === 'wishlist' || d === 'letters' || d === 'schemes'
+    ? d
+    : null;
 
 /**
  * The bottom tabs for a role (Ruling 348): Home · Shop · Cart · You. Shop with catalogue.view
@@ -89,6 +94,7 @@ export function youPagesFor(role?: Role): YouPage[] {
     'documents',
     'wishlist',
     ...(role !== undefined && can(role, 'letters.view') ? (['letters'] as const) : []),
+    ...(role !== undefined && maySeeSchemes(role) ? (['schemes'] as const) : []),
   ];
 }
 
@@ -100,6 +106,7 @@ export const YOU_BUTTON_LABEL: Readonly<Record<YouButton, string>> = {
   documents: 'Documents',
   wishlist: 'Wish List',
   letters: 'Letters',
+  schemes: 'Schemes',
 };
 export function youButtons(role: Role, orders: boolean): YouButton[] {
   return [...(orders ? (['orders'] as const) : []), ...youPagesFor(role)];

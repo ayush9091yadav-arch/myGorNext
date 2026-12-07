@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type Role } from '@mygronext/shared';
+import { type Role, istToday } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { NotificationsResponse as OldList } from './fixtures/app-1.0.1-notifications.js';
@@ -8,8 +8,9 @@ import { CatalogueSeed } from './helpers/catalogue.js';
 import { CHROME_UA, loginAs, Seeder, useIsolatedDatabase } from './helpers/session.js';
 
 // Broadcast notices ("Send notification", announcements and letters pushed on request) in the
-// notification centre: served as a `letter` notice with a link 1.0.1 apps know, and GroNext's
-// in-app switch per type (docs/notify-settings-contract.md).
+// notification centre: served as a `letter` notice with a link 1.0.1 apps know, as they are to the
+// web and an app from 1.0.2 (kind `broadcast`, links home, brand and scheme), and GroNext's in-app
+// switch per type (docs/notify-settings-contract.md).
 const clock = Date.now();
 let app: NestFastifyApplication;
 let seed: Seeder;
@@ -36,13 +37,24 @@ async function who(role: Role, f = firm) {
   creds.set(key, c);
   return c;
 }
-const get = (cred: string, url = '/v1/notifications') =>
-  app.inject({ method: 'GET', url, headers: { cookie: cred, 'user-agent': CHROME_UA } });
-const list = async (cred: string) => {
-  const r = await get(cred);
+const get = (cred: string, url = '/v1/notifications', version = '1.0.1') =>
+  app.inject({
+    method: 'GET',
+    url,
+    headers: { cookie: cred, 'user-agent': CHROME_UA, 'x-app-version': version },
+  });
+/** The list as an installed 1.0.1 app reads it; `modern`: as the web (no version header) does. */
+const list = async (cred: string, modern = false) => {
+  const r = modern
+    ? await app.inject({
+        method: 'GET',
+        url: '/v1/notifications',
+        headers: { cookie: cred, 'user-agent': CHROME_UA },
+      })
+    : await get(cred);
   expect(r.statusCode, r.body).toBe(200);
-  // every answer is what an installed 1.0.1 app parses
-  OldList.parse(r.json());
+  // every answer to an old app is what an installed 1.0.1 app parses
+  if (!modern) OldList.parse(r.json());
   return r.json().data as {
     items: { kind: string; title: string; body: string; link: Record<string, unknown> }[];
     unread: number;
@@ -103,6 +115,16 @@ beforeAll(async () => {
   ]);
   firm = await seed.firm();
   other = await seed.firm();
+  const today = istToday(new Date(clock));
+  const sc = await seed.sync.query<{ id: string }>(
+    `INSERT INTO catalogue.scheme (code, title, kind, status, valid_from, valid_to)
+     VALUES ($1, 'Scheme', 'price_support', 'active', $2::date - 3, $2::date + 3) RETURNING id`,
+    [`${tag}-S`, today],
+  );
+  await seed.sync.query(
+    `INSERT INTO dealer.scheme_progress (firm_id, scheme_id, updated_at) VALUES ($1, $2, now())`,
+    [firm, sc.rows[0]!.id],
+  );
   letterId = (
     await seed.sync.query<{ id: string }>(
       `INSERT INTO catalogue.letter (code, kind, title, letter_date, published_at, audience_all, ready)
@@ -117,6 +139,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await seed.sync.query('DELETE FROM catalogue.letter WHERE code = $1', [`${tag}-L`]);
+  await seed.sync.query('DELETE FROM catalogue.scheme');
   await app.close();
   await seed.close();
 });
@@ -179,5 +202,72 @@ describe('broadcast notices in the centre', () => {
     expect((await list(owner)).items.map((i) => i.title).sort()).toEqual(['T-A', 'T-L']);
     await seed.sync.query('DELETE FROM catalogue.notify_settings');
     expect((await list(owner)).items).toHaveLength(3);
+  });
+
+  it('the web (no version header) and an app from 1.0.2 see a broadcast as it is, with its real link: home, product, brand, scheme', async () => {
+    const owner = await who('owner');
+    await notice({ key: 'H', opens: 'home' });
+    await notice({ key: 'P', opens: 'product', ref: 'TV-1' });
+    await notice({ key: 'B', opens: 'brand', ref: 'B1' });
+    await notice({ key: 'S', opens: 'scheme', ref: `${tag}-S` });
+    const d = await list(owner, true);
+    const by = Object.fromEntries(d.items.map((i) => [i.title, i]));
+    expect(by['T-H']).toMatchObject({
+      kind: 'broadcast',
+      body: 'Body text',
+      link: { page: 'home' },
+    });
+    expect(by['T-P']?.link).toEqual({ page: 'product', id: items.get('TV-1') });
+    expect(by['T-B']?.link).toEqual({ page: 'brand', slug: 'synthobrand' });
+    expect(by['T-S']?.link).toEqual({ page: 'scheme', code: `${tag}-S` });
+    expect(d.unread).toBe(4);
+    const v2 = await get(owner, '/v1/notifications', '1.0.2');
+    expect(v2.json().data.items.find((i: { title: string }) => i.title === 'T-B').link).toEqual({
+      page: 'brand',
+      slug: 'synthobrand',
+    });
+  });
+
+  it('for the web, a target that is gone, or a page this role may not open, falls back to Home', async () => {
+    const owner = await who('owner');
+    const viewer = await who('viewer');
+    await notice({ key: 'P', opens: 'product', ref: 'GONE-ITEM' });
+    await notice({ key: 'B', opens: 'brand', ref: 'NO-BRAND' });
+    await notice({ key: 'L', opens: 'letter', ref: 'NO-LETTER' });
+    await notice({ key: 'S', opens: 'scheme', ref: `${tag}-S` });
+    const o = await list(owner, true);
+    expect(o.items.filter((i) => i.title !== 'T-S').every((i) => i.link['page'] === 'home')).toBe(
+      true,
+    );
+    // a viewer may not open a scheme: Home
+    const v = await list(viewer, true);
+    expect(v.items.find((i) => i.title === 'T-S')?.link).toEqual({ page: 'home' });
+    expect(v.items.map((i) => i.title)).toContain('T-P');
+  });
+
+  it('the in-app switch of a scheme event hides that event only', async () => {
+    const owner = await who('owner');
+    for (const [ev, key] of [
+      ['new', 'scheme_new'],
+      ['reward', 'scheme_reward'],
+    ] as const)
+      await seed.sync.query(
+        `INSERT INTO dealer.notification (firm_id, kind, event_key, ref, name, scheme_event, created_at)
+         VALUES ($1, 'scheme', $2, $3, $4, $5, $6)`,
+        [firm, `scheme:${tag}-S:${ev}`, `${tag}-S`, `N-${key}`, ev, new Date(clock - 1000)],
+      );
+    await seed.sync.query(
+      `INSERT INTO catalogue.scheme_sync_state (id, synced_at, schemes, progress) VALUES (true, $1, 1, 1)
+       ON CONFLICT (id) DO UPDATE SET synced_at = EXCLUDED.synced_at`,
+      [new Date(clock)],
+    );
+    await setSettings({ scheme_new: { in_app: false } });
+    const t = (await list(owner, true)).items
+      .filter((i) => i.kind === 'scheme')
+      .map((i) => i.title);
+    expect(t).toEqual(['Reward reached']);
+    // an installed 1.0.1 app is never served a scheme notice
+    expect((await list(owner)).items.some((i) => i.kind === 'scheme')).toBe(false);
+    await seed.sync.query(`DELETE FROM dealer.notification WHERE kind = 'scheme'`);
   });
 });

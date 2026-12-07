@@ -42,6 +42,9 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   // Ruling 419: the Home banners (every role that browses the catalogue sees them).
   banner_view: 'catalogue.view',
   banner_click: 'catalogue.view',
+  // Schemes (04-12-2026): the figures are money, as the Schemes API (price roles only).
+  scheme_view: 'catalogue.price',
+  scheme_progress_view: 'catalogue.price',
 };
 
 const ids = (evs: readonly ClientUsageEvent[], kind: ClientEventKind): string[] => [
@@ -234,6 +237,13 @@ export class EventsController {
           )
         ).rows,
       );
+    // Schemes: a scheme this store has progress for (RLS: the session firm's rows only).
+    await q(
+      'scheme',
+      ids(evs, 'scheme_view'),
+      `SELECT s.code AS id FROM dealer.scheme_progress p JOIN catalogue.scheme s ON s.id = p.scheme_id
+        WHERE s.code = ANY($1::text[])`,
+    );
     const notes = ids(evs, 'notification_open');
     if (notes.length > 0) {
       const kinds = await visibleNotificationKinds(

@@ -374,6 +374,7 @@ describe('Ruling 459: Android channels per group', () => {
       'offers',
       'orders',
       'payments',
+      'schemes',
     ]);
     const imp = Object.fromEntries(PUSH_CHANNELS.map((c) => [c.id, c.importance]));
     expect(imp).toMatchObject({
@@ -383,6 +384,7 @@ describe('Ruling 459: Android channels per group', () => {
       orders: 'high',
       offers: 'default',
       launches: 'default',
+      schemes: 'high',
     });
     for (const k of [
       'invoice',
@@ -393,7 +395,9 @@ describe('Ruling 459: Android channels per group', () => {
       'dispatched',
       'delivered',
       'order',
+      'scheme',
     ] as const)
       expect(PUSH_CHANNELS.some((c) => c.id === CATEGORY_OF[k])).toBe(true);
+    // a broadcast has no group: it pushes on an existing channel (notify-settings.test.ts)
   });
 });

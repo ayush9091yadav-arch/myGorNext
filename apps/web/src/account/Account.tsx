@@ -17,6 +17,7 @@ import { PartnerCard, useFirmSwitch } from './FirmSwitch';
 import { formatAmount } from './format';
 import { Icon, type IconName } from './icons';
 import { HelpCard, SectionHeader } from './ui';
+import { SCHEME_WORDS, maySeeSchemes } from '@mygronext/shared';
 import { useAccountQuery } from './useAccountQuery';
 import './phase4.css';
 import './you-fill.css';
@@ -185,12 +186,13 @@ export function Account() {
             icon="letter"
           />
         )}
-        {me.features.messages && (
+        {/* Schemes (owner 04-12-2026): the store's progress and rewards, owner and purchaser */}
+        {maySeeSchemes(me.role) && (
           <Shortcut
-            href="#message-settings"
-            label="Message settings"
-            sub="Which messages you get"
-            icon="bell"
+            href="#schemes"
+            label={SCHEME_WORDS.youTitle}
+            sub={SCHEME_WORDS.youSub}
+            icon="percent"
           />
         )}
         <Shortcut href="#devices" label="Devices" sub="Where you are signed in" icon="devices" />

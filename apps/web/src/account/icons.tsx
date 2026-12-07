@@ -404,6 +404,21 @@ const PATHS = {
       <path d="M4 6.5h16M4 12h16M4 17.5h16" />
     </>
   ),
+  /* Schemes v2 (04-12-2026): a target slab's cup, money (₹) and a paused scheme */
+  trophy: (
+    <>
+      <path d="M8 4.5h8v5a4 4 0 0 1-8 0z" />
+      <path d="M8 6.5H5.5v1.5A3 3 0 0 0 8.5 11M16 6.5h2.5v1.5a3 3 0 0 1-3 3" />
+      <path d="M12 13.5v3.5M8.5 20h7M9.5 20l.5-3h4l.5 3" />
+    </>
+  ),
+  rupee: <path d="M7 5h10M7 9h10M10 5c5 0 5 8 0 8H8l7 6.5" />,
+  pause: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M10 9v6M14 9v6" />
+    </>
+  ),
   pin: (
     <>
       <path className="fl" d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />

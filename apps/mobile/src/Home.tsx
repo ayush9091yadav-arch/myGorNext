@@ -16,6 +16,7 @@ import {
   can,
   firmLineLabel,
   istToday,
+  noticeDestination,
   switchedText,
   type AnnouncementLink,
   type AppShortcutId,
@@ -48,6 +49,8 @@ import { ShopTab } from './shop/ShopTab';
 import { DeleteAccountScreen } from './account/DeleteAccountScreen';
 import { ReportScreen } from './account/ReportScreen';
 import { LettersScreen } from './account/LettersScreen';
+import { SchemesScreen } from './schemes/SchemesScreen';
+import { AppOpenPrompts } from './prompts/AppOpenPrompts';
 import { BellButton, NotificationsScreen, useUnreadCount } from './account/NotificationsScreen';
 import { PhotoAuth } from './shop/ui';
 import { OrderingContext, useOrderingState } from './ordering/context';
@@ -142,6 +145,11 @@ export function Home({ me }: { me: Me }) {
   });
   const mayShop = tabs.includes('shop');
   // Ruling 401: the letter a notice or the Home strip opens on the Letters page (a key per open).
+  // Schemes (owner 04-12-2026): the scheme a notice, a pop-up, a chip or a Home card opens (a key per open).
+  const [schemeOpen, setSchemeOpen] = useState<{ n: number; code: string | null }>({
+    n: 0,
+    code: null,
+  });
   const [letterOpen, setLetterOpen] = useState<{
     n: number;
     id: string | null;
@@ -194,6 +202,8 @@ export function Home({ me }: { me: Me }) {
         }
         if (pg === 'letters' && page !== 'letters')
           setLetterOpen((o) => ({ n: o.n + 1, id: null }));
+        if (pg === 'schemes' && page !== 'schemes')
+          setSchemeOpen((o) => ({ n: o.n + 1, code: null }));
         // Documents opened from a link starts unsearched (a search comes by findDocument).
         if (pg === 'documents' && page !== 'documents')
           setDocQuery((d) => ({ n: d.n + 1, q: '', open: null }));
@@ -336,6 +346,20 @@ export function Home({ me }: { me: Me }) {
     [pages],
   );
 
+  /** Schemes: one scheme, over the You tab; Back returns to You (Owner and Purchaser only). */
+  const openScheme = useCallback(
+    (code: string) => {
+      if (!pages.includes('schemes')) return;
+      setReporting(false);
+      setNotifying(false);
+      setOrderStack([]);
+      setSchemeOpen((o) => ({ n: o.n + 1, code }));
+      setPage('schemes');
+      setTab('account');
+    },
+    [pages],
+  );
+
   /** Ruling 418: a brand store's "See all" letters: the list on that brand, over the You tab. */
   const openLetters = useCallback(
     (brand: string) => {
@@ -349,7 +373,11 @@ export function Home({ me }: { me: Me }) {
     [pages],
   );
 
-  /** Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays). */
+  /**
+   * Where a notice goes: its tab or Shop screen (the phone has no deliveries screen: it stays).
+   * Owner 04-12-2026: scheme and broadcast notices too: Home, a product, a brand's store, a
+   * scheme or a letter; a target this role may not open is Home.
+   */
   const goNotice = useCallback(
     (l: NotificationLink) => {
       const routes = noticeRoute(l);
@@ -365,8 +393,22 @@ export function Home({ me }: { me: Me }) {
       // Ruling 399: a payment received opens Outstanding (no ledger page).
       else if (l.page === 'outstanding') go('outstanding');
       else if (l.page === 'letter') openLetter(l.id);
+      else {
+        // Owner 04-12-2026: a scheme or broadcast notice: Home, a brand's store or a scheme; a
+        // target this role may not open is Home.
+        const d = noticeDestination(l, {
+          shop: mayShop,
+          schemes: pages.includes('schemes'),
+          letters: pages.includes('letters'),
+        });
+        if (d.to === 'scheme') openScheme(d.code);
+        else if (d.to === 'brand') {
+          setNotifying(false);
+          openShop({ name: 'brand', slug: d.slug });
+        } else go('home');
+      }
     },
-    [mayShop, openShop, go, findDocument, me, openLetter],
+    [mayShop, openShop, go, findDocument, me, openLetter, openScheme, pages],
   );
 
   const backShop = useCallback(() => {
@@ -611,6 +653,10 @@ export function Home({ me }: { me: Me }) {
         </Text>
       )}
       {me.newDevice && <NewLoginBanner device={me.newDevice} reload={reload} />}
+      {/* owner 04-12-2026: the first open asks about notifications; else the one scheme pop-up */}
+      <PhotoAuth.Provider value={photoAuth}>
+        <AppOpenPrompts me={me} onScheme={openScheme} />
+      </PhotoAuth.Provider>
       <PhotoAuth.Provider value={photoAuth}>
         <nav.Provider value={nav.root}>
           <OrderingContext.Provider value={ordering}>
@@ -656,6 +702,7 @@ export function Home({ me }: { me: Me }) {
                                     shop={mayShop ? openShop : undefined}
                                     report={openReport}
                                     letter={pages.includes('letters') ? openLetter : undefined}
+                                    scheme={pages.includes('schemes') ? openScheme : undefined}
                                     orders={
                                       mayViewOrders(me)
                                         ? () => openOrdering(ORDERS_ROUTE)
@@ -671,7 +718,6 @@ export function Home({ me }: { me: Me }) {
                                       node: (
                                         <NotificationsScreen
                                           firmName={me.firm.name}
-                                          messages={me.features.messages}
                                           push={me.features.push}
                                           openId={openNotice}
                                           onOpened={() => setOpenNotice(null)}
@@ -697,6 +743,7 @@ export function Home({ me }: { me: Me }) {
                             findDocument={findDocument}
                             openLetter={openLetter}
                             openLetters={openLetters}
+                            openScheme={pages.includes('schemes') ? openScheme : undefined}
                             firmName={me.firm.name}
                             firmCity={me.firms.find((f) => f.id === me.firm.id)?.city ?? null}
                             firmPhone={me.mobile ?? ''}
@@ -712,6 +759,7 @@ export function Home({ me }: { me: Me }) {
                             onList={
                               mayShop ? (query) => openShop({ name: 'products', query }) : undefined
                             }
+                            onScheme={pages.includes('schemes') ? openScheme : undefined}
                           />
                         )}
                         {tab === 'account' && (
@@ -781,6 +829,19 @@ export function Home({ me }: { me: Me }) {
                                               initialOpen={letterOpen.id}
                                               initialBrand={letterOpen.brand}
                                               onBack={backToYou}
+                                            />
+                                          )}
+                                          {page === 'schemes' && (
+                                            <SchemesScreen
+                                              key={schemeOpen.n}
+                                              initialOpen={schemeOpen.code}
+                                              role={me.role}
+                                              onBack={backToYou}
+                                              openProduct={
+                                                mayShop
+                                                  ? (id) => openShop({ name: 'product', id })
+                                                  : undefined
+                                              }
                                             />
                                           )}
                                           {page === 'documents' && (

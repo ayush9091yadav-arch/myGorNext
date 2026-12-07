@@ -263,7 +263,7 @@ describe('notifications schema (migration 025)', () => {
   it('checks: kinds, keys, document fields, settings, one message per notice, person and channel', async () => {
     const s = seed.sync;
     for (const sql of [
-      `INSERT INTO dealer.notification (firm_id, kind, event_key, ref) VALUES ('${firmA}', 'scheme', 'scheme:1', 'X')`,
+      `INSERT INTO dealer.notification (firm_id, kind, event_key, ref) VALUES ('${firmA}', 'mystery', 'mystery:1', 'X')`,
       `INSERT INTO dealer.notification (firm_id, kind, event_key, ref) VALUES ('${firmA}', 'offer', 'no key', 'X')`,
       `INSERT INTO dealer.notification (firm_id, kind, event_key) VALUES ('${firmA}', 'offer', 'offer:Y')`,
       `INSERT INTO dealer.notification (firm_id, kind, event_key, doc_code, doc_number)
@@ -273,7 +273,7 @@ describe('notifications schema (migration 025)', () => {
     ])
       await expect(s.query(sql), sql).rejects.toThrow(/check constraint/);
     for (const sql of [
-      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ('${firmB}', '${personA}', '{schemes}')`,
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ('${firmB}', '${personA}', '{bogus}')`,
       `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from) VALUES ('${firmB}', '${personA}', '{}', 60)`,
       `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to) VALUES ('${firmB}', '${personA}', '{}', 60, 60)`,
     ])

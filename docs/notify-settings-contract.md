@@ -3,7 +3,7 @@
 Two signed feeds made in Sales Connect by GroNext staff and pulled by the sync worker. Both are signed as the catalogue
 feed (`docs/catalogue-contract.md`, `CATALOGUE_KEYS`). Code: `SettingsFeed`, `BroadcastsFeed`, `noticeSettingKey`,
 `broadcastTextProblem` in `packages/shared/src/notify-settings.ts`. Strict objects: an unknown field rejects the run.
-This release is the server side only (API, sync worker, database, migration 080); no app or web change.
+The first release of these feeds (migration 080) was server side only; the Schemes release adds the scheme notice kind and the app and web links that read these values (see "Old apps" below).
 Wire names are snake_case. Live on the R440 since 4 December 2026 11:05 (release `20261204-notify-16dcae4`): both feed URLs are set in `/srv/mygronext/config/r440.env` and the first settings copy (16 types) and broadcasts run were checked. Pairing and keys: [Sales Connect settings](operations/sales-connect-config.md). (The shapes below are what myGroNext implements; Sales Connect matches them.)
 
 ## Settings feed: `sales_connect.portal.settings_feed?v=1`
@@ -29,8 +29,9 @@ arrives (the person's own settings decide, exactly as before).
 
 - `kind` is one of: `invoice`, `credit_note`, `receipt`, `dispatched`, `delivered`, `order`, `issue`, `offer`,
   `launch`, `letter`, `announcement`, `broadcast`, `scheme_new`, `scheme_reward`, `scheme_reward_confirmed`,
-  `scheme_ending`. Each at most once. A kind with no row is push on, in-app on, amounts off. The `scheme_*` rows are
-  accepted and unused until the Schemes module ships.
+  `scheme_ending`. Each at most once. A kind with no row is push on, in-app on, amounts off. The `scheme_*` rows govern
+  the four scheme notices of the Schemes module (`scheme_new` a new scheme, `scheme_reward` a reward reached,
+  `scheme_reward_confirmed` the reward confirmed by GroNext, `scheme_ending` ending soon: `noticeSettingKey`).
 - `push`: the type sends a push. `in_app`: it shows in the Notifications list and the bell. `show_amounts`: the push may
   carry the amount (invoice, credit note, receipt, as before).
 - `quiet_hours`: one global pair (IST, `HH:MM`, different), or null. Pushes inside it wait for its end.
@@ -91,20 +92,28 @@ approval or status field**, and myGroNext reads none (an `approved_by` key is a 
   a later run if still due.
 - Cards unknown or not active are left out.
 
-## Old apps (installed 1.0.1, and the web of the same release)
+## Old apps (installed 1.0.1) and new clients (the web, and an app from 1.0.2)
 
-They parse answers strictly: an unknown notification kind, link page or alert group makes them reject the whole
-answer. So this release adds **none**:
+Installed 1.0.1 apps parse answers strictly: an unknown notification kind, link page or alert group makes them reject
+the whole answer. The API therefore decides per client (`clientReadsNewNotifications`: no `X-App-Version` header = the
+web = new; an app header below `1.0.2` = old; `NEW_NOTIFICATIONS_MIN_APP_VERSION`):
+
+**Old apps get exactly what they got before the Schemes release:**
 
 - A broadcast is served as kind **`letter`** (the envelope; `wireKindOf`), title = GroNext's title, body = its text.
 - Its link is one 1.0.1 knows: `product` (the item, when `opens` is a product still in the catalogue), `letter` (when
   `opens` is a letter this firm can see and the role has `letters.view`), else **`deliveries`**: the 1.0.1 phone has no
-  screen for it, so a tap stays on the Notifications list where the whole text is shown; the web opens Deliveries
-  (Home while deliveries are off). Home, brand and scheme targets therefore behave alike until an app release adds
-  those links.
+  screen for it, so a tap stays on the Notifications list where the whole text is shown. Home, brand and scheme targets
+  behave alike for them.
+- A scheme notice (kind `scheme`) is never listed or counted for them.
 - The push data stays `{n, firm}` (a tap opens the Notifications list and that notice, as for every push).
-- No alert group is added: the Alerts list and `/v1/notifications/prefs` are unchanged.
+- The alert group `schemes` is not listed in `/v1/notifications/prefs` and is kept as it was when they save their groups
+  (the other groups are theirs to change). No alert group exists for broadcasts.
 - The settings copy changes no field of any answer, only which notices are listed.
 
-`apps/api/test/old-app-compat.test.ts` replays the answers (with broadcasts, and with and without a settings copy)
-through the frozen 1.0.1 schemas (`apps/api/test/fixtures/app-1.0.1-notifications.ts`).
+**New clients** (the web and an app from 1.0.2) get the stored kinds (`broadcast`, `scheme`), the real links (`home`,
+`brand`, `scheme`, besides `product` and `letter`; a target that is gone, or a page the role may not open (scheme and
+letter are for the price roles), opens Home) and the `schemes` alert group.
+
+`apps/api/test/old-app-compat.test.ts` replays the answers (with broadcasts and schemes, and with and without a
+settings copy) through the frozen 1.0.1 schemas (`apps/api/test/fixtures/app-1.0.1-notifications.ts`).

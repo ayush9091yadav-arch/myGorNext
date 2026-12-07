@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { appVersionBelow } from './app-release.js';
 import { cleanText, plainTextProblem } from './offers.js';
 
 /**
@@ -16,8 +17,7 @@ import { cleanText, plainTextProblem } from './offers.js';
 
 /**
  * The notification types GroNext's settings list. `announcement`, `letter` and `broadcast` are
- * the three broadcast types. `scheme_*` are the scheme events of the Schemes module (not built
- * yet): accepted so Sales Connect's full list passes, and unused until then.
+ * the three broadcast types. `scheme_*` are the four scheme events of the Schemes module.
  */
 export const NOTIFY_SETTING_KINDS = [
   'invoice',
@@ -88,8 +88,23 @@ export type BroadcastType = 'broadcast' | 'announcement' | 'letter';
  */
 export function noticeSettingKey(n: {
   kind: string;
+  schemeEvent?: string | null;
   broadcastType?: string | null;
 }): NotifySettingKind | null {
+  if (n.kind === 'scheme') {
+    switch (n.schemeEvent) {
+      case 'new':
+        return 'scheme_new';
+      case 'reward':
+        return 'scheme_reward';
+      case 'confirmed':
+        return 'scheme_reward_confirmed';
+      case 'ending':
+        return 'scheme_ending';
+      default:
+        return null;
+    }
+  }
   if (n.kind === 'broadcast')
     return n.broadcastType === 'announcement'
       ? 'announcement'
@@ -194,5 +209,30 @@ export function broadcastTextProblem(raw: string, max: number): string | null {
 export const NOTICE_IN_APP_ON_SQL = `NOT EXISTS (
   SELECT 1 FROM catalogue.notify_settings st
    WHERE st.id AND (st.types -> (CASE n.kind
+           WHEN 'scheme' THEN CASE n.scheme_event
+             WHEN 'new' THEN 'scheme_new' WHEN 'reward' THEN 'scheme_reward'
+             WHEN 'confirmed' THEN 'scheme_reward_confirmed' WHEN 'ending' THEN 'scheme_ending' END
            WHEN 'broadcast' THEN coalesce(n.broadcast_type, 'broadcast')
            ELSE n.kind END) ->> 'in_app') = 'false')`;
+
+// ---------------------------------------------------------------- old-app compatibility
+
+/**
+ * Installed apps (1.0.1) parse every API answer with strict schemas and reject an unknown value.
+ * The notice kind `scheme`, the alert group `schemes` and the link pages that only schemes and
+ * broadcasts use (home, brand, scheme) are therefore served only to a client that can read them:
+ * the web (no version header) and an app at or above this version (the next OTA). An older app
+ * keeps getting exactly what it got: a broadcast as a `letter` notice with a link it knows
+ * (docs/notify-settings-contract.md, "Old apps"), and no scheme notice at all.
+ */
+export const NEW_NOTIFICATIONS_MIN_APP_VERSION = '1.0.2';
+export const NEW_NOTIFICATION_KINDS = ['scheme'] as const;
+export const NEW_NOTIFY_CATEGORIES = ['schemes'] as const;
+
+/** True for the web (no header) and for an app version that can read the new kinds. */
+export function clientReadsNewNotifications(appVersionHeader: unknown): boolean {
+  return (
+    appVersionHeader === undefined ||
+    !appVersionBelow(appVersionHeader, NEW_NOTIFICATIONS_MIN_APP_VERSION)
+  );
+}

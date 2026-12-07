@@ -27,12 +27,6 @@ const CASES: [string, string, RegExp, RegExp][] = [
     /<Text style=\{q\.meta\}>Loading…<\/Text>/,
   ],
   [
-    'Message settings',
-    'account/MessageSettings.tsx',
-    /state === 'loading' \? \(\s*<SkeletonListRows rows=\{3\} thumb=\{false\} \/>/,
-    /<Text style=\{n\.meta\}>Loading…<\/Text>/,
-  ],
-  [
     'Wish List',
     'wishlist/WishlistScreen.tsx',
     /state === 'loading' \? \(\s*<SkeletonListRows rows=\{3\} \/>/,

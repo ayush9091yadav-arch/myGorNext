@@ -19,6 +19,7 @@ import createConfig, {
   IPHONE_ORIENTATIONS,
   googleServicesProblem,
   PUSH_ONLY_PERMISSIONS,
+  NATIVE_RUNTIME_VERSION,
 } from '../app.config';
 
 // Built, not written out: the secret scanner reads the literal as a Google service account.
@@ -89,7 +90,9 @@ describe('app.config', () => {
   });
 
   it('configures code-signed updates', () => {
-    expect(cfg.runtimeVersion).toEqual({ policy: 'appVersion' });
+    // Owner 04-12-2026: 1.0.2 is a JavaScript-only update for the installed 1.0.1 binary.
+    expect(cfg.runtimeVersion).toBe('1.0.1');
+    expect(cfg.runtimeVersion).toBe(NATIVE_RUNTIME_VERSION);
     expect(cfg.updates?.codeSigningCertificate).toBe('./certs/ota-certificate.pem');
     expect(cfg.updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
   });
@@ -374,7 +377,7 @@ describe('build settings (OTA signing, project id, API address)', () => {
     expect(c.updates?.fallbackToCacheTimeout).toBe(0);
     expect(c.updates?.codeSigningCertificate).toBe(DEV_CERTIFICATE);
     expect(c.updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
-    expect(c.runtimeVersion).toEqual({ policy: 'appVersion' });
+    expect(c.runtimeVersion).toBe('1.0.1');
     expect(c.extra?.['eas']).toBeUndefined();
     expect(JSON.stringify(c)).not.toMatch(/expo\.dev/);
   });
@@ -391,13 +394,15 @@ describe('push build (plan 15, Rulings 323, 328, 329)', () => {
     OTA_CERTIFICATE_PATH: '/keys/prod.pem',
   };
 
-  it('config: the version is 0.2.0 and the runtime version follows it', () => {
-    expect(cfg.version).toBe('0.2.0');
-    expect(cfg.runtimeVersion).toEqual({ policy: 'appVersion' });
+  it('config: the version is 1.0.2 and the native runtime stays 1.0.1 (an over-the-air update)', () => {
+    expect(cfg.version).toBe('1.0.2');
+    // The installed store build is 1.0.1: only its runtime receives the update, so the runtime
+    // is pinned and does NOT follow the version (owner 04-12-2026).
+    expect(cfg.runtimeVersion).toBe('1.0.1');
     const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8')) as {
       version: string;
     };
-    expect(pkg.version).toBe('0.2.0');
+    expect(pkg.version).toBe('1.0.2');
   });
 
   it('config: without APP_PUSH there is no notifications plugin, no extra.push, and POST_NOTIFICATIONS is blocked', () => {

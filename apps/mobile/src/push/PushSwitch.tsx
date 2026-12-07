@@ -1,81 +1,57 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { BRAND } from '@mygronext/shared';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { NOTIFICATIONS_OFF_WORDS } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
-import { canAskAgain, loadPush, turnOff, turnOn, type PushSwitchState } from './push';
+import { canAskAgain, loadPush, turnOn, type PushSwitchState } from './push';
 
-export type PushNote = 'blocked' | 'failed' | null;
-
-export const PUSH_WORDS = {
-  label: 'Notifications on this phone',
-  help: 'A short notice on this device when something new arrives. It names the document, the order or the brand.',
-  blocked: `Notifications are off for ${BRAND.name} in your phone's settings.`,
-  failed: 'That did not go through. Try again.',
-  settings: 'Open settings',
-} as const;
-
-/** The switch row as drawn (pure, for tests). */
-export function PushSwitchView({
-  on,
+/** The line as drawn (pure, for tests): "Notifications are off on this phone - Turn on". */
+export function PushOffView({
+  label,
+  failed,
   busy,
-  note,
-  showSettings,
-  onToggle,
-  onOpenSettings,
+  onPress,
 }: {
-  on: boolean;
+  /** "Turn on" (the system will ask) or "Open settings" (the system will not ask again). */
+  label: string;
+  failed: boolean;
   busy: boolean;
-  note: PushNote;
-  showSettings: boolean;
-  onToggle: (v: boolean) => void;
-  onOpenSettings: () => void;
+  onPress: () => void;
 }) {
   return (
     <View style={p.wrap}>
-      <View style={p.row}>
-        <View style={p.grow}>
-          <Text style={p.label}>{PUSH_WORDS.label}</Text>
-          <Text style={p.help}>{PUSH_WORDS.help}</Text>
-        </View>
-        <Switch
-          value={on}
-          disabled={busy}
-          onValueChange={onToggle}
-          accessibilityRole="switch"
-          accessibilityLabel={PUSH_WORDS.label}
-          accessibilityState={{ checked: on, disabled: busy }}
-          trackColor={{ false: t.line300, true: t.amber500 }}
-          thumbColor={t.surface}
-        />
-      </View>
-      {note !== null && (
-        <Text
-          style={note === 'failed' ? p.bad : p.note}
-          accessibilityRole={note === 'failed' ? 'alert' : undefined}
-          accessibilityLiveRegion="polite"
-        >
-          {PUSH_WORDS[note]}
+      <Text style={p.text} accessibilityRole="text">
+        {NOTIFICATIONS_OFF_WORDS.phone}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ busy, disabled: busy }}
+        disabled={busy}
+        onPress={onPress}
+        style={p.btn}
+      >
+        <Text style={p.btnText}>{label}</Text>
+      </Pressable>
+      {failed && (
+        <Text style={p.bad} accessibilityRole="alert">
+          {NOTIFICATIONS_OFF_WORDS.failed}
         </Text>
-      )}
-      {note === 'blocked' && showSettings && (
-        <Pressable accessibilityRole="button" onPress={onOpenSettings} style={p.settings}>
-          <Text style={p.settingsText}>{PUSH_WORDS.settings}</Text>
-        </Pressable>
       )}
     </View>
   );
 }
 
 /**
- * Plan 15 (Rulings 315, 319): push on this phone. Hidden while push is not offered or this build
- * cannot do it; the phone is asked only when it is turned on.
+ * Owner 04-12-2026: the partner has no notification settings. This one line shows only while the
+ * phone's permission is off (or this phone is not registered): "Notifications are off on this
+ * phone - Turn on". Turn on asks the system, or opens the phone's settings when it will not ask
+ * again. Nothing while they are on, or when this build cannot get them.
  */
-export function PushSwitch({ features }: { features: { push: boolean } }) {
+export function PushOffLine({ features }: { features: { push: boolean } }) {
   const [state, setState] = useState<PushSwitchState | 'loading'>('loading');
   const [mode, setMode] = useState<'live' | 'fake'>('live');
-  const [note, setNote] = useState<PushNote>(null);
-  const [busy, setBusy] = useState(false);
   const [askable, setAskable] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -83,58 +59,52 @@ export function PushSwitch({ features }: { features: { push: boolean } }) {
       if (!live) return;
       setState(r.state);
       setMode(r.mode);
-      if (r.state === 'blocked') {
-        setNote('blocked');
-        setAskable(await canAskAgain(r.mode));
-      }
+      if (r.state === 'blocked') setAskable(await canAskAgain(r.mode));
     });
     return () => {
       live = false;
     };
   }, [features]);
 
-  if (state === 'loading' || state === 'hidden') return null;
+  if (state !== 'off' && state !== 'blocked') return null;
 
-  const toggle = async (want: boolean) => {
+  const press = async () => {
     if (busy) return;
+    if (state === 'blocked' && !askable) {
+      void Linking.openSettings();
+      return;
+    }
     setBusy(true);
-    setNote(null);
+    setFailed(false);
     try {
-      if (want) {
-        const r = await turnOn();
-        if (r === 'on') setState('on');
-        else if (r === 'blocked') {
-          setState('blocked');
-          setNote('blocked');
-          setAskable(await canAskAgain(mode));
-        } else setNote('failed');
-      } else if (await turnOff()) setState('off');
-      else setNote('failed');
+      const r = await turnOn();
+      if (r === 'on') setState('on');
+      else if (r === 'blocked') {
+        setState('blocked');
+        setAskable(await canAskAgain(mode));
+      } else setFailed(true);
     } finally {
       setBusy(false);
     }
   };
-
   return (
-    <PushSwitchView
-      on={state === 'on'}
+    <PushOffView
+      label={
+        state === 'blocked' && !askable
+          ? NOTIFICATIONS_OFF_WORDS.settings
+          : NOTIFICATIONS_OFF_WORDS.turnOn
+      }
+      failed={failed}
       busy={busy}
-      note={note}
-      showSettings={!askable}
-      onToggle={(v) => void toggle(v)}
-      onOpenSettings={() => void Linking.openSettings()}
+      onPress={() => void press()}
     />
   );
 }
 
 const p = StyleSheet.create({
-  wrap: { gap: 8, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: t.line200 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TARGET },
-  grow: { flex: 1, gap: 2 },
-  label: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
-  help: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
-  note: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  wrap: { gap: 4, paddingHorizontal: 16, paddingVertical: 8 },
+  text: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  btn: { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
+  btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.amber800 },
   bad: { fontFamily: fontFamily.medium, fontSize: 14, color: t.red700 },
-  settings: { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
-  settingsText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.amber800 },
 });

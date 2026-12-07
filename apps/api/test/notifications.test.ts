@@ -528,9 +528,10 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
         groups[role] = NotifyPrefsResponse.parse(res.json()).data.categories;
       }
       expect(groups).toEqual({
-        owner: ['documents', 'payments', 'offers', 'launches', 'orders'],
+        // Schemes: the price roles, push only (a client that reads the group: no version header)
+        owner: ['documents', 'payments', 'offers', 'launches', 'orders', 'schemes'],
         accounts: ['documents', 'payments', 'offers', 'launches'],
-        purchaser: ['documents', 'offers', 'launches', 'orders'],
+        purchaser: ['documents', 'offers', 'launches', 'orders', 'schemes'],
         viewer: ['documents', 'offers', 'launches'],
       });
       const owner = creds.owner!;
@@ -538,6 +539,7 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
         'documents',
         'payments',
         'orders',
+        'schemes',
       ]);
       expect((await send('PUT', owner, { on: ['documents'], quiet: null })).statusCode).toBe(200);
       // Push no longer offered: message alerts on keep the settings, without Order updates.
@@ -572,7 +574,7 @@ describe('alert settings with push (plan 15, Rulings 316, 318)', () => {
           'SELECT enabled FROM dealer.notify_pref WHERE person_id = $1',
           [p],
         );
-        expect(saved.rows[0]?.enabled).toEqual(['payments', 'deliveries', 'orders']);
+        expect(saved.rows[0]?.enabled).toEqual(['payments', 'deliveries', 'orders', 'schemes']);
       } finally {
         await msgs.close();
       }

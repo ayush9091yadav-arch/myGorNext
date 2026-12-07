@@ -1,0 +1,534 @@
+/* Schemes (owner 04-12-2026): white cards on the grey-white page, a green bar, a yellow button.
+   Quiet: no shadows beyond the page's own cards. */
+.sch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sch-card-li {
+  display: block;
+}
+.sch-card {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  height: 100%;
+  padding: 14px 36px 14px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.sch-card:hover .sch-title {
+  text-decoration: underline;
+}
+.sch-card.is-quiet {
+  background: var(--color-surface-2);
+}
+.sch-go {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  translate: 0 -50%;
+  color: var(--color-text-muted);
+}
+.sch-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sch-title,
+.sch-h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.sch-h1 {
+  font-size: 20px;
+}
+.sch-headline {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 14px;
+}
+.sch-pill {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--color-tint);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.sch-bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-border);
+}
+.sch-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--status-ok);
+}
+.sch-gap {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.sch-earned {
+  font-size: 13px;
+  font-weight: 700;
+}
+.sch-reward {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 13px;
+}
+.sch-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+.sch-days.is-urgent {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+.sch-hero {
+  display: grid;
+  gap: 10px;
+}
+.sch-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+.sch-facts dt {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+.sch-facts dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.sch-adj {
+  font-weight: 400;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.sch-limit,
+.sch-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.sch-letter {
+  justify-self: start;
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.sch-items,
+.sch-terms {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sch-item {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.sch-items li:first-child .sch-item {
+  border-top: 0;
+}
+/* the product row's photo: the same box as the cart's and the shop's (grey box, contained) */
+.sch-item-art {
+  grid-row: 1 / span 2;
+  width: 56px;
+}
+.sch-item-art .ph-box {
+  border-radius: var(--radius-md);
+}
+.sch-item-name {
+  grid-column: 2;
+  font-weight: 600;
+}
+.sch-item-sub {
+  grid-column: 2;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.sch-item svg {
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  align-self: center;
+}
+.sch-more {
+  margin-top: 8px;
+}
+.sch-terms li {
+  padding: 6px 0 6px 16px;
+  position: relative;
+  font-size: 14px;
+}
+.sch-terms li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 14px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+.sch-table-wrap {
+  overflow-x: auto;
+}
+.sch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.sch-table th,
+.sch-table td {
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+.sch-table thead th {
+  border-top: 0;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.sch-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sch-effect {
+  font-weight: 600;
+}
+.sch-effect.is-plus {
+  color: var(--status-ok);
+}
+.sch-effect.is-minus {
+  color: var(--color-danger);
+}
+.sch-chips {
+  display: grid;
+  gap: 8px;
+}
+/* the pop-up */
+.sch-pop-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 17 17 / 0.5);
+}
+.sch-pop {
+  display: grid;
+  gap: 10px;
+  justify-items: stretch;
+  width: min(380px, 100%);
+  padding: 22px 20px 16px;
+  border-radius: var(--r-sheet);
+  background: var(--color-surface);
+  text-align: center;
+}
+.sch-pop-ic {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--amber-100);
+}
+.sch-pop-title {
+  margin: 0;
+  font-size: 19px;
+}
+.sch-pop-body {
+  margin: 0 0 6px;
+  color: var(--color-text-2);
+  font-size: 15px;
+}
+@media (max-width: 767px) {
+  .sch-grid {
+    grid-template-columns: 1fr;
+  }
+  .sch-pop-back {
+    align-items: end;
+    padding: 0;
+  }
+  .sch-pop {
+    width: 100%;
+    border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  }
+}
+@media (max-width: 767px) {
+  .sch-table {
+    font-size: 13px;
+  }
+  .sch-table th,
+  .sch-table td {
+    padding-right: 6px;
+    white-space: normal;
+  }
+}
+
+/* ---------------- scheme photos (posters staff attach; 06-12-2026) ---------------- */
+/* A scheme without a photo renders none of this: no box, no gap. */
+.sch-thumb {
+  display: block;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--color-surface-2);
+}
+.sch-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* list card: a small picture on the left */
+.sch-card.has-thumb {
+  min-height: 104px;
+  padding-left: calc(14px + 76px + 12px);
+}
+.sch-card-thumb {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  width: 76px;
+  height: 76px;
+  border: 1px solid var(--color-border);
+}
+/* Home card: the first photo across the top, whole (never cropped) */
+.sch-card.has-top {
+  padding-top: 0;
+  overflow: hidden;
+}
+.sch-card-top {
+  margin: 0 -36px 6px -14px;
+  max-height: 240px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.sch-card.has-top .sch-go {
+  display: none;
+}
+/* pop-up: the poster in place of the icon */
+.sch-pop-photo {
+  justify-self: center;
+  width: min(100%, 320px);
+  max-height: 34vh;
+  border: 1px solid var(--color-border);
+}
+
+/* scheme page: the large photo above the title */
+.sch-gal {
+  display: grid;
+  margin: 0;
+  background: var(--color-surface);
+}
+.sch-gal-stage {
+  position: relative;
+  aspect-ratio: var(--sch-ratio, 1.6);
+  max-height: min(56vh, 440px);
+  width: 100%;
+  background: var(--color-surface-2);
+}
+.sch-gal-rail {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.sch-gal-rail::-webkit-scrollbar {
+  display: none;
+}
+.sch-gal-slide {
+  flex: 0 0 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.sch-gal-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sch-gal-slide:focus-visible {
+  outline: 3px solid var(--color-focus, #007185);
+  outline-offset: -3px;
+}
+.sch-gal-nav {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sch-gal-nav {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    translate: 0 -50%;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text);
+    cursor: pointer;
+  }
+  .sch-gal-nav.is-prev {
+    left: 12px;
+  }
+  .sch-gal-nav.is-next {
+    right: 12px;
+  }
+  .sch-gal-nav:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+.sch-dots {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0 0;
+}
+.sch-dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.sch-dot::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+.sch-dot.is-on::after {
+  background: var(--color-text);
+}
+.sch-gal-cap {
+  margin: 0;
+  padding: 6px var(--gut, 16px) 12px;
+  color: var(--color-text-2);
+  font-size: 14px;
+  text-align: center;
+}
+.sch-gal:not(:has(.sch-dots)) .sch-gal-cap {
+  padding-top: 10px;
+}
+
+/* the full-screen viewer (a dark neutral stage; the picture is the only colour) */
+.sch-view {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: #0f1111;
+  color: #fff;
+}
+.sch-view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px 16px;
+}
+.sch-view-count {
+  font-size: 14px;
+  opacity: 0.85;
+}
+.sch-view-x,
+.sch-view-nav {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  color: #fff;
+  cursor: pointer;
+}
+.sch-view-stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+.sch-view-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.sch-view-nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+.sch-view-nav.is-prev {
+  left: 12px;
+}
+.sch-view-nav.is-next {
+  right: 12px;
+}
+.sch-view-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.sch-view-cap {
+  margin: 0;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  font-size: 15px;
+  text-align: center;
+}
+@media (max-width: 767px) {
+  .sch-view-nav {
+    display: none;
+  }
+}

@@ -17,6 +17,7 @@ import {
   type NotificationFields,
   type NotificationKind,
   type BroadcastType,
+  type SchemeNoticeEvent,
   type NotifyCategory,
   type NotifyTypeSetting,
   type OrderNoticeState,
@@ -131,9 +132,17 @@ interface Settings {
 /** The type row that governs a notice: its own, or the defaults (all on, amounts off). */
 function typeSetting(
   st: Settings,
-  n: { kind: NotificationKind; broadcast_type?: BroadcastType | null },
+  n: {
+    kind: NotificationKind;
+    scheme_event?: SchemeNoticeEvent | null;
+    broadcast_type?: BroadcastType | null;
+  },
 ): NotifyTypeSetting {
-  const key = noticeSettingKey({ kind: n.kind, broadcastType: n.broadcast_type ?? null });
+  const key = noticeSettingKey({
+    kind: n.kind,
+    schemeEvent: n.scheme_event ?? null,
+    broadcastType: n.broadcast_type ?? null,
+  });
   return (key === null ? undefined : st.types[key]) ?? DEFAULT_TYPE_SETTING;
 }
 
@@ -157,6 +166,7 @@ interface DueRow {
   order_id: string | null;
   order_state: OrderNoticeState | null;
   body: string | null;
+  scheme_event: SchemeNoticeEvent | null;
   broadcast_type: BroadcastType | null;
   doc_code: string | null;
   doc_number: string | null;
@@ -189,6 +199,7 @@ function fieldsOf(r: DueRow): NotificationFields {
     orderRef: r.order_id !== null ? orderRef(r.order_id) : null,
     orderState: r.order_state,
     body: r.body,
+    schemeEvent: r.scheme_event,
     broadcastType: r.broadcast_type,
   };
 }
@@ -286,9 +297,10 @@ export class NotificationMessages {
       firm_id: string;
       kind: NotificationKind;
       created_at: Date;
+      scheme_event: SchemeNoticeEvent | null;
       broadcast_type: BroadcastType | null;
     }>(
-      `SELECT id, firm_id, kind, created_at, broadcast_type FROM dealer.notification
+      `SELECT id, firm_id, kind, created_at, scheme_event, broadcast_type FROM dealer.notification
         WHERE NOT fanned_out ORDER BY created_at, id LIMIT $1`,
       [FAN_BATCH],
     );
@@ -377,7 +389,7 @@ export class NotificationMessages {
     const st = await this.settings();
     const { rows } = await pool.query<DueRow>(
       `SELECT q.id, q.notification_id, q.firm_id, q.person_id, q.channel, q.marketing, q.tries,
-              q.delivered, n.order_id, n.order_state, n.body, n.broadcast_type,
+              q.delivered, n.order_id, n.order_state, n.body, n.scheme_event, n.broadcast_type,
               n.kind, n.doc_code, n.doc_number, to_char(n.doc_date, 'YYYY-MM-DD') AS doc_date,
               n.brand, n.name, n.created_at AS note_at,
               p.mobile, p.email, (p.id IS NOT NULL) AS person_active, m.role,

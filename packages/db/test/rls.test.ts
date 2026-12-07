@@ -280,6 +280,13 @@ describe('non-dealer firm tables guard', () => {
       ],
       api: ['SELECT'],
     },
+    'catalogue.scheme_photo': {
+      why: 'a scheme photo is visible exactly when the session firm has the scheme (its own progress row)',
+      policies: [
+        'scheme_scope:*:public:existsselect1fromdealer.scheme_progresspwherep.scheme_id=scheme_photo.scheme_id:-',
+      ],
+      api: ['SELECT'],
+    },
   };
   const squeeze = (e: string | null) =>
     e === null
@@ -493,6 +500,8 @@ describe('grants', () => {
       'dealer.order_issue_reply': ['SELECT', 'INSERT', 'DELETE'],
       // 065 (plan 15, Ruling 311): the API writes push subscriptions; the sync reads them to
       // send and deletes dead or idle ones. The heartbeat is the sync's own (Ruling 314).
+      // 080 (schemes): the pop-up record is the API's own insert; the worker only purges it.
+      'dealer.scheme_seen': ['SELECT', 'DELETE'],
       'auth.push_subscription': ['SELECT', 'DELETE'],
       'core.push_channel': ['SELECT', 'INSERT', 'UPDATE'],
     };

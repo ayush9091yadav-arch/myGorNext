@@ -290,6 +290,11 @@ describe('push fan-out (Rulings 316, 317, 321)', () => {
     const t = await team();
     await sub(t.owner.id);
     await sub(t.viewer.id);
+    // push defaults to every group now, so the owner opts out of these two to compare
+    await admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{documents}')`,
+      [t.firm, t.owner.id],
+    );
     await admin.query(
       `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{offers,launches}')`,
       [t.firm, t.viewer.id],
@@ -336,6 +341,12 @@ describe('push send (Rulings 318, 321, 330)', () => {
     const t = await team();
     await sub(t.owner.id);
     const night = new Date('2026-11-22T17:00:00.000Z'); // 22:30 IST
+    // quiet hours 21:00-09:00 are the person's own choice now (no default quiet hours)
+    await admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to)
+       VALUES ($1, $2, '{documents,orders}', 1260, 540)`,
+      [t.firm, t.owner.id],
+    );
     const { m, app, setNow } = setup();
     setNow(night);
     await note(t.firm, { createdAt: night });
@@ -819,6 +830,163 @@ describe('push amounts, badge and channel (Rulings 457-459)', () => {
     expect(byChannel).toEqual(new Set(['documents', 'payments']));
     // Viewer sees 3 documents (no receipt), Owner sees 4.
     expect(new Set(app.pushes.map((p) => p.badge))).toEqual(new Set([3, 4]));
+  });
+});
+
+// GroNext Schemes: a scheme notice (new / reward / confirmed / ending) pushes through the same
+// outbox, in the Schemes group (push only, on by default), for the price roles.
+describe('scheme notices push (the Schemes group)', () => {
+  const TITLE = 'LED TV: buy 6, get 1 free';
+  /** The last good copy of GroNext's settings (the feed's row). */
+  async function settings(o: {
+    types?: Record<string, { push: boolean; in_app: boolean; show_amounts: boolean }>;
+    quiet?: [number, number] | null;
+  }): Promise<void> {
+    await admin.query(
+      `INSERT INTO catalogue.notify_settings (id, synced_at, types, quiet_from, quiet_to)
+       VALUES (true, now(), $1::jsonb, $2, $3)
+       ON CONFLICT (id) DO UPDATE SET types = EXCLUDED.types, quiet_from = EXCLUDED.quiet_from,
+         quiet_to = EXCLUDED.quiet_to`,
+      [JSON.stringify(o.types ?? {}), o.quiet?.[0] ?? null, o.quiet?.[1] ?? null],
+    );
+  }
+  async function schemeNote(
+    firm: string,
+    event: 'new' | 'reward' | 'confirmed' | 'ending' = 'new',
+    key = `scheme:S1:${event}`,
+    createdAt = NOW,
+  ): Promise<string> {
+    const r = await sync.query<{ id: string }>(
+      `INSERT INTO dealer.notification (firm_id, kind, event_key, ref, name, category, scheme_event,
+                                        created_at)
+       VALUES ($1, 'scheme', $2, 'S1', $3, 'CE', $4, $5) RETURNING id`,
+      [firm, key, TITLE, event, createdAt],
+    );
+    return r.rows[0]!.id;
+  }
+
+  it('pushes the event title and the scheme title to Owner and Purchaser on the Schemes channel; never Accounts or Viewer, never WhatsApp or e-mail', async () => {
+    const t = await team();
+    for (const p of [t.owner, t.accounts, t.purchaser, t.viewer]) await sub(p.id);
+    const { m, app, wa, mailer } = setup({ wa: true, mail: true });
+    const n = await schemeNote(t.firm, 'reward');
+    await m.runOnce();
+    expect(new Set((await pushRows()).map((x) => x.person_id))).toEqual(
+      new Set([t.owner.id, t.purchaser.id]),
+    );
+    expect((await rows()).filter((x) => x.channel !== 'push')).toEqual([]);
+    expect(wa.messages).toEqual([]);
+    expect(mailer.sent).toEqual([]);
+    expect(app.pushes).toHaveLength(2);
+    expect(app.pushes[0]).toMatchObject({
+      title: 'Reward reached',
+      body: TITLE,
+      channel: 'schemes',
+      data: { n, firm: t.firm },
+    });
+  });
+
+  it('each event has its own title', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    const { m, app } = setup();
+    for (const e of ['new', 'reward', 'confirmed', 'ending'] as const) await schemeNote(t.firm, e);
+    await m.runOnce();
+    expect(app.pushes.map((p) => p.title).sort()).toEqual([
+      'New scheme for you',
+      'Reward confirmed by GroNext',
+      'Reward reached',
+      'Scheme ending soon',
+    ]);
+  });
+
+  it('the Schemes group is on by default and off when the person turned it off (checked again at send)', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await sub(t.purchaser.id);
+    await admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{documents,orders}')`,
+      [t.firm, t.purchaser.id],
+    );
+    const { m, app } = setup();
+    await schemeNote(t.firm);
+    await m.runOnce();
+    expect((await pushRows()).map((x) => x.person_id)).toEqual([t.owner.id]);
+    expect(app.pushes).toHaveLength(1);
+    // turned off between the fan-out and the send
+    await admin.query('TRUNCATE core.notify_message, dealer.notification CASCADE');
+    await schemeNote(t.firm, 'ending');
+    await m.fanOut();
+    await admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{documents}')
+       ON CONFLICT (firm_id, person_id) DO UPDATE SET enabled = '{documents}'`,
+      [t.firm, t.owner.id],
+    );
+    await m.sendDue();
+    expect((await pushRows()).find((x) => x.person_id === t.owner.id)).toMatchObject({
+      state: 'skipped',
+      reason: 'opted_out',
+    });
+    expect(app.pushes).toHaveLength(1);
+  });
+
+  it('push off (no sender): the notice stays in the list and nothing is fanned out or sent', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    const m = new NotificationMessages({
+      pool: sync,
+      log,
+      deliveries: false,
+      push: {},
+      now: () => NOW,
+    });
+    const n = await schemeNote(t.firm);
+    await m.runOnce();
+    expect(await rows()).toEqual([]);
+    expect(
+      (
+        await admin.query<{ fanned_out: boolean }>(
+          'SELECT fanned_out FROM dealer.notification WHERE id = $1',
+          [n],
+        )
+      ).rows,
+    ).toEqual([{ fanned_out: true }]);
+  });
+
+  it('quiet hours hold the push until they end; a notice older than 24 hours is not pushed', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    // 23:00 IST on 22-11, inside the quiet hours of GroNext's settings (21:00-09:00)
+    const night = new Date('2026-11-22T17:30:00.000Z');
+    await settings({ quiet: [1260, 540] });
+    const { m, app, setNow } = setup();
+    setNow(night);
+    await schemeNote(t.firm, 'new', 'scheme:S1:new', night);
+    await m.runOnce();
+    const held = await pushRows();
+    expect(held[0]).toMatchObject({ state: 'pending' });
+    expect(app.pushes).toEqual([]);
+    expect(held[0]!.next_at.toISOString()).toBe('2026-11-23T03:30:00.000Z');
+    setNow(new Date('2026-11-23T03:31:00.000Z'));
+    await m.runOnce();
+    expect(app.pushes).toHaveLength(1);
+    // too old
+    await admin.query('TRUNCATE core.notify_message, dealer.notification CASCADE');
+    await schemeNote(t.firm, 'ending', 'scheme:S2:ending', new Date(NOW.getTime() - 30 * HOUR));
+    setNow(NOW);
+    await m.runOnce();
+    expect(await pushRows()).toEqual([]);
+  });
+
+  it('a notice is pushed once: the same event key is one notice, and a rerun sends nothing more', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    const { m, app } = setup();
+    await schemeNote(t.firm, 'new', 'scheme:S1:new');
+    await expect(schemeNote(t.firm, 'new', 'scheme:S1:new')).rejects.toThrow(/duplicate key/);
+    await m.runOnce();
+    await m.runOnce();
+    expect(app.pushes).toHaveLength(1);
   });
 });
 

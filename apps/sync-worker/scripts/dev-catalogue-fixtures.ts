@@ -11,6 +11,15 @@
  *                        plus a few disabled / unlisted items the sync must drop)
  *   offers.json          the SC-2 offers feed (plan 7, docs/offers-contract.md): made-up brand
  *                        offers and bundles over those items, plus a few the sync must drop
+ *   schemes.json         the GroNext Schemes feed (docs/schemes-contract.md): demo schemes of every
+ *                        kind for the three dev firms (price support, buy X get Y with blocks
+ *                        done and one waiting for GroNext's reward choice, target slabs, a paused
+ *                        scheme, one ending soon, an ended one, a return), plus one the sync drops
+ *   settings.json        the notification settings feed (docs/notify-settings-contract.md): every
+ *                        type on, amounts off, no quiet hours, a daily broadcast cap of 2
+ *   broadcasts.json      the broadcasts feed: a Home notice, a product, a brand and a scheme
+ *                        notice, an announcement push (ann:) and a letter push (let:), for the
+ *                        three dev firms, plus one the sync drops (a price in its text)
  *   team.json            the SC-6 team feed (plan 9, docs/team-issues-contract.md): made-up
  *                        salesperson and territory-owner NAMES for the three dev firms (never a
  *                        phone number), plus a card code the portal has not activated
@@ -34,7 +43,13 @@ import type {
   FeedBundle,
   FeedOffer,
   FeedOfferLine,
+  FeedScheme,
+  FeedSchemeProgress,
+  FeedSchemeSlab,
+  BroadcastsFeed,
   OffersFeed,
+  SchemesFeed,
+  SettingsFeed,
   TeamFeed,
 } from '@mygronext/shared';
 
@@ -756,7 +771,409 @@ export function devTeam(today: string): TeamFeed {
   };
 }
 
-/** Writes `<out>/feed.json`, `<out>/offers.json`, `<out>/team.json` and `<out>/photos/**`. */
+// ---------------------------------------------------------------- schemes (GroNext Schemes)
+
+const slab = (o: Partial<FeedSchemeSlab>): FeedSchemeSlab => ({
+  from_qty: null,
+  to_qty: null,
+  from_value: null,
+  support_per_unit: null,
+  block_size: null,
+  free_qty: null,
+  free_item_code: null,
+  free_item_name: null,
+  reward_options: [],
+  cn_amount: null,
+  reward_text: null,
+  ...o,
+});
+
+/**
+ * Made-up schemes over the synthetic catalogue for the three dev firms (C-DEV-0001..3), covering
+ * every screen: price support, buy X get Y (blocks done, one waiting for GroNext's reward choice,
+ * one chosen), target slabs by value and by units, a paused scheme, one ending in 2 days with a
+ * gap, an ended one, a return and an adjustment. SCH-DEV-090 carries a link in a term, which the
+ * sync must drop. Pure; deterministic for a given `today`.
+ */
+export function devSchemes(today: string, feed: Feed): SchemesFeed {
+  const to = (d: number) => addDays(today, d);
+  const pool = (brand: string | null, group: string, n = 12): FeedItem[] =>
+    feed.items
+      .filter(
+        (i) =>
+          i.group === group &&
+          i.displayStatus === 'Enabled' &&
+          (brand === null || i.brand === brand),
+      )
+      .slice(0, n);
+  const codes = (xs: FeedItem[]) => xs.map((i) => i.code);
+  const base = {
+    brand: null,
+    category: null,
+    letter_url: null,
+    limit: { scope: 'none' as const, qty: null, counts: 'units' as const },
+    photos: [],
+  };
+  const laptops = pool('AURELON', 'LAPTOP');
+  const tvs = pool(null, 'LED-TV');
+  const washers = pool(null, 'WASHER');
+  const acs = pool(null, 'AC');
+  const fridges = pool(null, 'FRIDGE');
+  const tv = tvs[0] as FeedItem;
+  const terms = ['Counts by order date', 'Returns in the period are taken off'];
+  const schemes: FeedScheme[] = [
+    {
+      ...base,
+      code: 'SCH-DEV-001',
+      title: 'Aurelon laptops: special support on every unit',
+      kind: 'price_support',
+      status: 'active',
+      brand: 'AURELON',
+      category: 'IT',
+      valid_from: to(-10),
+      valid_to: to(20),
+      terms: [...terms, 'Support is given on the bill'],
+      items: codes(laptops),
+      slabs: [slab({ support_per_unit: 1000 })],
+    },
+    {
+      ...base,
+      code: 'SCH-DEV-002',
+      title: 'LED TV: buy 6, get 1 free',
+      kind: 'buy_x_get_y',
+      status: 'active',
+      category: 'CE',
+      valid_from: to(-15),
+      valid_to: to(15),
+      terms: [...terms, 'The free piece is added to the order that completes a block'],
+      items: codes(tvs),
+      slabs: [
+        slab({
+          block_size: 6,
+          free_qty: 1,
+          free_item_code: tv.code,
+          free_item_name: tv.name,
+          reward_options: ['cn', 'free', 'trip'],
+          cn_amount: 12000,
+          reward_text: `1 free ${tv.name} or ₹12,000 credit note`,
+        }),
+      ],
+    },
+    {
+      ...base,
+      code: 'SCH-DEV-003',
+      title: 'Washing machines: reach ₹5,00,000 and earn a credit note',
+      kind: 'target_slab',
+      status: 'active',
+      category: 'SDA',
+      valid_from: to(-20),
+      valid_to: to(25),
+      terms,
+      items: codes(washers),
+      slabs: [
+        slab({ from_value: 500000, cn_amount: 10000, reward_text: '₹10,000 credit note' }),
+        slab({ from_value: 1000000, cn_amount: 25000, reward_text: '₹25,000 credit note' }),
+        slab({ from_value: 2000000, cn_amount: 60000, reward_text: '₹60,000 credit note' }),
+      ],
+    },
+    {
+      ...base,
+      code: 'SCH-DEV-004',
+      title: 'Air conditioners: sell 20, earn a trip or ₹30,000',
+      kind: 'target_slab',
+      status: 'active',
+      category: 'CE',
+      valid_from: to(-28),
+      valid_to: to(2),
+      terms,
+      items: codes(acs),
+      slabs: [
+        slab({ from_qty: 10, to_qty: 19, cn_amount: 12000, reward_text: '₹12,000 credit note' }),
+        slab({
+          from_qty: 20,
+          reward_options: ['cn', 'trip'],
+          cn_amount: 30000,
+          reward_text: 'A trip or ₹30,000 credit note',
+        }),
+      ],
+    },
+    {
+      ...base,
+      code: 'SCH-DEV-005',
+      title: 'Refrigerators: special support on every unit',
+      kind: 'price_support',
+      status: 'paused',
+      category: 'SDA',
+      valid_from: to(-5),
+      valid_to: to(30),
+      terms,
+      items: codes(fridges),
+      slabs: [slab({ support_per_unit: 750 })],
+    },
+    {
+      ...base,
+      code: 'SCH-DEV-006',
+      title: 'Washing machines: buy 4, get 1 free (ended)',
+      kind: 'buy_x_get_y',
+      status: 'active',
+      category: 'SDA',
+      valid_from: to(-45),
+      valid_to: to(-5),
+      terms,
+      limit: { scope: 'per_partner', qty: 2, counts: 'orders' },
+      items: codes(washers),
+      slabs: [
+        slab({
+          block_size: 4,
+          free_qty: 1,
+          free_item_code: (washers[0] as FeedItem).code,
+          free_item_name: (washers[0] as FeedItem).name,
+          reward_options: ['cn', 'free'],
+          cn_amount: 18000,
+          reward_text: 'A free washing machine or ₹18,000 credit note',
+        }),
+      ],
+    },
+    {
+      ...base,
+      code: 'SCH-DEV-090',
+      title: 'Dropped by the sync',
+      kind: 'price_support',
+      status: 'active',
+      valid_from: to(-1),
+      valid_to: to(10),
+      terms: ['See https://example.test/scheme for details'],
+      items: codes(laptops.slice(0, 2)),
+      slabs: [slab({ support_per_unit: 500 })],
+    },
+  ];
+  const stamp = `${today}T06:00:00Z`;
+  const row = (
+    card: string,
+    scheme: string,
+    o: Partial<FeedSchemeProgress> = {},
+  ): FeedSchemeProgress => ({
+    card_code: card,
+    scheme_code: scheme,
+    units: 0,
+    value: 0,
+    current_slab: null,
+    next_gap_units: null,
+    next_gap_value: null,
+    blocks_done: 0,
+    blocks_waiting_choice: 0,
+    earned_amount: 0,
+    on_hold_amount: 0,
+    adjusted_amount: 0,
+    reward_choice: null,
+    settled: false,
+    updated_at: stamp,
+    lines: [],
+    ...o,
+  });
+  const line = (
+    d: number,
+    doc: string,
+    units: number,
+    effect: FeedSchemeProgress['lines'][number]['effect'],
+    amount: number | null = null,
+  ) => ({ date: to(d), doc, units, effect, amount });
+  const [c1, c2, c3] = ['C-DEV-0001', 'C-DEV-0002', 'C-DEV-0003'] as const;
+  const progress: FeedSchemeProgress[] = [
+    // price support: a lot, a little, nothing yet
+    row(c1, 'SCH-DEV-001', {
+      units: 9,
+      value: 540000,
+      lines: [line(-8, 'IN 20041', 5, 'counted'), line(-3, 'IN 20077', 4, 'counted')],
+    }),
+    row(c2, 'SCH-DEV-001', {
+      units: 2,
+      value: 118000,
+      lines: [line(-2, 'IN 20090', 2, 'counted')],
+    }),
+    row(c3, 'SCH-DEV-001'),
+    // buy 6 get 1: c1 has 2 blocks done and one waiting for GroNext's choice; c2 chose a credit
+    // note and had a return; c3 nothing yet
+    row(c1, 'SCH-DEV-002', {
+      units: 14,
+      value: 812000,
+      current_slab: 1,
+      next_gap_units: 4,
+      blocks_done: 2,
+      blocks_waiting_choice: 1,
+      earned_amount: 12000,
+      reward_choice: null,
+      lines: [
+        line(-12, 'IN 19980', 6, 'counted'),
+        line(-12, 'IN 19980', 1, 'free_piece'),
+        line(-6, 'IN 20033', 6, 'counted'),
+        line(-6, 'IN 20033', 0, 'earned', 12000),
+        line(-1, 'IN 20105', 2, 'counted'),
+      ],
+    }),
+    row(c2, 'SCH-DEV-002', {
+      units: 5,
+      value: 301000,
+      current_slab: 1,
+      next_gap_units: 1,
+      blocks_done: 1,
+      earned_amount: 8000,
+      adjusted_amount: -4000,
+      reward_choice: 'cn',
+      lines: [
+        line(-10, 'IN 19990', 6, 'counted'),
+        line(-10, 'IN 19990', 0, 'earned', 12000),
+        line(-4, 'GR 3012', -1, 'returned'),
+        line(-4, 'GR 3012', 0, 'adjusted', -4000),
+      ],
+    }),
+    row(c3, 'SCH-DEV-002'),
+    // target by value
+    row(c1, 'SCH-DEV-003', {
+      units: 7,
+      value: 612000,
+      current_slab: 1,
+      next_gap_value: 388000,
+      earned_amount: 10000,
+      lines: [line(-9, 'IN 20001', 4, 'counted'), line(-2, 'IN 20088', 3, 'counted')],
+    }),
+    row(c2, 'SCH-DEV-003', { units: 1, value: 64000, next_gap_value: 436000 }),
+    // target by units, ending in 2 days with a gap of 2
+    row(c1, 'SCH-DEV-004', {
+      units: 18,
+      value: 990000,
+      current_slab: 1,
+      next_gap_units: 2,
+      earned_amount: 12000,
+      lines: [line(-14, 'IN 19900', 10, 'counted'), line(-3, 'IN 20060', 8, 'counted')],
+    }),
+    // paused
+    row(c1, 'SCH-DEV-005', {
+      units: 3,
+      value: 150000,
+      lines: [line(-4, 'IN 20070', 3, 'counted')],
+    }),
+    row(c2, 'SCH-DEV-005'),
+    // ended
+    row(c1, 'SCH-DEV-006', {
+      units: 8,
+      value: 400000,
+      blocks_done: 2,
+      earned_amount: 36000,
+      reward_choice: 'cn',
+      settled: true,
+      lines: [line(-30, 'IN 19500', 8, 'counted'), line(-6, 'IN 19999', 0, 'earned', 36000)],
+    }),
+    // the dropped one
+    row(c1, 'SCH-DEV-090'),
+  ];
+  return { v: 1, generated_at: stamp, schemes, progress };
+}
+
+/** The settings feed of a fresh Sales Connect: every type on, amounts off, no quiet hours. */
+export function devSettings(today: string): SettingsFeed {
+  const kinds = [
+    'invoice',
+    'credit_note',
+    'receipt',
+    'dispatched',
+    'delivered',
+    'order',
+    'issue',
+    'offer',
+    'launch',
+    'letter',
+    'announcement',
+    'broadcast',
+    'scheme_new',
+    'scheme_reward',
+    'scheme_reward_confirmed',
+    'scheme_ending',
+  ] as const;
+  return {
+    v: 1,
+    generated_at: `${today}T03:00:00Z`,
+    notification_types: kinds.map((kind) => ({
+      kind,
+      push: true,
+      in_app: true,
+      show_amounts: false,
+    })),
+    quiet_hours: null,
+    broadcast_daily_cap: 2,
+    contact: null,
+  };
+}
+
+/**
+ * Made-up broadcasts for the three dev firms. Due now and valid for a day, so a run of the local
+ * stack shows them in the Notifications list (and in the fake push inbox). One carries a price,
+ * which the sync must drop. Deterministic for a given `today`.
+ */
+export function devBroadcasts(today: string, feed: Feed): BroadcastsFeed {
+  const at = (h: number) =>
+    new Date(Date.parse(`${today}T00:00:00Z`) + h * 3_600_000).toISOString();
+  const cards = ['C-DEV-0001', 'C-DEV-0002', 'C-DEV-0003'];
+  const item = feed.items.find((i) => i.displayStatus === 'Enabled');
+  const base = { send_at: at(-6), expires_at: at(30), card_codes: cards };
+  return {
+    v: 1,
+    generated_at: at(3),
+    broadcasts: [
+      {
+        ...base,
+        id: 'BCN-DEV-0001',
+        title: 'Orders cut-off today',
+        text: 'Orders placed after 6 PM are processed on the next working day.',
+        opens: { kind: 'home', ref: null },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0002',
+        title: 'Festive pick',
+        text: 'Have a look at this product before the festive rush.',
+        opens: { kind: 'product', ref: item?.code ?? 'NONE' },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0003',
+        title: 'Aurelon store',
+        text: 'See everything Aurelon in one place.',
+        opens: { kind: 'brand', ref: 'AURELON' },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0004',
+        title: 'LED TV scheme',
+        text: 'Buy 6, get 1 free. See how close you are.',
+        opens: { kind: 'scheme', ref: 'SCH-DEV-002' },
+      },
+      {
+        ...base,
+        id: 'ann:ANN-DEV-0001',
+        title: 'Holiday notice',
+        text: 'The warehouse is closed on Sunday.',
+        opens: { kind: 'home', ref: null },
+      },
+      {
+        ...base,
+        id: 'let:LET-DEV-0001',
+        title: 'New letter',
+        text: 'A letter from GroNext is ready to read.',
+        opens: { kind: 'letter', ref: 'LET-DEV-0001' },
+      },
+      {
+        ...base,
+        id: 'BCN-DEV-0090',
+        title: 'Dropped by the sync',
+        text: 'Pay ₹5,000 today.',
+        opens: null,
+      },
+    ],
+  };
+}
+
+/** Writes `<out>/feed.json`, `<out>/offers.json`, `<out>/schemes.json`, `<out>/team.json` and `<out>/photos/**`. */
 export async function writeDevCatalogue(out: string, today: string): Promise<Feed> {
   const { feed, photos } = devCatalogue(today);
   await rm(join(out, 'photos'), { recursive: true, force: true });
@@ -768,6 +1185,15 @@ export async function writeDevCatalogue(out: string, today: string): Promise<Fee
   }
   await writeFile(join(out, 'feed.json'), `${JSON.stringify(feed, null, 1)}\n`);
   await writeFile(join(out, 'offers.json'), `${JSON.stringify(devOffers(today, feed), null, 1)}\n`);
+  await writeFile(
+    join(out, 'schemes.json'),
+    `${JSON.stringify(devSchemes(today, feed), null, 1)}\n`,
+  );
+  await writeFile(join(out, 'settings.json'), `${JSON.stringify(devSettings(today), null, 1)}\n`);
+  await writeFile(
+    join(out, 'broadcasts.json'),
+    `${JSON.stringify(devBroadcasts(today, feed), null, 1)}\n`,
+  );
   await writeFile(join(out, 'team.json'), `${JSON.stringify(devTeam(today), null, 1)}\n`);
   // Ruling 525: the fake Sales Connect contact feed. The store reviewer switch is off; set
   // "enabled": true and an "until" date here to try the reviewer sign-in locally.

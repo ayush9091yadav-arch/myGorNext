@@ -3964,3 +3964,30 @@ store code.
 - **05-12-2026 (owner):** the 24-hour provisioning hold (new Owner on a store with users, unblock, contact change) is removed on live: `PROVISIONING_HOLD_HOURS=0`. The Credit Head's approval in Sales Connect is the check; notices to the person and Owners still go out. The hold can be switched back on with the setting.
 
 297. **`pdf_source_failing` waits for 30 minutes of failed reads (amends 288).** A failed manifest read stops that firm's run as before, but the alert is raised only when reads have kept failing for 30 minutes (`SOURCE_ALERT_AFTER_MS`) with no good read in between; still at most once a day. Why: on 06-12-2026 a network drop of about 15 seconds failed one read at 01:11 and paged the owner, while the next run was fine. The window is kept in the worker's memory, so a restart starts it again. Undo: set `SOURCE_ALERT_AFTER_MS` to 0.
+
+## Scheme photos (06-12-2026): posters staff attach to a scheme are shown to the stores
+
+Sales Connect's schemes feed carries `photos` per scheme (feed change 14, contract `v` still 1). The worker fetches each
+new SHA-256 once through the signed download, re-encodes it as WebP (wide and thumbnail) and keeps only those; the API
+serves them at `/v1/schemes/photos/:id` to the stores that have the scheme (row-level security on
+`catalogue.scheme_photo`, migration 083). The scheme page shows the photo above the title (swipe and dots for several,
+full-screen pinch viewer), the list a thumbnail, the Home card and the pop-up the first photo; a scheme with no photo
+looks exactly as before. Details: `docs/schemes-contract.md` (the document, step 9 of the sync, "Photos on the screens").
+
+- **Why a copy, not a link.** Same rule as the catalogue photos and the letters: stores never reach Sales Connect, and
+  the bytes we serve are bytes we produced (no metadata, bounded size).
+- **Undo.** Drop `photos` from the strict schema is not needed (it defaults to `[]`); delete the rows of
+  `catalogue.scheme_photo` and the screens fall back to the no-photo layout by themselves.
+
+## Schemes release (07-12-2026): schemes on top of the notification settings and broadcasts of 04-12-2026
+
+The Schemes module (feat/schemes) is released on top of main. Where the two sides built the same thing, main's
+behaviour stays: GroNext's settings gate a push on top of the person's own settings, a broadcast has no alert group
+and pushes on the `orders` Android channel, and an installed 1.0.1 app is served a broadcast as a `letter` notice.
+Schemes add only: the notice kind `scheme` (never served to 1.0.1), the alert group `schemes` (on for everyone, listed
+only to clients that read it), and real links for the web and an app from 1.0.2. Migrations 085-087 (renumbered after
+main's 084). Details: `docs/notify-settings-contract.md` ("Old apps"), `docs/schemes-contract.md`.
+
+- **Not carried over from feat/schemes:** its "push has every group on and no quiet hours for a person who saved
+  nothing" default, and its alert group `announcements`: both changed behaviour that is live; the owner can decide them
+  separately.

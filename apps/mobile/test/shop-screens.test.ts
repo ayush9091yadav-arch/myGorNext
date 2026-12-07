@@ -948,11 +948,11 @@ describe('shop wording (Rulings 58, 111, 126)', () => {
       .filter((w) => !/^[a-z]+(_[a-z]+)+$/.test(w))
       .join(' | ');
 
-  it('no stock, ordering, cart, payment, chat, scheme or teaser words', () => {
+  it('no stock, ordering, cart, payment, chat or teaser words (owner 04-12-2026: the word scheme is allowed)', () => {
     expect(files.length).toBeGreaterThan(4);
     for (const [f, src] of files) {
       expect(words(src), f).not.toMatch(
-        /\bstock\b|availab|deliver|dispatch|warehouse|\bqty\b|quantity|add to cart|\bcart\b|buy now|order now|reorder|place order|pay now|whatsapp|scheme|coming soon|launching|stay tuned|\bclaim\b|\bapply\b|activate|% off|mrp|dealer|credit limit/i,
+        /\bstock\b|availab|deliver|dispatch|warehouse|\bqty\b|quantity|add to cart|\bcart\b|buy now|order now|reorder|place order|pay now|whatsapp|coming soon|launching|stay tuned|\bclaim\b|\bapply\b|activate|% off|mrp|dealer|credit limit/i,
       );
       expect(src, f).not.toMatch(/wa\.me|whatsapp:/i);
     }

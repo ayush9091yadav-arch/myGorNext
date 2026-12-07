@@ -214,6 +214,8 @@ export interface ShopNav {
   /** Ruling 418: open a letter, or the Letters list on a brand (roles with `letters.view`). */
   openLetter?: (id: string) => void;
   openLetters?: (brandCode: string) => void;
+  /** Schemes (owner 04-12-2026): open a scheme (the product page's scheme line). */
+  scheme?: (code: string) => void;
 }
 
 /**

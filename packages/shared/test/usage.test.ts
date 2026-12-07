@@ -36,7 +36,7 @@ describe('usage events (Ruling 398)', () => {
     ];
     expect(new Set(all).size).toBe(all.length);
     expect([...USAGE_EVENT_KINDS].sort()).toEqual([...all].sort());
-    expect(RESERVED_EVENT_KINDS).toEqual(['scheme_view', 'scheme_join', 'scheme_progress_view']);
+    expect(RESERVED_EVENT_KINDS).toEqual(['scheme_join']);
     expect(USAGE_EVENT_KINDS).not.toContain('photo_gallery_swipe');
   });
 

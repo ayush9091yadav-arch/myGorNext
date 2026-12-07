@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -106,12 +106,10 @@ describe('the bell (Ruling 195)', () => {
       /\.\.\.\(notifying\s*\?\s*\[\s*\{\s*key: 'notifications',\s*node: \(\s*<NotificationsScreen/,
     );
     expect(home).toMatch(/if \(notifying\) \{\s+setNotifying\(false\);\s+return true;/);
-    // Settings only when the API says message alerts are on.
-    expect(home).toMatch(/messages=\{me\.features\.messages\}/);
+    // Owner 04-12-2026: no settings for partners, only the "off on this phone" line.
+    expect(home).not.toMatch(/messages=\{me\.features\.messages\}/);
     const screen = src('account/NotificationsScreen.tsx');
-    expect(screen).toMatch(
-      /\{\(messages \|\| push\) && <MessageSettings messages=\{messages\} push=\{push\} \/>\}/,
-    );
+    expect(screen).toMatch(/\{push && <PushOffLine features=\{PUSH_ON\} \/>\}/);
     expect(screen).toMatch(/setInterval\(ask, BELL_POLL_MS\)/);
     expect(screen).toMatch(/AppState\.currentState !== 'active'/);
     expect(ns.BELL_POLL_MS).toBe(60_000);
@@ -161,49 +159,37 @@ const FA = '0b8f2a9e-3c1d-4e5f-8a7b-1c2d3e4f5a6b';
 const FB = '1c9f3b0e-4d2e-4f60-9b8c-2d3e4f5a6b7c';
 const FX = '2d0a4c1f-5e3f-4a71-8c9d-3e4f5a6b7c8d';
 const meOf = (firms = [FA]) => ({ firm: { id: FA }, firms: firms.map((id) => ({ id })) });
-const view = (o: Partial<Parameters<typeof sw.PushSwitchView>[0]> = {}) =>
-  render(sw.PushSwitchView, {
-    on: false,
+const view = (o: Partial<Parameters<typeof sw.PushOffView>[0]> = {}) =>
+  render(sw.PushOffView, {
+    label: 'Turn on',
+    failed: false,
     busy: false,
-    note: null,
-    showSettings: false,
-    onToggle: vi.fn(),
-    onOpenSettings: vi.fn(),
+    onPress: vi.fn(),
     ...o,
   });
 
-describe('Show amounts in notifications (Ruling 457)', () => {
-  it('the switch carries the label and the hint, is off by default and reports a change', async () => {
-    const ms = await import('../src/account/MessageSettings');
-    const onChange = vi.fn();
-    const v = render(ms.AmountsSwitch, { value: false, onChange });
-    expect(textOf(v)).toContain('Show amounts in notifications');
-    expect(textOf(v)).toContain(
-      'Off: a notification names only the document. On an iPhone, Settings › Notifications › Show Previews › When Unlocked keeps notifications off the locked screen.',
-    );
-    const sw1 = all(v).find((e) => e.props['accessibilityRole'] === 'switch');
-    expect(sw1?.props['value']).toBe(false);
-    (sw1?.props['onValueChange'] as (v: boolean) => void)(true);
-    expect(onChange).toHaveBeenCalledWith(true);
+describe('no alert settings for partners (owner 04-12-2026)', () => {
+  it('the Alerts block is gone: no groups, no amounts switch, no quiet hours, no Save, no prefs call', () => {
+    expect(existsSync(join(import.meta.dirname, '../src/account/MessageSettings.tsx'))).toBe(false);
+    const files = [
+      'account/NotificationsScreen.tsx',
+      'push/PushSwitch.tsx',
+      'account/AccountScreen.tsx',
+      'Home.tsx',
+    ];
+    for (const f of files) {
+      const code = src(f);
+      expect(code, f).not.toMatch(/Tell me about|Show amounts|Quiet hours|MessageSettings/);
+      expect(code, f).not.toMatch(/notifications\/prefs|NotifyPrefsResponse|PUSH_AMOUNTS_WORDS/);
+      expect(code, f).not.toMatch(/label="Save"/);
+    }
   });
 
-  it('the screen shows it only while the answer carries amounts, and saves it only then', () => {
-    const settings = src('account/MessageSettings.tsx');
-    expect(settings).toMatch(/setAmounts\(x\.data\.amounts \?\? null\)/);
-    expect(settings).toMatch(
-      /\{amounts !== null && <AmountsSwitch value=\{amounts\} onChange=\{setAmounts\} \/>\}/,
-    );
-    expect(settings).toMatch(/\.\.\.\(amounts !== null && \{ amounts \}\)/);
-  });
-});
-
-describe('Alerts on the phone (plan 15)', () => {
-  it('alerts: no switch, no settings and no call when neither messages nor push is offered', async () => {
+  it('with push offered the screen shows only the off-line component, and nothing while push is not offered', async () => {
     const home = src('Home.tsx');
     expect(home).toMatch(/push=\{me\.features\.push\}/);
-    const screen = src('account/NotificationsScreen.tsx');
-    expect(screen).toMatch(/\{\(messages \|\| push\) && <MessageSettings/);
-    // The switch's own read makes no call while push is not offered.
+    expect(src('account/NotificationsScreen.tsx')).toMatch(/\{push && <PushOffLine/);
+    // The line's own read makes no call while push is not offered.
     const { loadPush } = await import('../src/push/push');
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
@@ -215,46 +201,29 @@ describe('Alerts on the phone (plan 15)', () => {
     }
   });
 
-  it('alerts: with push only the switch and groups show and WhatsApp is not named', () => {
-    const settings = src('account/MessageSettings.tsx');
-    expect(settings).toMatch(/<SectionHeader title="Alerts" \/>/);
-    expect(settings).toMatch(/\{push && <PushSwitch features=\{PUSH_ON\} \/>\}/);
-    expect(settings).toMatch(/Tell me about/);
-    // The only WhatsApp words sit inside `{messages && (...)}`.
-    const at = settings.indexOf('WhatsApp message for');
-    expect(at).toBeGreaterThan(0);
-    expect(settings.lastIndexOf('{messages && (', at)).toBeGreaterThan(
-      settings.lastIndexOf(')}', at),
-    );
-    expect((settings.match(/WhatsApp/g) ?? []).length).toBe(2); // the comment and the paragraph
-    expect(textOf(view())).not.toMatch(/whatsapp/i);
-  });
-
-  it('push switch: on asks once and shows on; a refusal shows the phone-settings line and the Open settings button only when it cannot ask again', () => {
-    const onToggle = vi.fn();
-    const off = all(view({ onToggle }));
-    const sw1 = off.find((e) => e.props['accessibilityRole'] === 'switch');
-    expect(sw1?.props['accessibilityLabel']).toBe('Notifications on this phone');
-    expect(sw1?.props['value']).toBe(false);
-    (sw1?.props['onValueChange'] as (v: boolean) => void)(true);
-    expect(onToggle).toHaveBeenCalledTimes(1);
+  it('the line says "Notifications are off on this phone" and one button: Turn on, or Open settings when the phone will not ask again', () => {
+    const onPress = vi.fn();
+    const tree = view({ onPress });
+    expect(textOf(tree)).toContain('Notifications are off on this phone');
+    expect(textOf(tree)).not.toMatch(/whatsapp|quiet|amount/i);
+    const buttons = all(tree).filter((e) => e.props['accessibilityRole'] === 'button');
+    expect(buttons).toHaveLength(1);
+    expect(textOf(buttons[0])).toBe('Turn on');
+    (buttons[0]?.props['onPress'] as () => void)();
+    expect(onPress).toHaveBeenCalledTimes(1);
     expect(
-      all(view({ on: true })).find((e) => e.props['accessibilityRole'] === 'switch')?.props[
-        'value'
+      textOf(
+        all(view({ label: 'Open settings' })).find(
+          (e) => e.props['accessibilityRole'] === 'button',
+        ),
+      ),
+    ).toBe('Open settings');
+    expect(
+      all(view({ busy: true })).find((e) => e.props['accessibilityRole'] === 'button')?.props[
+        'disabled'
       ],
     ).toBe(true);
-    const busy = all(view({ busy: true })).find((e) => e.props['accessibilityRole'] === 'switch');
-    expect(busy?.props['disabled']).toBe(true);
-    const blockedAsk = textOf(view({ note: 'blocked', showSettings: false }));
-    expect(blockedAsk).toContain("Notifications are off for myGroNext in your phone's settings.");
-    expect(blockedAsk).not.toContain('Open settings');
-    const onOpenSettings = vi.fn();
-    const blocked = all(view({ note: 'blocked', showSettings: true, onOpenSettings }));
-    const btn = blocked.find((e) => e.props['accessibilityRole'] === 'button');
-    expect(textOf(btn)).toBe('Open settings');
-    (btn?.props['onPress'] as () => void)();
-    expect(onOpenSettings).toHaveBeenCalled();
-    const failed = all(view({ note: 'failed' })).find(
+    const failed = all(view({ failed: true })).find(
       (e) => e.props['accessibilityRole'] === 'alert',
     );
     expect(textOf(failed)).toBe('That did not go through. Try again.');

@@ -17,19 +17,21 @@ export function SchemeProgress({
 }) {
   const s = schemeProgressOf(scheme);
   if (!s) return null;
-  const pct = Math.round(s.progress * 100);
+  const pct = s.progress === null ? null : Math.round(s.progress * 100);
   const body = (
     <>
       <View style={x.text}>
-        <Text style={x.title}>{s.title}</Text>
-        <View
-          style={x.bar}
-          accessibilityRole="progressbar"
-          accessibilityLabel={s.title}
-          accessibilityValue={{ min: 0, max: 100, now: pct }}
-        >
-          <View style={[x.fill, { width: `${pct}%` }]} />
-        </View>
+        <Text style={[x.title, onOpen && x.titleLink]}>{s.title}</Text>
+        {pct !== null && (
+          <View
+            style={x.bar}
+            accessibilityRole="progressbar"
+            accessibilityLabel={s.title}
+            accessibilityValue={{ min: 0, max: 100, now: pct }}
+          >
+            <View style={[x.fill, { width: `${pct}%` }]} />
+          </View>
+        )}
         {s.sub ? <Text style={x.sub}>{s.sub}</Text> : null}
       </View>
       {onOpen && <Icon name="chevron" size={20} />}
@@ -54,10 +56,12 @@ const x = StyleSheet.create({
     borderWidth: 1,
     borderColor: t.line200,
     borderRadius: 8,
-    backgroundColor: t.surface,
+    backgroundColor: t.cardBg,
   },
   text: { flex: 1, gap: 6 },
-  title: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
+  // the cart's own body text (14 regular), a link in the app's link colour when it opens a scheme
+  title: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  titleLink: { color: t.link },
   bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: t.line200 },
   fill: { height: 6, borderRadius: 3, backgroundColor: t.green700 },
   sub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },

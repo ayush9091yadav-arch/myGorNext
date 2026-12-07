@@ -64,13 +64,17 @@ export const CLIENT_EVENT_KINDS = [
   // Ruling 419: a Home banner shown (once per banner per Home open) and opened.
   'banner_view',
   'banner_click',
+  // Schemes (04-12-2026): a scheme's page shown, and the list of the store's schemes shown.
+  'scheme_view',
+  'scheme_progress_view',
 ] as const;
 
 /**
- * Reserved for the scheme module (later): the database already accepts them, the API never
- * records them and POST /v1/events drops them until that ruling.
+ * Reserved for the scheme module (later): the database already accepts it, the API never
+ * records it and POST /v1/events drops it until that ruling. (`scheme_view` and
+ * `scheme_progress_view` are client events since 04-12-2026.)
  */
-export const RESERVED_EVENT_KINDS = ['scheme_view', 'scheme_join', 'scheme_progress_view'] as const;
+export const RESERVED_EVENT_KINDS = ['scheme_join'] as const;
 
 /**
  * Retired (Ruling 399, owner 23-11-2026: no ledger in myGroNext). Never recorded again and
@@ -124,6 +128,8 @@ export const CLIENT_EVENT_SUBJECT: Readonly<Record<ClientEventKind, UsageSubject
   announcement_view: 'announcement',
   banner_view: 'banner',
   banner_click: 'banner',
+  scheme_view: 'scheme',
+  scheme_progress_view: null,
 };
 
 /** At most this many events in one POST /v1/events. */
@@ -155,7 +161,8 @@ export const SUBJECT_ID: Readonly<Record<UsageSubjectType, z.ZodType<string>>> =
   order: Uuid,
   document: Uuid,
   notification: Uuid,
-  scheme: Uuid,
+  // A scheme's code (SCH-2026-0042), not a uuid: letters, digits and dashes (the table's rule).
+  scheme: z.string().regex(/^[A-Za-z0-9-]{1,40}$/),
   letter: Uuid,
   announcement: Uuid,
   // Ruling 419: m1..m8 (managed slots), offer-<brand>, new, bundles; Ruling 433: again,

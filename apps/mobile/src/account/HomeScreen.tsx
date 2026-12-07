@@ -36,6 +36,7 @@ import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui'
 /** Review P1 point 7: the account card lists the oldest open bills, this many. */
 export const HOME_BILLS = 3;
 import { LettersStrip } from './LettersScreen';
+import { HomeSchemes } from '../schemes/SchemesScreen';
 
 /**
  * C9: an open document still owed, with its due badge. The line under the amount reads as the
@@ -123,7 +124,10 @@ export function HomeScreen({
   report,
   orders,
   letter,
+  scheme,
 }: {
+  /** Schemes (owner 04-12-2026): open one scheme (Schemes for you); absent for a role without prices. */
+  scheme?: (code: string) => void;
   /** Ruling 401: open one letter (the New letters strip); absent for a role without Letters. */
   letter?: (id: string) => void;
   me: Me;
@@ -180,6 +184,11 @@ export function HomeScreen({
                   shop={shop}
                   orders={orders}
                   letter={letter}
+                />
+                <HomeSchemes
+                  may={scheme !== undefined}
+                  onAll={() => go('schemes')}
+                  onOpen={(code) => scheme?.(code)}
                 />
                 {shop && <CatalogueRails open={shop} />}
                 {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}

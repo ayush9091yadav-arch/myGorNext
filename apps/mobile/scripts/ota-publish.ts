@@ -321,8 +321,12 @@ export function publishExport(opts: {
 }): { group: string; runtimeVersion: string; updates: StoredUpdate[] } {
   const config = JSON.parse(readFileSync(join(opts.dist, 'expoConfig.json'), 'utf8')) as {
     version?: string;
+    runtimeVersion?: unknown;
   };
-  const runtimeVersion = config.version ?? '';
+  // A pinned runtime (a JavaScript-only update over an installed binary, 1.0.2 over 1.0.1) is the
+  // config's own `runtimeVersion` string; else the app's version (the `appVersion` policy).
+  const runtimeVersion =
+    typeof config.runtimeVersion === 'string' ? config.runtimeVersion : (config.version ?? '');
   const group = randomUUID();
   const createdAt = (opts.now ?? (() => new Date()))().toISOString();
   const updates: StoredUpdate[] = [];

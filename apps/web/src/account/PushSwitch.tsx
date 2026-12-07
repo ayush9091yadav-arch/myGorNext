@@ -1,82 +1,68 @@
-import { useEffect, useId, useState } from 'react';
-import { BRAND } from '@mygronext/shared';
-import { loadPush, turnOff, turnOn, type PushSwitchState } from '../push/push';
+import { useEffect, useState } from 'react';
+import { NOTIFICATIONS_OFF_WORDS } from '@mygronext/shared';
+import { loadPush, turnOn, type PushSwitchState } from '../push/push';
 
 type Note = 'blocked' | 'unsupported' | 'failed' | null;
 
-const WORDS: Record<Exclude<Note, null>, string> = {
-  blocked: `Notifications are blocked for ${BRAND.name} in this browser. Allow them in the browser's site settings, then turn this on.`,
-  unsupported: `This browser cannot get ${BRAND.name} notifications.`,
-  failed: 'That did not go through. Try again.',
+const NOTES: Record<Exclude<Note, null>, string> = {
+  blocked:
+    "Notifications are blocked in this browser. Allow them in the browser's site settings, then turn them on here.",
+  unsupported: 'This browser cannot get notifications.',
+  failed: NOTIFICATIONS_OFF_WORDS.failed,
 };
 
 /**
- * Plan 15 (Rulings 315, 319): the browser push switch, for this browser only. Hidden where the
- * browser cannot do it or push is not offered; the browser is asked only when it is turned on.
+ * Owner 04-12-2026: the partner has no notification settings. The one thing left is this line,
+ * shown only while this browser's permission is off: "Notifications are off in this browser -
+ * Turn on". Nothing at all while they are on or this browser cannot get them.
  */
-export function PushSwitch() {
-  const id = useId();
+export function PushOffLine() {
   const [state, setState] = useState<PushSwitchState | 'loading'>('loading');
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void loadPush().then((r) => {
-      if (!live) return;
-      setState(r.state);
-      if (r.state === 'blocked') setNote('blocked');
-    });
+    void loadPush().then((r) => live && setState(r.state));
     return () => {
       live = false;
     };
   }, []);
 
-  if (state === 'loading' || state === 'hidden') return null;
+  if (state !== 'off' && state !== 'blocked') return null;
 
-  const toggle = async (want: boolean) => {
+  const turn = async () => {
     if (busy) return;
     setBusy(true);
     setNote(null);
     try {
-      if (want) {
-        const r = await turnOn();
-        if (r === 'on') setState('on');
-        else {
-          setState(r === 'blocked' ? 'blocked' : 'off');
-          setNote(r);
-        }
-      } else if (await turnOff()) setState('off');
-      else setNote('failed');
+      const r = await turnOn();
+      if (r === 'on') setState('on');
+      else {
+        if (r === 'blocked') setState('blocked');
+        setNote(r);
+      }
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="push-switch">
-      <label className="check-row push-row">
-        <input
-          type="checkbox"
-          checked={state === 'on'}
-          disabled={busy}
-          aria-describedby={`${id}-help`}
-          onChange={(e) => void toggle(e.target.checked)}
-        />
-        Notifications in this browser
-      </label>
-      <p id={`${id}-help`} className="note-help push-help">
-        A short notice on this device when something new arrives. It names the document, the order
-        or the brand.
+    <section className="mod push-off" aria-label="Notifications on this browser">
+      <p className="push-off-line">
+        <span>{NOTIFICATIONS_OFF_WORDS.browser}</span>{' '}
+        <button type="button" className="link" disabled={busy} onClick={() => void turn()}>
+          {NOTIFICATIONS_OFF_WORDS.turnOn}
+        </button>
       </p>
       {note !== null && (
         <p
           className={note === 'failed' ? 'msg bad' : 'msg push-note'}
           role={note === 'failed' ? 'alert' : 'status'}
         >
-          {WORDS[note]}
+          {NOTES[note]}
         </p>
       )}
-    </div>
+    </section>
   );
 }

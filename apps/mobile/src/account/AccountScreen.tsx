@@ -301,7 +301,8 @@ const BUTTON_SUB: Record<YouButton, string> = {
   outstanding: 'What is due',
   documents: 'Invoices, credit notes, returns',
   wishlist: 'Saved to buy later',
-  letters: 'Schemes, prices, notices',
+  letters: 'Price changes and notices',
+  schemes: 'Your progress and rewards',
 };
 
 /**

@@ -66,6 +66,11 @@ export async function unreadCount(
                 WHEN 'issue' THEN n.issue_id IS NOT NULL
                 WHEN 'letter' THEN lt.id IS NOT NULL
                 WHEN 'broadcast' THEN true
+         WHEN 'scheme' THEN EXISTS (
+                  SELECT 1 FROM catalogue.scheme sc
+                    JOIN dealer.scheme_progress sp ON sp.scheme_id = sc.id AND sp.firm_id = n.firm_id
+                   WHERE sc.code = n.ref AND sc.valid_to >= $4::date)
+                  AND EXISTS (SELECT 1 FROM catalogue.scheme_sync_state ss WHERE ss.id AND ss.synced_at > $6)
                 ELSE d.id IS NOT NULL AND NOT d.cancelled
               END
           AND r.person_id IS NULL

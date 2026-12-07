@@ -259,6 +259,42 @@ describe('POST /v1/events', () => {
     expect(anon.statusCode).toBe(401);
   });
 
+  it('schemes (04-12-2026): scheme_view counts only for a price role whose store has progress; the list view has no subject; join stays dropped', async () => {
+    await seed.sync.query(`DELETE FROM catalogue.scheme WHERE code = 'SCH-USAGE-1'`);
+    const sc = await seed.sync.query<{ id: string }>(
+      `INSERT INTO catalogue.scheme (code, title, kind, status, valid_from, valid_to)
+       VALUES ('SCH-USAGE-1', 'Usage scheme', 'buy_x_get_y', 'active', current_date - 5, current_date + 5)
+       RETURNING id`,
+    );
+    await seed.sync.query(
+      `INSERT INTO dealer.scheme_progress (firm_id, scheme_id, updated_at) VALUES ($1, $2, now())`,
+      [firmA, sc.rows[0]?.id],
+    );
+    try {
+      const a = await who('owner', firmA);
+      const b = await who('owner', firmB); // no progress row: not this store's scheme
+      const acc = await who('accounts', firmA); // not a price role
+      const batch = [
+        { kind: 'scheme_view', subjectId: 'SCH-USAGE-1' },
+        { kind: 'scheme_progress_view' },
+        { kind: 'scheme_join' },
+        { kind: 'scheme_view', subjectId: 'SCH-NO-SUCH' },
+      ];
+      for (const w of [a, b, acc]) expect((await send(w, batch)).statusCode).toBe(204);
+      expect((await eventsOf(a.id)).map((e) => `${e.kind}:${e.subject_id ?? ''}`).sort()).toEqual([
+        'scheme_progress_view:',
+        'scheme_view:SCH-USAGE-1',
+      ]);
+      expect((await eventsOf(b.id)).map((e) => e.kind)).toEqual(['scheme_progress_view']);
+      expect(await eventsOf(acc.id)).toEqual([]);
+    } finally {
+      await seed.sync.query('DELETE FROM dealer.scheme_progress WHERE scheme_id = $1', [
+        sc.rows[0]?.id,
+      ]);
+      await seed.sync.query('DELETE FROM catalogue.scheme WHERE id = $1', [sc.rows[0]?.id]);
+    }
+  });
+
   it('wrong kinds, reserved scheme kinds, server kinds and bad subjects are dropped silently', async () => {
     const w = await who('owner');
     const res = await send(w, [

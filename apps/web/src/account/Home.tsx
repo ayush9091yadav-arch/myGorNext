@@ -28,6 +28,7 @@ import { CountLink, SectionHeader, Skeleton, StatusBadge, TypeChip, cx } from '.
 import { SkeletonBlock } from './Skeleton';
 import { TeamModule } from './Team';
 import { LettersStrip } from './Letters';
+import { HomeSchemes } from '../schemes/Schemes';
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
 
@@ -272,6 +273,7 @@ export function Home() {
 
         {/* Ruling 419: shortcuts, the banner carousel and the cards over its foot. */}
         <HomeHero />
+        <HomeSchemes />
         <CatalogueRails />
         <RecentRows />
         <CatalogueBrands />

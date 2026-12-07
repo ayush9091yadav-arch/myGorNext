@@ -96,11 +96,31 @@ describe('no stock fields in the partner contract', () => {
   });
 
   it('no exported zod schema has a stock, quantity or warehouse key', () => {
-    const offenders = exported.flatMap(([name, s]) =>
-      keysOf(s)
-        .filter((k) => banned.test(k))
-        .map((k) => `${name}.${k}`),
-    );
+    // The schemes feed's wire names (docs/schemes-contract.md) are the scheme's own thresholds
+    // (`from_qty`, `to_qty`, `free_qty`, `limit.qty`), not stock; the partner API says `units`.
+    const SCHEME_WIRE = ['FeedSchemeSlab', 'FeedSchemeLimit', 'FeedScheme', 'SchemesFeed'];
+    const offenders = exported
+      .filter(([name]) => !SCHEME_WIRE.includes(name))
+      .flatMap(([name, s]) =>
+        keysOf(s)
+          .filter((k) => banned.test(k))
+          .map((k) => `${name}.${k}`),
+      );
     expect(offenders).toEqual([]);
+  });
+
+  it('the schemes partner API has no quantity keys; the feed has only its scheme thresholds', () => {
+    for (const s of [
+      shared.SchemeCard,
+      shared.SchemeDetail,
+      shared.SchemesResponse,
+      shared.SchemeCartHintResponse,
+    ])
+      expect(keysOf(s).filter((k) => banned.test(k))).toEqual([]);
+    expect(
+      keysOf(shared.SchemesFeed)
+        .filter((k) => banned.test(k))
+        .sort(),
+    ).toEqual(['free_qty', 'from_qty', 'qty', 'to_qty']);
   });
 });

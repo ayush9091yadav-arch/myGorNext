@@ -58,7 +58,7 @@ import { BundleBlock, OfferStrip } from './BundleBlock';
 import { RailFetch } from './CategoryLanding';
 import { ProductCarousel } from './Carousel';
 import { AskPrice } from './AskPrice';
-import { SchemeProgress } from './SchemeProgress';
+import { ProductSchemes } from '../schemes/Schemes';
 import {
   CatalogueAsOf,
   CatalogueNotice,
@@ -773,8 +773,8 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
             <dt>Sold by</dt>
             <dd>GroNext, GST invoice</dd>
           </dl>
-          {/* GroNext's scheme line: renders only with real scheme data (none is fed yet) */}
-          <SchemeProgress scheme={null} />
+          {/* GroNext's scheme line (owner 04-12-2026): the live schemes naming this product */}
+          <ProductSchemes id={p.id} />
           {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
           <AddToCart
             select

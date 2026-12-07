@@ -256,6 +256,46 @@ describe('publish: manifests, hashes, signatures, upload folder', () => {
     expect(res.updates[1]?.dir).toContain('updates/staging/0.2.0/android/');
   });
 
+  it('a pinned runtime (a JavaScript-only update, 1.0.2 over the 1.0.1 binary) is the update runtime, not the app version', () => {
+    const signer = makeSigner(keyPem, certPem);
+    const dist = makeExport(work, 'pin');
+    writeFileSync(
+      join(dist, 'expoConfig.json'),
+      JSON.stringify({ version: '1.0.2', runtimeVersion: '1.0.1', extra: {} }),
+    );
+    const res = publishExport({
+      dist,
+      outDir: join(work, 'out-pin'),
+      channel: 'production',
+      message: 'schemes',
+      rollout: 100,
+      assetsBaseUrl: BASE,
+      signer,
+    });
+    expect(res.runtimeVersion).toBe('1.0.1');
+    for (const u of res.updates) {
+      const m = JSON.parse(readFileSync(join(u.dir, 'manifest.json'), 'utf8')) as Manifest;
+      expect(m.runtimeVersion).toBe('1.0.1');
+      expect(u.dir).toContain('updates/production/1.0.1/');
+    }
+    // A policy object (the old appVersion policy) is not a string: the version is used.
+    writeFileSync(
+      join(dist, 'expoConfig.json'),
+      JSON.stringify({ version: '1.0.2', runtimeVersion: { policy: 'appVersion' } }),
+    );
+    expect(
+      publishExport({
+        dist,
+        outDir: join(work, 'out-pin2'),
+        channel: 'production',
+        message: 'm',
+        rollout: 100,
+        assetsBaseUrl: BASE,
+        signer,
+      }).runtimeVersion,
+    ).toBe('1.0.2');
+  });
+
   it('refuses a version that is not x.y.z and export metadata that points outside the export', () => {
     const signer = makeSigner(keyPem, certPem);
     const dist = makeExport(work, '2');

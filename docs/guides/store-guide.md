@@ -87,6 +87,7 @@ The product page shows photos, the key specs and the offers on that product.
 ## 7. Offers and schemes
 
 - **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear. Some offer lines are only for selected stores; they are marked "For selected stores", and you see them only if your store is one of them.
+- **Schemes** (Owners and Purchasers): GroNext's schemes for your store. Home shows "Schemes for you"; You, Schemes lists them (Active and Ended). A scheme page shows the poster photo when GroNext attached one (swipe for more, tap to zoom), what to buy, the rewards, how much you have counted so far, what is earned or on hold, and the terms. A product that is in a scheme shows a line under its price, and the cart shows what your order would earn. A pop-up tells you about a new scheme, a reward reached or a scheme ending soon, once per time you open the app. Figures count invoices net of returns and may be a few minutes behind.
 - **Letters** (You, Letters) are GroNext's own scheme letters, price changes, launches and policies, and the brands' letters. Only Owners and Purchasers see them. You can open and download the files. Letters that ended stay under "Older" for 12 months.
 
 ## 8. Cart and order requests
@@ -121,7 +122,8 @@ On an invoice you can see Invoiced, Dispatched, Out for delivery and Delivered, 
 ## 11. Notifications and settings
 
 - The bell on Home and the Notifications list show new invoices, credit notes, receipts, dispatches, deliveries, order updates, offers, launches, letters and messages from GroNext.
-- **You, Message settings** (when shown; the app calls this page "Message settings"): choose which groups you get: Invoices and credit notes, Payments received, Customer offers, New launches, Deliveries, Order updates. Offers and launches stay off until you turn them on. Set quiet hours (India time) so notices wait. Turn "Show amounts in notifications" on or off.
+- Alert groups, quiet hours and amounts are set by GroNext, not on your screen: from the app version with Schemes there is no alert settings page. What you chose earlier stays in force. Schemes alerts (new scheme, reward reached or confirmed, ending soon) arrive with the other alerts.
+- A message from GroNext (an announcement or a letter) shows in the list; tapping it opens Home, a product, a brand, a scheme or a letter, as GroNext chose.
 - **Notifications on this phone**: switch push on. If it says notifications are off in your phone's settings, tap **Open settings** and allow them.
 - Reply STOP to a GroNext WhatsApp message to stop messages.
 

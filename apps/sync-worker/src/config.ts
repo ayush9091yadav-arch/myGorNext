@@ -240,6 +240,13 @@ const Env = z.object({
    */
   ANNOUNCEMENTS_FEED_URL: optionalText,
   /**
+   * The GroNext Schemes feed (docs/schemes-contract.md), signed with CATALOGUE_KEYS; https
+   * outside development/test. With CATALOGUE_SOURCE=http and no SCHEMES_FEED_URL schemes are
+   * off (the API answers empty, 404 for a scheme). With CATALOGUE_SOURCE=fixture it is
+   * `<CATALOGUE_FIXTURE_DIR>/schemes.json` when present.
+   */
+  SCHEMES_FEED_URL: optionalText,
+  /**
    * docs/notify-settings-contract.md: the broadcasts feed ("Send notification"), signed with
    * CATALOGUE_KEYS; https outside development/test. Absent with CATALOGUE_SOURCE=http: off. With
    * CATALOGUE_SOURCE=fixture it is `<CATALOGUE_FIXTURE_DIR>/broadcasts.json` when present.
@@ -441,7 +448,13 @@ export function parseNotifyTemplates(text: string): Record<MessageKind, string> 
     .filter(Boolean)) {
     const [kind = '', name = '', ...rest] = part.split(':');
     // Plan 13 (Ruling 259): an in-app-only kind (order) has no message, so no template.
-    const k = NotificationKind.exclude(['order', 'issue', 'letter', 'broadcast']).safeParse(kind);
+    const k = NotificationKind.exclude([
+      'order',
+      'issue',
+      'letter',
+      'scheme',
+      'broadcast',
+    ]).safeParse(kind);
     if (!k.success || rest.length > 0 || !/^[a-z0-9_]{1,512}$/.test(name))
       throw new Error('NOTIFY_WA_TEMPLATES must be kind:template pairs');
     if (out[k.data] !== undefined) throw new Error('NOTIFY_WA_TEMPLATES names a kind twice');
@@ -541,6 +554,8 @@ export interface SyncConfig {
     letters?: { url: string; fileUrl: string } | { fixtureDir: string };
     /** SC-9 announcements (Ruling 411): every 5 minutes on its own; absent = off. */
     announcements?: { url: string } | { fixtureDir: string };
+    /** GroNext Schemes: every 15 minutes on its own; absent = off. */
+    schemes?: { url: string } | { fixtureDir: string };
     /** The broadcasts feed ("Send notification"): every 2 minutes on its own; absent = off. */
     broadcasts?: { url: string } | { fixtureDir: string };
     /** The notification settings feed ("myGroNext Settings"): every 5 minutes; absent = off. */
@@ -806,7 +821,7 @@ export function loadConfig(
       else if (url.username !== '' || url.password !== '')
         issue(K, `${K} must not carry credentials`);
     }
-    for (const K of ['SETTINGS_FEED_URL', 'BROADCASTS_FEED_URL'] as const) {
+    for (const K of ['SCHEMES_FEED_URL', 'SETTINGS_FEED_URL', 'BROADCASTS_FEED_URL'] as const) {
       const raw = v[K];
       if (raw === undefined) continue;
       let url: URL | undefined;
@@ -1396,6 +1411,11 @@ export function loadConfig(
         e.ANNOUNCEMENTS_FEED_URL !== undefined && {
           announcements: { url: e.ANNOUNCEMENTS_FEED_URL },
         }),
+      ...(e.CATALOGUE_SOURCE === 'fixture' && {
+        schemes: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
+      }),
+      ...(e.CATALOGUE_SOURCE === 'http' &&
+        e.SCHEMES_FEED_URL !== undefined && { schemes: { url: e.SCHEMES_FEED_URL } }),
       ...(e.CATALOGUE_SOURCE === 'fixture' && {
         settings: { fixtureDir: e.CATALOGUE_FIXTURE_DIR ?? '' },
       }),

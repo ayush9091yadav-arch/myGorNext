@@ -41,6 +41,7 @@ const BY_PERSON: readonly (readonly [string, string])[] = [
   ['dealer.search_history', 'person_id'],
   ['dealer.letter_read', 'person_id'],
   ['dealer.announcement_dismissal', 'person_id'],
+  ['dealer.scheme_seen', 'person_id'],
   ['analytics.event', 'person_id'],
   ['provisioning.admin_block', 'person_id'],
   ['provisioning.membership_block', 'person_id'],

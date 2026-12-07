@@ -296,6 +296,43 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
       "two-dealer leak: another firm's announcement cannot be dismissed; a dismissal is the caller's own",
     roleTest: 'role: every role can dismiss an announcement; a bad id is 404',
   },
+  // GroNext Schemes (price roles): only the session firm's schemes, progress and pop-ups.
+  'GET /v1/schemes': {
+    leakTest:
+      'two-dealer leak: schemes list shows only the schemes and progress of the session firm',
+    roleTest: 'role: only owner and purchaser read schemes; no session is 401',
+  },
+  'GET /v1/schemes/popups': {
+    leakTest:
+      'two-dealer leak: pop-ups come from the session firm schemes only and each person has their own record',
+    roleTest: 'role: only owner and purchaser get pop-ups',
+  },
+  'POST /v1/schemes/popups/:id/seen': {
+    leakTest:
+      "two-dealer leak: another firm's scheme cannot be marked seen and a record is the caller's own",
+    roleTest:
+      'role: only owner and purchaser mark a pop-up seen; a bad or unknown pop-up id is 404',
+  },
+  'POST /v1/schemes/cart-hint': {
+    leakTest:
+      'two-dealer leak: the hint counts the session firm progress and the session person cart only',
+    roleTest:
+      'role: every price role gets the hint; the cart can be given as lines or read from the stored cart',
+  },
+  'GET /v1/schemes/for-item/:code': {
+    leakTest:
+      "two-dealer leak: the product chip lists only the session firm's live schemes for the product",
+    roleTest: 'role: only owner and purchaser read the product chip',
+  },
+  'GET /v1/schemes/photos/:id': {
+    leakTest: 'two-dealer leak: another firm gets 404 for the photo and never sees it listed',
+    roleTest:
+      'role: a viewer (no price access) and no session cannot read a photo; stale schemes hide it',
+  },
+  'GET /v1/schemes/:code': {
+    leakTest: 'two-dealer leak: a scheme detail never shows another firm ledger or progress',
+    roleTest: 'role: only owner and purchaser read a scheme detail',
+  },
   'GET /v1/orders/ship-to': {
     leakTest: "two-dealer leak: ship-to lists only the session firm's SAP addresses",
     roleTest: 'role: only owner and purchaser read ship-to addresses',
