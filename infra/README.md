@@ -16,7 +16,7 @@ Deploy skeleton for myGroNext. Nothing here is applied to a live server by the r
 | `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                                                            |
 | `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)                                                       |
 | `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units                                             |
-| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167), `pdf-store.yml` (MinIO over TLS, Ruling 292)                           |
+| `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167), `pdf-store.yml` (MinIO over TLS, Ruling 292); knows PgBouncer (pooler user 70, LAN pg_hba line on one machine) and the 6-digit login code                           |
 | `pdf-store/minio-init.sh`        | MinIO stand-in for Inkwell's PDF bucket (development, rehearsal only): bucket, put-only writer, get+list reader                                  |
 
 The live procedure (single host) is in `docs/operations/`. The two-VM plan's deploy documents are in `docs/deploy/`: `deploy-runbook.md`, `rollback-runbook.md`, `go-live-checklist.md`, and the rehearsal record.
