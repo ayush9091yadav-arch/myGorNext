@@ -27,39 +27,70 @@ Every object is strict: an unknown field anywhere rejects the whole run. Wire na
 {
   "v": 1,
   "generated_at": "2026-12-03T18:00:00Z",
-  "schemes": [{
-    "code": "SCH-2026-0042",
-    "title": "Toshiba front load: buy 6, get 1 free",
-    "kind": "price_support | buy_x_get_y | target_slab",
-    "status": "active | paused",
-    "brand": "TOSHIBA", "category": "CE",
-    "valid_from": "2026-12-01", "valid_to": "2026-12-31",
-    "terms": ["Counts by order date"],
-    "letter_url": null,
-    "items": ["I0005513"],
-    "slabs": [{
-      "from_qty": 6, "to_qty": null, "from_value": null,
-      "support_per_unit": 1000,
-      "block_size": 6, "free_qty": 1, "free_item_code": "I0005513", "free_item_name": "32\" TV",
-      "reward_options": ["cn", "free", "trip"], "cn_amount": 12000, "reward_text": "1 free 32\" TV or ₹12,000 CN"
-    }],
-    "limit": {"scope": "none | per_partner | per_partner_product", "qty": 1},
-    "photos": [{
-      "id": "3fa9c2d1b07e46aa", "caption": "Winter offer poster", "order": 1,
-      "url": "/api/method/sales_connect.portal.scheme_photo?v=1&scheme=SCH-2026-0042&photo=<sha256>",
-      "sha256": "<64 hex>", "width": 1600, "height": 1000
-    }]
-  }],
-  "progress": [{
-    "card_code": "C00123", "scheme_code": "SCH-2026-0042",
-    "units": 14, "value": 812000,
-    "current_slab": 1, "next_gap_units": 4, "next_gap_value": null,
-    "blocks_done": 2, "blocks_waiting_choice": 1,
-    "earned_amount": 24000, "on_hold_amount": 0, "adjusted_amount": 0,
-    "reward_choice": null, "settled": false,
-    "updated_at": "2026-12-03T17:59:00Z",
-    "lines": [{"date": "2026-12-02", "doc": "IN 12345", "units": 4, "effect": "counted", "amount": null}]
-  }]
+  "schemes": [
+    {
+      "code": "SCH-2026-0042",
+      "title": "Toshiba front load: buy 6, get 1 free",
+      "kind": "price_support | buy_x_get_y | target_slab",
+      "status": "active | paused",
+      "brand": "TOSHIBA",
+      "category": "CE",
+      "valid_from": "2026-12-01",
+      "valid_to": "2026-12-31",
+      "terms": ["Counts by order date"],
+      "letter_url": null,
+      "items": ["I0005513"],
+      "slabs": [
+        {
+          "from_qty": 6,
+          "to_qty": null,
+          "from_value": null,
+          "support_per_unit": 1000,
+          "block_size": 6,
+          "free_qty": 1,
+          "free_item_code": "I0005513",
+          "free_item_name": "32\" TV",
+          "reward_options": ["cn", "free", "trip"],
+          "cn_amount": 12000,
+          "reward_text": "1 free 32\" TV or ₹12,000 CN"
+        }
+      ],
+      "limit": { "scope": "none | per_partner | per_partner_product", "qty": 1 },
+      "photos": [
+        {
+          "id": "3fa9c2d1b07e46aa",
+          "caption": "Winter offer poster",
+          "order": 1,
+          "url": "/api/method/sales_connect.portal.scheme_photo?v=1&scheme=SCH-2026-0042&photo=<sha256>",
+          "sha256": "<64 hex>",
+          "width": 1600,
+          "height": 1000
+        }
+      ]
+    }
+  ],
+  "progress": [
+    {
+      "card_code": "C00123",
+      "scheme_code": "SCH-2026-0042",
+      "units": 14,
+      "value": 812000,
+      "current_slab": 1,
+      "next_gap_units": 4,
+      "next_gap_value": null,
+      "blocks_done": 2,
+      "blocks_waiting_choice": 1,
+      "earned_amount": 24000,
+      "on_hold_amount": 0,
+      "adjusted_amount": 0,
+      "reward_choice": null,
+      "settled": false,
+      "updated_at": "2026-12-03T17:59:00Z",
+      "lines": [
+        { "date": "2026-12-02", "doc": "IN 12345", "units": 4, "effect": "counted", "amount": null }
+      ]
+    }
+  ]
 }
 ```
 
@@ -133,12 +164,12 @@ Field rules (beyond the types):
 
 `dealer.notification` kind `scheme`, one per firm and event, once ever (the event key is fixed):
 
-| event | key | when |
-|---|---|---|
-| `new` | `scheme:<code>:new` | the first progress row of a live, active scheme for the firm |
-| `reward` | `scheme:<code>:reward:<n>` | a block done (buy X get Y) or a slab reached; once per milestone number |
-| `confirmed` | `scheme:<code>:confirmed` | `reward_choice` goes from null to set |
-| `ending` | `scheme:<code>:ending` | 3 days or fewer left (IST), a gap to the next reward, active |
+| event       | key                        | when                                                                    |
+| ----------- | -------------------------- | ----------------------------------------------------------------------- |
+| `new`       | `scheme:<code>:new`        | the first progress row of a live, active scheme for the firm            |
+| `reward`    | `scheme:<code>:reward:<n>` | a block done (buy X get Y) or a slab reached; once per milestone number |
+| `confirmed` | `scheme:<code>:confirmed`  | `reward_choice` goes from null to set                                   |
+| `ending`    | `scheme:<code>:ending`     | 3 days or fewer left (IST), a gap to the next reward, active            |
 
 None on the first (baseline) run, except `ending`. Pushes follow the notification settings
 (`docs/notify-settings-contract.md`). The partner API is documented in
@@ -215,3 +246,22 @@ Hindi and Gujarati text, zero amounts, a store not targeted) through the real sy
 - **Web pop-up under React StrictMode.** The one pop-up ask of a page load is kept for the store it was asked
   for, so a second mount of the host (StrictMode on the dev server) shows it instead of losing it. Production
   behaviour is unchanged: one ask per open, nothing for another store after a switch.
+
+## Follow-up rulings (07-12-2026)
+
+Decided on the owner's behalf after the complex-schemes test:
+
+- **Product page: biggest reward first.** `GET /v1/schemes/for-item/:code` orders the chips by reward value,
+  biggest first: the largest rupee figure the scheme names (special support per unit, or a credit note per block
+  or slab; `schemeRewardValue` in `packages/shared/src/schemes.ts`). A free piece with no stated value counts 0.
+  Ties go by progress, then code. The page shows two lines (`PRODUCT_SCHEME_LINES`), then "+N more schemes",
+  which opens the schemes list (web `#schemes`, app You > Schemes); `productSchemeLines` in
+  `packages/shared/src/scheme-ui.ts`.
+- **"Scheme ends today" first.** On the day a scheme ends (0 days left, a gap to the next reward), its pop-up
+  comes before any milestone. The order is: ends today, milestone, ending soon (1-3 days), new scheme.
+- **The achieved cycle of a Buy X get Y.** When a block was just completed (rewards earned, nothing of the next
+  block counted yet), the card and the scheme page no longer say "Add 10 more for 1 free". They say
+  "1 reward earned. Add 10 more for the next 1 free" when Sales Connect sends a gap to the next block (the scheme
+  repeats). They say "1 reward earned" when it sends none, and "Reward settled" once `settled` is true (the period
+  is closed: nothing more to chase). The block meter shows the completed block full (10 of 10), not 0 of 10. A
+  part-filled block and a cart on top read as before.

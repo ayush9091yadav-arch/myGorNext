@@ -147,6 +147,23 @@ describe('the hero: tags, countdown, icon', () => {
 });
 
 describe('buy X get Y: the block meter', () => {
+  it('the achieved cycle (ruling 07-12-2026): 6 of 6 when a block was just completed, not 0 of 6', () => {
+    const m = blockMeter(
+      detail({
+        progress: progress({ units: 12, blocksDone: 2, blocksWaitingChoice: 0, nextGapUnits: 6 }),
+      }),
+    )!;
+    expect(m).toMatchObject({ filled: 6, fraction: 1, gap: 6, done: 2 });
+    expect(m.label).toBe('6 of 6 units in this block. 2 rewards earned');
+    // nothing earned yet: an empty block stays empty
+    const none = blockMeter(
+      detail({
+        progress: progress({ units: 0, blocksDone: 0, blocksWaitingChoice: 0, nextGapUnits: 6 }),
+      }),
+    )!;
+    expect(none).toMatchObject({ filled: 0, fraction: 0 });
+  });
+
   it('14 counted in blocks of 6 with 4 to go: 2 of 6 filled, 2 rewards earned', () => {
     const m = blockMeter(detail())!;
     expect(m).toMatchObject({ size: 6, filled: 2, gap: 4, done: 2, cells: 6 });

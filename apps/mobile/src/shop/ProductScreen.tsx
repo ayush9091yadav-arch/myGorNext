@@ -347,8 +347,9 @@ export function ProductView({
   p: Product;
   role: Role;
   onOpen: (r: ShopRoute) => void;
-  /** Schemes (owner 04-12-2026): a scheme line under the price opens its scheme. */
-  onScheme?: (code: string) => void;
+  /** Schemes (owner 04-12-2026): a scheme line under the price opens its scheme; null opens the
+   * schemes list ("+N more schemes", ruling 07-12-2026). */
+  onScheme?: (code: string | null) => void;
   /** Review P0 point 37: whether the customer-offers row is open. */
   offersOpen?: boolean;
   onToggleOffers?: () => void;
