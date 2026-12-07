@@ -4070,3 +4070,8 @@ Decided while building (differences from the design page):
   count of app versions in the usage report, an alert on `attest.key_busy`.
 
 Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
+
+## Spaced retries for login notices and security alerts (07-12-2026, notifications test)
+
+- A login or provisioning notice (`auth.message_outbox`) and a security alert (`audit.alert`) were retried on every worker run (5 s and 10 s), so all 5 tries were used up in under a minute and a short Meta or mail outage lost the notice for good. Retries are now spaced: notices wait 1, 5, 30 and 60 minutes (the same as notification messages; new column `message_outbox.next_at`, migration 092), alerts wait 1, 2, 5 and 10 minutes (kept inside `audit.alert.delivery`, no schema change). Still 5 tries, one `message_send_failed` alert after the last.
+- Undo: none needed; with `next_at` empty a row is due at once, as before.

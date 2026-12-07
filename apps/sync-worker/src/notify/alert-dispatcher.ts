@@ -18,6 +18,8 @@ export interface AlertDispatcherDeps {
   mobiles: string[];
   /** ALERT_EMAILS */
   emails: string[];
+  /** Clock for the retry spacing (tests). */
+  now?: () => Date;
 }
 
 interface Delivery {
@@ -25,6 +27,8 @@ interface Delivery {
   /** ISO time it was delivered; null while not. */
   at: string | null;
   error?: string;
+  /** ISO time before which this recipient is not tried again (after a failure). */
+  retryAt?: string;
 }
 
 interface AlertRow {
@@ -40,6 +44,8 @@ interface AlertRow {
 const BATCH = 50;
 /** Tries per recipient and channel; after that the recipient is given up for that alert. */
 export const ALERT_MAX_ATTEMPTS = 5;
+/** Minutes before try n+1 (after 1, 2, 3, 4 failures): short, an alert is urgent. */
+const ALERT_BACKOFF_MIN = [1, 2, 5, 10];
 /**
  * Detail keys that are ids or references; nothing else from detail leaves the database. Snake
  * case too (Ruling 100): the account alerts carry `firm_id`.
@@ -80,6 +86,7 @@ export class AlertDispatcher {
   /** True when this run delivered the alert for the first time. */
   private async dispatch(a: AlertRow): Promise<boolean> {
     const { mobiles, emails } = this.deps;
+    const now = (this.deps.now ?? (() => new Date()))();
     const when = formatIst(a.at);
     const state: Record<string, Delivery> = { ...(a.delivery ?? {}) };
     const sends: { key: string; send: () => Promise<void> }[] = [
@@ -98,12 +105,21 @@ export class AlertDispatcher {
     for (const { key, send } of sends) {
       const st = state[key] ?? { attempts: 0, at: null };
       if (st.at !== null || st.attempts >= ALERT_MAX_ATTEMPTS) continue;
+      if (st.retryAt !== undefined && Date.parse(st.retryAt) > now.getTime()) continue;
       try {
         await send();
-        state[key] = { attempts: st.attempts + 1, at: new Date().toISOString() };
+        state[key] = { attempts: st.attempts + 1, at: now.toISOString() };
       } catch (err) {
         const reason = reasonOf(err);
-        state[key] = { attempts: st.attempts + 1, at: null, error: reason };
+        const attempts = st.attempts + 1;
+        state[key] = {
+          attempts,
+          at: null,
+          error: reason,
+          retryAt: new Date(
+            now.getTime() + (ALERT_BACKOFF_MIN[attempts - 1] ?? 10) * 60_000,
+          ).toISOString(),
+        };
         this.deps.log.warn(
           { alertId: a.id, code: a.code, channel: key.split(':')[0], reason },
           'alert send failed',
