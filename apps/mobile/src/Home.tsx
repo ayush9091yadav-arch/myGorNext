@@ -26,6 +26,8 @@ import {
 } from '@mygronext/shared';
 import { AccountScreen } from './account/AccountScreen';
 import { DocumentsScreen } from './account/DocumentsScreen';
+import { lookUpDocument } from './account/lookUpDocument';
+import { resolveNoticeDocument } from './account/noticeDocument';
 import { HomeScreen } from './account/HomeScreen';
 import { NewLoginBanner } from './account/NewLoginBanner';
 import {
@@ -138,7 +140,12 @@ export function Home({ me }: { me: Me }) {
   const [openNotice, setOpenNotice] = useState<string | null>(null);
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
   // Ruling 214: the number Documents opens searched for, and a key so each search starts fresh.
-  const [docQuery, setDocQuery] = useState<{ n: number; q: string; open: DocumentRow | null }>({
+  const [docQuery, setDocQuery] = useState<{
+    n: number;
+    q: string;
+    open: DocumentRow | null;
+    note?: string;
+  }>({
     n: 0,
     q: '',
     open: null,
@@ -316,10 +323,10 @@ export function Home({ me }: { me: Me }) {
    * "Find document <n>" and a document notice: the Documents page searched for n (Ruling 214),
    * over the You tab (Ruling 348).
    */
-  const findDocument = useCallback((n: string) => {
+  const findDocument = useCallback((n: string, note = '') => {
     setReporting(false);
     setNotifying(false);
-    setDocQuery((d) => ({ n: d.n + 1, q: n, open: null }));
+    setDocQuery((d) => ({ n: d.n + 1, q: n, open: null, ...(note !== '' && { note }) }));
     setPage('documents');
     setTab('account');
   }, []);
@@ -389,7 +396,14 @@ export function Home({ me }: { me: Me }) {
         if (!mayShop) return;
         setNotifying(false);
         openShop(l.page === 'offer' ? { name: 'offer', id: l.id } : { name: 'product', id: l.id });
-      } else if (l.page === 'documents') findDocument(l.number);
+      } else if (l.page === 'documents') {
+        // A document notice opens that exact document, as a Recent invoices row does; not yet
+        // synced: the list searched for it, with a short note.
+        void resolveNoticeDocument(l, can(me.role, 'documents.pdf'), lookUpDocument).then((r) => {
+          if (r.to === 'detail') openDocument(r.doc);
+          else findDocument(r.number, r.note);
+        });
+      }
       // Ruling 399: a payment received opens Outstanding (no ledger page).
       else if (l.page === 'outstanding') go('outstanding');
       else if (l.page === 'letter') openLetter(l.id);
@@ -408,7 +422,7 @@ export function Home({ me }: { me: Me }) {
         } else go('home');
       }
     },
-    [mayShop, openShop, go, findDocument, me, openLetter, openScheme, pages],
+    [mayShop, openShop, go, findDocument, openDocument, me, openLetter, openScheme, pages],
   );
 
   const backShop = useCallback(() => {
@@ -851,6 +865,7 @@ export function Home({ me }: { me: Me }) {
                                               mayPdf={can(me.role, 'documents.pdf')}
                                               initialQuery={docQuery.q}
                                               initialOpen={docQuery.open}
+                                              initialNote={docQuery.note}
                                               onCloseOpen={backToYou}
                                               onBack={backToYou}
                                               openProduct={

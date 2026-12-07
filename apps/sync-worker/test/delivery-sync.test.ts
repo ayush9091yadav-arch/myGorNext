@@ -3,7 +3,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AccountSync } from '../src/account/sync.js';
 import type { DeliveryFeedRow, DeliverySource } from '../src/deliveries/source.js';
-import { syncFirmDeliveries } from '../src/deliveries/sync.js';
+import { syncFirmDeliveries, syncFreshDeliveries } from '../src/deliveries/sync.js';
 import { createLogger } from '../src/logger.js';
 import { sapRows } from './fixtures/account-sap.js';
 import { useIsolatedDatabase } from './helpers/db.js';
@@ -253,5 +253,67 @@ describe('AccountSync with a delivery source', () => {
     });
     expect(await s.runFirm(f.id)).toBe('ok');
     expect((await states(f.id)).map((r) => r.state)).toEqual(['delivered']);
+  });
+});
+
+describe('syncFreshDeliveries (fast pass)', () => {
+  const fresh = (source: DeliverySource) =>
+    syncFreshDeliveries({ pool: sync, source, log, now: NOW });
+
+  it('asks only recent, not yet delivered invoices of firms that have some', async () => {
+    const a = await firm();
+    const open = await doc(a.id, 1, { date: '2026-11-20' });
+    const done = await doc(a.id, 2, { date: '2026-11-20' });
+    await doc(a.id, 3, { date: '2026-10-01' }); // older than 30 days
+    await doc(a.id, 4, { date: '2026-11-20', cancelled: true });
+    await admin.query(
+      `INSERT INTO dealer.delivery_state (document_id, firm_id, state, state_on, synced_at)
+       VALUES ($1, $2, 'delivered', '2026-11-21', now())`,
+      [done, a.id],
+    );
+    const b = await firm(); // nothing to ask: no feed call at all
+    await doc(b.id, 5, { date: '2026-11-20' });
+    await admin.query(
+      `INSERT INTO dealer.delivery_state (document_id, firm_id, state, state_on, synced_at)
+       SELECT id, firm_id, 'delivered', '2026-11-21', now() FROM dealer.document WHERE doc_entry = 5`,
+    );
+    const src = new TableSource([
+      { invoiceDocEntry: 1, status: 'delivered', statusOn: '2026-11-22' },
+    ]);
+    expect(await fresh(src)).toBe(1);
+    expect(src.asked).toEqual([{ card: a.card, invoices: [1] }]);
+    expect((await states(a.id)).map((r) => [r.document_id, r.state])).toEqual(
+      expect.arrayContaining([
+        [open, 'delivered'],
+        [done, 'delivered'],
+      ]),
+    );
+  });
+
+  it('never clears a stored state, and one firm failing does not stop the next', async () => {
+    const a = await firm();
+    const d1 = await doc(a.id, 1, { date: '2026-11-20' });
+    await admin.query(
+      `INSERT INTO dealer.delivery_state (document_id, firm_id, state, state_on, synced_at)
+       VALUES ($1, $2, 'out_for_delivery', null, now())`,
+      [d1, a.id],
+    );
+    // the feed now says pending: the fast pass keeps what is stored (the full pass clears)
+    expect(await fresh(new TableSource([]))).toBe(0);
+    expect(await states(a.id)).toHaveLength(1);
+
+    const b = await firm();
+    await doc(b.id, 9, { date: '2026-11-20' });
+    let calls = 0;
+    const flaky: DeliverySource = {
+      states: (card) => {
+        calls += 1;
+        return card === a.card
+          ? Promise.reject(new Error('down'))
+          : Promise.resolve([{ invoiceDocEntry: 9, status: 'delivered', statusOn: '2026-11-22' }]);
+      },
+    };
+    expect(await fresh(flaky)).toBe(1);
+    expect(calls).toBe(2);
   });
 });

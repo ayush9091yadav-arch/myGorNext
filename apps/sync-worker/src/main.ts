@@ -11,6 +11,7 @@ import { loadConfig, type SyncConfig } from './config.js';
 import { FixtureAccountSource, SapAccountSource } from './account/sap-source.js';
 import { pdfSourceFor } from './account/pdf-source-config.js';
 import { AccountSync } from './account/sync.js';
+import { DELIVERY_FRESH_EVERY_MS, syncFreshDeliveries } from './deliveries/sync.js';
 import { FixtureDeliverySource, HttpDeliverySource } from './deliveries/source.js';
 import {
   type CatalogueSource,
@@ -254,6 +255,7 @@ async function main(): Promise<void> {
 
   // Account data (plan 3): every 15 minutes, plus once at start; a firm whose change probe says
   // nothing changed today is not refreshed (Ruling 95, ACCOUNT_SYNC_MODE).
+  const afterFresh: { run?: () => Promise<unknown> } = {};
   if (config.accountSync.enabled) {
     // loadConfig allows the fixture directory only in development or test.
     const source = config.accountSync.fixtureDir
@@ -286,6 +288,22 @@ async function main(): Promise<void> {
         running = null;
       }));
     jobs.push(every('account_sync', 15 * 60_000, runAccountSync, log));
+    // Fast delivery pass: Sales Connect marks an invoice delivered at any minute, so recent
+    // not-yet-delivered invoices are asked about every 2 minutes (the full pass stays in the
+    // 15-minute account sync). New "delivered" notices are derived right after.
+    if (deliverySource !== undefined) {
+      jobs.push(
+        every(
+          'delivery_fresh',
+          DELIVERY_FRESH_EVERY_MS,
+          async () => {
+            const stored = await syncFreshDeliveries({ pool: db, source: deliverySource, log });
+            if (stored > 0) await afterFresh.run?.();
+          },
+          log,
+        ),
+      );
+    }
     runAccountSync().catch((err: unknown) =>
       log.warn(
         { job: 'account_sync', reason: err instanceof Error ? err.constructor.name : 'unknown' },
@@ -733,6 +751,7 @@ async function main(): Promise<void> {
       log,
     ),
   );
+  afterFresh.run = runDerive;
   runDerive().catch((err: unknown) =>
     log.warn(
       { job: 'notify_derive', reason: err instanceof Error ? err.constructor.name : 'unknown' },

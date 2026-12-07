@@ -172,7 +172,7 @@ export function Notifications({
   openId = null,
   onOpened,
 }: {
-  onFindDocument: (n: string) => void;
+  onFindDocument: (n: string, code?: 'IN' | 'CN' | 'GR') => void;
   /** Plan 15 (Ruling 326): a notice to open once the list has loaded (a push was tapped). */
   openId?: string | null;
   onOpened?: () => void;
@@ -201,7 +201,7 @@ export function Notifications({
       setRead((s) => new Set(s).add(item.id));
       void mark({ ids: [item.id] });
     }
-    if (item.link.page === 'documents') onFindDocument(item.link.number);
+    if (item.link.page === 'documents') onFindDocument(item.link.number, item.link.code);
     else window.location.hash = hrefOf(item.link);
   };
 

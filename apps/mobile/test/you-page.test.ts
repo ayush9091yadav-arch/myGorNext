@@ -248,7 +248,7 @@ describe('the You page (Ruling 348)', () => {
     expect(h).toMatch(/if \(!pages\.includes\(pg\)\) \{\s+setPage\(null\);\s+setTab\('home'\);/);
     // Find document and a document notice: Documents searched, over You
     expect(h).toMatch(
-      /setDocQuery\(\(d\) => \(\{ n: d\.n \+ 1, q: n, open: null \}\)\);\s+setPage\('documents'\);\s+setTab\('account'\);/,
+      /setDocQuery\(\(d\) => \(\{ n: d\.n \+ 1, q: n, open: null, \.\.\.\(note !== '' && \{ note \}\) \}\)\);\s+setPage\('documents'\);\s+setTab\('account'\);/,
     );
     // a payment-received notice (Ruling 399: Outstanding, no ledger)
     expect(h).toMatch(/l\.page === 'outstanding'\) go\('outstanding'\)/);

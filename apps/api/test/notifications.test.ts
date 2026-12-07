@@ -202,7 +202,7 @@ describe('GET /v1/notifications', () => {
     expect(la.items.map((i) => i.link)).toEqual([
       { page: 'product', id: itemId },
       { page: 'outstanding' },
-      { page: 'documents', number: '5001' },
+      { page: 'documents', number: '5001', code: 'IN' },
       { page: 'offer', id: offerId },
     ]);
     expect(la.unread).toBe(4);
@@ -249,7 +249,7 @@ describe('GET /v1/notifications', () => {
       const items = NotificationsResponse.parse(r.json()).data.items;
       expect(items.find((i) => i.kind === 'delivered')).toMatchObject({
         title: 'Invoice IN 5001 delivered',
-        link: { page: 'deliveries' },
+        link: { page: 'documents', number: '5001', code: 'IN' },
       });
     } finally {
       await on.close();
