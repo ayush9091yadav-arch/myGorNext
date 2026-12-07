@@ -35,9 +35,16 @@ afterAll(async () => {
 beforeEach(async () => {
   await admin.query('TRUNCATE auth.message_outbox, audit.alert');
   lines = [];
+  clock = new Date('2026-12-07T06:00:00.000Z');
 });
 
 const AT = '2026-11-18T08:35:00.000Z'; // 14:05 IST
+
+// A fake clock: retries are spaced (1, 5, 30, 60 minutes), so a test moves it past the wait.
+let clock = new Date('2026-12-07T06:00:00.000Z');
+const later = () => {
+  clock = new Date(clock.getTime() + 2 * 3600_000);
+};
 
 /** Queues the row exactly as the API does (portal_auth, auth.queue_login_alert, 014). */
 async function loginAlert(personId: string, city: string | null = 'Ahmedabad'): Promise<number> {
@@ -61,6 +68,7 @@ function dispatcher(wa: FakeWhatsAppSender, mail: FakeMailer) {
     mailer: mail,
     log,
     backofficePhone: BACKOFFICE,
+    now: () => clock,
   });
 }
 
@@ -238,7 +246,10 @@ describe('MessageDispatcher', () => {
     const wa = new FakeWhatsAppSender();
     wa.failWith(new SendFailed(503));
     const d = dispatcher(wa, new FakeMailer());
-    for (let i = 0; i < 7; i++) await d.runOnce();
+    for (let i = 0; i < 7; i++) {
+      await d.runOnce();
+      later();
+    }
     const row = await admin.query<{ attempts: number; sent_at: Date | null; last_error: string }>(
       'SELECT attempts, sent_at, last_error FROM auth.message_outbox WHERE id = $1',
       [id],
@@ -272,6 +283,7 @@ describe('MessageDispatcher', () => {
     expect(mail.sent.map((m) => m.to[0])).toEqual(['owner@example.com']);
     wa.failFor(o.mobile, null);
     mail.failFor('user@example.com', null);
+    later();
     await d.runOnce();
     expect(wa.messages.map((m) => m.to)).toEqual([p.mobile, o.mobile]);
     expect(mail.sent.map((m) => m.to[0])).toEqual(['owner@example.com', 'user@example.com']);
@@ -312,9 +324,11 @@ describe('MessageDispatcher', () => {
       mailer: mail,
       log,
       backofficePhone: BACKOFFICE,
+      now: () => clock,
     }).runOnce();
     expect(wa.messages).toHaveLength(1);
     expect(mail.sent).toHaveLength(1);
+    later();
     await dispatcher(wa, mail).runOnce();
     expect(wa.messages).toHaveLength(1);
     expect(mail.sent).toHaveLength(1);
@@ -483,15 +497,20 @@ describe('AlertDispatcher', () => {
       log,
       mobiles: ['+919000000001', '+919000000002'],
       emails: [],
+      now: () => clock,
     });
     expect(await d.runOnce()).toBe(1);
     const sent = await admin.query<{ sent: boolean }>(
       'SELECT sent_at IS NOT NULL AS sent FROM audit.alert',
     );
     expect(sent.rows).toEqual([{ sent: true }]);
-    for (let i = 0; i < 3; i++) await d.runOnce();
+    for (let i = 0; i < 3; i++) {
+      later();
+      await d.runOnce();
+    }
     expect(wa.messages.map((m) => m.to)).toEqual(['+919000000001']);
     wa.failFor('+919000000002', null);
+    later();
     await d.runOnce();
     await d.runOnce();
     expect(wa.messages.map((m) => m.to)).toEqual(['+919000000001', '+919000000002']);
@@ -509,10 +528,14 @@ describe('AlertDispatcher', () => {
       log,
       mobiles: ['+919000000001'],
       emails: ['a@example.com', 'b@example.com'],
+      now: () => clock,
     });
     await d.runOnce();
     expect(mail.sent.map((m) => m.to)).toEqual([['a@example.com'], ['b@example.com']]);
-    for (let i = 0; i < 8; i++) await d.runOnce();
+    for (let i = 0; i < 8; i++) {
+      later();
+      await d.runOnce();
+    }
     const state = await admin.query<{
       delivery: Record<string, { attempts: number; at: string | null }>;
       sent: boolean;
@@ -536,6 +559,7 @@ describe('AlertDispatcher', () => {
     // Recipients are kept as hashes, never as numbers or addresses.
     expect(JSON.stringify(state.rows)).not.toMatch(/9000000001|example\.com/);
     wa.failWith(null);
+    later();
     await d.runOnce();
     expect(wa.messages).toHaveLength(0);
   });
@@ -551,6 +575,7 @@ describe('AlertDispatcher', () => {
       log,
       mobiles: ['+919000000001'],
       emails: [],
+      now: () => clock,
     });
     await d.runOnce();
     const row = await admin.query<{ n: string }>(
@@ -558,6 +583,7 @@ describe('AlertDispatcher', () => {
     );
     expect(row.rows[0]?.n).toBe('1');
     wa.failWith(null);
+    later();
     expect(await d.runOnce()).toBe(1);
   });
 });
