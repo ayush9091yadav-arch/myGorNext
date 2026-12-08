@@ -514,6 +514,18 @@ function pct(v: string): string {
   return p;
 }
 
+/**
+ * Ruling 537: a line's discount as shown to the store, 0 to 100 only. A real discount never falls
+ * outside that range; a value that does is SAP arithmetic on a meaningless list price (see the
+ * service lines below), so it reads 0.00 and one odd line never stops the store's whole account.
+ * A value that is not a number at all is still refused.
+ */
+function discountPct(v: string): string {
+  const paise = sapPaise(v);
+  if (paise < 0n || paise > 10_000n) return '0.00';
+  return pct(v);
+}
+
 /** Ruling 346: the lines of the kept documents, the item master's name tidied. */
 function buildDocumentLines(rows: SapAccountRows, docs: DocRow[]): DocLineRow[] {
   const kept = new Set(docs.map((d) => `${d.sapType}:${d.docEntry}`));
@@ -525,15 +537,20 @@ function buildDocumentLines(rows: SapAccountRows, docs: DocRow[]): DocLineRow[] 
     const name = text(l.ItemName).replace(CONTROL, ' ').replace(/\s+/g, ' ').slice(0, 200).trim();
     const taxable = money(l.Taxable);
     const gst = money(l.GstAmount);
+    const quantity = qty(l.Quantity);
+    // Ruling 537: a service line (service-type bill, e.g. a brand payout claim) has no item and
+    // no quantity; SAP leaves a stale list price on it and derives a "discount" from that. It is
+    // one service at its billed (taxable) amount, with no discount.
+    const service = code === '' && quantity === '0.000';
     out.push({
       sapType: l.ObjType,
       docEntry: l.DocEntry,
       lineNo: l.LineNum,
       itemCode: ITEM_CODE.test(code) ? code : null,
-      itemName: name || (ITEM_CODE.test(code) ? code : 'Item'),
-      quantity: qty(l.Quantity),
-      rate: fromPaise(money(l.Rate)),
-      discountPct: pct(l.DiscPct),
+      itemName: name || (ITEM_CODE.test(code) ? code : service ? 'Service' : 'Item'),
+      quantity: service ? '1.000' : quantity,
+      rate: fromPaise(service ? taxable : money(l.Rate)),
+      discountPct: service ? '0.00' : discountPct(l.DiscPct),
       taxable: fromPaise(taxable),
       gstPct: pct(l.GstPct),
       gstAmount: fromPaise(gst),
