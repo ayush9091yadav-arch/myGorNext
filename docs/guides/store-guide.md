@@ -177,6 +177,13 @@ The app updates through the store. Small updates can arrive by themselves. If it
 
 The app shows saved copies of your catalogue, cart, outstanding and documents with "You're offline". You cannot send orders until you reconnect.
 
+## For brand staff
+
+If GroNext opened a brand login for you (you work for a brand, not a store), sign in in the **myGroNext app** with
+your mobile number and the WhatsApp code. You see only your brands: their store pages, products, photos, specifications
+and offers, and a search over them. There is no cart, orders, invoices or account pages. To log out, tap **Log out** on
+the first page. The website does not sign brand staff in.
+
 ## Related
 
 - [Troubleshooting](troubleshooting.md)

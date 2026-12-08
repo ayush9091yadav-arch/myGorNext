@@ -205,6 +205,30 @@ flowchart TB
 
 Other channels follow the same pattern (signed `X-Portal-*` or `X-Catalogue-*` headers, HMAC-SHA256, one key set per channel): partner reports (`ISSUE_PUSH`), account deletion (`ACCOUNT_DELETION`), team, announcements, settings, broadcasts, schemes, contact and affinity feeds. Schemes: Sales Connect's Scheme Master is the master and myGroNext only reads it (`docs/schemes-contract.md`); API routes `/v1/schemes` (list, `popups`, `cart-hint`, `for-item/:code`, `photos/:id`, `:code`), price roles only.
 
+### Brand logins (owner 08-12-2026)
+
+A brand's person (a Third Party Employee in Sales Connect, approved by the Credit Head) signs in with a WhatsApp
+code in the **app only** and sees the products and brand pages of their allowed brands, nothing of any store.
+
+- Provisioning: `brand.upsert` (a `TPE-` ref, brand codes, last day) creates `auth.person` with `kind = 'brand'`,
+  `valid_until` and rows in `auth.brand_scope`. A brand person never holds a membership (trigger).
+- Login: `auth.request_otp` treats an active brand person with a brand and within their last day as a real number.
+  After the code (and the privacy step) the API makes a session with `brands` (the codes), the placeholder store id
+  `BRAND_VIEW_FIRM_ID` (all zeros; no store has it) and role `viewer`. The website answers `brand_app_only`.
+- Allow-list: `SessionGuard` answers 403 to a brand session on every handler not marked `@BrandView()`
+  (`apps/api/src/scope/brand-view.ts`): `GET /v1/me`, `POST /v1/auth/logout`, `POST /v1/me/logout-all`,
+  `POST /v1/events`, `GET /v1/catalogue/brands/:slug`, `/catalogue/products`, `/catalogue/products/:id`,
+  `/catalogue/products/:id/similar`, `/catalogue/photos/:id`, `/catalogue/brand-art/:file`, `/catalogue/offers`,
+  `/catalogue/offers/:id`. `apps/api/test/brand-login.test.ts` walks the whole router and pins the list.
+- Scope: each of those reads filters to the session's brands on the server (another brand's product, photo, offer or
+  store is 404; list, search and facets never count it). The dealer key is empty, so no per-store row and no
+  store-targeted offer line is ever visible. No GST rate, "bought before", recent views, search history or price-view
+  log. Prices: the catalogue NLC (one for every store) unless `BRAND_VIEW_PRICES=false`.
+- Revocation: the session cache checks kind, last day (IST, the app clock), status, version and the brand list on every
+  request; a change in Sales Connect ends the sessions.
+- Usage: `analytics.event` rows with `audience = 'brand'` and `firm_id` null; the sign-in is audited as
+  `login.brand` (with the brand codes) beside `login.ok`/`login.new_device`, `firm_id` null.
+
 ## Databases, schemas and roles
 
 One database (`mygronext`). Four login roles, none a superuser (`packages/db/sql/000_roles.sql`, re-run on every bootstrap, so drift is repaired):
@@ -222,7 +246,7 @@ Schemas:
 
 | Schema         | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | RLS                                                       |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `auth`         | `person`, `membership`, `trusted_device`, `login_control` (pause switch, daily cap, cache epoch), `message_outbox`, `push_subscription`, `deletion_request`, `app_attest_key` (App Attest keys of iPhone installs, Ruling 533; `portal_auth` only); the OTP and review-login functions                                                                                                                                                                                                                                                          | none (person-level)                                       |
+| `auth`         | `person` (`kind` store or brand, `valid_until`), `brand_scope`, `membership`, `trusted_device`, `login_control` (pause switch, daily cap, cache epoch), `message_outbox`, `push_subscription`, `deletion_request`, `app_attest_key` (App Attest keys of iPhone installs, Ruling 533; `portal_auth` only); the OTP and review-login functions                                                                                                                                                                                                    | none (person-level)                                       |
 | `otp`          | `secret` (HMAC key), `challenge`, `request_log`, `fail_log`, `number_lock`, `burnt_code`, `lock_log`, `network_pause`. pgcrypto lives here.                                                                                                                                                                                                                                                                                                                                                                                                     | none; reachable only through `SECURITY DEFINER` functions |
 | `core`         | `firm` (`card_code`, `group_key`, `active`, `demo`), account sync state, notification outbox and state, WhatsApp opt-outs, push channel                                                                                                                                                                                                                                                                                                                                                                                                         | none (no financial data)                                  |
 | `dealer`       | Everything per store: account, ledger lines, open items, documents and lines, PDFs, delivery state, price views, bought items, cart, orders, notifications, scheme progress, ledger lines and pop-ups seen (`scheme_progress`, `scheme_line`, `scheme_seen`, migration 085), team card, partner issues, wishlist, letters and announcements per store                                                                                                                                                                                           | **forced**, per `firm_id`                                 |
