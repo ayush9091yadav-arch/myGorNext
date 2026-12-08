@@ -31,6 +31,8 @@ export interface EraseResult {
 const BY_PERSON: readonly (readonly [string, string])[] = [
   ['auth.push_subscription', 'person_id'],
   ['auth.trusted_device', 'person_id'],
+  // Migration 094: a brand login's allowed brands.
+  ['auth.brand_scope', 'person_id'],
   ['core.notify_message', 'person_id'],
   ['dealer.notification_read', 'person_id'],
   ['dealer.notify_pref', 'person_id'],
