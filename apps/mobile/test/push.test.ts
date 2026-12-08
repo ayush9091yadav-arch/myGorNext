@@ -207,11 +207,11 @@ describe('app push (plan 15)', () => {
     expect(native.tap).toBeNull();
   });
 
-  it('push: a push in front shows no banner and calls the receive listener', async () => {
+  it('push: a push in front shows the banner and sound (no badge) and calls the receive listener', async () => {
     expect(await native.handler?.handleNotification()).toEqual({
-      shouldShowBanner: false,
-      shouldShowList: false,
-      shouldPlaySound: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
       shouldSetBadge: false,
     });
     const seen = vi.fn();

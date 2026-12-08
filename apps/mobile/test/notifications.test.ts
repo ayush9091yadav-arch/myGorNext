@@ -286,10 +286,10 @@ describe('no alert settings for partners (owner 04-12-2026)', () => {
     expect(pend.takePendingNotice()).toBeNull();
   });
 
-  it('in front: a push refreshes the bell and shows nothing', () => {
+  it('in front: a push refreshes the bell and still shows the banner', () => {
     expect(src('Home.tsx')).toMatch(/appPush\.onReceive\(askUnread\)/);
     expect(src('account/NotificationsScreen.tsx')).toMatch(/askRef\.current = ask;/);
-    expect(src('push/provider.ts')).toMatch(/shouldShowBanner: false/);
+    expect(src('push/provider.ts')).toMatch(/shouldShowBanner: true/);
   });
 
   it('session: sync runs after sign-in only when features.push', () => {

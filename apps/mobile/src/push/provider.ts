@@ -25,13 +25,13 @@ export interface AppPushProvider {
   setBadge(n: number): Promise<void>;
 }
 
-/** Ruling 320: a push while the app is in front shows no banner, plays no sound, sets no badge. */
+/** Ruling 320 (amended 08-12-2026): a push while the app is in front still shows a banner and plays the sound; the badge stays as the app sets it. */
 Notifications.setNotificationHandler({
   handleNotification: () =>
     Promise.resolve({
-      shouldShowBanner: false,
-      shouldShowList: false,
-      shouldPlaySound: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
       shouldSetBadge: false,
     }),
 });

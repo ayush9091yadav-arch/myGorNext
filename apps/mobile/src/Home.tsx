@@ -522,7 +522,7 @@ export function Home({ me }: { me: Me }) {
     handleNotice();
     return onPendingNotice(handleNotice);
   }, [handleNotice]);
-  // Ruling 320: a push while the app is in front shows nothing; the bell asks again.
+  // Ruling 320: a push while the app is in front shows its banner (amended 08-12-2026) and the bell asks again.
   useEffect(
     () => (me.features.push && pushCapable() ? appPush.onReceive(askUnread) : undefined),
     [me.features.push, askUnread],
