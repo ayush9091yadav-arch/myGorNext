@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  FeedOfferLine,
   BANNED_OFFER_WORDS,
   CatalogueHome,
   Offer,
@@ -76,6 +77,19 @@ const hl = (over: Record<string, unknown>) => ({
   emiType: null,
   benefitText: null,
   ...over,
+});
+
+describe('finance lines: dbdPct (store only, optional)', () => {
+  test('is accepted on a line, optional, and kept 0 to 100', () => {
+    expect(FeedOfferLine.safeParse(line({ dbdPct: 3.5, benefitText: 'No PF' })).success).toBe(true);
+    expect(FeedOfferLine.safeParse(line({ dbdPct: null })).success).toBe(true);
+    expect(FeedOfferLine.safeParse(line()).success).toBe(true);
+    expect(FeedOfferLine.safeParse(line({ dbdPct: 101 })).success).toBe(false);
+    expect(FeedOfferLine.safeParse(line({ dbdPct: -1 })).success).toBe(false);
+  });
+  test("the brand's MBD is not a key of the feed: a strict line refuses it", () => {
+    expect(FeedOfferLine.safeParse(line({ mbdPct: 10.75 })).success).toBe(false);
+  });
 });
 
 describe('offers feed (SC-2 offers v1)', () => {

@@ -167,6 +167,8 @@ export const FeedOfferLine = z
     cardCashback: FeedRupees,
     cardCashbackPct: z.number().min(0).max(100).nullable(),
     cardLabel: feedText(80).nullable(),
+    /** Finance lines: the store's own cost, shown as "Your cost". Optional: sent only when Sales Connect's Send DBD switch is on. */
+    dbdPct: z.number().min(0).max(100).nullable().optional(),
     emiType: EmiType.nullable(),
     emiTenures: feedText(60).nullable(),
     banks: feedText(300).nullable(),
@@ -296,6 +298,8 @@ export const OfferBenefit = z.object({
   cardCashback: Money.nullable(),
   cardCashbackPct: z.number().min(0).max(100).nullable(),
   cardLabel: z.string().nullable(),
+  /** The store's own cost of a finance line ("Your cost: x%"). Store-only: the customer explainer and share card never use it. */
+  dbdPct: z.number().min(0).max(100).nullable().optional(),
   emiType: EmiType.nullable(),
   emiTenures: z.string().nullable(),
   banks: z.string().nullable(),

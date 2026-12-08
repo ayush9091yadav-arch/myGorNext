@@ -188,6 +188,7 @@ interface LineRow {
   card_cashback: string | null;
   card_cashback_pct: string | null;
   card_label: string | null;
+  dbd_pct: string | null;
   emi_type: EmiType | null;
   emi_tenures: string | null;
   banks: string | null;
@@ -227,7 +228,7 @@ async function liveLines(
      SELECT l.offer_id, l.applies_to, g.slug AS group_slug, g.name AS group_name,
             (SELECT count(DISTINCT c.item_id)::int FROM c WHERE c.line_id = l.id) AS covered,
             l.upi_cashback::text, l.upi_note, l.card_cashback::text,
-            l.card_cashback_pct::text, l.card_label, l.emi_type, l.emi_tenures, l.banks,
+            l.card_cashback_pct::text, l.card_label, l.dbd_pct::text, l.emi_type, l.emi_tenures, l.banks,
             l.min_bill::text, l.slab_cashback::text, l.max_amount::text, l.benefit_text, l.partner_only, l.selected_only,
             CASE WHEN l.line_to < o.valid_to THEN to_char(l.line_to, 'YYYY-MM-DD') END AS line_to
        FROM catalogue.offer_line l
@@ -260,6 +261,7 @@ const benefit = (l: LineRow): OfferBenefit => ({
   cardCashback: l.card_cashback,
   cardCashbackPct: l.card_cashback_pct === null ? null : Number(l.card_cashback_pct),
   cardLabel: l.card_label,
+  ...(l.dbd_pct === null ? {} : { dbdPct: Number(l.dbd_pct) }),
   emiType: l.emi_type,
   emiTenures: l.emi_tenures,
   banks: l.banks,

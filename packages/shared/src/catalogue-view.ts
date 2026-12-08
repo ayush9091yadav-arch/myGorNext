@@ -372,7 +372,16 @@ export function benefitRows(b: OfferBenefit, brand: string): string[] {
     rows.push(
       `${EMI_LABEL[b.emiType]}${b.emiTenures ? ` · ${b.emiTenures}${/month/i.test(b.emiTenures) ? '' : ' months'}` : ''}`,
     );
+  else if (b.emiTenures && /^\d+\/\d+$/.test(b.emiTenures)) {
+    // a finance line: tenure / advance EMIs ("15/0")
+    const [months, advance] = b.emiTenures.split('/') as [string, string];
+    rows.push(
+      `EMI · ${months} months, ${Number(advance) === 0 ? 'no' : advance} advance EMI${Number(advance) === 1 ? '' : 's'}`,
+    );
+  }
   if (b.benefitText) rows.push(b.benefitText);
+  if (b.dbdPct !== null && b.dbdPct !== undefined && b.dbdPct > 0)
+    rows.push(`Your cost: ${Number(b.dbdPct.toFixed(2))}%`);
   if (b.minBill !== null && Number(b.minBill) > 0)
     rows.push(`On bills of ${rupees(b.minBill)} or more`);
   if (b.maxAmount !== null && Number(b.maxAmount) > 0) rows.push(`Up to ${rupees(b.maxAmount)}`);

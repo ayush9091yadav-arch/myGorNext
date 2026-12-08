@@ -515,6 +515,8 @@ export const catalogueOfferLine = catalogue.table(
     cardCashback: money('card_cashback'),
     cardCashbackPct: numeric('card_cashback_pct', { precision: 5, scale: 2 }),
     cardLabel: text('card_label'),
+    // 094: the store's own cost of a finance line ("Your cost"); null = none sent.
+    dbdPct: numeric('dbd_pct', { precision: 5, scale: 2 }),
     emiType: text('emi_type', { enum: ['no_cost', 'low_cost'] }),
     emiTenures: text('emi_tenures'),
     banks: text('banks'),
