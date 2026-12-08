@@ -159,6 +159,11 @@ capable, permission, registered and last used; then counts by app version and by
 but not asked / can get push but the phone said no / allowed but not registered / this build cannot get push / no
 report). Phones with no report are older apps that have not been opened since the server learned this route.
 
+**Reading the permission (owner 08-12-2026).** `provider.permission()` is `granted` if the system granted it,
+`undetermined` if it can still ask (`canAskAgain`), else `denied`. Android 13 and newer report status `denied` with
+`canAskAgain` true before the first request, so the status alone is not used. Granted but not registered (Android 12
+and older never ask) is registered silently by `syncPush`, with no prompt.
+
 ### Reminder to turn notifications on (Ruling 534)
 
 A dismissible white card (radius 12, round amber bell) on Home (under the first rail) and the same card on the

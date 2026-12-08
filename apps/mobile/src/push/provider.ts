@@ -71,8 +71,10 @@ export const realProvider: AppPushProvider = {
     return extra?.push === true && (Platform.OS === 'ios' || Platform.OS === 'android');
   },
   async permission() {
+    // Android 13+ says status 'denied' (canAskAgain true) before the first request, so the status
+    // alone cannot tell "never asked" from "said no": only canAskAgain can (owner 08-12-2026).
     const p = await Notifications.getPermissionsAsync();
-    return p.granted ? 'granted' : p.status === 'denied' ? 'denied' : 'undetermined';
+    return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
   },
   async request() {
     if (Platform.OS === 'android') await makeChannels();

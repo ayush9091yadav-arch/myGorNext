@@ -365,6 +365,11 @@ describe('notification permission: asked once, on the first open (owner 04-12-20
     expect(await push.pushAskDue({ push: true })).toBe(true);
   });
 
+  it('Android 13: denied but can ask again (never asked) is due, so the first open asks', async () => {
+    native.status = { granted: false, status: 'denied', canAskAgain: true };
+    expect(await push.pushAskDue({ push: true })).toBe(true);
+  });
+
   it('never due where push is not offered (no call at all), once the phone says no, or when already on', async () => {
     expect(await push.pushAskDue({ push: false })).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
