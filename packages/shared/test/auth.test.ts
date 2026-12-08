@@ -126,8 +126,10 @@ describe('login contracts', () => {
 
   test('AuthErrorCode lists the login errors', () => {
     expect(AuthErrorCode.options).toContain('otp_wrong');
-    // 11 login errors, and the 3 attestation answers of Ruling 533
-    expect(AuthErrorCode.options).toHaveLength(14);
+    // 11 login errors, the 3 attestation answers of Ruling 533, and brand_app_only (owner
+    // 08-12-2026: a brand login signs in through the app only)
+    expect(AuthErrorCode.options).toHaveLength(15);
+    expect(AuthErrorCode.options).toContain('brand_app_only');
   });
 
   test('ApiErrorBody accepts optional details', () => {

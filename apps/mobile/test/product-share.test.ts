@@ -157,7 +157,7 @@ describe('share a product: details and photo (Ruling 450, phone)', () => {
     const src = readFileSync(join(__dirname, '../src/shop/ProductScreen.tsx'), 'utf8');
     expect(src).not.toMatch(/topRow/);
     expect(src).toMatch(
-      /<Gallery p=\{p\} \/>\s*<View style=\{p_\.shareOn\}>\s*<ShareProductButton p=\{p\} onPress=\{\(\) => setSharing\(true\)\} \/>/,
+      /<Gallery p=\{p\} \/>\s*<View style=\{p_\.shareOn\}>\s*\{!brand && \(?\s*<ShareProductButton p=\{p\} onPress=\{\(\) => setSharing\(true\)\} \/>/,
     );
     expect(src).toMatch(/<BackRow label=\{nav\.backLabel\} onPress=\{nav\.back\} spelled \/>/);
   });
