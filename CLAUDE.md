@@ -20,6 +20,7 @@ These rules apply to every contributor, human or AI agent. `CLAUDE.md` is a copy
 | An API route, error code or message, rate limit                         | `docs/guides/troubleshooting.md`, the matching `docs/*-contract.md`, `docs/architecture.md`                       |
 | A database table, column, role, grant, RLS policy or migration          | `docs/architecture.md` (schemas and roles), `docs/developer/migrations.md`                                        |
 | A feed or signed channel to or from Sales Connect or SAP                | the matching `docs/*-contract.md`, `docs/architecture.md` (data flows), `docs/operations/sales-connect-config.md` |
+| What staff can read about a person's activity (Sales Connect Activity)  | `docs/partner-activity-contract.md`, `docs/guides/staff-guide.md` (section 15), `docs/security.md` |
 | Provisioning, quarantine reasons, store block/unblock                   | `docs/provisioning-contract.md`, `docs/guides/staff-guide.md`, `docs/guides/troubleshooting.md`                   |
 | Login, codes, locks, sessions, rate limits, retention, deletion         | `docs/security.md`, `docs/guides/store-guide.md`, `docs/guides/troubleshooting.md`                                |
 | A worker job, schedule or interval                                      | `docs/architecture.md` (worker schedule), `docs/operations/monitoring-and-alerts.md`                              |

@@ -10,6 +10,7 @@ import {
   ProvisioningEvent,
 } from './contract.js';
 import type { FirmSap } from '../firm/sap-firm.js';
+import { registerPartnerActivity } from '../partner-activity/route.js';
 import { verifySignature } from './signature.js';
 import { type ProvisioningTls, TLS_MIN_VERSION } from './tls.js';
 
@@ -19,6 +20,8 @@ export interface ProvisioningServerDeps {
   /** portal_sync */
   pool: pg.Pool;
   keys: Map<string, Buffer>;
+  /** PARTNER_ACTIVITY_KEYS: the staff activity read (empty or absent: 404). */
+  activityKeys?: Map<string, Buffer>;
   /** Xcelerate's source addresses (PROVISIONING_ALLOWED_IPS). */
   allowedIps: string[];
   log: Logger;
@@ -127,6 +130,13 @@ export function buildProvisioningServer(deps: ProvisioningServerDeps): FastifyIn
       deps.log.error({ eventId, reason: reasonOf(err) }, 'provisioning event failed');
       return reply.code(500).send({ error: 'internal' });
     }
+  });
+
+  registerPartnerActivity(app, {
+    pool: deps.pool,
+    keys: deps.activityKeys ?? new Map(),
+    log: deps.log,
+    now,
   });
 
   return app;

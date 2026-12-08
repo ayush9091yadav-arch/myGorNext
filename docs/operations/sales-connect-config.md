@@ -118,7 +118,7 @@ All feed URLs are `https://xcelerate.gronext.in/api/method/sales_connect.portal.
 
 Account data (invoices, credit notes, receipts, outstanding) does **not** come from Sales Connect. It comes from SAP with a read-only SQL login every 15 minutes, and the best-seller lists every 6 hours. The worker's egress must reach `xcelerate.gronext.in` (or `10.0.0.2`) and the SAP SQL host.
 
-The wire shape of each feed is in its contract: [catalogue](../catalogue-contract.md), [offers](../offers-contract.md), [team and reports](../team-issues-contract.md), [announcements](../announcements-contract.md), [letters](../letters-contract.md), [delivery](../delivery-contract.md), [orders](../order-request-contract.md), [settings and broadcasts](../notify-settings-contract.md), [account deletion](../account-deletion-contract.md).
+The wire shape of each feed is in its contract: [catalogue](../catalogue-contract.md), [offers](../offers-contract.md), [team and reports](../team-issues-contract.md), [announcements](../announcements-contract.md), [letters](../letters-contract.md), [delivery](../delivery-contract.md), [orders](../order-request-contract.md), [settings and broadcasts](../notify-settings-contract.md), [account deletion](../account-deletion-contract.md), [partner activity](../partner-activity-contract.md) (key `PARTNER_ACTIVITY_KEYS` on the portal, `partner_portal_activity_keys` in Sales Connect site_config; address and CA as provisioning).
 
 ## When something does not arrive
 

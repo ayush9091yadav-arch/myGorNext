@@ -228,6 +228,8 @@ services:
       PROVISIONING_PORT: '4102'
       PROVISIONING_ALLOWED_IPS: ${PROVISIONING_ALLOWED_IPS:?set PROVISIONING_ALLOWED_IPS}
       PROVISIONING_KEYS: ${PROVISIONING_KEYS:?set PROVISIONING_KEYS}
+      # Staff read of one person's activity (docs/partner-activity-contract.md), its own keys. Empty: route off.
+      PARTNER_ACTIVITY_KEYS: ${PARTNER_ACTIVITY_KEYS:-}
       # Optional https for the receiver (both or neither; empty = plain http). Mount the PEM pair
       # read-only first; the key must be readable by the container user (uid 1000), mode 0400/0600.
       PROVISIONING_TLS_CERT_FILE: ${PROVISIONING_TLS_CERT_FILE:-}

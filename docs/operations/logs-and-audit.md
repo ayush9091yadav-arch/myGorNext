@@ -7,7 +7,7 @@ There are four different records. Do not mix them up.
 | Record         | What it is                                                              | Where                                 |
 | -------------- | ----------------------------------------------------------------------- | ------------------------------------- |
 | Container logs | What each program prints: errors, sync results, access lines            | Docker, per container (`docker logs`) |
-| `audit.event`  | Security and admin actions inside the database (who did what, ids only) | Postgres, schema `audit`              |
+| `audit.event`  | Security and admin actions inside the database (who did what, ids only; includes `partner_activity.lookup`: which Sales Connect user looked at which Partner User's activity) | Postgres, schema `audit`              |
 | `audit.alert`  | The alerts that are e-mailed to you                                     | Postgres, schema `audit`              |
 | `AUDIT-LOG.md` | The history of what **people** did to the server                        | `/srv/mygronext/AUDIT-LOG.md`         |
 
