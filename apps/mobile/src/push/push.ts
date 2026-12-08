@@ -1,7 +1,7 @@
 import { type DevicePushPermission, type PushPlatform, PushStateResponse } from '@mygronext/shared';
 import { Platform } from 'react-native';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api/client';
-import { tokenStore } from '../auth/token-store';
+import { askScheduleDue, loadAskState, recordAskShown } from './ask-schedule';
 import { fakeProvider } from './fake-provider';
 import { type AppPushProvider, realProvider } from './provider';
 
@@ -80,31 +80,47 @@ export async function syncPush(): Promise<void> {
 }
 
 /**
- * Owner 04-12-2026: the first open on a phone asks once: a one-screen explainer, then the
- * system's "Allow notifications?". Due only when push is offered and this build can do it, the
- * explainer was never shown on this phone, this phone is not registered and the system has not
- * been asked yet (an answer, either way, is never asked again). Never throws.
+ * Owner 08-12-2026: the full-screen ask on app open (it replaces the one-time explainer of
+ * 04-12-2026). Due when push is offered and this build can do it, the session may be reminded,
+ * this phone is not registered, the system permission is not already granted (then `syncPush`
+ * registers it silently) and the schedule allows it (`ask-schedule.ts`: once a day, every 7 days
+ * after 5 "Not now"). Never throws.
  */
-export async function pushAskDue(features: { push: boolean }): Promise<boolean> {
-  if (!features.push || !real.capable()) return false;
+export async function pushAskDue(
+  features: { push: boolean },
+  sessionOk: boolean = true,
+  now: number = Date.now(),
+): Promise<boolean> {
+  if (!features.push || !sessionOk || !real.capable()) return false;
   try {
-    if (await tokenStore.getPushAsked()) return false;
+    if (!askScheduleDue(await loadAskState(), now)) return false;
     const s = (await apiGet(PATH, PushStateResponse)).data;
     if (s.on) return false;
     const p = providerFor(s.mode);
-    return p.capable() && (await p.permission()) === 'undetermined';
+    return p.capable() && (await p.permission()) !== 'granted';
   } catch {
     return false;
   }
 }
 
-/** The explainer is on screen: it is never shown again on this phone (even if the app is closed). */
+/** The ask is on screen: it is not shown again for a day (even if the app is closed). */
 export async function markPushAsked(): Promise<void> {
-  try {
-    await tokenStore.setPushAsked();
-  } catch {
-    // best effort: worst case the explainer shows once more
-  }
+  await recordAskShown();
+}
+
+let lastResync = 0;
+/** Tests: forget the last foreground re-sync. */
+export function resetPushResync(): void {
+  lastResync = 0;
+}
+/**
+ * The app came to the front: register this phone if the permission was granted meanwhile (the
+ * person switched it on in the phone's Settings). At most every 10 minutes. Never asks, never throws.
+ */
+export async function resyncPushOnForeground(now: number = Date.now()): Promise<void> {
+  if (now - lastResync < 10 * 60_000) return;
+  lastResync = now;
+  await syncPush();
 }
 
 /** Whether the system will show its prompt again (for the "Open settings" button). */

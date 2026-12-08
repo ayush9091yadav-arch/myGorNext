@@ -185,7 +185,7 @@ None on the first (baseline) run, except `ending`. Pushes follow the notificatio
 - Usage events: `scheme_view` (the scheme page shown; subject = the scheme code) and `scheme_progress_view` (the list
   shown; no subject) are client events; `scheme_join` stays reserved. The API records a `scheme_view` only for a store
   with a progress row.
-- One pop-up per app open (a module flag on the web and the app); on the app the notification explainer comes first and
+- One pop-up per app open (a module flag on the web and the app); on the app the notification ask comes first and
   a scheme pop-up never follows it in the same open.
 - The app's JavaScript is version 1.0.2 over the installed 1.0.1 binary: `runtimeVersion` is pinned to `1.0.1`
   (`NATIVE_RUNTIME_VERSION` in `apps/mobile/app.config.ts`), and `scripts/ota-publish.ts` uses that runtime for the update.

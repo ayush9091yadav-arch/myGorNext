@@ -164,6 +164,21 @@ report). Phones with no report are older apps that have not been opened since th
 `canAskAgain` true before the first request, so the status alone is not used. Granted but not registered (Android 12
 and older never ask) is registered silently by `syncPush`, with no prompt.
 
+### The full-screen ask on app open (owner 08-12-2026)
+
+It replaces the one-time explainer of 4 December. On the signed-in Home, once per app open and ahead of the scheme
+pop-up (when both are due the ask wins; the pop-up comes next open), a white full screen: a 150 px amber bell, "Don't
+miss your orders and offers", "Turn on notifications for <store>", three rows (orders approved, invoiced and delivered;
+new offers and schemes the day they start; payments received and documents ready), a yellow **Turn on notifications**
+button (**Open Settings** when the system will not ask again) and a teal **Not now**; the cross at the top right is
+**Not now**. Due while push is offered, this build can do it, the session may be reminded (never a brand login), this
+phone is not registered and the system permission is not already granted (that case is registered silently by
+`syncPush`). At most once a day per phone (`ask-schedule.ts`, state `pask2` in the keychain file: when last shown and
+how often **Not now** was tapped); after 5 taps of **Not now**, every 7 days. **Turn on** asks the system and
+registers; **Open Settings** opens the phone's Settings, and when the app comes back to the front the permission is read
+again and `syncPush` registers the phone, so no restart is needed. The app also re-runs `syncPush` whenever it comes to
+the front while push is offered (at most every 10 minutes). The Home card and the bell banner below stay.
+
 ### Reminder to turn notifications on (Ruling 534)
 
 A dismissible white card (radius 12, round amber bell) on Home (under the first rail) and the same card on the

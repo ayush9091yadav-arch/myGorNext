@@ -256,11 +256,15 @@ export const popupSeenPath = (id: string): string =>
 // ---------------------------------------------------------------- notifications
 
 export const PUSH_ASK_WORDS = {
-  title: 'Stay up to date',
-  body: 'Get a notice when your invoice, payment or delivery is updated, and when a new scheme or reward is ready for you.',
-  allow: 'Allow notifications',
+  title: "Don't miss your orders and offers",
+  /** Followed by the store's name. */
+  subFor: 'Turn on notifications for',
+  rowOrders: 'Order approved, invoiced and delivered',
+  rowOffers: 'New offers and schemes the day they start',
+  rowPayments: 'Payments received and documents ready',
+  allow: 'Turn on notifications',
+  settings: 'Open Settings',
   later: 'Not now',
-  note: 'Your phone will ask you to confirm.',
 } as const;
 
 /** The one line left of the old Alerts settings, shown only while the phone's permission is off. */
