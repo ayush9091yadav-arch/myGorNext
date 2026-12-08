@@ -81,6 +81,18 @@ and the body at most 120.
 The data payload is `{ "n": "<notice id>", "firm": "<firm id>" }` and nothing else (`PushData`).
 A tap opens that notice exactly as a tap in the list does (Ruling 319).
 
+**Tap handling on the phone (Ruling 326, amended 08-12-2026).** A tap reaches the app three ways:
+the live tap event, the tap that started the app, and the phone's "last tapped notification",
+which `App.tsx` reads again every time the app comes to the front (`push/tap-feed.ts`), so a live
+event lost while the app slept or started is still found. The provider hands each tapped response
+over once (it clears the iPhone's last response after reading it), and `setPendingNotice` ignores
+the same notice arriving twice within 3 seconds, so a tap is opened once. The signed-in Home runs
+`routeNotice` (`push/pending.ts`) on mount, on every change of `me` (the 5-minute foreground
+re-check, a switch) and on a tap: it opens the notice of the open store, switches first to another
+store of the person (a switch already running is never started twice and a repeat call never
+drops the notice), or opens the list for a store that is not theirs or a switch that failed. The
+notice stays pending through the switch; the Home of the new store opens it, once.
+
 ## 3. API
 
 `/v1/me` carries `features.push`: true only when push is offered on the caller's own channel
@@ -111,7 +123,7 @@ mirrors the API's `VISIBLE` query; capped at `NOTIFY_COUNT_CAP`): APNs `aps.badg
 `android.notification.notification_count`. A count that cannot be read sends no badge. Web push
 ignores it. The app sets the badge again whenever the bell's count is known (`setBadge` on the
 provider; nothing when push is off or not granted), and to 0 on log out. A push while the app is
-in front still changes no badge (Ruling 320).
+in front still changes no badge (Ruling 320). It does show its banner and play its sound (Ruling 320 amended 08-12-2026); the bell and badge count are asked again at once, and tapping that banner takes the same tap path as any push (switch store, open the notice once).
 
 **Android channels (Ruling 459).** One channel per group, `PUSH_CHANNELS` in `@mygronext/shared`:
 documents "Invoices and credit notes", payments "Payments received", deliveries "Deliveries" and
@@ -147,10 +159,33 @@ capable, permission, registered and last used; then counts by app version and by
 but not asked / can get push but the phone said no / allowed but not registered / this build cannot get push / no
 report). Phones with no report are older apps that have not been opened since the server learned this route.
 
+**Reading the permission (owner 08-12-2026).** `provider.permission()` is `granted` if the system granted it,
+`undetermined` if it can still ask (`canAskAgain`), else `denied`. Android 13 and newer report status `denied` with
+`canAskAgain` true before the first request, so the status alone is not used. Granted but not registered (Android 12
+and older never ask) is registered silently by `syncPush`, with no prompt.
+
+### The full-screen ask on app open (owner 08-12-2026)
+
+It replaces the one-time explainer of 4 December. On the signed-in Home, once per app open and ahead of the scheme
+pop-up (when both are due the ask wins; the pop-up comes next open), a white full screen: a 150 px amber bell, "Don't
+miss your orders and offers", "Turn on notifications for <store>", three rows (orders approved, invoiced and delivered;
+new offers and schemes the day they start; payments received and documents ready), a yellow **Turn on notifications**
+button (**Open Settings** when the system will not ask again) and a teal **Not now**; the cross at the top right is
+**Not now**. Due while push is offered, this build can do it, the session may be reminded (never a brand login), this
+phone is not registered and the system permission is not already granted (that case is registered silently by
+`syncPush`). At most once a day per phone (`ask-schedule.ts`, state `pask2` in the keychain file: when last shown and
+how often **Not now** was tapped); after 5 taps of **Not now**, every 7 days. **Turn on** asks the system and
+registers; **Open Settings** opens the phone's Settings, and when the app comes back to the front the permission is read
+again and `syncPush` registers the phone, so no restart is needed. The app also re-runs `syncPush` whenever it comes to
+the front while push is offered (at most every 10 minutes). The Home card and the bell banner below stay.
+
 ### Reminder to turn notifications on (Ruling 534)
 
-A dismissible card on Home (under the first rail) and a banner on the Notifications list: "Turn on notifications to
-hear about new offers and deliveries", buttons **Turn on** and **Not now**. Shown only while all hold: push is
+A dismissible white card (radius 12, round amber bell) on Home (under the first rail) and the same card on the
+Notifications list: bold "Notifications are off" with a grey line, then a yellow pill button and a teal **Not now**
+link lined up under the text. Never asked: "Turn them on to hear about new offers, orders and deliveries." and **Turn
+on**. Asked before and the phone will not ask again: "Switch on "Allow Notifications" for myGroNext in your phone's
+Settings." and **Open Settings** (owner 08-12-2026, second look). Shown only while all hold: push is
 offered on the app channel (`features.push`), this build can do push, this phone is not registered (the switch's
 `off` or `blocked` state), and the session may be reminded (`reminderSessionOk` in `apps/mobile/src/push/reminder.ts`,
 the one place to extend: a brand-view session must return false there). **Turn on** does what the existing switch

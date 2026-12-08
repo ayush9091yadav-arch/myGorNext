@@ -18,6 +18,8 @@ const CONTACT = 'gronext-contact';
 const PUSH_ASKED = 'pask';
 /** The notification reminder's snooze and dismissal counts (owner 08-12-2026): a small JSON, no partner data. */
 const PUSH_REMINDER = 'prem';
+/** The full-screen notification ask: when it was last shown and how often "Not now" was tapped (owner 08-12-2026). */
+const PUSH_ASK_STATE = 'pask2';
 /** Security review L5: a session whose server revoke could not be sent (logged out offline). */
 const PENDING_REVOKE = 'prv';
 /** Ruling 533: the App Attest key identifier of this install (not a secret; the key is in the Secure Enclave). */
@@ -54,6 +56,8 @@ export const tokenStore = {
   /** Whether the notification explainer was ever shown on this phone (a flag, not partner data). */
   getPushAsked: async (): Promise<boolean> => (await read(PUSH_ASKED)) === '1',
   setPushAsked: (): Promise<void> => SecureStore.setItemAsync(PUSH_ASKED, '1', OPTS),
+  getPushAskState: (): Promise<string | null> => read(PUSH_ASK_STATE),
+  setPushAskState: (v: string): Promise<void> => SecureStore.setItemAsync(PUSH_ASK_STATE, v, OPTS),
   getPushReminder: (): Promise<string | null> => read(PUSH_REMINDER),
   setPushReminder: (v: string): Promise<void> => SecureStore.setItemAsync(PUSH_REMINDER, v, OPTS),
   /** The bearer of a session logged out on the phone whose server revoke is still to be sent. */

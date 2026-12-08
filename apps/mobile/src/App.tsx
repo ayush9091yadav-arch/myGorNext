@@ -25,6 +25,7 @@ import { shortcutInbox } from './shortcuts';
 import { setPendingNotice } from './push/pending';
 
 import { appPush, pushCapable } from './push/push';
+import { startTapFeed } from './push/tap-feed';
 import { fontFamily, ink } from './theme';
 import { WideFrame } from './ui/WideFrame';
 
@@ -39,11 +40,14 @@ function Root() {
   // until a signed-in screen opens it. Only in a build that can do push.
   useEffect(() => {
     if (!pushCapable()) return;
-    void appPush.initialTap().then(
-      (d) => d !== null && setPendingNotice(d),
-      () => undefined,
+    return startTapFeed(
+      appPush,
+      (cb) => {
+        const sub = AppState.addEventListener('change', (st) => st === 'active' && cb());
+        return () => sub.remove();
+      },
+      setPendingNotice,
     );
-    return appPush.onTap(setPendingNotice);
   }, []);
   const [fontsLoaded] = useFonts({
     [fontFamily.regular]: Inter_400Regular,

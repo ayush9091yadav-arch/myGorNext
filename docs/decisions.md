@@ -4105,6 +4105,8 @@ any phone's build or permission. Two changes, both for reach:
   hides it 14 days; after 3 dismissals the Home card stops, the banner keeps coming. Never for a brand-view session
   (one function to extend).
 - Undo: leave the app update unpublished (the reminder and the report ride the over-the-air update); the table and
+
+Back-ported to app 1.0.1 (08-12-2026, owner: re-ask people now, do not wait for the 1.1.0 store build): the reminder and the device-info report ride a 1.0.1 over-the-air update from branch `fix/push-tap-switch-1.0.1` (JavaScript only). The brand-view check does not exist on 1.0.1: `reminderSessionOk` always says yes there. Lesson: every OTA bundle is built with `APP_PUSH=on` and `GOOGLE_SERVICES_FILE`, and its `extra.expoClient` compared with the live one first ([Mobile release](operations/mobile-release.md#every-ota-bundle-is-built-with-push-on-lesson-of-08-12-2026)).
   route are additive and can stay. Contract: [push contract](push-contract.md#device-info-ruling-534).
 
 ## Block-access gaps closed (08-12-2026, block-access test)
@@ -4120,3 +4122,41 @@ Owner, 08-12-2026 ("do what you feel right"): fix the gaps the block-access test
 - **Not built (offered, not chosen):** a silent "wipe" push on Block (the 48 hour limit and the foreground check cover an offline phone; an online phone is signed out at its next request).
 - Tests: `TEST_DB_PREFIX` lets a worktree use its own test databases (`<prefix><name>` instead of `mygronext_test_<name>`) so parallel branches stop colliding.
 - Migration 098 (`provisioning.firm_state`; written as 095 on `feat/block-gaps`, renumbered when merged into release/next after 094-097).
+
+## Ruling 326 amended (08-12-2026): a tapped push for another store must switch and open
+
+Owner's iPhone (app 1.1.0), signed in on one store, tapped an order notification of another of his stores: the app resumed on the old store and opened nothing; only a later tap switched and opened the order, and the order was then opened twice. Fixes, all in app JavaScript (no native change, so it ships as an OTA):
+
+- **One router, safe to call again.** The tapped notice is run by `routeNotice` (`push/pending.ts`). The old Home code answered a second call during a running switch ("already switching" = false) as a failed switch, dropped the notice and opened the list; the 5-minute foreground `/me` re-check hands Home a new `me`, which re-runs the handler, so exactly that happened. Now a running switch is never started twice, a repeat call keeps the notice, and only a real failed switch opens the list.
+- **A tap cannot be lost to timing.** The phone's last tapped notification is read again whenever the app comes to the front (not only at start), each tapped response is handed over once (cleared after reading, since iOS otherwise answers the same response on every read), and the same notice arriving twice within 3 seconds (live event plus read) counts as one tap.
+- Server payload checked, unchanged: `n` is the notification id and `firm` the firm id (uuid) of the person's own notification row, the same ids the list and `/me` return.
+
+## Ruling 320 amended (08-12-2026): a push while the app is open is shown
+
+Owner, 08-12-2026: "I did not receive notification" (Apple accepted the push, but the app was open on screen and Ruling 320 hid it, not even in Notification Centre). Now the foreground handler returns `shouldShowBanner`, `shouldShowList` and `shouldPlaySound` true; `shouldSetBadge` stays false (the app sets the badge itself, Ruling 458). The bell list and count still refresh at once (`appPush.onReceive` in Home and the Notifications screen, unchanged). Tapping the foreground banner goes through the same tap path as any push (Ruling 326 amended: switch store, open the notice once). App JavaScript only, so it ships as an OTA.
+
+## Ruling 326 and 534 amended (08-12-2026): the notification permission is read by canAskAgain
+
+Owner installed the 1.0.1 Android app fresh and was never asked to allow notifications. On Android 13 and newer, expo-notifications reports status `denied` (with `canAskAgain` true) before the first request, so the app took "never asked" for "said no": the first-open explainer was never due and the bell showed "blocked". `provider.permission()` now says `granted` if granted, `undetermined` if it can still ask, else `denied`; the explainer, the switch and the reminder card all use it, so Android 13+ is asked on first open and the card says Turn on (the system prompt), and Open Settings only once the system will not ask again. A phone that already has permission (Android 12 and older never ask) but is not registered is registered silently by the sync that runs every time the app loads who is signed in; no prompt. JavaScript only.
+
+## Ruling 535 (owner 08-12-2026): an active, full-screen ask to turn on notifications
+
+The Home card and bell banner were too passive ("like Uber" wanted). On app open, while push is off or blocked for this phone (not when on, not when hidden), a full-screen ask shows (design: `docs/push-contract.md`, "The full-screen ask"). It replaces the one-time first-open explainer and keeps its gate: one prompt per open, the ask wins over the scheme pop-up (the pop-up comes at the next open). At most once a day per phone until push is on; after 5 "Not now", every 7 days. A phone that said no gets **Open Settings**, and on return to the app the permission is read again and the phone registered at once (a throttled foreground sync, every 10 minutes at most, also covers a permission switched on elsewhere). Brand logins never see it. The Home card and the bell banner stay. Phones that saw the old explainer will see the new ask (its "shown" flag `pask` is no longer read). JavaScript only.
+
+## Ruling 536 (owner 08-12-2026): staff see a broadcast's results in Sales Connect, read on demand with the activity key
+
+After a GroNext notification is sent, the owner wants to see who got it and what they did. Sales Connect asks myGroNext
+when staff press **See results** (summary counts, then a per-person table); myGroNext answers from data it already
+holds. Contract: [broadcast-stats contract](broadcast-stats-contract.md).
+
+- **Pull on demand, not push.** Nothing is stored in Sales Connect and no new job runs; the numbers are always current.
+  The worker keeps one broadcast's rows for 10 seconds so paging is cheap.
+- **Same key as the activity read (amends 155 for this one case).** `PARTNER_ACTIVITY_KEYS` signs both: both are staff
+  reads of store activity asked by the same Sales Connect process, so one key is one job. No new env var. A leak of that
+  key allows reading, never writing. If the owner wants them apart, add `BROADCAST_STATS_KEYS` (one line in
+  `server.ts` and `config.ts`).
+- **People are named** for staff (name, store, role); no number, token or device id leaves.
+- **"Tapped" means opened in the app's Notifications** (`notification_open`). A tap on the push banner itself is not
+  recorded by the app today; that would be a mobile change.
+- **No migration**, no mobile change, no app release. Undo: unset `PARTNER_ACTIVITY_KEYS` (the route 404s) or remove
+  `registerBroadcastStats`.

@@ -22,7 +22,7 @@ import { offlineExpired, recheckDue } from './offline/freshness';
 import { recordUsage, startUsageFlush, usage } from './usage';
 import { clearPendingNotice } from './push/pending';
 import { reportDeviceInfo } from './push/device-info';
-import { setAppBadge, syncPush } from './push/push';
+import { resyncPushOnForeground, setAppBadge, syncPush } from './push/push';
 
 type State =
   | { status: 'loading' }
@@ -67,6 +67,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const [epoch, setEpoch] = useState(0);
   const signedInRef = useRef(false);
+  /** Push is offered to the signed-in person (the foreground re-sync reads it). */
+  const pushOfferedRef = useRef(false);
+  pushOfferedRef.current = state.status === 'signed_in' && state.me.features.push;
   signedInRef.current = state.status === 'signed_in';
   /** Signed in on the saved copy of `/me` (no connection at start): read it again once online. */
   const brandSession = useRef(false);
@@ -197,6 +200,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else if (st === 'active') {
         if (awayAt !== null && Date.now() - awayAt >= 30 * 60_000) recordUsage('session_resume');
         awayAt = null;
+        if (pushOfferedRef.current && !brandSession.current) void resyncPushOnForeground();
         if (!brandSession.current) void reportDeviceInfo(); // throttled: not twice in 30 minutes
         // Block-gaps ruling: back in the foreground with no contact for 5 minutes: ask `/me`
         // again. A blocked person gets a 401 there, which wipes the phone.
