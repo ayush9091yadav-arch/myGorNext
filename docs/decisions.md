@@ -4107,7 +4107,7 @@ any phone's build or permission. Two changes, both for reach:
 - Undo: leave the app update unpublished (the reminder and the report ride the over-the-air update); the table and
 
 Back-ported to app 1.0.1 (08-12-2026, owner: re-ask people now, do not wait for the 1.1.0 store build): the reminder and the device-info report ride a 1.0.1 over-the-air update from branch `fix/push-tap-switch-1.0.1` (JavaScript only). The brand-view check does not exist on 1.0.1: `reminderSessionOk` always says yes there. Lesson: every OTA bundle is built with `APP_PUSH=on` and `GOOGLE_SERVICES_FILE`, and its `extra.expoClient` compared with the live one first ([Mobile release](operations/mobile-release.md#every-ota-bundle-is-built-with-push-on-lesson-of-08-12-2026)).
-  route are additive and can stay. Contract: [push contract](push-contract.md#device-info-ruling-534).
+route are additive and can stay. Contract: [push contract](push-contract.md#device-info-ruling-534).
 
 ## Block-access gaps closed (08-12-2026, block-access test)
 
@@ -4160,3 +4160,19 @@ holds. Contract: [broadcast-stats contract](broadcast-stats-contract.md).
   recorded by the app today; that would be a mobile change.
 - **No migration**, no mobile change, no app release. Undo: unset `PARTNER_ACTIVITY_KEYS` (the route 404s) or remove
   `registerBroadcastStats`.
+
+## Ruling 537 (owner 08-12-2026): a service bill line shows as one service at its amount, never as a discount
+
+A new store's account never loaded. Its bills are **service-type** SAP invoices (brand payout and program claims):
+each line has no item and quantity 0, the amount typed in directly, and a stale "price before discount" that SAP
+uses to derive a large negative "discount" (seen: -11,021.43 %). The owner pointed out a negative discount is not
+possible in GroNext's billing; it is SAP arithmetic. The line builder accepted at most four digits, so the whole
+store's sync failed every 15 minutes with `TypeError` (alert `sync_failed`) and the store saw no orders or outstanding.
+
+- **Service line** (no item code and quantity 0): shown as quantity 1, rate = the line's taxable amount, discount 0,
+  name "Service". Taxable, GST and total come from SAP unchanged, so totals still tie. The line's typed description is
+  still never read (Ruling 346).
+- **Any other line**: a discount outside 0 to 100 reads 0.00 instead of stopping the store; a value that is not a
+  number is still refused (the store fails and alerts), because that points at a query or data fault worth seeing.
+- **GST % is unchanged** (strict). No migration, no app change. Undo: revert `buildDocumentLines` / `discountPct` in
+  `account/build.ts`.

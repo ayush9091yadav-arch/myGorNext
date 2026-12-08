@@ -835,6 +835,54 @@ describe('document lines and totals (Ruling 346)', () => {
     expect(lines[2]).toMatchObject({ itemName: 'CAT-0001', quantity: '0.500' });
   });
 
+  it('Ruling 537: a service line is one service at its billed amount, no discount', () => {
+    const rows = sapRows();
+    // As SAP holds a service-type bill line: no item, quantity 0, a stale list price, and a
+    // "discount" derived from it.
+    rows.documentLines[1] = {
+      ...rows.documentLines[1]!,
+      ItemCode: null,
+      ItemName: null,
+      Quantity: '0.000000',
+      Rate: '6957.000000',
+      DiscPct: '-11021.432000',
+      Taxable: '2000.00',
+    };
+    const ds = build(rows);
+    expect(ds.documentLines[1]).toMatchObject({
+      itemCode: null,
+      itemName: 'Service',
+      quantity: '1.000',
+      rate: '2000.00',
+      discountPct: '0.00',
+      taxable: '2000.00',
+      lineTotal: '2360.00',
+    });
+    expect(ds.check.ok).toBe(true);
+  });
+
+  it('Ruling 537: an item line discount outside 0 to 100 shows 0.00, the store still syncs', () => {
+    for (const [disc, shown] of [
+      ['-11021.43', '0.00'],
+      ['-5.00', '0.00'],
+      ['150.00', '0.00'],
+      ['100.00', '100.00'],
+      ['12.50', '12.50'],
+    ] as const) {
+      const rows = sapRows();
+      rows.documentLines[1] = { ...rows.documentLines[1]!, DiscPct: disc };
+      const ds = build(rows);
+      expect(ds.documentLines[1]).toMatchObject({ discountPct: shown, lineTotal: '2360.00' });
+      expect(ds.check.ok).toBe(true);
+    }
+  });
+
+  it('a discount that is not a number is still refused', () => {
+    const rows = sapRows();
+    rows.documentLines[1] = { ...rows.documentLines[1]!, DiscPct: 'abc' };
+    expect(() => build(rows)).toThrow();
+  });
+
   it('totals: Σ taxable, CGST / SGST / IGST from the tax rows, header charges and round-off', () => {
     const docs = build().documents;
     expect(docs.find((d) => d.number === '5001')?.totals).toEqual({
