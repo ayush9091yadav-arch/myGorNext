@@ -6,13 +6,13 @@ Who this is for: a developer who changes code and wants to know which checks exi
 
 From the repository root (they run through `turbo`, see `turbo.json`):
 
-| Command          | What it does                                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `pnpm lint`      | ESLint in every package (`eslint .`). Shared rules: `packages/config/eslint.config.js`.                 |
-| `pnpm typecheck` | `tsc --noEmit` in every package. Depends on `^build`, so dependencies are built first.                  |
+| Command          | What it does                                                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`      | ESLint in every package (`eslint .`). Shared rules: `packages/config/eslint.config.js`.                                                                        |
+| `pnpm typecheck` | `tsc --noEmit` in every package. Depends on `^build`, so dependencies are built first.                                                                         |
 | `pnpm test`      | Every package's `test` script. Depends on `^build` and `^test`, so a package's tests run after those of the packages it depends on (Ruling 172). Never cached. |
-| `pnpm build`     | `tsc -p tsconfig.build.json` per package; web does `tsc --noEmit && vite build --mode check`.           |
-| `pnpm format`    | `prettier --write .` (config `packages/config/prettier.config.js`: single quotes, trailing commas, width 100). `.editorconfig`: 2 spaces, LF, final newline. |
+| `pnpm build`     | `tsc -p tsconfig.build.json` per package; web does `tsc --noEmit && vite build --mode check`.                                                                  |
+| `pnpm format`    | `prettier --write .` (config `packages/config/prettier.config.js`: single quotes, trailing commas, width 100). `.editorconfig`: 2 spaces, LF, final newline.   |
 
 Before a pull request all four of lint, typecheck, test and build must pass.
 
@@ -31,16 +31,16 @@ The api tests read `infra/dev/.env`. Run only one full gate at a time on a machi
 
 ## Tests per package
 
-| Package               | Runner and config                                      | Where the tests are            | Notes                                                                                           |
-| --------------------- | ------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `@mygronext/api`      | vitest + SWC (`apps/api/vitest.config.ts`), `maxWorkers: 4` | `apps/api/test/*.test.ts`      | `pnpm test` runs `scripts/test-gate.mjs` (route coverage gate, below). Focus: `pnpm --filter @mygronext/api test:focus [file or -t pattern]` is plain `vitest`. |
-| `@mygronext/sync-worker` | vitest, `maxWorkers: 4`                             | `apps/sync-worker/test/*.test.ts` | Integration: `pnpm --filter @mygronext/sync-worker test:integration` uses `vitest.integration.config.ts` and `test-integration/*.integ.ts`. The SAP reader test runs only when `MSSQL_TEST_URL` is set, against a throwaway local SQL Server (never SAP). Not part of CI (Ruling 169). |
-| `@mygronext/db`       | vitest, `fileParallelism: false`                       | `packages/db/test/*.test.ts`   | Files share one dev database and some tests alter roles, so files run one at a time. Covers the runner, roles, RLS catalog guards, grants, and one schema test per feature. |
-| `@mygronext/shared`   | vitest (`vitest.config.ts`)                            | `packages/shared/test/`        | Contract tests, `no-stock-fields`, `no-firm-word`, `no-partner-portal-wording`. `vitest.pilot.config.ts` (`pilot-ready.test.ts`) fails until the owner supplies inputs; **not** part of CI. |
-| `@mygronext/ui`       | vitest                                                 | `packages/ui/test/`            |                                                                                                 |
-| `@mygronext/config`   | vitest                                                 | `packages/config/test/`        | Smoke test of the shared configs.                                                               |
-| `@mygronext/web`      | vitest + jsdom + Testing Library (`apps/web/vitest.config.ts`), timeout 20 s | `apps/web/test/*.test.{ts,tsx}` | `.test.tsx` files opt into jsdom with a docblock. |
-| `@mygronext/mobile`   | vitest in node (`apps/mobile/vitest.config.ts`), timeout 20 s | `apps/mobile/test/*.test.ts`   | Components are read as element trees through `test/rn-shim.ts`; no device or emulator is run by the tests. |
+| Package                  | Runner and config                                                            | Where the tests are               | Notes                                                                                                                                                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@mygronext/api`         | vitest + SWC (`apps/api/vitest.config.ts`), `maxWorkers: 4`                  | `apps/api/test/*.test.ts`         | `pnpm test` runs `scripts/test-gate.mjs` (route coverage gate, below). Focus: `pnpm --filter @mygronext/api test:focus [file or -t pattern]` is plain `vitest`.                                                                                                                        |
+| `@mygronext/sync-worker` | vitest, `maxWorkers: 4`                                                      | `apps/sync-worker/test/*.test.ts` | Integration: `pnpm --filter @mygronext/sync-worker test:integration` uses `vitest.integration.config.ts` and `test-integration/*.integ.ts`. The SAP reader test runs only when `MSSQL_TEST_URL` is set, against a throwaway local SQL Server (never SAP). Not part of CI (Ruling 169). |
+| `@mygronext/db`          | vitest, `fileParallelism: false`                                             | `packages/db/test/*.test.ts`      | Files share one dev database and some tests alter roles, so files run one at a time. Covers the runner, roles, RLS catalog guards, grants, and one schema test per feature.                                                                                                            |
+| `@mygronext/shared`      | vitest (`vitest.config.ts`)                                                  | `packages/shared/test/`           | Contract tests, `no-stock-fields`, `no-firm-word`, `no-partner-portal-wording`. `vitest.pilot.config.ts` (`pilot-ready.test.ts`) fails until the owner supplies inputs; **not** part of CI.                                                                                            |
+| `@mygronext/ui`          | vitest                                                                       | `packages/ui/test/`               |                                                                                                                                                                                                                                                                                        |
+| `@mygronext/config`      | vitest                                                                       | `packages/config/test/`           | Smoke test of the shared configs.                                                                                                                                                                                                                                                      |
+| `@mygronext/web`         | vitest + jsdom + Testing Library (`apps/web/vitest.config.ts`), timeout 20 s | `apps/web/test/*.test.{ts,tsx}`   | `.test.tsx` files opt into jsdom with a docblock.                                                                                                                                                                                                                                      |
+| `@mygronext/mobile`      | vitest in node (`apps/mobile/vitest.config.ts`), timeout 20 s                | `apps/mobile/test/*.test.ts`      | Components are read as element trees through `test/rn-shim.ts`; no device or emulator is run by the tests.                                                                                                                                                                             |
 
 The root `vitest.config.ts` lists `packages/*` and `apps/*` as projects, so `pnpm exec vitest` at the root runs everything in one go (CI does not use this).
 
@@ -88,11 +88,11 @@ flowchart TD
   docs --> d[docs changed, env docs, links]
 ```
 
-| Job     | What it does                                                                                                                                                                                                                                |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Job     | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ci`    | Postgres 19 and Redis 8 service containers with throwaway CI passwords. Steps: full-history checkout, **gitleaks** secret scan (config `.gitleaks.toml`, known non-secrets pinned in `.gitleaksignore`), install with the frozen lockfile, write `infra/dev/.env`, bootstrap and migrate with `NODE_ENV=test`, `turbo run lint typecheck build`, then `turbo run test --concurrency=1` (one package at a time; all at once pushed tests past their limits), **semgrep** (`p/typescript`, `p/nodejs`, `p/secrets`, `--error`), and `pnpm audit --prod --audit-level=high`. |
-| `infra` | Builds the three images (api, sync-worker, web with `WEB_BUILD=check`), runs `infra/test/compose.test.sh` (compose checks; fails on any unpinned image) and `infra/test/backup-roundtrip.sh` (backup and restore round trip, uses `age`). |
-| `docs`  | Fails when `apps/`, `packages/` or `infra/` change without a change under `docs/` (or `README.md`, `AGENTS.md`, `CLAUDE.md`, `infra/README.md`), unless the PR has the label `no-docs-needed` or its description has a line `Docs: not needed — <reason>`. Also runs `scripts/check-env-docs.mjs` and `scripts/check-doc-links.mjs`. Pull requests only for the first step. Labeled, unlabeled and edited events re-run only this job. |
+| `infra` | Builds the three images (api, sync-worker, web with `WEB_BUILD=check`), runs `infra/test/compose.test.sh` (compose checks; fails on any unpinned image) and `infra/test/backup-roundtrip.sh` (backup and restore round trip, uses `age`).                                                                                                                                                                                                                                                                                                                                 |
+| `docs`  | Fails when `apps/`, `packages/` or `infra/` change without a change under `docs/` (or `README.md`, `AGENTS.md`, `CLAUDE.md`, `infra/README.md`), unless the PR has the label `no-docs-needed` or its description has a line `Docs: not needed — <reason>`. Also runs `scripts/check-env-docs.mjs` and `scripts/check-doc-links.mjs`. Pull requests only for the first step. Labeled, unlabeled and edited events re-run only this job.                                                                                                                                    |
 
 ### Audit exception
 
@@ -121,18 +121,19 @@ Run the first two locally before you push; both need only Node.
 
 ## Run each check locally
 
-| Check                      | Command                                                          |
-| -------------------------- | ---------------------------------------------------------------- |
-| Lint / typecheck / build   | `pnpm lint`, `pnpm typecheck`, `pnpm build`                      |
-| All tests                  | `pnpm test` (database up and migrated)                           |
-| One api test, fast         | `pnpm --filter @mygronext/api test:focus test/login.test.ts`     |
-| One worker or db test      | `pnpm --filter @mygronext/sync-worker exec vitest run test/<file>` |
-| Web fidelity (Chromium)    | `pnpm --filter @mygronext/web fidelity`                          |
-| Format                     | `pnpm format`                                                    |
-| Env docs / link check      | `node scripts/check-env-docs.mjs`, `node scripts/check-doc-links.mjs` |
-| Compose and backup checks  | `infra/test/compose.test.sh` and `infra/test/backup-roundtrip.sh` (need images built and `DEV_PG_CONTAINER`, see the `infra` job) |
-| Full deploy rehearsal      | `MYGRONEXT_TAG=<tag> infra/rehearsal/run.sh <scratch dir>` ([record](../deploy/rehearsal-2026-11-22.md)) |
-| Secret scan / semgrep      | the `docker run` lines in `ci.yml` (pinned images)               |
+| Check                     | Command                                                                                                                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lint / typecheck / build  | `pnpm lint`, `pnpm typecheck`, `pnpm build`                                                                                                                                                                                                  |
+| All tests                 | `pnpm test` (database up and migrated)                                                                                                                                                                                                       |
+| One api test, fast        | `pnpm --filter @mygronext/api test:focus test/login.test.ts`                                                                                                                                                                                 |
+| Own test databases        | `TEST_DB_PREFIX=mine_ pnpm ...` makes the isolated test databases `mine_<name>` instead of `mygronext_test_<name>`, so parallel worktrees whose migrations differ do not collide (use a throw-away prefix and drop its databases afterwards) |
+| One worker or db test     | `pnpm --filter @mygronext/sync-worker exec vitest run test/<file>`                                                                                                                                                                           |
+| Web fidelity (Chromium)   | `pnpm --filter @mygronext/web fidelity`                                                                                                                                                                                                      |
+| Format                    | `pnpm format`                                                                                                                                                                                                                                |
+| Env docs / link check     | `node scripts/check-env-docs.mjs`, `node scripts/check-doc-links.mjs`                                                                                                                                                                        |
+| Compose and backup checks | `infra/test/compose.test.sh` and `infra/test/backup-roundtrip.sh` (need images built and `DEV_PG_CONTAINER`, see the `infra` job)                                                                                                            |
+| Full deploy rehearsal     | `MYGRONEXT_TAG=<tag> infra/rehearsal/run.sh <scratch dir>` ([record](../deploy/rehearsal-2026-11-22.md))                                                                                                                                     |
+| Secret scan / semgrep     | the `docker run` lines in `ci.yml` (pinned images)                                                                                                                                                                                           |
 
 ## Related
 

@@ -149,14 +149,47 @@ describe('QueryCache (Ruling 396)', () => {
     await a.fetch('/me/devices', () => Promise.resolve({ data: 'devices' }));
     await a.fetch('/team', () => Promise.resolve({ data: 'team' }));
     await a.flush();
-    expect(Object.keys(storage.saved() ?? {})).toEqual(['/catalogue/products/1']);
+    expect(Object.keys(storage.saved() ?? {}).sort()).toEqual([
+      '/__contact',
+      '/catalogue/products/1',
+    ]);
     const b = new QueryCache({ now, storage, persist: persistableOffline });
     expect(await b.hydrate()).toBe(true);
     expect(b.get('/catalogue/products/1')?.data).toBe('p');
-    t += 8 * 24 * 3_600_000;
+    t += 49 * 3_600_000;
     const old = new QueryCache({ now, storage, persist: persistableOffline });
     await old.hydrate();
     expect(old.size).toBe(0);
+  });
+
+  it('block-gaps: saved copies open only while the last server contact is under 48 hours old', async () => {
+    const storage = memoryStorage();
+    const a = new QueryCache({ now, storage, persist: persistableOffline, saveDelayMs: 5 });
+    await a.fetch('/catalogue/products/1', () => Promise.resolve({ data: 'p' }));
+    expect(a.lastContactAt()).toBe(t);
+    await a.flush();
+    t += 47 * 3_600_000;
+    const ok = new QueryCache({ now, storage, persist: persistableOffline });
+    expect(await ok.hydrate()).toBe(true);
+    expect(ok.get('/catalogue/products/1')?.data).toBe('p');
+    expect(ok.lastContactAt()).not.toBeNull();
+    t += 2 * 3_600_000; // 49 h since the last contact
+    const late = new QueryCache({ now, storage, persist: persistableOffline });
+    expect(await late.hydrate()).toBe(false);
+    expect(late.size).toBe(0);
+    expect(late.lastContactAt()).toBeNull();
+  });
+
+  it('block-gaps: a local write (pending cart op) does not renew the contact time', async () => {
+    const storage = memoryStorage();
+    const a = new QueryCache({ now, storage, persist: persistableOffline, saveDelayMs: 5 });
+    await a.fetch('/catalogue/products/1', () => Promise.resolve({ data: 'p' }));
+    const first = a.lastContactAt();
+    t += 3_600_000;
+    a.set('/usage/pending', { data: [] });
+    expect(a.lastContactAt()).toBe(first);
+    a.markContact();
+    expect(a.lastContactAt()).toBe(t);
   });
 
   it('keeps at most maxEntries, dropping the least recently used', async () => {
@@ -228,7 +261,9 @@ describe('QueryCache (Ruling 396)', () => {
     expect(await c.hydrate()).toBe(true);
     expect(c.get('/ledger?from=2026-04-01&to=2026-11-23')).toBeUndefined();
     expect(c.get('/account/outstanding')?.data).toBe(5);
-    expect(Object.keys(storage.saved() ?? {})).toEqual(['/account/outstanding']);
+    expect(Object.keys(storage.saved() ?? {}).filter((k) => k !== '/__contact')).toEqual([
+      '/account/outstanding',
+    ]);
   });
 
   it('words: the offline bar and the disabled Place order', () => {

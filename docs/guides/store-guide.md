@@ -177,6 +177,8 @@ The app updates through the store. Small updates can arrive by themselves. If it
 
 The app shows saved copies of your catalogue, cart, outstanding and documents with "You're offline". You cannot send orders until you reconnect.
 
+The saved copies open for **48 hours** after the last time the app reached myGroNext. After that the app asks you to **Connect to the internet to continue**, and shows nothing until you do. When you come back to the app after more than 5 minutes it also checks that your access is still valid, so a person whose access was removed is signed out as soon as the phone is online.
+
 ## Related
 
 - [Troubleshooting](troubleshooting.md)
