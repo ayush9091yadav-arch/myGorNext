@@ -4105,6 +4105,8 @@ any phone's build or permission. Two changes, both for reach:
   hides it 14 days; after 3 dismissals the Home card stops, the banner keeps coming. Never for a brand-view session
   (one function to extend).
 - Undo: leave the app update unpublished (the reminder and the report ride the over-the-air update); the table and
+
+Back-ported to app 1.0.1 (08-12-2026, owner: re-ask people now, do not wait for the 1.1.0 store build): the reminder and the device-info report ride a 1.0.1 over-the-air update from branch `fix/push-tap-switch-1.0.1` (JavaScript only). The brand-view check does not exist on 1.0.1: `reminderSessionOk` always says yes there. Lesson: every OTA bundle is built with `APP_PUSH=on` and `GOOGLE_SERVICES_FILE`, and its `extra.expoClient` compared with the live one first ([Mobile release](operations/mobile-release.md#every-ota-bundle-is-built-with-push-on-lesson-of-08-12-2026)).
   route are additive and can stay. Contract: [push contract](push-contract.md#device-info-ruling-534).
 
 ## Block-access gaps closed (08-12-2026, block-access test)

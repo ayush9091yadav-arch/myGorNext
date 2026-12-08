@@ -44,11 +44,11 @@ Until every store has updated from the store, there are phones on two native bui
 
 | Phones                                    | Runtime | Updates come from                                                                                                                                                          |
 | ----------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Store build 1.0.1 (with the 1.0.2 update) | `1.0.1` | The last commit **before** 1.1.0 was merged to `main` (tag it `mobile-1.0.x` and publish from a checkout of that tag). Its JavaScript does not use the new native modules. |
+| Store build 1.0.1 (with the 1.0.2 update) | `1.0.1` | Branch `fix/push-tap-switch-1.0.1` (it replaces the bare tag `mobile-1.0.1-last` as the base; publish from a checkout of that branch). Its JavaScript does not use the new native modules. Never merge it into `main`. |
 | Store build 1.1.0                         | `1.1.0` | `main`                                                                                                                                                                     |
 
 - `pnpm ota:production` on `main` now publishes for runtime `1.1.0` only. It reaches **no** 1.0.1 phone. Do not publish an update to 1.0.1 phones from `main`.
-- A fix that both need is published twice: once from the `mobile-1.0.x` checkout, once from `main`.
+- A fix that both need is published twice: once from the `fix/push-tap-switch-1.0.1` checkout, once from `main`.
 - The 1.0.1 line ends when `MIN_APP_VERSION` is raised to `1.1.0` (below). Plan: 4 weeks after 1.1.0 is in both stores, or when nearly all app requests carry `X-App-Version: 1.1.0`.
 - Build 1.1.0 for the stores with the **production OTA certificate** (`OTA_CERTIFICATE_PATH`); the production profile refuses the development one. A store build without the right certificate can never take an update.
 
@@ -175,6 +175,19 @@ Details: [App release notes, reviewer sign-in](../deploy/app-release.md#reviewer
 ## Over-the-air (OTA) updates
 
 OTA changes JavaScript and assets only. A native change needs a store build and a version raise.
+
+### Every OTA bundle is built with push on (lesson of 08-12-2026)
+
+The update bundle carries its own `extra` (the app config at build time). A bundle built **without** `APP_PUSH=on` and `GOOGLE_SERVICES_FILE` has `extra.push` off, and the phone then switched push off in the app. So, for **every** update, on both lines:
+
+- Set `APP_PUSH=on` and `GOOGLE_SERVICES_FILE=<absolute path outside the repository>` in the shell, next to the other settings below. Never publish from a shell that lacks them.
+- **Before copying to the server**, compare the new manifest's `extra.expoClient` (in `$OTA_OUT_DIR/updates/<channel>/<runtime>/<group>/manifest.json`, or the `expoClient` block of the signed manifest) with the one of the update that is live now (`current.json` points to it). `extra.push` must be on and the rest (API base URL, channel, version, native settings) must match. Any other difference is a stop: find out why before copying.
+- Phones keep an update until the next one replaces it, so a bad bundle that was copied is fixed only by publishing a corrected one (or `pnpm ota rollback`).
+
+### Which checkout publishes which line
+
+- **Runtime `1.1.0` (store build 1.1.0, iPhone and Android):** build from `main` (or from the integration branch that is about to become `main`), always with the settings above. The Android 1.1.0 AAB was built from commit `9c592042` of `fix/push-tap-switch`, which is contained in `main` after the integration merge.
+- **Runtime `1.0.1`:** build from a checkout of `fix/push-tap-switch-1.0.1`, with the same settings and the same `extra.expoClient` comparison. It is a separate line; do not merge it into `main`, and port every fix to both.
 
 ### Switch the server side on (once)
 
