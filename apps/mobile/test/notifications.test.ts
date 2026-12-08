@@ -291,6 +291,9 @@ describe('no alert settings for partners (owner 04-12-2026)', () => {
   });
 
   it('session: sync runs after sign-in only when features.push', () => {
-    expect(src('session.tsx')).toMatch(/if \(me\.features\.push\) void syncPush\(\);/);
+    // A brand login (owner 08-12-2026) never registers push: no store phone.
+    expect(src('session.tsx')).toMatch(
+      /if \(me\.features\.push && !brandSession\.current\) void syncPush\(\);/,
+    );
   });
 });

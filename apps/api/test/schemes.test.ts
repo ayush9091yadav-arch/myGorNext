@@ -1112,7 +1112,7 @@ describe('GET /v1/schemes/photos/:id', () => {
     expect((await call('GET', `/v1/schemes/${code('PH3')}`, b.cred)).statusCode).toBe(404);
     // the database itself refuses it to a session without the scheme
     const url = new URL(process.env['DATABASE_URL_API'] ?? '');
-    url.pathname = '/mygronext_test_schemes_api';
+    url.pathname = `/${process.env['TEST_DB_PREFIX'] ?? 'mygronext_test_'}schemes_api`; // as useIsolatedDatabase
     const db = new pg.Client({ connectionString: url.toString() });
     await db.connect();
     try {
