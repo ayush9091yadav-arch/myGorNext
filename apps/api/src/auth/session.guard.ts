@@ -23,6 +23,7 @@ import {
   PUBLIC_KEY,
   RATE_BUCKET_KEY,
 } from '../scope/permission.decorator.js';
+import { BRAND_VIEW_KEY } from '../scope/brand-view.js';
 import { AbroadUse } from './abroad-use.js';
 import { PersonVersionCache } from './person-version.cache.js';
 import { ReviewLogin } from './review-login.js';
@@ -95,6 +96,16 @@ export class SessionGuard implements CanActivate {
       throw err;
     }
 
+    // Owner 08-12-2026: a brand login reaches only the handlers marked @BrandView (an allow-list,
+    // read from the handler alone, never from a controller); every other route is 403 before
+    // its handler runs. The permission check below applies to it as well.
+    if (
+      req.session.brands !== undefined &&
+      this.reflector.get<boolean | undefined>(BRAND_VIEW_KEY, ctx.getHandler()) !== true
+    ) {
+      req.session = undefined;
+      throw new ForbiddenException({ code: 'forbidden', message: 'Forbidden' });
+    }
     const p = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION_KEY, targets);
     if (p === undefined || !can(req.session.role, p)) {
       req.session = undefined;
@@ -151,6 +162,7 @@ export class SessionGuard implements CanActivate {
       s.personVersion,
       s.role,
       s.deviceId,
+      s.brands,
     );
     if (verdict !== 'ok') {
       if (verdict === 'revoke_person') await this.sessions.destroyAllForPerson(s.personId);

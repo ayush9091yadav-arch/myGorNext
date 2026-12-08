@@ -335,8 +335,13 @@ export async function offersList(
   tx: DealerTx,
   today: string,
   f: { category?: OfferCategory | undefined; brand?: string | undefined },
+  /** Owner 08-12-2026: a brand login's brand codes (only their offers exist for it); null: all. */
+  scope: readonly string[] | null = null,
 ): Promise<OffersList> {
-  const all = await liveOfferRows(tx, today);
+  const all =
+    scope === null
+      ? await liveOfferRows(tx, today)
+      : await liveOfferRows(tx, today, 'AND o.brand_code = ANY($2::text[])', [[...scope]]);
   const inCategory = all.filter((o) => f.category === undefined || o.category === f.category);
   const shown = inCategory
     .filter((o) => f.brand === undefined || o.brand_slug === f.brand)
@@ -401,8 +406,15 @@ export async function offerDetail(
   tx: DealerTx,
   id: string,
   today: string,
+  /** Owner 08-12-2026: a brand login's brand codes; another brand's offer is null. */
+  scope: readonly string[] | null = null,
 ): Promise<OfferDetail | null> {
-  const [row] = await liveOfferRows(tx, today, 'AND o.id = $2::uuid', [id]);
+  const [row] = await liveOfferRows(
+    tx,
+    today,
+    'AND o.id = $2::uuid AND ($3::text[] IS NULL OR o.brand_code = ANY($3::text[]))',
+    [id, scope === null ? null : [...scope]],
+  );
   if (row === undefined) return null;
   const lines = (await liveLines(tx, [row.id], today)).get(row.id) ?? [];
   const n = await tx.query<{ n: number }>(

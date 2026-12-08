@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import { CacheClearedError, busyWait, type CacheEntry, type Fetcher } from '@mygronext/shared';
 import { ApiError, apiGetConditional } from '../api/client';
 import { queryCache } from '../offline/cache';
+import { gatePath } from '../brand/brandView';
 
 /** `off`: the read was not asked for (the role may not see it). */
 export type AccountQueryState =
@@ -72,9 +73,11 @@ type Failed<T> = Settled<T> & { path: string };
  * switch (session.tsx).
  */
 export function useAccountQuery<T>(
-  path: string | null,
+  asked: string | null,
   schema: z.ZodType<Body<T>>,
 ): AccountQuery<T> {
+  // Owner 08-12-2026: a brand login never asks a store read (the server would refuse it).
+  const path = gatePath(asked);
   const [, changed] = useReducer((n: number) => n + 1, 0);
   useEffect(() => (path === null ? undefined : queryCache.subscribe(path, changed)), [path]);
   const entry = path === null ? undefined : heldCopy(path, schema);

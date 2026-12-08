@@ -4075,3 +4075,17 @@ Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
 
 - A login or provisioning notice (`auth.message_outbox`) and a security alert (`audit.alert`) were retried on every worker run (5 s and 10 s), so all 5 tries were used up in under a minute and a short Meta or mail outage lost the notice for good. Retries are now spaced: notices wait 1, 5, 30 and 60 minutes (the same as notification messages; new column `message_outbox.next_at`, migration 092), alerts wait 1, 2, 5 and 10 minutes (kept inside `audit.alert.delivery`, no schema change). Still 5 tries, one `message_send_failed` alert after the last.
 - Undo: none needed; with `next_at` empty a row is due at once, as before.
+
+## Brand logins (owner 08-12-2026)
+
+- A brand's person (Third Party Employee in Sales Connect) may sign in to the myGroNext app with a WhatsApp code and see
+  only Products and Brands of their allowed brands (one or more), as a store sees them, but never a store's own things:
+  no store-targeted offer lines, no store rates, no schemes or scheme progress, no GST rate or "bought before".
+- The Credit Head alone creates and approves them (with the call-back tick). A disabled person or a past To Date
+  blocks the login.
+- Built as: a person `kind` (store/brand) that never changes, `auth.brand_scope`, provisioning event `brand.upsert`,
+  an API allow-list (`@BrandView`), app-only sign-in, and a separate small app screen (BrandHome).
+- Price shown: the catalogue price the price roles see (the same for every store), switchable off with
+  `BRAND_VIEW_PRICES=false`. Open for the owner: whether brand staff should see GroNext's dealer price at all.
+- Undo: block the brand logins in Sales Connect (or `BRAND_VIEW_PRICES=false` for prices only); the store side is
+  unchanged.

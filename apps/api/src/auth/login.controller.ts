@@ -13,6 +13,7 @@ import {
   OtpVerifyBody,
   SESSION_COOKIE,
 } from '@mygronext/shared';
+import { BrandView } from '../scope/brand-view.js';
 import { UsageEvents } from '../usage/usage-events.service.js';
 import {
   BadRequestException,
@@ -156,6 +157,7 @@ export class LoginController {
 
   @Post('logout')
   @RequirePermission('self.manage')
+  @BrandView()
   @HttpCode(204)
   async logout(
     @CurrentSession() s: SessionData,

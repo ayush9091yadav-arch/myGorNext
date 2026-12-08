@@ -19,6 +19,7 @@ import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { RateBucket, RequirePermission } from '../scope/permission.decorator.js';
 import { recordViews, type ViewRef } from '../catalogue/home-polish.repo.js';
 import { UsageEvents } from './usage-events.service.js';
+import { BrandView, brandScopeOf, isBrandSession } from '../scope/brand-view.js';
 
 /** What a person must be allowed to see for a client event to count. */
 const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
@@ -46,6 +47,20 @@ const NEEDS: Readonly<Record<ClientEventKind, Permission>> = {
   scheme_view: 'catalogue.price',
   scheme_progress_view: 'catalogue.price',
 };
+
+/**
+ * Owner 08-12-2026: the only events a brand login records (the screens it has); anything else
+ * it sends is dropped like an event the role may not send.
+ */
+const BRAND_EVENTS: ReadonlySet<ClientEventKind> = new Set<ClientEventKind>([
+  'session_resume',
+  'product_view',
+  'category_view',
+  'group_view',
+  'brand_view',
+  'offer_view',
+  'offer_list_view',
+]);
 
 const ids = (evs: readonly ClientUsageEvent[], kind: ClientEventKind): string[] => [
   ...new Set(evs.filter((e) => e.kind === kind).map((e) => e.subjectId ?? '')),
@@ -83,6 +98,7 @@ export class EventsController {
   @Post()
   @HttpCode(204)
   @RequirePermission('self.manage')
+  @BrandView()
   @RateBucket('events')
   async events(
     @CurrentSession() s: SessionData,
@@ -96,6 +112,7 @@ export class EventsController {
     for (const e of body.data.events) {
       const p = ClientUsageEvent.safeParse(e);
       if (!p.success || !clientSubjectOk(p.data) || !can(s.role, NEEDS[p.data.kind])) continue;
+      if (isBrandSession(s) && !BRAND_EVENTS.has(p.data.kind)) continue;
       if (p.data.kind === 'order_view' && !this.cfg.features.ordering) continue;
       evs.push(p.data);
     }
@@ -135,7 +152,8 @@ export class EventsController {
         ...(e.queuedSec === undefined ? {} : { queuedSec: e.queuedSec }),
       });
     }
-    if (views.length > 0) {
+    // Owner 08-12-2026: a brand login keeps no recent views (they are per store).
+    if (views.length > 0 && !isBrandSession(s)) {
       // A failure never fails the call.
       try {
         await this.db.run(s, (tx) => recordViews(tx, s, dedupeViews(views)));
@@ -163,8 +181,10 @@ export class EventsController {
     if (products.length > 0) {
       const rows = (
         await tx.query<{ id: string; code: string }>(
-          `SELECT id::text AS id, code FROM catalogue.item WHERE id = ANY($1::uuid[])`,
-          [products],
+          `SELECT i.id::text AS id, i.code FROM catalogue.item i
+             JOIN catalogue.brand b ON b.id = i.brand_id
+            WHERE i.id = ANY($1::uuid[]) AND ($2::text[] IS NULL OR b.code = ANY($2::text[]))`,
+          [products, brandScopeOf(s)],
         )
       ).rows;
       put('product', rows);
@@ -198,11 +218,18 @@ export class EventsController {
       put('group', rows);
       for (const r of rows) codes.set(`group:${r.id}`, r.code);
     }
-    await q(
-      'brand',
-      ids(evs, 'brand_view'),
-      `SELECT slug AS id FROM catalogue.brand WHERE slug = ANY($1::text[])`,
-    );
+    const brandSlugs = ids(evs, 'brand_view');
+    if (brandSlugs.length > 0)
+      put(
+        'brand',
+        (
+          await tx.query<{ id: string }>(
+            `SELECT slug AS id FROM catalogue.brand
+              WHERE slug = ANY($1::text[]) AND ($2::text[] IS NULL OR code = ANY($2::text[]))`,
+            [brandSlugs, brandScopeOf(s)],
+          )
+        ).rows,
+      );
     // Ruling 419: a banner id names no firm's data (m1..m8, offer-<brand>, new, bundles), and
     // its shape was checked (clientSubjectOk); it is kept as sent.
     put(

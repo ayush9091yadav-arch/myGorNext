@@ -222,6 +222,20 @@ Apple and Google reviewers cannot receive WhatsApp codes and are outside India. 
 
 If Sales Connect cannot be reached for more than 30 minutes, the reviewer sign-in turns itself off. One-time server setup is IT's job: see [app release](../deploy/app-release.md).
 
+## 13a. Brand logins (a brand's own staff)
+
+A brand's person (for example a promoter or brand manager, kept in Sales Connect as a **Third Party Employee**) can
+see the products and brand pages of the brands GroNext allows, in the myGroNext app. They see no store's prices,
+orders, invoices or outstanding, and they cannot order. See the Sales Connect page "Brand logins" for the buttons.
+
+1. Staff raise a **Brand Login Request** from the Third Party Employee (New login), with the brands.
+2. The **Credit Head** calls the person back on the number on record, ticks the box and approves.
+3. The person opens the myGroNext app, enters the mobile number and the WhatsApp code. The website does not work for
+   them.
+4. Removing a brand, an earlier To Date or disabling the Third Party Employee applies at once and signs them out.
+   Adding a brand or changing the number needs a new request (a new number waits 24 hours, as for stores).
+5. After the To Date the login stops by itself.
+
 ## 14. When a store phones you
 
 | They say                     | Look at                                                                                                                         |

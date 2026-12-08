@@ -60,6 +60,7 @@ import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpParts';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { ProductSchemes } from '../schemes/Hints';
+import { useBrandView } from '../brand/brandView';
 import { fontFamily, lift, t } from '../theme';
 import { BrandLogo, hasLogo } from './BrandLogo';
 import { PageBadges } from './Badges';
@@ -566,6 +567,7 @@ const NO_SIMILAR: SimilarResponse['data'] = { basis: 'specs', items: [] };
 
 /** The rails' reads (the item group's list for the brand's slug, the similar match), then the view. */
 function ProductRails({ p, nav }: { p: Product; nav: ShopNav }) {
+  const brand = useBrandView();
   const q = useAccountQuery(productsPath({ group: p.group.slug }), ProductsResponse);
   const group = q.state === 'ok' ? q.data : undefined;
   const s = useAccountQuery(`/catalogue/products/${p.id}/similar`, SimilarResponse);
@@ -583,7 +585,7 @@ function ProductRails({ p, nav }: { p: Product; nav: ShopNav }) {
         r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
       )}
       <ProductRailsView p={p} group={group} like={like} seen={seen} nav={nav} />
-      <RecentlyViewed p={p} nav={nav} />
+      {!brand && <RecentlyViewed p={p} nav={nav} />}
     </>
   );
 }
@@ -683,6 +685,8 @@ export function ProductScreen({
   firmPhone?: string;
 }) {
   const q = useAccountQuery(productPath(id), ProductResponse);
+  // Owner 08-12-2026: a brand login has no Wish List, share card, schemes, issues or team.
+  const brand = useBrandView();
   const p = q.state === 'ok' ? q.data : undefined;
   // Ruling 398: the screen shown is the view (a fetch ahead never is).
   useUsageView('product_view', id);
@@ -742,8 +746,7 @@ export function ProductScreen({
                   <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
                 }
                 deskLine={<DeskLine />}
-                onScheme={nav.scheme}
-                onReport={() => setReporting(true)}
+                {...(!brand && { onScheme: nav.scheme, onReport: () => setReporting(true) })}
                 together={
                   <BoughtTogether
                     key={p.id}
@@ -756,7 +759,7 @@ export function ProductScreen({
                   <View style={photoBox}>
                     <Gallery p={p} />
                     <View style={p_.shareOn}>
-                      <ShareProductButton p={p} onPress={() => setSharing(true)} />
+                      {!brand && <ShareProductButton p={p} onPress={() => setSharing(true)} />}
                     </View>
                   </View>
                 }
@@ -768,14 +771,14 @@ export function ProductScreen({
                   >
                     {ordering && <AddToCart productId={p.id} />}
                     {/* Ruling 400: every role may keep a Wish List. */}
-                    <WishButton productId={p.id} />
+                    {!brand && <WishButton productId={p.id} />}
                   </View>
                 }
               />
             </View>
           )}
           {p && <ProductRails p={p} nav={nav} />}
-          {p && (
+          {p && !brand && (
             <View style={m_.pad}>
               <CategoryTeam category={p.category} lead="Need details?" />
             </View>

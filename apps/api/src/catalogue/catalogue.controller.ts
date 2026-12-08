@@ -67,6 +67,7 @@ import type { AppConfig } from '../config.js';
 import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
 import { Prefetchable, RequirePermission } from '../scope/permission.decorator.js';
+import { BrandView, brandScopeOf, inScope, isBrandSession } from '../scope/brand-view.js';
 import {
   boughtBefore,
   type BoughtRow,
@@ -327,6 +328,7 @@ export class CatalogueController {
    */
   @Get('brands/:slug')
   @RequirePermission('catalogue.view')
+  @BrandView()
   async brandStore(
     @CurrentSession() s: SessionData,
     @Param('slug') slug: string,
@@ -344,7 +346,8 @@ export class CatalogueController {
     const g = group as string | undefined;
     const got = await this.read(s, async (tx, r) => {
       const brand = await storeBrand(tx, slug);
-      if (brand === null) throw notStore();
+      // Owner 08-12-2026: another brand's store is unknown to a brand login.
+      if (brand === null || !inScope(brandScopeOf(s), brand.code)) throw notStore();
       const groups = await storeGroups(tx, brand.id);
       if (g !== undefined && !groups.some((x) => x.slug === g)) throw notStore();
       const rail = async (f: {
@@ -489,6 +492,7 @@ export class CatalogueController {
 
   @Get('products')
   @RequirePermission('catalogue.view')
+  @BrandView()
   async products(
     @CurrentSession() s: SessionData,
     @Query() raw: Record<string, unknown> | undefined,
@@ -501,13 +505,13 @@ export class CatalogueController {
     const qy = parsed.data;
     const sort = qy.sort ?? 'relevance';
     const priceSort = PRICE_SORTS.has(sort);
-    if (priceSort && !can(s.role, 'catalogue.price'))
+    if (priceSort && !this.seesPrices(s))
       throw new BadRequestException({ code: 'bad_sort', message: 'Sort not allowed' });
     // Ruling 342: a price range is price information, for price roles only.
     const min = qy.minPrice === undefined ? undefined : Number(qy.minPrice);
     const max = qy.maxPrice === undefined ? undefined : Number(qy.maxPrice);
     const priceFilter = min !== undefined || max !== undefined;
-    if (priceFilter && !can(s.role, 'catalogue.price'))
+    if (priceFilter && !this.seesPrices(s))
       throw new BadRequestException({ code: 'bad_filter', message: 'Filter not allowed' });
     if (min !== undefined && max !== undefined && min > max)
       throw new BadRequestException({ code: 'bad_query', message: 'Invalid product filter' });
@@ -555,7 +559,7 @@ export class CatalogueController {
       // A price order is price information too: with the prices withheld as stale (decision
       // 110), a price sort is refused before any item is read.
       // Ruling 525: a demo firm sees no prices, so no order or range by them either.
-      const noPrices = this.isStale(r) || (await this.demo.isDemo(s.firmId));
+      const noPrices = this.isStale(r) || (await this.isDemo(s));
       if (priceSort && noPrices) throw priceSortUnavailable();
       if (priceFilter && noPrices) throw priceFilterUnavailable();
       const names = terms === null || exact ? null : await searchNames(tx);
@@ -575,6 +579,8 @@ export class CatalogueController {
             sort,
             after,
             offers: { live: r.offersLive, offer: qy.offer, has: qy.has, bundles: r.bundles },
+            // Owner 08-12-2026: a brand login's list, search and facets stay within its brands.
+            scope: brandScopeOf(s),
           },
           r.today,
         );
@@ -613,7 +619,10 @@ export class CatalogueController {
       // Ruling 424: a search naming a brand carries its store (first page, no brand filter).
       const store =
         terms !== null && after === undefined && qy.brand === undefined
-          ? matchStore(qy.q ?? '', storesOf(await storeBrands(tx)))
+          ? matchStore(
+              qy.q ?? '',
+              storesOf((await storeBrands(tx)).filter((b) => inScope(brandScopeOf(s), b.code))),
+            )
           : null;
       return { r, page, searchFix, store, relaxed, extras: await this.extras(tx, r, page.rows) };
     });
@@ -660,6 +669,7 @@ export class CatalogueController {
   @Get('products/:id')
   @RequirePermission('catalogue.view')
   @Prefetchable()
+  @BrandView()
   async product(
     @CurrentSession() s: SessionData,
     @Param('id') id: string,
@@ -669,7 +679,13 @@ export class CatalogueController {
       s,
       async (tx, r) => {
         const row = await product(tx, id, r.today);
-        const together = await boughtTogether(tx, row.id, r.today, r.bundles);
+        // Owner 08-12-2026: another brand's product is unknown to a brand login (404), and so
+        // are its companions and "bought together" cards.
+        const scope = brandScopeOf(s);
+        if (!inScope(scope, row.brand_code ?? '')) throw notFound();
+        const mine = <T extends CardRow>(rows: T[]): T[] =>
+          rows.filter((x) => inScope(scope, x.brand_code ?? ''));
+        const together = mine(await boughtTogether(tx, row.id, r.today, r.bundles));
         // HP content: its companions that are in our catalogue now, recommended ones first.
         const hp = readHp(row.hp);
         const companions =
@@ -686,7 +702,7 @@ export class CatalogueController {
                 ],
                 row.id,
                 r.today,
-              ).then((rows) => rows.slice(0, 6));
+              ).then((rows) => mine(rows).slice(0, 6));
         return {
           r,
           row,
@@ -694,7 +710,7 @@ export class CatalogueController {
           companions,
           // review P1 point 39: the rate the firm was last billed at (price roles only)
           gst:
-            can(s.role, 'catalogue.price') && !(await this.demo.isDemo(s.firmId))
+            can(s.role, 'catalogue.price') && !isBrandSession(s) && !(await this.isDemo(s))
               ? ((await itemGstRates(tx, s.firmId, [row.id])).get(row.id) ?? null)
               : undefined,
           offers: r.offersLive ? await productOffers(tx, row.id, r.today) : [],
@@ -878,6 +894,7 @@ export class CatalogueController {
    */
   @Get('products/:id/similar')
   @RequirePermission('catalogue.view')
+  @BrandView()
   async similar(
     @CurrentSession() s: SessionData,
     @Param('id') id: string,
@@ -885,10 +902,15 @@ export class CatalogueController {
     if (!z.uuid().safeParse(id).success) throw notFound();
     const { r, picked, basis, extras } = await this.read(s, async (tx, r) => {
       const anchor = await product(tx, id, r.today);
-      const pool = await similarPool(tx, id, r.today);
+      // Owner 08-12-2026: a brand login sees only its brands, the product and the pool alike.
+      const scope = brandScopeOf(s);
+      if (!inScope(scope, anchor.brand_code ?? '')) throw notFound();
+      const pool = (await similarPool(tx, id, r.today)).filter((c) =>
+        inScope(scope, c.brand_code ?? ''),
+      );
       // Security review 30-11: a role without prices ranks without them too, so the order
       // and the ±20% band cannot hint at relative prices.
-      const priced = can(s.role, 'catalogue.price') && !(await this.demo.isDemo(s.firmId));
+      const priced = this.seesPrices(s) && !(await this.isDemo(s));
       const price = (nlc: string) => (priced && Number(nlc) > 0 ? Number(nlc) : null);
       const ranked = rankSimilar(
         {
@@ -936,6 +958,8 @@ export class CatalogueController {
 
   /** Ruling 406: a failure is logged and never fails the search. */
   private async rememberSearch(s: SessionData, words: string): Promise<void> {
+    // Owner 08-12-2026: search history is per store; a brand login keeps none.
+    if (isBrandSession(s)) return;
     try {
       await this.db.run(s, (tx) => recordSearch(tx, s, words));
     } catch (err) {
@@ -976,6 +1000,20 @@ export class CatalogueController {
     );
   }
 
+  /**
+   * Owner 08-12-2026: who gets a price on a card. A store: the price roles (decision 102). A brand
+   * login: the same catalogue price an ordinary store's Owner sees (NLC, the same for every
+   * store; no store's own rate), unless BRAND_VIEW_PRICES is false.
+   */
+  private seesPrices(s: SessionData): boolean {
+    return isBrandSession(s) ? this.cfg.features.brandPrices : can(s.role, 'catalogue.price');
+  }
+
+  /** Ruling 525: the demo store; a brand login is never one (and asks no store row). */
+  private isDemo(s: SessionData): Promise<boolean> {
+    return isBrandSession(s) ? Promise.resolve(false) : this.demo.isDemo(s.firmId);
+  }
+
   private isStale(r: CatalogueRead): boolean {
     return this.clock.now() - r.asOf.getTime() > STALE_AFTER_MS;
   }
@@ -994,11 +1032,11 @@ export class CatalogueController {
   ): Promise<{ card: (row: CardRow) => ProductCard }> {
     const head = (row: CardRow) => cardHead(row, extras, r.bundles);
     // A card without any price key (roles without `catalogue.price`).
-    if (!can(s.role, 'catalogue.price')) return { card: (row) => ({ ...head(row), ...tail(row) }) };
+    if (!this.seesPrices(s)) return { card: (row) => ({ ...head(row), ...tail(row) }) };
     if (this.isStale(r))
       return { card: (row) => ({ ...head(row), priceWithheld: 'stale', ...tail(row) }) };
     // Ruling 525: the store-review demo firm sees every product as "price on request".
-    if (await this.demo.isDemo(s.firmId))
+    if (await this.isDemo(s))
       return {
         card: (row) => ({ ...head(row), price: { amountInclGst: null, from: null }, ...tail(row) }),
       };
@@ -1022,7 +1060,9 @@ export class CatalogueController {
 
   /** The price-view log (audit only): a failure is logged and never changes the response. */
   private async logPrices(s: SessionData, ids: string[], today: string): Promise<void> {
-    if (ids.length === 0) return;
+    // Owner 08-12-2026: the price-view log is per store (dealer.price_view); a brand login's
+    // views are in its usage events instead.
+    if (ids.length === 0 || isBrandSession(s)) return;
     try {
       await this.db.run(s, (tx) => this.priceLog.record(tx, s.firmId, ids, today));
     } catch (err) {
