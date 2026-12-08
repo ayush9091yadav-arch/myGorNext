@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import type { NoticeChange, ProvisioningNoticeParams } from '../notify/message-dispatcher.js';
 import type {
+  BrandUpsert,
   Outcome,
   QuarantineReason,
   ProvisioningEvent,
@@ -73,6 +74,8 @@ interface PersonRow {
   erased: boolean;
   /** The last applied seq (provisioning.person_seq), 0 if none. */
   seq: number;
+  /** Migration 094: 'store' or 'brand'; never changes. */
+  kind: 'store' | 'brand';
 }
 
 interface FirmRow {
@@ -190,7 +193,9 @@ export async function applyEvent(
     const r =
       ev.type === 'user.upsert'
         ? await upsert(run, ev)
-        : ev.type === 'user.logout_all'
+        : ev.type === 'brand.upsert'
+          ? await brandUpsert(run, ev)
+          : ev.type === 'user.logout_all'
           ? await logoutAll(run, ev)
           : ev.type === 'user.unlock_login'
             ? await unlockLogin(run, ev)
@@ -264,7 +269,7 @@ async function massBlockCheck(run: Run): Promise<void> {
 async function lockPerson(db: Db, personRef: string): Promise<PersonRow | undefined> {
   const r = await db.query<Omit<PersonRow, 'seq'> & { seq: string }>(
     `SELECT p.id, p.mobile, p.email, p.status, p.display_name, p.erased_at IS NOT NULL AS erased,
-            coalesce(s.seq, 0) AS seq
+            p.kind, coalesce(s.seq, 0) AS seq
        FROM auth.person p LEFT JOIN provisioning.person_seq s ON s.person_ref = p.ext_ref
       WHERE p.ext_ref = $1 FOR UPDATE OF p`,
     [personRef],
@@ -403,6 +408,8 @@ async function upsert(run: Run, ev: UserUpsert): Promise<Result> {
   const p = await lockPerson(db, ev.personRef);
   // Ruling 504: an erased person never comes back; a new login needs a new Partner User.
   if (p?.erased === true) return rejected('erased', ev.personRef);
+  // Owner 08-12-2026: a brand login never gets a store (and a store login never becomes one).
+  if (p !== undefined && p.kind !== 'store') return rejected('kind_mismatch', ev.personRef);
   if (p !== undefined && ev.seq <= p.seq) return rejected('stale', ev.personRef);
 
   // Firm rules (security design §5, §7): activated on portal-core, one group, more than 3 needs a
@@ -450,6 +457,45 @@ async function upsert(run: Run, ev: UserUpsert): Promise<Result> {
 
   const firmOf = (code: string): FirmRow => firms.get(code) as FirmRow;
   return p === undefined ? createPerson(run, ev, firmOf) : updatePerson(run, ev, p, firmOf);
+}
+
+/** A mobile belongs to one person, including one waiting in another person's held change. */
+async function mobileTaken(
+  db: Db,
+  mobile: string,
+  personId: string | null,
+  personRef: string,
+): Promise<boolean> {
+  const taken = await db.query(
+    `SELECT 1 FROM auth.person WHERE mobile = $1 AND ($2::uuid IS NULL OR id <> $2)
+     UNION ALL
+     SELECT 1 FROM provisioning.held_change
+      WHERE change->>'kind' = 'contact' AND change->>'mobile' = $1 AND person_ref <> $3
+        AND applied_at IS NULL AND cancelled_at IS NULL`,
+    [mobile, personId, personRef],
+  );
+  return (taken.rowCount ?? 0) > 0;
+}
+
+/** New users (store and brand logins together) accepted in the 24 h before `run.now`. */
+async function newUsersToday(run: Run): Promise<number> {
+  const n = await run.db.query<{ n: string }>(
+    `SELECT count(*) AS n FROM provisioning.event
+      WHERE outcome IN ('applied', 'held') AND reason ~ '(^|,)new_user(,|$)'
+        AND received_at > $1::timestamptz - interval '24 hours' AND received_at <= $1`,
+    [run.now],
+  );
+  return Number(n.rows[0]?.n ?? 0);
+}
+
+/** Contact changes whose hold ends within the next 24 h (the daily cap). */
+async function contactChangesToday(run: Run): Promise<number> {
+  const n = await run.db.query<{ n: string }>(
+    `SELECT count(*) AS n FROM provisioning.held_change
+      WHERE change->>'kind' = 'contact' AND apply_after > $1 AND apply_after <= $1::timestamptz + interval '24 hours'`,
+    [run.now],
+  );
+  return Number(n.rows[0]?.n ?? 0);
 }
 
 async function createPerson(
@@ -683,6 +729,148 @@ async function updatePerson(
     personRef: ev.personRef,
     personId: p.id,
     changes: [...(blocks > 0 ? ['block'] : []), ...changes],
+    heldChanges: newHolds.length + keep.size,
+  });
+  return {
+    outcome: newHolds.length + keep.size > 0 && run.opts.holdHours > 0 ? 'held' : 'applied',
+    changes,
+    blocks,
+    personRef: ev.personRef,
+  };
+}
+
+/**
+ * Owner 08-12-2026: a brand login (brand.upsert). The same safety rules as a store login where
+ * they apply: the daily new-user cap (store and brand logins count together), one mobile per
+ * person, a contact change held 24 h with notice and capped per day (devices and sessions end
+ * now), a block at once, an unblock held 24 h, a portal-side block kept. A brand login has no
+ * store, so there are no Owners to tell and no store rules. The allowed brands and the last day
+ * (validUntil) apply at once and end the person's sessions when they change (Ruling 49: an
+ * access change signs out); a name change does not.
+ */
+async function brandUpsert(run: Run, ev: BrandUpsert): Promise<Result> {
+  const { db } = run;
+  const p = await lockPerson(db, ev.personRef);
+  if (p?.erased === true) return rejected('erased', ev.personRef);
+  if (p !== undefined && p.kind !== 'brand') return rejected('kind_mismatch', ev.personRef);
+  if (p !== undefined && ev.seq <= p.seq) return rejected('stale', ev.personRef);
+  if ((p === undefined || ev.mobile !== p.mobile) &&
+    (await mobileTaken(db, ev.mobile, p?.id ?? null, ev.personRef)))
+    return quarantine('mobile_in_use', ev.personRef);
+  const brands = [...ev.brands].sort();
+
+  if (p === undefined) {
+    if ((await newUsersToday(run)) >= run.opts.dailyNewUsers)
+      return quarantine('new_user_cap', ev.personRef);
+    const ins = await db.query<{ id: string }>(
+      `INSERT INTO auth.person (ext_ref, mobile, display_name, status, email, kind, valid_until)
+       VALUES ($1, $2, $3, $4, $5, 'brand', $6) RETURNING id`,
+      [ev.personRef, ev.mobile, ev.displayName, ev.status, ev.email, ev.validUntil],
+    );
+    const id = ins.rows[0]?.id as string;
+    await db.query(
+      'INSERT INTO auth.brand_scope (person_id, brand_code) SELECT $1, unnest($2::text[])',
+      [id, brands],
+    );
+    await setSeq(db, ev.personRef, ev.seq);
+    const changes = ['new_user', 'brand_login'];
+    await run.audit('provisioning.brand_upsert', {
+      personRef: ev.personRef,
+      personId: id,
+      changes,
+      brands,
+    });
+    return { outcome: 'applied', changes, blocks: 0, personRef: ev.personRef };
+  }
+
+  const pending = await pendingHolds(db, ev.personRef);
+  const keep = new Set<string>();
+  const newHolds: { change: HeldChange; notice: () => void }[] = [];
+  const want = (change: HeldChange, notice: () => void): boolean => {
+    const same = pending.find((h) => sameHold(h.change, change));
+    if (same) {
+      keep.add(same.id);
+      return false;
+    }
+    newHolds.push({ change, notice });
+    return true;
+  };
+  const changes: string[] = [];
+
+  let contactChange = false;
+  if (ev.mobile !== p.mobile || ev.email !== p.email)
+    contactChange = want({ kind: 'contact', mobile: ev.mobile, email: ev.email }, () =>
+      run.notice(p.id, 'contact_change', [], true, true),
+    );
+  if (contactChange) {
+    if ((await contactChangesToday(run)) >= run.opts.dailyContactChanges)
+      return quarantine('contact_change_cap', ev.personRef);
+    changes.push('contact_change');
+  }
+
+  let status = p.status;
+  let blocks = 0;
+  if (ev.status === 'blocked' && p.status === 'active') {
+    status = 'blocked';
+    blocks++;
+  } else if (ev.status === 'active' && p.status === 'blocked' && (await adminBlocked(db, p.id))) {
+    changes.push('admin_block_kept');
+    await run.alert(2, 'provisioning_admin_block_kept', {
+      eventId: run.eventId,
+      personRef: ev.personRef,
+      personId: p.id,
+      reason: 'admin_block_kept',
+    });
+  } else if (ev.status === 'active' && p.status === 'blocked') {
+    if (want({ kind: 'unblock' }, () => run.notice(p.id, 'unblock', [], true, true)))
+      changes.push('unblock');
+  }
+
+  const cur = await db.query<{ brand_code: string }>(
+    'SELECT brand_code FROM auth.brand_scope WHERE person_id = $1 ORDER BY brand_code',
+    [p.id],
+  );
+  const before = cur.rows.map((r) => r.brand_code).sort();
+  const scopeChanged = before.join('\n') !== brands.join('\n');
+  if (scopeChanged) changes.push('brands');
+  const until = await db.query<{ v: string | null }>(
+    `SELECT to_char(valid_until, 'YYYY-MM-DD') AS v FROM auth.person WHERE id = $1`,
+    [p.id],
+  );
+  const untilChanged = (until.rows[0]?.v ?? null) !== ev.validUntil;
+  if (untilChanged) changes.push('valid_until');
+  if (ev.displayName !== p.display_name) changes.push('name');
+
+  const cancel = pending.filter((h) => !keep.has(h.id)).map((h) => h.id);
+  if (cancel.length > 0)
+    await db.query('UPDATE provisioning.held_change SET cancelled_at = $2 WHERE id = ANY($1)', [
+      cancel,
+      run.now,
+    ]);
+  if (contactChange) await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
+  if (scopeChanged) {
+    await db.query('DELETE FROM auth.brand_scope WHERE person_id = $1', [p.id]);
+    await db.query(
+      'INSERT INTO auth.brand_scope (person_id, brand_code) SELECT $1, unnest($2::text[])',
+      [p.id, brands],
+    );
+  }
+  for (const h of newHolds) {
+    await hold(run, ev.personRef, h.change);
+    h.notice();
+  }
+  const accessChanged = status !== p.status || scopeChanged || untilChanged || contactChange;
+  await db.query(
+    `UPDATE auth.person SET display_name = $2, status = $3, valid_until = $4,
+            version = version + $5 WHERE id = $1`,
+    [p.id, ev.displayName, status, ev.validUntil, accessChanged ? 1 : 0],
+  );
+  await setSeq(db, ev.personRef, ev.seq);
+  await run.audit('provisioning.brand_upsert', {
+    personRef: ev.personRef,
+    personId: p.id,
+    changes: [...(blocks > 0 ? ['block'] : []), ...changes],
+    brands,
     heldChanges: newHolds.length + keep.size,
   });
   return {

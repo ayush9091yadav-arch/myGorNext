@@ -67,6 +67,32 @@ export const UserUnlockLogin = z.strictObject({
 });
 export type UserUnlockLogin = z.infer<typeof UserUnlockLogin>;
 
+/** Owner 08-12-2026: at most this many brands on one brand login. */
+export const MAX_BRANDS = 20;
+
+/**
+ * Owner 08-12-2026: a brand login (a Third Party Employee in Sales Connect, approved by the Credit
+ * Head). Full current state, like user.upsert, but no stores: the brand codes the person may see
+ * and the last day of access (the To Date, IST; null = none). personRef is the Third Party
+ * Employee name and always starts `TPE-`, so it can never be taken for a Partner User.
+ */
+export const BrandUpsert = z.strictObject({
+  type: z.literal('brand.upsert'),
+  personRef: z.string().regex(/^TPE-[A-Za-z0-9._-]{1,60}$/),
+  seq: Seq,
+  displayName: z.string().trim().min(1).max(100),
+  mobile: z.string().regex(/^\+91[6-9]\d{9}$/),
+  email: z.email().max(254).nullable(),
+  status: Status,
+  brands: z
+    .array(z.string().min(1).max(64))
+    .min(1)
+    .max(MAX_BRANDS)
+    .refine((bs) => new Set(bs).size === bs.length, 'duplicate brand'),
+  validUntil: z.iso.date().nullable(),
+});
+export type BrandUpsert = z.infer<typeof BrandUpsert>;
+
 export const StatusList = z.strictObject({
   type: z.literal('status.list'),
   generatedAt: z.iso.datetime({ offset: true }),
@@ -76,6 +102,7 @@ export type StatusList = z.infer<typeof StatusList>;
 
 export const ProvisioningEvent = z.discriminatedUnion('type', [
   UserUpsert,
+  BrandUpsert,
   UserLogoutAll,
   UserUnlockLogin,
   StatusList,
