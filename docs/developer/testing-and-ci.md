@@ -27,7 +27,7 @@ set -a; . infra/dev/.env; set +a
 pnpm --filter @mygronext/db migrate
 ```
 
-The api tests read `infra/dev/.env`. Run only one full gate at a time on a machine: two gates of two worktrees share one Postgres and its roles (Ruling 172).
+The api tests read `infra/dev/.env`. Run only one full gate at a time on a machine: two gates of two worktrees share one Postgres and its roles (Ruling 172). The dev Postgres runs with `shm_size: 1g`: with Docker's 64 MB default, parallel workers fail with "could not resize shared memory segment ... No space left on device". An older container needs recreating (`docker compose -f infra/dev/compose.yml up -d --no-deps postgres`, same volume, no data loss). Migrating the dev database without `PORTAL_POOLER_PASSWORD` in the environment switches the PgBouncer login off; keep it in `infra/dev/.env`.
 
 ## Tests per package
 

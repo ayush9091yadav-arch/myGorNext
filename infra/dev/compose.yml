@@ -4,6 +4,10 @@ services:
   postgres:
     image: postgres:19.0
     restart: unless-stopped
+    # Parallel test workers and hundreds of test databases exhaust Docker's 64 MB /dev/shm
+    # ("could not resize shared memory segment ... No space left on device", 08-12-2026).
+    shm_size: 1g
+    stop_grace_period: 120s
     # pg_stat_statements for the performance check (docs/performance.md): CREATE EXTENSION once.
     command:
       [
