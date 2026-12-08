@@ -19,6 +19,7 @@ import {
 } from '@mygronext/shared';
 import { CatalogueBrands, CatalogueRails } from '../shop/HomeRails';
 import { RecentRows } from '../shop/RecentRows';
+import { PushReminder } from '../push/PushReminder';
 import type { ShopRoute } from '../shop/model';
 import { HomeHero } from '../home/HomeHero';
 import { cardGap, fontFamily, home, lift, r, t } from '../theme';
@@ -32,6 +33,9 @@ import { accountLines, type Dest } from './model';
 import { useAccountQuery } from './useAccountQuery';
 import { TeamSheet } from './Team';
 import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
+
+/** Stable props for the reminder (its effect keys on them). */
+const PUSH_ON = { push: true } as const;
 
 /** Review P1 point 7: the account card lists the oldest open bills, this many. */
 export const HOME_BILLS = 3;
@@ -191,6 +195,8 @@ export function HomeScreen({
                   onOpen={(code) => scheme?.(code)}
                 />
                 {shop && <CatalogueRails open={shop} />}
+                {/* owner 08-12-2026: the gentle notifications reminder, under the first rail */}
+                {me.features.push && <PushReminder surface="home" me={me} features={PUSH_ON} />}
                 {/* Ruling 406: Keep shopping for, then Your recently viewed items. */}
                 {shop && <RecentRows open={shop} />}
                 {/* Review P1 point 7: Shop by brand after the recent rows */}

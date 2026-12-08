@@ -4,12 +4,12 @@ Who this is for: the operator who must find out what happened. It says where eac
 
 There are four different records. Do not mix them up.
 
-| Record         | What it is                                                              | Where                                 |
-| -------------- | ----------------------------------------------------------------------- | ------------------------------------- |
-| Container logs | What each program prints: errors, sync results, access lines            | Docker, per container (`docker logs`) |
-| `audit.event`  | Security and admin actions inside the database (who did what, ids only) | Postgres, schema `audit`              |
-| `audit.alert`  | The alerts that are e-mailed to you                                     | Postgres, schema `audit`              |
-| `AUDIT-LOG.md` | The history of what **people** did to the server                        | `/srv/mygronext/AUDIT-LOG.md`         |
+| Record         | What it is                                                                                                                                                                    | Where                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Container logs | What each program prints: errors, sync results, access lines                                                                                                                  | Docker, per container (`docker logs`) |
+| `audit.event`  | Security and admin actions inside the database (who did what, ids only; includes `partner_activity.lookup`: which Sales Connect user looked at which Partner User's activity) | Postgres, schema `audit`              |
+| `audit.alert`  | The alerts that are e-mailed to you                                                                                                                                           | Postgres, schema `audit`              |
+| `AUDIT-LOG.md` | The history of what **people** did to the server                                                                                                                              | `/srv/mygronext/AUDIT-LOG.md`         |
 
 ## Container logs
 
@@ -22,14 +22,14 @@ Every container writes to standard output, and Docker keeps it with the `json-fi
 docker logs --since 1h mygronext-api-1          # one container by name
 ```
 
-| Service                | What is in it                                                                                                                                                                                             |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `traefik`              | Access log in JSON. `ClientHost` is the real visitor address (NAT is off on the FortiGate). Headers are dropped. Also certificate (ACME) messages.                                                        |
-| `nginx`                | Access log; the first field is the real client address.                                                                                                                                                   |
-| `api` (two containers) | JSON lines: method, path without query string, status, a request id. Errors carry a code. The level is `LOG_LEVEL` (`info`).                                                                              |
-| `sync-worker`          | JSON lines per job: `job`, `outcome`, store id. Look for `job failed`, `daily job failed`, `account_sync`, `catalogue_sync`, `otp send failed`, `message send failed`, `provisioning receiver listening`. |
-| `postgres`             | Connections and disconnections are logged. **No statements, no parameters** (`log_statement=none`, parameter logging off, `log_error_verbosity=terse` so error lines carry no DETAIL/CONTEXT/QUERY text; a mobile number in a query cannot leak).                                     |
-| `redis-*`              | Start and persistence messages only.                                                                                                                                                                      |
+| Service                | What is in it                                                                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `traefik`              | Access log in JSON. `ClientHost` is the real visitor address (NAT is off on the FortiGate). Headers are dropped. Also certificate (ACME) messages.                                                                                                |
+| `nginx`                | Access log; the first field is the real client address.                                                                                                                                                                                           |
+| `api` (two containers) | JSON lines: method, path without query string, status, a request id. Errors carry a code. The level is `LOG_LEVEL` (`info`).                                                                                                                      |
+| `sync-worker`          | JSON lines per job: `job`, `outcome`, store id. Look for `job failed`, `daily job failed`, `account_sync`, `catalogue_sync`, `otp send failed`, `message send failed`, `provisioning receiver listening`.                                         |
+| `postgres`             | Connections and disconnections are logged. **No statements, no parameters** (`log_statement=none`, parameter logging off, `log_error_verbosity=terse` so error lines carry no DETAIL/CONTEXT/QUERY text; a mobile number in a query cannot leak). |
+| `redis-*`              | Start and persistence messages only.                                                                                                                                                                                                              |
 
 A logged line has a `time` (milliseconds since 1970; `date -d @<seconds>` converts), a numeric `level`, and fields. Use `grep`, or pipe to `jq` if it is on your machine: `./dc.sh logs --since 10m api | jq -r 'select(.level>=40)'` (level 40 is warn, 50 is error).
 

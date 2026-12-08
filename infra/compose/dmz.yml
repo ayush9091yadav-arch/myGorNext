@@ -124,6 +124,8 @@ services:
       # Ruling 445 (owner 26-11-2026): bundles on partner surfaces. false in production; the
       # worker keeps syncing bundles either way.
       BUNDLES_ENABLED: ${BUNDLES_ENABLED:-false}
+      # Owner 08-12-2026: brand logins see the store price on product pages (false: no price).
+      BRAND_VIEW_PRICES: ${BRAND_VIEW_PRICES:-true}
       # Plan 15 (Ruling 314): push on the app and the web. off until the worker's sender is on
       # (NOTIFY_PUSH / WEB_PUSH on the core VM); the worker's heartbeat must agree as well.
       PUSH_APP: ${PUSH_APP:-off}

@@ -95,6 +95,8 @@ const Env = z.object({
   ),
   PROVISIONING_ALLOWED_IPS: list,
   PROVISIONING_KEYS: z.string().optional(),
+  /** Staff read of one person's activity (Sales Connect Partner User > Activity): its own keys. */
+  PARTNER_ACTIVITY_KEYS: optionalText,
   /** Optional https for the receiver: PEM certificate + private key files, both or neither. */
   PROVISIONING_TLS_CERT_FILE: optionalText,
   PROVISIONING_TLS_KEY_FILE: optionalText,
@@ -531,6 +533,8 @@ export interface SyncConfig {
     port: number;
     allowedIps: string[];
     keys: Map<string, Buffer>;
+    /** PARTNER_ACTIVITY_KEYS: the staff activity read (empty = the route answers 404). */
+    activityKeys: Map<string, Buffer>;
     dailyNewUsers: number;
     dailyContactChanges: number;
     holdHours: number;
@@ -1252,6 +1256,27 @@ export function loadConfig(
         ].some((k) => k.equals(key))
       )
         issue('ACCOUNT_DELETION_KEYS', `ACCOUNT_DELETION_KEYS: ${id} is another channel's key`);
+    // The staff activity read has its own key too: never any other channel's.
+    let partnerActivityKeys = new Map<string, Buffer>();
+    try {
+      partnerActivityKeys = parseKeys(v.PARTNER_ACTIVITY_KEYS ?? '', 'PARTNER_ACTIVITY_KEYS');
+    } catch (err) {
+      issue('PARTNER_ACTIVITY_KEYS', err instanceof Error ? err.message : 'invalid');
+    }
+    for (const [id, key] of partnerActivityKeys)
+      if (
+        key.equals(Buffer.from(DEV_PROVISIONING_KEY_B64, 'base64')) ||
+        [
+          ...keys.values(),
+          ...catalogueKeys.values(),
+          ...issuePushKeys.values(),
+          ...deliveryKeys.values(),
+          ...orderKeys.values(),
+          ...letterReadsKeys.values(),
+          ...accountDeletionKeys.values(),
+        ].some((k) => k.equals(key))
+      )
+        issue('PARTNER_ACTIVITY_KEYS', `PARTNER_ACTIVITY_KEYS: ${id} is another channel's key`);
     // Ruling 155: one key, one job. Two lists that share a key, or a list that repeats a key
     // under two ids, are refused in every environment.
     for (const [name, list] of [
@@ -1262,6 +1287,7 @@ export function loadConfig(
       ['ORDER_KEYS', orderKeys],
       ['LETTER_READS_KEYS', letterReadsKeys],
       ['ACCOUNT_DELETION_KEYS', accountDeletionKeys],
+      ['PARTNER_ACTIVITY_KEYS', partnerActivityKeys],
     ] as const) {
       const seen = [...list.values()];
       if (seen.some((k, i) => seen.findIndex((o) => o.equals(k)) !== i))
@@ -1318,6 +1344,7 @@ export function loadConfig(
       port: e.PROVISIONING_PORT,
       allowedIps: e.PROVISIONING_ALLOWED_IPS,
       keys: parseKeys(e.PROVISIONING_KEYS ?? ''),
+      activityKeys: parseKeys(e.PARTNER_ACTIVITY_KEYS ?? '', 'PARTNER_ACTIVITY_KEYS'),
       dailyNewUsers: e.PROVISIONING_DAILY_NEW_USERS,
       dailyContactChanges: e.PROVISIONING_DAILY_CONTACT_CHANGES,
       holdHours: e.PROVISIONING_HOLD_HOURS,

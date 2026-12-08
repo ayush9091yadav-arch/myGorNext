@@ -46,22 +46,23 @@ Who this is for: everyone. Pick your row.
 
 ### Contracts between myGroNext and Sales Connect or SAP
 
-| Contract                                                      | What it covers                        |
-| ------------------------------------------------------------- | ------------------------------------- |
-| [Provisioning](provisioning-contract.md)                      | Logins, stores, block/unblock, resend |
-| [Catalogue](catalogue-contract.md)                            | Products and photos feed              |
-| [Offers](offers-contract.md)                                  | Brand offers and bundles feed         |
-| [Affinity](affinity-contract.md)                              | "Frequently bought together"          |
-| [Delivery](delivery-contract.md)                              | Dispatch and delivery state           |
-| [Announcements](announcements-contract.md)                    | The announcement bar                  |
-| [Letters](letters-contract.md)                                | Letters to stores                     |
-| [Notifications](notifications-contract.md)                    | In-app and message alerts             |
-| [Notify settings and broadcasts](notify-settings-contract.md) | myGroNext Settings, Send notification |
-| [Push](push-contract.md)                                      | Phone and web push                    |
-| [Order requests](order-request-contract.md)                   | Cart, order and change requests       |
-| [Team and issues](team-issues-contract.md)                    | Your GroNext team, Report a problem   |
-| [Account deletion](account-deletion-contract.md)              | Delete my account                     |
-| [PDF store](pdf-store-contract.md)                            | Invoice and credit note PDFs          |
+| Contract                                                      | What it covers                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Provisioning](provisioning-contract.md)                      | Logins, stores, block/unblock, resend                              |
+| [Catalogue](catalogue-contract.md)                            | Products and photos feed                                           |
+| [Offers](offers-contract.md)                                  | Brand offers and bundles feed                                      |
+| [Affinity](affinity-contract.md)                              | "Frequently bought together"                                       |
+| [Delivery](delivery-contract.md)                              | Dispatch and delivery state                                        |
+| [Announcements](announcements-contract.md)                    | The announcement bar                                               |
+| [Letters](letters-contract.md)                                | Letters to stores                                                  |
+| [Notifications](notifications-contract.md)                    | In-app and message alerts                                          |
+| [Notify settings and broadcasts](notify-settings-contract.md) | myGroNext Settings, Send notification                              |
+| [Push](push-contract.md)                                      | Phone and web push                                                 |
+| [Order requests](order-request-contract.md)                   | Cart, order and change requests                                    |
+| [Team and issues](team-issues-contract.md)                    | Your GroNext team, Report a problem                                |
+| [Account deletion](account-deletion-contract.md)              | Delete my account                                                  |
+| [Partner activity](partner-activity-contract.md)              | Staff read of one person's activity (Sales Connect Activity panel) |
+| [PDF store](pdf-store-contract.md)                            | Invoice and credit note PDFs                                       |
 
 ### Legal
 

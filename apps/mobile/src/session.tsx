@@ -18,13 +18,17 @@ import { openFirm } from './auth/firm-switch';
 import { logout as logoutCall, retryPendingRevoke } from './auth/login-api';
 import { tokenStore } from './auth/token-store';
 import { queryCache, wipeOffline } from './offline/cache';
+import { offlineExpired, recheckDue } from './offline/freshness';
 import { recordUsage, startUsageFlush, usage } from './usage';
 import { clearPendingNotice } from './push/pending';
+import { reportDeviceInfo } from './push/device-info';
 import { setAppBadge, syncPush } from './push/push';
 
 type State =
   | { status: 'loading' }
   | { status: 'unreachable' }
+  /** Block-gaps ruling: offline with no saved copy younger than 48 h; no data is shown. */
+  | { status: 'needs_online' }
   /** Review P0 point 63: /me refused as busy (429); try again after `retryAfter` seconds. */
   | { status: 'busy'; retryAfter: number }
   | { status: 'signed_out' }
@@ -65,6 +69,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signedInRef = useRef(false);
   signedInRef.current = state.status === 'signed_in';
   /** Signed in on the saved copy of `/me` (no connection at start): read it again once online. */
+  const brandSession = useRef(false);
   const fromSaved = useRef(false);
   /** The first `/me` since the app started: signed in then is a session resumed (Ruling 398). */
   const boot = useRef(true);
@@ -99,15 +104,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (signedInRef.current) setEpoch((e) => e + 1);
       }
       queryCache.set(ME_KEY, { data: me });
+      queryCache.markContact(); // the 48-hour offline limit counts from this answer
       fromSaved.current = false;
       if (boot.current) recordUsage('session_resume');
       boot.current = false;
       setState({ status: 'signed_in', me });
+      // A brand login (owner 08-12-2026) has no store phone to register and its session may not
+      // call the push or device routes (403): neither runs for it.
+      brandSession.current = (me.brandView ?? null) !== null;
       // Plan 15 (Ruling 313): this phone's token, told to the API; nothing while push is off.
-      if (me.features.push) void syncPush();
+      if (me.features.push && !brandSession.current) void syncPush();
+      // Push reach (owner 08-12-2026): which build and notification state this phone has.
+      if (!brandSession.current) void reportDeviceInfo();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'network') queryCache.setOffline(true);
       if (err instanceof ApiError && err.status === 401) signedOut();
+      // Block-gaps ruling: opened on saved copies, still offline, and the last contact is now past
+      // 48 hours: drop to the "connect" screen (the copies stay encrypted on disk, unshown).
+      else if (
+        signedInRef.current &&
+        err instanceof ApiError &&
+        err.code === 'network' &&
+        offlineExpired(queryCache.lastContactAt(), Date.now())
+      )
+        setState({ status: 'needs_online' });
       // Not a 401: the session may be fine, so do not send them to the login screen for it.
       else if (!signedInRef.current) {
         // Ruling 396: no connection, but this session's saved copy of who is signed in: open
@@ -116,12 +136,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         fromSaved.current = saved !== null;
         if (saved && boot.current) recordUsage('session_resume');
         boot.current = false;
+        const offlineNoCopy = err instanceof ApiError && err.code === 'network';
         setState(
           saved
             ? { status: 'signed_in', me: saved }
             : err instanceof ApiError && err.code === 'rate_limited'
               ? { status: 'busy', retryAfter: busyWait(err.details?.retryAfterSeconds) }
-              : { status: 'unreachable' },
+              : // Offline and no saved copy may be shown (none, or past 48 h): ask for a connection.
+                offlineNoCopy
+                ? { status: 'needs_online' }
+                : { status: 'unreachable' },
         );
       }
     }
@@ -173,13 +197,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else if (st === 'active') {
         if (awayAt !== null && Date.now() - awayAt >= 30 * 60_000) recordUsage('session_resume');
         awayAt = null;
+        if (!brandSession.current) void reportDeviceInfo(); // throttled: not twice in 30 minutes
+        // Block-gaps ruling: back in the foreground with no contact for 5 minutes: ask `/me`
+        // again. A blocked person gets a 401 there, which wipes the phone.
+        if (recheckDue(queryCache.lastContactAt(), Date.now())) void reload();
       }
     });
     return () => {
       stop();
       sub.remove();
     };
-  }, [signedIn]);
+  }, [signedIn, reload]);
 
   useEffect(() => {
     setOnUnauthenticated(() => {

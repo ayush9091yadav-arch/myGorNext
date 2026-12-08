@@ -180,6 +180,15 @@ const Env = z.object({
     z.enum(['true', 'false']).default('false'),
   ),
   /**
+   * Owner 08-12-2026: brand logins see the price on product cards and pages exactly as a store
+   * does (the catalogue NLC, the same for every store). `false` takes every price off the brand
+   * view at once (the app shows the no-price line), without touching stores.
+   */
+  BRAND_VIEW_PRICES: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['true', 'false']).default('true'),
+  ),
+  /**
    * "No outside visitors" alert: the API counts requests from outside the office network per
    * minute (audit.outside_traffic) so the worker can tell when the internet stops reaching us.
    * On by default; `false` stops the counting (the worker alert then never fires).
@@ -302,7 +311,14 @@ export interface AppConfig {
    * 345). Ruling 190: the message alert settings likewise (still refused in the pilot).
    */
   demoShowPrices: boolean;
-  features: { deliveries: boolean; messages: boolean; ordering: boolean; bundles: boolean };
+  features: {
+    deliveries: boolean;
+    messages: boolean;
+    ordering: boolean;
+    bundles: boolean;
+    /** Owner 08-12-2026: BRAND_VIEW_PRICES. */
+    brandPrices: boolean;
+  };
   /** Plan 13: the order value limits and the confirmation threshold (Rulings 250, 252). */
   orders: OrderLimits;
   /**
@@ -548,6 +564,7 @@ export function loadConfig(
       messages: e.NOTIFY_MESSAGES_ENABLED === 'true',
       ordering: e.ORDERING_ENABLED === 'true',
       bundles: e.BUNDLES_ENABLED === 'true',
+      brandPrices: e.BRAND_VIEW_PRICES !== 'false',
     },
     push: {
       app: e.PUSH_APP === 'on',

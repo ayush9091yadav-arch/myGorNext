@@ -36,7 +36,7 @@ export async function useIsolatedDatabase(
   const env = devEnv();
   // bootstrap() reads the role passwords from process.env
   for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
-  const db = `mygronext_test_${name}`;
+  const db = `${process.env['TEST_DB_PREFIX'] ?? 'mygronext_test_'}${name}`; // TEST_DB_PREFIX: a worktree of its own (parallel branches)
   const urls = {} as DbUrls;
   for (const role of ['ADMIN', 'OWNER', 'API', 'AUTH', 'SYNC'] as const) {
     const url = new URL(env[`DATABASE_URL_${role}`] ?? '');

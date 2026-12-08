@@ -151,6 +151,20 @@ describe('Ruling 416: "Explain to customer", plain words from the brand offer', 
     expect(v.offerIds).toEqual([ID1]);
   });
 
+  it('the store\'s cost (dbdPct, "Your cost") never reaches the customer explainer or share text', () => {
+    const o = offer(ID1, [
+      line({
+        emiType: 'low_cost',
+        emiTenures: '12/0',
+        benefitText: 'PF: customer pays ₹399',
+        dbdPct: 3.77,
+      }),
+    ]);
+    const v = explainOffers({ offers: [o] });
+    const all = JSON.stringify(v) + explainShareText(v);
+    expect(all).not.toMatch(/your cost|dbd|3\.77/i);
+  });
+
   it('different slabs per bank group stay two sentences', () => {
     const v = explain({
       offers: [
@@ -417,7 +431,7 @@ describe('Ruling 416: the share text and the image card', () => {
           lines: [
             line({
               cardCashback: '1500.00',
-              banks: 'Axis Bank, Scapia',
+              banks: 'Axis Bank, South Indian Bank',
               emiType: 'low_cost',
               emiTenures: '3,6',
               upiCashback: '500.00',
@@ -429,7 +443,7 @@ describe('Ruling 416: the share text and the image card', () => {
     const texts = layout(v)
       .ops.filter((o) => o.t === 'text')
       .map((o) => (o.t === 'text' ? o.text : ''));
-    expect(texts).toContain('Scapia');
+    expect(texts).toContain('South Indian Bank');
     const kinds = v.benefits.map((b) => b.kind);
     expect(kinds).toEqual(expect.arrayContaining(['card', 'upi', 'emi']));
     const upi = v.benefits.find((b) => b.kind === 'upi')!;
@@ -478,10 +492,12 @@ describe('Ruling 416: the share text and the image card', () => {
       'HDB Financial Services': 'hdb',
       'TVS Credit': 'tvs',
       'Pine Labs': 'pinelabs',
+      Paytm: 'paytm',
+      Scapia: 'scapia',
       'hdfc bank credit cards': 'hdfc',
     };
     for (const [name, key] of Object.entries(cases)) expect(bankLogoKey(name), name).toBe(key);
-    for (const none of ['Bank One', 'Scapia', 'South Indian Bank', '', 'Bank', 'Cards'])
+    for (const none of ['Bank One', 'South Indian Bank', '', 'Bank', 'Cards'])
       expect(bankLogoKey(none), none).toBeNull();
     for (const [k, a] of Object.entries(BANK_ART)) {
       expect(a.uri, k).toMatch(/^data:image\/png;base64,/);

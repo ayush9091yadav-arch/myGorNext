@@ -28,6 +28,8 @@ const ALIASES: readonly (readonly [string, readonly RegExp[]])[] = [
   ['hdb', [/^hdb(?:\s+financial(?:\s+services)?)?$/]],
   ['tvs', [/^tvs(?:\s+credit(?:\s+services)?)?$/]],
   ['pinelabs', [/^pine\s?labs$/]],
+  ['paytm', [/^paytm$/]],
+  ['scapia', [/^scapia$/]],
 ];
 
 const normal = (name: string): string =>

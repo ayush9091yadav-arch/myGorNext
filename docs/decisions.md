@@ -4075,3 +4075,48 @@ Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
 
 - A login or provisioning notice (`auth.message_outbox`) and a security alert (`audit.alert`) were retried on every worker run (5 s and 10 s), so all 5 tries were used up in under a minute and a short Meta or mail outage lost the notice for good. Retries are now spaced: notices wait 1, 5, 30 and 60 minutes (the same as notification messages; new column `message_outbox.next_at`, migration 092), alerts wait 1, 2, 5 and 10 minutes (kept inside `audit.alert.delivery`, no schema change). Still 5 tries, one `message_send_failed` alert after the last.
 - Undo: none needed; with `next_at` empty a row is due at once, as before.
+
+## Brand logins (owner 08-12-2026)
+
+- A brand's person (Third Party Employee in Sales Connect) may sign in to the myGroNext app with a WhatsApp code and see
+  only Products and Brands of their allowed brands (one or more), as a store sees them, but never a store's own things:
+  no store-targeted offer lines, no store rates, no schemes or scheme progress, no GST rate or "bought before".
+- The Credit Head alone creates and approves them (with the call-back tick). A disabled person or a past To Date
+  blocks the login.
+- Built as: a person `kind` (store/brand) that never changes, `auth.brand_scope`, provisioning event `brand.upsert`,
+  an API allow-list (`@BrandView`), app-only sign-in, and a separate small app screen (BrandHome).
+- Price shown: the catalogue price the price roles see (the same for every store), switchable off with
+  `BRAND_VIEW_PRICES=false`. Open for the owner: whether brand staff should see GroNext's dealer price at all.
+- Undo: block the brand logins in Sales Connect (or `BRAND_VIEW_PRICES=false` for prices only); the store side is
+  unchanged.
+
+## Ruling 534 (owner 08-12-2026): record each phone's app and notification state, and remind stores to turn notifications on
+
+Live showed 19 of 22 active people using the app but only 2 push registrations, and the server knew nothing about
+any phone's build or permission. Two changes, both for reach:
+
+- **Device info.** The app reports its version, build, over-the-air update, OS, whether the build can do push and the
+  notification permission (`PUT /v1/device-info`, table `auth.device_info`, migration 097). Staff read it with
+  `admin devices:report`. The data is the phone's own words and never decides access, security or what is sent.
+  `MIN_APP_VERSION` is unchanged. Not added to the Sales Connect feed: the feed's dashboard contents were not
+  checked and a new field needs its own contract; follow-up when asked.
+- **Gentle reminder.** A Home card and a Notifications banner "Turn on notifications to hear about new offers and
+  deliveries" while push is on at the server, the build can do push and the phone is not registered. "Not now"
+  hides it 14 days; after 3 dismissals the Home card stops, the banner keeps coming. Never for a brand-view session
+  (one function to extend).
+- Undo: leave the app update unpublished (the reminder and the report ride the over-the-air update); the table and
+  route are additive and can stay. Contract: [push contract](push-contract.md#device-info-ruling-534).
+
+## Block-access gaps closed (08-12-2026, block-access test)
+
+Owner, 08-12-2026 ("do what you feel right"): fix the gaps the block-access test found (report `reports/2026-12-08-block-access-test.md`). A Block, Block store or Log out everywhere already locked a person out of every API route in under 0.3 s; what was left:
+
+- **Phone offline: 48 hours (owner's choice of N).** The phone's saved copies (who is signed in, outstanding, documents list and detail, catalogue, offers, cart, wish list, letters, notifications) open without a connection only while the **last successful signed-in contact with the server is under 48 hours old** (was 7 days). Past that the app shows "Connect to the internet to continue" and no data. PDFs are still never kept offline (the folder is emptied at every start). The contact time is stored with the encrypted copies (`/__contact`, a time only) and is renewed only by a read the server answered, never by a local write (a pending cart line, a usage event).
+- **Back to the foreground after 5 minutes: ask `/me` again.** If the app comes back to the foreground and the last contact is 5 minutes old or more, it reads `/me`; a blocked person gets 401 there, which wipes the phone as every 401 does. (`/me` reads the person fresh from the database, which is right for detecting a block.)
+- **The web has no offline gap**: its cache is memory only and `sw.js` is push only. Nothing to change.
+- **Late Block alert (Sales Connect).** A Block / Remove from store / Block store / Log out everywhere event still not delivered 2 minutes after it was raised tells the Credit Heads once (Desk notification, plus email when set up) and shows a red banner on the Partner User form until it lands. No portal change.
+- **Naming and a whole-store block.** "Block firm" in Sales Connect is renamed **Remove from this store** (it only ever removed one person from one store). New: **Block store for everyone** (Credit Head or System Manager; reason and the store code typed) sends a signed `firm.block`; **Unblock store** (Credit Head only) sends `firm.unblock`, held 24 hours like every unblock. myGroNext switches the store off exactly as the admin CLI `firm:deactivate` does (everyone of the store gets 401 at once, data purged), audits it, tells the store's Owners, and never switches it on by itself. A store switched off by the CLI cannot be switched on by Sales Connect (`not_blocked_here`). Wire details: `docs/provisioning-contract.md`.
+- **Doc drift fixed**: the comments in `me.controller.ts` and `admin.ts` said a firm deactivation lags up to 15 s; migration 069 makes it immediate (the 15 s TTL is only the backstop for a lost notification).
+- **Not built (offered, not chosen):** a silent "wipe" push on Block (the 48 hour limit and the foreground check cover an offline phone; an online phone is signed out at its next request).
+- Tests: `TEST_DB_PREFIX` lets a worktree use its own test databases (`<prefix><name>` instead of `mygronext_test_<name>`) so parallel branches stop colliding.
+- Migration 098 (`provisioning.firm_state`; written as 095 on `feat/block-gaps`, renumbered when merged into release/next after 094-097).

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Role } from '@mygronext/shared';
+import { BRAND_VIEW_FIRM_ID, Role } from '@mygronext/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Redis, Result } from 'ioredis';
 import { z } from 'zod';
@@ -27,6 +27,12 @@ export interface SessionData {
    * switch stays on (checked on every request); may be used from any country meanwhile.
    */
   review?: true;
+  /**
+   * Owner 08-12-2026: a brand login (no store). The brand codes the person may see; present only
+   * then, and then `firmId` is BRAND_VIEW_FIRM_ID (no store has it) and `role` is `viewer`. The
+   * guard lets such a session reach only the routes marked @BrandView (scope/brand-view.ts).
+   */
+  brands?: string[];
   createdAt: number;
   lastSeenAt: number;
 }
@@ -111,23 +117,28 @@ export const SESSION_COOKIE_OPTIONS = {
 /** 32 random bytes in base64url, unpadded. */
 const SID_FORMAT = /^[A-Za-z0-9_-]{43}$/;
 
-const Stored = z.object({
-  personId: z.uuid(),
-  firmId: z.uuid(),
-  role: Role,
-  personVersion: z.number().int(),
-  kind: z.enum(['phone', 'pc']),
-  deviceId: z.uuid(),
-  uaFamily: z.enum(UA_FAMILIES),
-  country: z
-    .string()
-    .regex(/^[A-Z]{2}$/)
-    .nullable(),
-  transport: z.enum(['cookie', 'bearer']),
-  review: z.literal(true).optional(),
-  createdAt: z.number(),
-  lastSeenAt: z.number(),
-});
+const Stored = z
+  .object({
+    personId: z.uuid(),
+    firmId: z.uuid(),
+    role: Role,
+    personVersion: z.number().int(),
+    kind: z.enum(['phone', 'pc']),
+    deviceId: z.uuid(),
+    uaFamily: z.enum(UA_FAMILIES),
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .nullable(),
+    transport: z.enum(['cookie', 'bearer']),
+    review: z.literal(true).optional(),
+    brands: z.array(z.string().min(1).max(64)).min(1).max(20).optional(),
+    createdAt: z.number(),
+    lastSeenAt: z.number(),
+  })
+  // A brand session is store-less, and only a brand session is: an unreadable mix is no session.
+  .refine((s) => (s.brands !== undefined) === (s.firmId === BRAND_VIEW_FIRM_ID))
+  .refine((s) => s.brands === undefined || (s.role === 'viewer' && s.review === undefined));
 
 const hashOf = (sid: string) => createHash('sha256').update(sid).digest('hex');
 const keyOf = (sid: string) => `sess:${hashOf(sid)}`;

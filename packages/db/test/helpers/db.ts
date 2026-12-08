@@ -42,7 +42,7 @@ const URL_KEYS = ['ADMIN', 'OWNER', 'API', 'AUTH', 'AUTH_DIRECT', 'SYNC'].map(
 export async function useIsolatedDatabase(name: string): Promise<string> {
   if (!/^[a-z0-9_]{1,30}$/.test(name)) throw new Error('bad test database name');
   const env = devEnv();
-  const db = `mygronext_test_${name}`;
+  const db = `${process.env['TEST_DB_PREFIX'] ?? 'mygronext_test_'}${name}`; // TEST_DB_PREFIX: a worktree of its own (parallel branches)
   const admin = new pg.Client({ connectionString: env['DATABASE_URL_ADMIN'] ?? '' });
   await admin.connect();
   try {

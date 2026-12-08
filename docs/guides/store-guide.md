@@ -98,7 +98,7 @@ HP's text never replaces GroNext's price, stock or warranty on the page. The war
 
 ## 7. Offers and schemes
 
-- **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear. An EMI offer from a finance company (for example Bajaj Finance or TVS Credit) shows as "EMI" with the months and the finance company's logo; a company without a logo shows its name. The same logos appear on the shared offer card. Some offer lines are only for selected stores; they are marked "For selected stores", and you see them only if your store is one of them.
+- **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear. An EMI offer from a finance company (for example Bajaj Finance or TVS Credit) shows as "EMI" with the months and the finance company's logo; a company without a logo shows its name. Pine Labs, Paytm and Scapia have a simple text logo. A finance EMI line can also show "Your cost: x%", what the EMI costs your store; it is for you only and never appears on the card you share with a customer. The same logos appear on the shared offer card. Some offer lines are only for selected stores; they are marked "For selected stores", and you see them only if your store is one of them.
 - **Schemes** (Owners and Purchasers): GroNext's schemes for your store. Home shows "Schemes for you"; You, Schemes lists them (Active and Ended); the ones you can still earn more on come first, closest to the next reward first. A scheme page shows the poster photo when GroNext attached one (swipe for more, tap to zoom), what to buy, the rewards, how much you have counted so far, what is earned or on hold, and the terms. A product that is in a scheme shows a line under its price (two at most, biggest reward first; "+N more schemes" opens the list), and the cart shows what your order would earn. When you complete a block of a Buy X get Y scheme, it says the reward is earned (or settled) and, if the scheme repeats, how many more for the next one. A pop-up tells you about a new scheme, a reward reached or a scheme ending soon, once per time you open the app; on a scheme's last day, "Scheme ends today" comes first. Figures count invoices net of returns and may be a few minutes behind.
 - **Letters** (You, Letters) are GroNext's own scheme letters, price changes, launches and policies, and the brands' letters. Only Owners and Purchasers see them. You can open and download the files. Letters that ended stay under "Older" for 12 months.
 
@@ -137,6 +137,7 @@ On an invoice you can see Invoiced, Dispatched, Out for delivery and Delivered, 
 - Alert groups, quiet hours and amounts are set by GroNext, not on your screen: from the app version with Schemes there is no alert settings page. What you chose earlier stays in force. Schemes alerts (new scheme, reward reached or confirmed, ending soon) arrive with the other alerts.
 - Tapping an invoice, credit note or delivered notice (in the list, or on the push when you tap it) opens that exact document. If it is not in your list yet, Documents opens searched for it with a short note; it appears within a few minutes. Delivery status in myGroNext follows GroNext within about 2 to 3 minutes.
 - A message from GroNext (an announcement or a letter) shows in the list; tapping it opens Home, a product, a brand, a scheme or a letter, as GroNext chose.
+- **Turn on notifications**: while notifications are off on your phone, Home and the Notifications list show a card "Turn on notifications to hear about new offers and deliveries". Tap **Turn on** (your phone asks once; if you said no before, it opens your phone's settings). **Not now** hides the card for 14 days.
 - **Notifications on this phone**: switch push on. If it says notifications are off in your phone's settings, tap **Open settings** and allow them.
 - Reply STOP to a GroNext WhatsApp message to stop messages.
 
@@ -176,6 +177,15 @@ The app updates through the store. Small updates can arrive by themselves. If it
 ## 17. If the phone is offline
 
 The app shows saved copies of your catalogue, cart, outstanding and documents with "You're offline". You cannot send orders until you reconnect.
+
+The saved copies open for **48 hours** after the last time the app reached myGroNext. After that the app asks you to **Connect to the internet to continue**, and shows nothing until you do. When you come back to the app after more than 5 minutes it also checks that your access is still valid, so a person whose access was removed is signed out as soon as the phone is online.
+
+## For brand staff
+
+If GroNext opened a brand login for you (you work for a brand, not a store), sign in in the **myGroNext app** with
+your mobile number and the WhatsApp code. You see only your brands: their store pages, products, photos, specifications
+and offers, and a search over them. There is no cart, orders, invoices or account pages. To log out, tap **Log out** on
+the first page. The website does not sign brand staff in.
 
 ## Related
 

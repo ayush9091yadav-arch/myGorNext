@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import {
+  DEVICE_PUSH_STATES,
+  DEVICE_PUSH_STATE_TEXT,
+  devicePushState,
+  type DevicePushPermission,
   type BannerRow,
   IndianMobile,
   MAX_HOME_BANNERS,
@@ -55,6 +59,12 @@ import type { PushSender, PushTarget } from '../notify/push-sender.js';
  *                                                    sends one test push to every device of the
  *                                                    person with this phone number (server side;
  *                                                    needs a push sender on: NOTIFY_PUSH / WEB_PUSH)
+ *   pnpm admin devices:report [--days N] [--summary]
+ *                                                    the app phones of active people used in the
+ *                                                    last N days (default 30): store, person, app
+ *                                                    version and build, OTA update, push state; then
+ *                                                    counts by app version and by push state
+ *                                                    (push reach; read only; --summary: counts only)
  *   pnpm admin otp:pause [--minutes N]               kill switch 1
  *   pnpm admin otp:resume
  *   pnpm admin sessions:logout-everyone              kill switch 2
@@ -114,6 +124,7 @@ const USAGE = `usage:
   admin whatsapp-alerts:stop <mobile>
   admin whatsapp-alerts:start <mobile>
   admin push:test <mobile> [--title <t>] [--body <b>]
+  admin devices:report [--days N] [--summary]
   admin otp:pause [--minutes N]
   admin otp:resume
   admin sessions:logout-everyone
@@ -123,7 +134,7 @@ const USAGE = `usage:
 class UsageError extends Error {}
 
 /** Flags that take no value. */
-const SWITCHES = new Set(['--force']);
+const SWITCHES = new Set(['--force', '--summary']);
 
 /** `[positional args, --flags]`; a flag takes the next argument as its value, a switch none. */
 function parse(args: string[]): { pos: string[]; flags: Map<string, string> } {
@@ -223,6 +234,13 @@ export async function runAdmin(argv: string[], deps: AdminDeps): Promise<number>
           p.flags.get('title') ?? 'Test notification',
           p.flags.get('body') ?? 'This is a test from GroNext.',
         );
+      }
+      case 'devices:report': {
+        only(p, 0, ['days', 'summary']);
+        const d = p.flags.get('days') ?? '30';
+        if (!/^[1-9]\d{0,3}$/.test(d) || Number(d) > 3660)
+          throw new UsageError('--days must be 1 to 3660');
+        return await devicesReport(deps, Number(d), p.flags.has('summary'));
       }
       case 'slides:list':
         only(p, 0);
@@ -377,8 +395,9 @@ async function firmActivate(
 }
 
 /**
- * Partners of the firm lose it within the API's 15-second access cache (Ruling 15): the cache
- * reads `core.firm.active` with each membership. No version bump: their other firms stay.
+ * Partners of the firm lose it at once: `core.firm.active` is read with each membership and
+ * migration 069 makes a firm change notify the API's access cache (Ruling 15; the 15-second TTL
+ * is only the backstop for a lost notification). No version bump: their other firms stay.
  * The firm's account data and sync state are purged in the same transaction (Ruling 97), under
  * the sync's per-firm lock so a publish in flight never writes them back.
  */
@@ -714,6 +733,104 @@ async function slidesDisable(deps: AdminDeps, order: number): Promise<number> {
 }
 
 /** Every slide row, active or not, with the reason the public route would leave one out. */
+/**
+ * Push reach: every app phone (trusted device signed in through the app) of an active person
+ * used in the last `days`, with what the app last reported and whether the phone is registered
+ * for push, then counts by app version and by push state. Read only; no phone number or token is
+ * printed (the person's name and the last 4 digits of the number, as push:test).
+ */
+async function devicesReport(deps: AdminDeps, days: number, summaryOnly: boolean): Promise<number> {
+  const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
+  const r = await deps.db.query<{
+    stores: string | null;
+    name: string;
+    last4: string;
+    label: string;
+    last_used_at: Date;
+    app_version: string | null;
+    build: string | null;
+    update_id: string | null;
+    runtime_version: string | null;
+    os: string | null;
+    os_version: string | null;
+    push_capable: boolean | null;
+    push_permission: DevicePushPermission | null;
+    reported_at: Date | null;
+    registered: boolean;
+  }>(
+    `SELECT (SELECT string_agg(f.name, ', ' ORDER BY f.name)
+               FROM auth.membership m JOIN core.firm f ON f.id = m.firm_id
+              WHERE m.person_id = p.id AND m.status = 'active' AND f.active) AS stores,
+            p.display_name AS name, right(p.mobile, 4) AS last4, d.label, d.last_used_at,
+            i.app_version, i.build, i.update_id, i.runtime_version, i.os, i.os_version,
+            i.push_capable, i.push_permission, i.reported_at,
+            (s.device_id IS NOT NULL) AS registered
+       FROM auth.trusted_device d
+       JOIN auth.person p ON p.id = d.person_id AND p.status = 'active'
+       LEFT JOIN auth.device_info i ON i.device_id = d.id
+       LEFT JOIN auth.push_subscription s ON s.device_id = d.id
+      WHERE d.ua_family = 'app' AND d.last_used_at >= $1::timestamptz - make_interval(days => $2)
+      ORDER BY stores NULLS LAST, p.display_name, d.last_used_at DESC`,
+    [deps.now(), days],
+  );
+  const day = (d: Date | null) => (d === null ? '-' : d.toISOString().slice(0, 10));
+  const rows = r.rows.map((x) => ({
+    ...x,
+    state: devicePushState(
+      x.push_capable === null || x.push_permission === null
+        ? null
+        : { pushCapable: x.push_capable, pushPermission: x.push_permission },
+      x.registered,
+    ),
+  }));
+  if (!summaryOnly) {
+    write(
+      'store | person | device | platform | app | build | OTA update | push capable | permission | registered | last used\n',
+    );
+    for (const x of rows)
+      write(
+        [
+          x.stores ?? '(no active store)',
+          `${x.name} (…${x.last4})`,
+          x.label,
+          x.os === null ? '-' : `${x.os} ${x.os_version ?? ''}`.trim(),
+          x.app_version ?? '-',
+          x.build ?? '-',
+          x.update_id === null
+            ? x.app_version === null
+              ? '-'
+              : 'embedded'
+            : x.update_id.slice(0, 8),
+          x.push_capable === null ? '-' : x.push_capable ? 'yes' : 'no',
+          x.push_permission ?? '-',
+          x.registered ? 'yes' : 'no',
+          day(x.last_used_at),
+        ].join(' | ') + '\n',
+      );
+    write('\n');
+  }
+  const count = (key: (x: (typeof rows)[number]) => string) => {
+    const m = new Map<string, number>();
+    for (const x of rows) m.set(key(x), (m.get(key(x)) ?? 0) + 1);
+    return m;
+  };
+  write(`App phones used in the last ${days} days: ${rows.length}\n`);
+  write(`People: ${new Set(rows.map((x) => `${x.name}${x.last4}`)).size}\n\n`);
+  write('By app version (and build):\n');
+  const versions = count((x) =>
+    x.app_version === null
+      ? 'no report'
+      : `${x.app_version}${x.build === null ? '' : ` (${x.build})`}`,
+  );
+  for (const [k, v] of [...versions].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])))
+    write(`  ${k}: ${v}\n`);
+  write('\nBy push state:\n');
+  const states = count((x) => x.state);
+  for (const st of DEVICE_PUSH_STATES)
+    write(`  ${DEVICE_PUSH_STATE_TEXT[st]}: ${states.get(st) ?? 0}\n`);
+  return 0;
+}
+
 async function slidesList(deps: AdminDeps): Promise<number> {
   const write = deps.stdout ?? ((t: string) => void process.stdout.write(t));
   const r = await deps.db.query<{

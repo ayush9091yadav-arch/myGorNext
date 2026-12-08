@@ -2,7 +2,7 @@
 
 > **Status and layout (4 December 2026).** Push for the app (FCM and APNs) is **live on the R440** since 3 December 2026 (`NOTIFY_PUSH=direct`, `PUSH_APP=on`, `APNS_ENV=production`); web push is off (`WEB_PUSH=off`, `PUSH_WEB=off`). On the R440 there is one settings file, `/srv/mygronext/config/r440.env`, and one compose file: where this page says `core.env` it means the worker's settings, `dmz.env` the API's, and `infra/compose/core.push.yml` is replaced by a mount of `/srv/mygronext/push-keys` at `/run/secrets/push` in `compose.r440.yml`. Operations: [docs/operations](operations/README.md), keys: [mobile release](operations/mobile-release.md#signing-keys).
 
-Rulings 304-331 and 457-459 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
+Rulings 304-331, 457-459 and 534 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
 web (browser Web Push) are built and **off**. While off, nothing about push is shown on any
 screen: no switch, no hint, no service worker, no permission prompt.
 
@@ -118,6 +118,46 @@ documents "Invoices and credit notes", payments "Payments received", deliveries 
 orders "Order updates" (high importance); offers "Brand offers" and launches "New launches"
 (default). The app creates exactly these (idempotent) and deletes the old `alerts` channel; FCM
 sends `channel_id` = the notice's group.
+
+### Device info (Ruling 534)
+
+`PUT /v1/device-info` (any role with `notifications.view`; app sessions only, a cookie session is 400; answers 204;
+**not** gated by "push offered", because the point is to learn about phones that cannot get push). The app sends
+`DeviceInfoBody` (`@mygronext/shared`, strict, every text length-checked and pattern-checked, again by the table's
+CHECKs): `appVersion` (`x.y.z`), `build` (or null), `updateId` (the over-the-air update running now, a UUID, null for
+the bundled build), `runtimeVersion`, `os` (`ios` or `android`), `osVersion`, `pushCapable` (this build has
+`extra.push`) and `pushPermission` (`granted`, `denied`, `undetermined`, or `unknown` when the phone cannot say).
+The API keeps the latest values per trusted device in `auth.device_info` (migration 097, one row per device,
+removed with the device). A report that changed nothing is not written again for an hour. Whether the phone is
+registered is not sent: the API already knows it (a row in `auth.push_subscription`).
+
+Why a route and not a header on every request: a header would cost a database write per call, and the push
+permission needs an async system call and a validated object. The app sends the report after sign-in and when it
+comes to the front, at most every 30 minutes for the same values. The existing `X-App-Version` header and
+`MIN_APP_VERSION` (Ruling 225) are unchanged. **The values are the phone's own words**: used for the staff report
+only, never for access, security or what is sent.
+
+The native build number cannot be read without a native module (`expo-application`) that an over-the-air update
+cannot add, so `build` is the number in the app config (an update may carry a newer config than the binary);
+`runtimeVersion` is the reliable marker of which binary a phone has. On Android `osVersion` is the API level.
+
+Staff see it with `pnpm admin devices:report` ([infra README](../infra/README.md#admin-cli-core-vm)): per app phone the
+store, person, platform, app version, build, OTA update (first 8 characters, `embedded` for the bundled build), push
+capable, permission, registered and last used; then counts by app version and by push state (push on / can get push
+but not asked / can get push but the phone said no / allowed but not registered / this build cannot get push / no
+report). Phones with no report are older apps that have not been opened since the server learned this route.
+
+### Reminder to turn notifications on (Ruling 534)
+
+A dismissible card on Home (under the first rail) and a banner on the Notifications list: "Turn on notifications to
+hear about new offers and deliveries", buttons **Turn on** and **Not now**. Shown only while all hold: push is
+offered on the app channel (`features.push`), this build can do push, this phone is not registered (the switch's
+`off` or `blocked` state), and the session may be reminded (`reminderSessionOk` in `apps/mobile/src/push/reminder.ts`,
+the one place to extend: a brand-view session must return false there). **Turn on** does what the existing switch
+does: asks the system, or opens the phone's settings when the system will not ask again. **Not now** hides that
+surface for 14 days (kept on the phone, per surface); after 3 dismissals the Home card stops for good, and the
+Notifications banner keeps coming back after each 14 days. The reminder reaches existing push-capable builds with
+an over-the-air update; phones on a build without push never see it (device info counts them).
 
 ## 4. Settings
 

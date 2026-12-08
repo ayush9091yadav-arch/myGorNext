@@ -126,6 +126,33 @@ describe('catalogue view helpers (shared by web and app)', () => {
     ).toEqual(['No-cost EMI · 3, 6, 9 months', 'Applies to 1 product']);
   });
 
+  test('a finance line shows the tenure and the store\'s cost as "Your cost"', () => {
+    expect(
+      benefitRows(
+        line({
+          emiTenures: '15/0',
+          benefitText: 'PF: customer pays ₹399',
+          dbdPct: 3.5,
+          appliesTo: { kind: 'items', count: 2 },
+        }),
+        'Nova',
+      ),
+    ).toEqual([
+      'EMI · 15 months, no advance EMIs',
+      'PF: customer pays ₹399',
+      'Your cost: 3.5%',
+      'Applies to 2 products',
+    ]);
+    expect(benefitRows(line({ emiTenures: '12/2', benefitText: 'No PF' }), 'Nova')[0]).toBe(
+      'EMI · 12 months, 2 advance EMIs',
+    );
+    // no cost sent (or none worth showing): no row
+    for (const dbdPct of [undefined, null, 0])
+      expect(benefitRows(line({ emiTenures: '10/1', dbdPct }), 'Nova').join('|')).not.toMatch(
+        /Your cost/,
+      );
+  });
+
   test('no fixed word says stock, order, scheme or coming soon', () => {
     const words = [
       ...Object.values(SORT_LABEL),

@@ -36,6 +36,7 @@ export * from './document-detail.js';
 export * from './document-look.js';
 export * from './deliveries.js';
 export * from './notifications.js';
+export * from './device-info.js';
 export * from './push.js';
 export * from './period.js';
 export * from './app-release.js';

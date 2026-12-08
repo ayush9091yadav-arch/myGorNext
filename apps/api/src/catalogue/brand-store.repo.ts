@@ -35,9 +35,11 @@ export async function storeBrand(tx: DealerTx, slug: string): Promise<StoreBrand
  * Ruling 424: the catalogue's brands that have a store (items), as SAP names them, for brand
  * searches and the search panel's "HP Store" suggestions.
  */
-export async function storeBrands(tx: DealerTx): Promise<{ slug: string; name: string }[]> {
-  const r = await tx.query<{ slug: string; name: string }>(
-    `SELECT b.slug, b.name FROM catalogue.brand b
+export async function storeBrands(
+  tx: DealerTx,
+): Promise<{ slug: string; name: string; code: string }[]> {
+  const r = await tx.query<{ slug: string; name: string; code: string }>(
+    `SELECT b.slug, b.name, b.code FROM catalogue.brand b
       WHERE EXISTS (SELECT 1 FROM catalogue.item i WHERE i.brand_id = b.id)
       ORDER BY b.code`,
   );

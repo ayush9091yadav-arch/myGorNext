@@ -36,6 +36,8 @@ export interface CardRow {
   id: string;
   name: string;
   brand: string;
+  /** The brand's code (owner 08-12-2026: a brand login's scope check); never sent to a client. */
+  brand_code?: string;
   model: string | null;
   photo_id: string | null;
   /** Ruling 433 (point 79): the photo passes the size and white-edge test (null: no photo). */
@@ -84,7 +86,7 @@ const CATEGORY_ORDER: readonly CategoryCode[] = ['IT', 'CE', 'SDA', 'OTHER'];
 
 /** Card columns of `catalogue.item i` joined to `catalogue.brand b`; `today` = IST today. */
 export const cardColumns = (today: string) => `
-  i.id, i.name, b.name AS brand, i.model,
+  i.id, i.name, b.name AS brand, b.code AS brand_code, i.model,
   (SELECT p.id FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_id,
   (SELECT p.good FROM catalogue.photo p WHERE p.item_id = i.id ORDER BY p.ord LIMIT 1) AS photo_good,
   -- owner 28-11 ("add similar product photos"): an item with no photo of its own borrows the good
@@ -501,6 +503,11 @@ export interface ProductsFilter {
   after?: string | undefined;
   /** By one brand offer, or only products with a bundle / an offer (plan 7). */
   offers?: OfferFilter | undefined;
+  /**
+   * Owner 08-12-2026: a brand login's brand codes. Unlike `brands` it is part of every query and
+   * every facet (never left out), so nothing of another brand is counted or listed. null: none.
+   */
+  scope?: readonly string[] | null | undefined;
 }
 
 export interface ProductsPage {
@@ -551,6 +558,7 @@ export async function productsPage(
       JOIN catalogue.brand b ON b.id = i.brand_id
       JOIN catalogue.item_group g ON g.id = i.group_id
      WHERE true
+       ${f.scope === undefined || f.scope === null ? '' : `AND b.code = ANY(${p.add([...f.scope], 'text[]')})`}
        ${f.category === undefined || omit === 'category' ? '' : `AND COALESCE(i.category, g.category) = ${p.add(f.category, 'text')}`}
        ${groups.length === 0 || omit === 'group' || omit === 'category' ? '' : `AND g.slug = ANY(${p.add(groups, 'text[]')})`}
        ${brands.length === 0 || omit === 'brand' ? '' : `AND b.slug = ANY(${p.add(brands, 'text[]')})`}
@@ -833,6 +841,8 @@ export async function photoBytes(
   id: string,
   size: 'thumb' | 'full',
   trim = false,
+  /** Owner 08-12-2026: a brand login's brand codes; another brand's photo is null. */
+  scope: readonly string[] | null = null,
 ): Promise<{ bytes: Buffer; settled: boolean } | null> {
   // Ruling 433 (point 78): the card picture trimmed to the product, else the thumbnail as it is
   const col =
@@ -840,8 +850,12 @@ export async function photoBytes(
   // Ruling 455: a photo's bytes never change under its id, except the trimmed card picture of a
   // photo not measured yet (white_edge NULL), which the worker may still add: not settled.
   const r = await tx.query<{ bytes: Buffer; settled: boolean }>(
-    `SELECT ${col} AS bytes, (white_edge IS NOT NULL) AS settled FROM catalogue.photo WHERE id = $1`,
-    [id],
+    `SELECT ${col} AS bytes, (white_edge IS NOT NULL) AS settled FROM catalogue.photo ph
+      WHERE ph.id = $1
+        AND ($2::text[] IS NULL OR EXISTS (
+              SELECT 1 FROM catalogue.item i JOIN catalogue.brand b ON b.id = i.brand_id
+               WHERE i.id = ph.item_id AND b.code = ANY($2::text[])))`,
+    [id, scope === null ? null : [...scope]],
   );
   const row = r.rows[0];
   if (!row) return null;

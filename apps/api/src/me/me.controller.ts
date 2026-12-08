@@ -1,4 +1,5 @@
 import {
+  BRAND_VIEW_FIRM_ID,
   can,
   DEVICE_COOKIE,
   type DeviceList,
@@ -37,6 +38,7 @@ import { CONFIG, Infra, LOGGER } from '../infra.js';
 import { PushOfferService } from '../push/push-offer.service.js';
 import { PushRepo } from '../push/push.repo.js';
 import { IndiaOnly, RequirePermission } from '../scope/permission.decorator.js';
+import { BrandView } from '../scope/brand-view.js';
 
 const DeviceId = z.uuid();
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
@@ -66,16 +68,19 @@ export class MeController {
 
   @Get()
   @RequirePermission('self.manage')
+  @BrandView()
   async me(
     @CurrentSession() s: SessionData,
     @Req() req: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<Me> {
     const fresh = await this.identity.loadFresh(s.personId);
+    if (s.brands !== undefined) return this.brandMe(s, fresh, req, reply);
     const firm = fresh?.firms.find((f) => f.id === s.firmId);
     if (fresh === null || firm === undefined) {
-      // The guard's cache can lag by up to 15 s (a firm deactivation does not notify it):
-      // end this session now, like any guard 401.
+      // Defence in depth: the guard's cache is cleared at once by a person or firm change (migration 069
+      // makes a firm deactivation notify too), so this is only a backstop. End this session now,
+      // like any guard 401.
       const cred = requestSid(req);
       if (cred !== null) await this.sessions.destroy(cred.sid);
       void reply.header('set-cookie', CLEAR_SESSION_COOKIE);
@@ -111,6 +116,48 @@ export class MeController {
         push,
       },
       ...(clearCache ? { clearCache: true } : {}),
+    });
+  }
+
+  /**
+   * Owner 08-12-2026: `/me` of a brand login. The placeholder store (no store has its id), no
+   * stores, role viewer, every feature off, no new-device banner (its buttons are store routes),
+   * and the brands it may see as the catalogue names them now (a code the catalogue does not list
+   * is left out). A person no longer a brand login (blocked, past the last day) ends the session.
+   */
+  private async brandMe(
+    s: SessionData,
+    fresh: Awaited<ReturnType<IdentityRepo['loadFresh']>>,
+    req: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<Me> {
+    if (fresh === null || fresh.brands === null || fresh.brands.length === 0) {
+      const cred = requestSid(req);
+      if (cred !== null) await this.sessions.destroy(cred.sid);
+      void reply.header('set-cookie', CLEAR_SESSION_COOKIE);
+      throw unauthenticated();
+    }
+    const r = await this.infra.apiPool.query<{ code: string; name: string; slug: string }>(
+      'SELECT code, name, slug FROM catalogue.brand WHERE code = ANY($1::text[]) ORDER BY name, code',
+      [fresh.brands],
+    );
+    const clearCache = await this.cacheClearDue(req);
+    if (clearCache) void reply.header('clear-site-data', '"cache"');
+    return Me.parse({
+      displayName: fresh.person.displayName,
+      mobileLast4: fresh.person.mobile.slice(-4),
+      mobile: fresh.person.mobile,
+      firm: {
+        id: BRAND_VIEW_FIRM_ID,
+        name: r.rows.map((b) => b.name).join(', ') || 'Brand view',
+        code: 'BRAND',
+      },
+      role: 'viewer',
+      firms: [],
+      newDevice: null,
+      features: { deliveries: false, messages: false, ordering: false, push: false },
+      ...(clearCache ? { clearCache: true } : {}),
+      brandView: { brands: r.rows, prices: this.cfg.features.brandPrices },
     });
   }
 
@@ -240,6 +287,7 @@ export class MeController {
   /** Ends every session of the person; trusted devices stay. */
   @Post('logout-all')
   @RequirePermission('self.manage')
+  @BrandView()
   @HttpCode(204)
   async logoutAll(
     @CurrentSession() s: SessionData,
@@ -315,7 +363,13 @@ export class MeController {
     await this.infra.authPool.query(
       `INSERT INTO audit.event (actor_person_id, firm_id, action, detail, request_id)
        VALUES ($1, $2, $3, $4, $5)`,
-      [s.personId, s.firmId, action, { ...detail, sessionDeviceId: s.deviceId }, String(req.id)],
+      [
+        s.personId,
+        s.brands !== undefined ? null : s.firmId,
+        action,
+        { ...detail, sessionDeviceId: s.deviceId },
+        String(req.id),
+      ],
     );
   }
 }

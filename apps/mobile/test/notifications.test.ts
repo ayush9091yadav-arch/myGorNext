@@ -109,7 +109,10 @@ describe('the bell (Ruling 195)', () => {
     // Owner 04-12-2026: no settings for partners, only the "off on this phone" line.
     expect(home).not.toMatch(/messages=\{me\.features\.messages\}/);
     const screen = src('account/NotificationsScreen.tsx');
-    expect(screen).toMatch(/\{push && <PushOffLine features=\{PUSH_ON\} \/>\}/);
+    // Owner 08-12-2026: the line became the dismissible reminder banner.
+    expect(screen).toMatch(
+      /\{push && me !== undefined && \(\s*<PushReminder\s+surface="notifications"/,
+    );
     expect(screen).toMatch(/setInterval\(ask, BELL_POLL_MS\)/);
     expect(screen).toMatch(/AppState\.currentState !== 'active'/);
     expect(ns.BELL_POLL_MS).toBe(60_000);
@@ -185,10 +188,12 @@ describe('no alert settings for partners (owner 04-12-2026)', () => {
     }
   });
 
-  it('with push offered the screen shows only the off-line component, and nothing while push is not offered', async () => {
+  it('with push offered the screen shows only the reminder component, and nothing while push is not offered', async () => {
     const home = src('Home.tsx');
     expect(home).toMatch(/push=\{me\.features\.push\}/);
-    expect(src('account/NotificationsScreen.tsx')).toMatch(/\{push && <PushOffLine/);
+    expect(src('account/NotificationsScreen.tsx')).toMatch(
+      /\{push && me !== undefined && \(\s*<PushReminder/,
+    );
     // The line's own read makes no call while push is not offered.
     const { loadPush } = await import('../src/push/push');
     const fetch = vi.fn();
@@ -286,6 +291,9 @@ describe('no alert settings for partners (owner 04-12-2026)', () => {
   });
 
   it('session: sync runs after sign-in only when features.push', () => {
-    expect(src('session.tsx')).toMatch(/if \(me\.features\.push\) void syncPush\(\);/);
+    // A brand login (owner 08-12-2026) never registers push: no store phone.
+    expect(src('session.tsx')).toMatch(
+      /if \(me\.features\.push && !brandSession\.current\) void syncPush\(\);/,
+    );
   });
 });

@@ -189,6 +189,36 @@
       "license": "Owner's trademark; shown only to identify the bank",
       "date": "2026-12-07",
       "note": "Site logo (SVG). Used for EMI financier chips."
+    },
+    {
+      "key": "paytm",
+      "name": "Paytm",
+      "source": "generated",
+      "pageUrl": "",
+      "imageUrl": "",
+      "license": "Plain text wordmark made by GroNext (not the company's own artwork); shown only to identify the name",
+      "date": "2026-12-08",
+      "note": "Generated text wordmark, 72 px high, no web download. Replace with the official logo when the owner supplies it."
+    },
+    {
+      "key": "pinelabs",
+      "name": "Pine Labs",
+      "source": "generated",
+      "pageUrl": "",
+      "imageUrl": "",
+      "license": "Plain text wordmark made by GroNext (not the company's own artwork); shown only to identify the name",
+      "date": "2026-12-08",
+      "note": "Generated text wordmark, 72 px high, no web download. Replace with the official logo when the owner supplies it."
+    },
+    {
+      "key": "scapia",
+      "name": "Scapia",
+      "source": "generated",
+      "pageUrl": "",
+      "imageUrl": "",
+      "license": "Plain text wordmark made by GroNext (not the company's own artwork); shown only to identify the name",
+      "date": "2026-12-08",
+      "note": "Generated text wordmark, 72 px high, no web download. Replace with the official logo when the owner supplies it."
     }
   ]
 }

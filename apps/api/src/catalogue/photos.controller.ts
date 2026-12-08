@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import { DealerDb } from '../scope/dealer-db.service.js';
+import { BrandView, brandScopeOf } from '../scope/brand-view.js';
 import { RateBucket, RequirePermission } from '../scope/permission.decorator.js';
 import { photoBytes } from './catalogue.repo.js';
 
@@ -43,6 +44,7 @@ export class PhotosController {
   @Get(':id')
   @RequirePermission('catalogue.view')
   @RateBucket('photos')
+  @BrandView()
   async photo(
     @CurrentSession() s: SessionData,
     @Param('id') id: string,
@@ -55,7 +57,7 @@ export class PhotosController {
     if (!z.uuid().safeParse(id).success) throw notFound();
     const photo = await this.db.run(
       s,
-      (tx) => photoBytes(tx, id, q.data.size ?? 'thumb', q.data.fit === 'trim'),
+      (tx) => photoBytes(tx, id, q.data.size ?? 'thumb', q.data.fit === 'trim', brandScopeOf(s)),
       {
         snapshot: true,
       },

@@ -108,7 +108,49 @@ and forgets the burnt codes, new-device wrong guesses and lock history behind it
 Sessions and trusted devices stay; the daily code limits still apply. `unlockedBy` (1-140 characters) is the Sales
 Connect user who pressed it. portal-core writes a `provisioning.unlock_login` audit event with `unlockedBy`, the time,
 the `personRef` and the number's last 4 digits. It is `applied` (recorded as `unlock_login`, or `unlock_login:not_locked`
-when nothing was locked), or `rejected` (`stale`, `unknown_person`) as `user.logout_all`.
+when nothing was locked), or `rejected` (`stale`, `unknown_person`) as `user.logout_all`. The store events `firm.block` / `firm.unblock` have no `personRef`: they are recorded with their `type` and the store in the event `reason`.
+
+### `firm.block` and `firm.unblock` (a whole store; block-gaps ruling, 08-12-2026)
+
+```json
+{ "type": "firm.block", "cardCode": "C-0001", "seq": 1, "blockedBy": "credit.head@example.com", "reason": "Credit stop" }
+{ "type": "firm.unblock", "cardCode": "C-0001", "seq": 2, "unblockedBy": "credit.head@example.com", "reason": "Cleared" }
+```
+
+"Block store for everyone" and "Unblock store" in Sales Connect (the store's own record, not a person). `cardCode` is the SAP CardCode (1-30 characters); `seq` must increase for each store (an equal or older one is `rejected` `stale`; it is kept in `provisioning.firm_state`, migration 098); `blockedBy` / `unblockedBy` (1-140) is the Sales Connect login; `reason` (1-500) is the staff's text. Sales Connect only sends them for a Credit Head or System Manager (block) and a Credit Head (unblock), after the store code was typed; the receiver trusts the signed event like every other.
+
+- **`firm.block`** switches the store off at once, exactly as the admin CLI's `firm:deactivate`: `core.firm.active = false` (the trigger of migration 069 tells every API replica, so each person of the store gets `401` on the next request), and the store's account data and sync state are purged in the same transaction under the per-firm lock (Ruling 97). It is `applied`. Audit event `provisioning.firm_block` with the store, `blockedBy`, `reason`, and rows purged. The store's active Owners are told (WhatsApp and email) that the store was blocked. A block for a store with no `core.firm` row is `applied` too (`firm_block:not_activated`): nothing to switch off, but the store is recorded as blocked so a later first login cannot activate it. A block cancels a pending unblock.
+- **`firm.unblock`** is held like every unblock: `held` for 24 hours (`PROVISIONING_HOLD_HOURS`; 0 answers `applied` and the minute job applies it), with notice to the store's Owners (audit `provisioning.firm_unblock_requested`). When the hold is over the `held_changes` job sets `active = true` (audit `provisioning.firm_unblocked`, Owners told). It switches nothing else on: a person's membership that Sales Connect blocked stays blocked until Sales Connect sends the person's own unblock (which is held 24 hours too, and needs the store active, so Sales Connect gives people the store back only after the store is on). It is `rejected` `not_blocked_here` for a store that was not switched off by a `firm.block` (for example one the admin CLI deactivated): only the CLI's `firm:activate` lifts that. `rejected` `stale` for an old `seq`.
+- A store switched off this way is never reactivated automatically: a user event that names it is quarantined `firm_not_activated`, and auto-activation refuses it.
+
+### `brand.upsert` (a brand login, owner 08-12-2026)
+
+```json
+{
+  "type": "brand.upsert",
+  "personRef": "TPE-0001",
+  "seq": 1,
+  "displayName": "Person Name",
+  "mobile": "+919000000002",
+  "email": null,
+  "status": "active",
+  "brands": ["BRAND-A", "BRAND-B"],
+  "validUntil": "2027-03-31"
+}
+```
+
+The full current state of one brand login: a brand's person (a Third Party Employee in Sales Connect, `TPE-` ref,
+approved by the Credit Head) who sees only the products and brand pages of `brands` in the app, and nothing of any
+store. No memberships.
+
+- `personRef`: `TPE-` and 1-60 of `A-Z a-z 0-9 . _ -`. It never changes.
+- `brands`: 1-20 brand codes (`catalogue.brand.code`, the SAP brand name as the catalogue feed sends it), each once.
+  The list replaces the stored one.
+- `validUntil`: the last day the person may sign in (IST, `YYYY-MM-DD`), or `null`. From the next day every session
+  ends and no code is sent.
+- `mobile`, `email`, `status`, `seq`, `displayName`: as `user.upsert`.
+- A `personRef` that is a store login (or the other way) is `rejected` with `kind_mismatch`: a person never changes kind.
+- `user.logout_all`, `user.unlock_login` and `status.list` work on a `TPE-` ref as on a store login.
 
 ### `status.list` (every 15 minutes)
 
@@ -165,7 +207,12 @@ when nothing was locked), or `rejected` (`stale`, `unknown_person`) as `user.log
 | Owner demoted to another role                                                                        | Applied at once, logged for 30 days, and told to the person and the firm's Owners.                                                                                                                                                                                                                                                                |
 | Other role changes, a new non-Owner firm, a name change                                              | Applied at once.                                                                                                                                                                                                                                                                                                                                  |
 | `user.logout_all`                                                                                    | Every session ends at once.                                                                                                                                                                                                                                                                                                                       |
+| `brand.upsert`: new brand login                                                                      | Applied at once; counts against the same **10 new users in 24 h** cap (`new_user_cap`). A mobile on another person: `mobile_in_use`.                                                                                                                                                                                                              |
+| `brand.upsert`: brands, last day or status blocked                                                   | Applied at once and the person is signed out (their sessions end).                                                                                                                                                                                                                                                                                |
+| `brand.upsert`: mobile or email change, unblock                                                      | As for a store login: held 24 h with notice (contact change also ends every device now).                                                                                                                                                                                                                                                          |
 | `user.unlock_login`                                                                                  | The number's sign-in lock is lifted at once (Ruling 391). Audited with who and when.                                                                                                                                                                                                                                                              |
+| `firm.block` (whole store)                                                                           | The store is switched off at once and its data purged, like `firm:deactivate`; everyone of the store gets 401. Audited; the Owners are told.                                                                                                                                                                                                      |
+| `firm.unblock` (whole store)                                                                         | Held 24 h with notice to the Owners, then the store is switched on. Only for a store `firm.block` switched off.                                                                                                                                                                                                                                   |
 
 - Ruling 49: an event signs the person out (raises `version`) only when access changes now: the person's status,
   a membership added or changed in role or status, the start of a contact-change hold, `user.logout_all`, or a

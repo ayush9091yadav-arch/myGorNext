@@ -159,6 +159,7 @@ async function main(): Promise<void> {
     pool: db,
     sap,
     keys: config.provisioning.keys,
+    activityKeys: config.provisioning.activityKeys,
     allowedIps: config.provisioning.allowedIps,
     log,
     limits: {

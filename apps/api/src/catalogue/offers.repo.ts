@@ -188,6 +188,7 @@ interface LineRow {
   card_cashback: string | null;
   card_cashback_pct: string | null;
   card_label: string | null;
+  dbd_pct: string | null;
   emi_type: EmiType | null;
   emi_tenures: string | null;
   banks: string | null;
@@ -227,7 +228,7 @@ async function liveLines(
      SELECT l.offer_id, l.applies_to, g.slug AS group_slug, g.name AS group_name,
             (SELECT count(DISTINCT c.item_id)::int FROM c WHERE c.line_id = l.id) AS covered,
             l.upi_cashback::text, l.upi_note, l.card_cashback::text,
-            l.card_cashback_pct::text, l.card_label, l.emi_type, l.emi_tenures, l.banks,
+            l.card_cashback_pct::text, l.card_label, l.dbd_pct::text, l.emi_type, l.emi_tenures, l.banks,
             l.min_bill::text, l.slab_cashback::text, l.max_amount::text, l.benefit_text, l.partner_only, l.selected_only,
             CASE WHEN l.line_to < o.valid_to THEN to_char(l.line_to, 'YYYY-MM-DD') END AS line_to
        FROM catalogue.offer_line l
@@ -260,6 +261,7 @@ const benefit = (l: LineRow): OfferBenefit => ({
   cardCashback: l.card_cashback,
   cardCashbackPct: l.card_cashback_pct === null ? null : Number(l.card_cashback_pct),
   cardLabel: l.card_label,
+  ...(l.dbd_pct === null ? {} : { dbdPct: Number(l.dbd_pct) }),
   emiType: l.emi_type,
   emiTenures: l.emi_tenures,
   banks: l.banks,
@@ -333,8 +335,13 @@ export async function offersList(
   tx: DealerTx,
   today: string,
   f: { category?: OfferCategory | undefined; brand?: string | undefined },
+  /** Owner 08-12-2026: a brand login's brand codes (only their offers exist for it); null: all. */
+  scope: readonly string[] | null = null,
 ): Promise<OffersList> {
-  const all = await liveOfferRows(tx, today);
+  const all =
+    scope === null
+      ? await liveOfferRows(tx, today)
+      : await liveOfferRows(tx, today, 'AND o.brand_code = ANY($2::text[])', [[...scope]]);
   const inCategory = all.filter((o) => f.category === undefined || o.category === f.category);
   const shown = inCategory
     .filter((o) => f.brand === undefined || o.brand_slug === f.brand)
@@ -399,8 +406,15 @@ export async function offerDetail(
   tx: DealerTx,
   id: string,
   today: string,
+  /** Owner 08-12-2026: a brand login's brand codes; another brand's offer is null. */
+  scope: readonly string[] | null = null,
 ): Promise<OfferDetail | null> {
-  const [row] = await liveOfferRows(tx, today, 'AND o.id = $2::uuid', [id]);
+  const [row] = await liveOfferRows(
+    tx,
+    today,
+    'AND o.id = $2::uuid AND ($3::text[] IS NULL OR o.brand_code = ANY($3::text[]))',
+    [id, scope === null ? null : [...scope]],
+  );
   if (row === undefined) return null;
   const lines = (await liveLines(tx, [row.id], today)).get(row.id) ?? [];
   const n = await tx.query<{ n: number }>(

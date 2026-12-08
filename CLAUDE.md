@@ -20,13 +20,14 @@ These rules apply to every contributor, human or AI agent. `CLAUDE.md` is a copy
 | An API route, error code or message, rate limit                         | `docs/guides/troubleshooting.md`, the matching `docs/*-contract.md`, `docs/architecture.md`                       |
 | A database table, column, role, grant, RLS policy or migration          | `docs/architecture.md` (schemas and roles), `docs/developer/migrations.md`                                        |
 | A feed or signed channel to or from Sales Connect or SAP                | the matching `docs/*-contract.md`, `docs/architecture.md` (data flows), `docs/operations/sales-connect-config.md` |
+| What staff can read about a person's activity (Sales Connect Activity)  | `docs/partner-activity-contract.md`, `docs/guides/staff-guide.md` (section 15), `docs/security.md`                |
 | Provisioning, quarantine reasons, store block/unblock                   | `docs/provisioning-contract.md`, `docs/guides/staff-guide.md`, `docs/guides/troubleshooting.md`                   |
 | Login, codes, locks, sessions, rate limits, retention, deletion         | `docs/security.md`, `docs/guides/store-guide.md`, `docs/guides/troubleshooting.md`                                |
 | A worker job, schedule or interval                                      | `docs/architecture.md` (worker schedule), `docs/operations/monitoring-and-alerts.md`                              |
 | An alert, health check, log line staff rely on                          | `docs/operations/monitoring-and-alerts.md`, `docs/operations/logs-and-audit.md`                                   |
 | Compose files, images, ports, firewall, TLS, backups, server layout     | `docs/operations/` (install, release, backup-restore, tls-and-private-ca, disaster-recovery), `infra/README.md`   |
 | Deploy or rollback steps                                                | `docs/operations/release.md`, `docs/deploy/deploy-runbook.md`, `docs/deploy/rollback-runbook.md`                  |
-| WhatsApp numbers, templates, opt-out                                 | `docs/operations/whatsapp.md`                                                                                     |
+| WhatsApp numbers, templates, opt-out                                    | `docs/operations/whatsapp.md`                                                                                     |
 | App build, store release, OTA updates, versioning, signing              | `docs/operations/mobile-release.md`, `docs/deploy/app-release.md`                                                 |
 | A screen, button or flow in the app or web                              | `docs/guides/store-guide.md`                                                                                      |
 | A Sales Connect screen or step for staff                                | `docs/guides/staff-guide.md`                                                                                      |

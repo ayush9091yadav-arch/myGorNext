@@ -44,7 +44,9 @@ myGroNext applies some changes at once and holds others for 24 hours on purpose.
 | Add an Owner, or change a role to Owner                       | Held 24 hours. The person and the store's other Owners are told. The very first Owner of a brand new store is the only exception: that works at once.                                                   |
 | Take away an Owner role                                       | At once. The person and the Owners are told.                                                                                                                                                            |
 | Change a mobile number or email                               | The person is signed out everywhere at once and their trusted devices are removed. The new number starts working after 24 hours. The old number and email are told. No more than 3 changes in 24 hours. |
-| Block a person or a store membership                          | At once.                                                                                                                                                                                                |
+| Block a person, or remove a person from one store             | At once.                                                                                                                                                                                                |
+| Block store for everyone                                      | At once for everyone of the store. The Owners are told. Only the Credit Head or System Manager, with the store code typed.                                                                              |
+| Unblock store (Credit Head only)                              | Held 24 hours. The Owners are told. Then the store is switched on; people get it back through Restore access.                                                                                           |
 | Unblock a person or a store membership                        | Held 24 hours. The person and the Owners are told.                                                                                                                                                      |
 | Leave a store out of a person's list                          | Treated as blocked for that store.                                                                                                                                                                      |
 | Log out everywhere                                            | Every session ends at once. Trusted devices stay.                                                                                                                                                       |
@@ -72,15 +74,16 @@ A quarantine does not use up anything. After you fix the cause, **Resend current
 
 These are every reason myGroNext can give. Each is a fixed code.
 
-| Reason                     | What it means                                                                                                                                                  | What to do                                                                                                                                             |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `firm_unknown_in_sap`      | The store code is not a customer in SAP.                                                                                                                       | Check the code for typos. Check the customer exists in SAP and is a customer, not a vendor. Fix it in the Partner User, then **Resend current state**. |
-| `firm_not_activated`       | The store is switched off on purpose, or it sits in a GroNext internal group (109 or 110). A store that was switched off is never switched on again by itself. | If it is an internal account, it cannot be a store. If a real store was switched off by mistake, ask IT to activate it, then **Resend current state**. |
-| `firm_groups_differ`       | The person's stores are in different SAP customer groups.                                                                                                      | Give the person only stores of one group. Create another Partner User for the other group.                                                             |
-| `second_approval_required` | More than 3 active stores and the second approval tick is off.                                                                                                 | Get the second approval, then **Resend current state**.                                                                                                |
-| `mobile_in_use`            | This mobile number already belongs to another person (or is waiting in another person's held change).                                                          | Find who has the number. Free it up or use a different number.                                                                                         |
-| `new_user_cap`             | More than 10 new people were approved within 24 hours.                                                                                                         | Wait for a new day, then **Resend current state**. If this was a real bulk onboarding, tell IT first.                                                  |
-| `contact_change_cap`       | More than 3 mobile or email changes for this person in 24 hours.                                                                                               | Wait for a new day, then **Resend current state**. Repeated changes are a warning sign: check the person is genuine.                                   |
+| Reason                             | What it means                                                                                                                                                  | What to do                                                                                                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `firm_unknown_in_sap`              | The store code is not a customer in SAP.                                                                                                                       | Check the code for typos. Check the customer exists in SAP and is a customer, not a vendor. Fix it in the Partner User, then **Resend current state**. |
+| `not_blocked_here` (Unblock store) | The store was switched off by IT on the myGroNext server, not by **Block store for everyone**.                                                                 | Ask IT. Only IT can switch it on.                                                                                                                      |
+| `firm_not_activated`               | The store is switched off on purpose, or it sits in a GroNext internal group (109 or 110). A store that was switched off is never switched on again by itself. | If it is an internal account, it cannot be a store. If a real store was switched off by mistake, ask IT to activate it, then **Resend current state**. |
+| `firm_groups_differ`               | The person's stores are in different SAP customer groups.                                                                                                      | Give the person only stores of one group. Create another Partner User for the other group.                                                             |
+| `second_approval_required`         | More than 3 active stores and the second approval tick is off.                                                                                                 | Get the second approval, then **Resend current state**.                                                                                                |
+| `mobile_in_use`                    | This mobile number already belongs to another person (or is waiting in another person's held change).                                                          | Find who has the number. Free it up or use a different number.                                                                                         |
+| `new_user_cap`                     | More than 10 new people were approved within 24 hours.                                                                                                         | Wait for a new day, then **Resend current state**. If this was a real bulk onboarding, tell IT first.                                                  |
+| `contact_change_cap`               | More than 3 mobile or email changes for this person in 24 hours.                                                                                               | Wait for a new day, then **Resend current state**. Repeated changes are a warning sign: check the person is genuine.                                   |
 
 Other alerts about provisioning that IT may mention (staff action is small):
 
@@ -100,12 +103,15 @@ It is always safe: it sends the full current state of that one person.
 
 ## 6. Block and unblock a store
 
-Block stops all logins of a store. Use it for credit stops, closure or fraud.
+**Block store for everyone** stops all logins of a store. Use it for credit stops, closure or fraud. (To stop only one person at one store, use **Remove from this store** on that Partner User. To stop one person everywhere, use **Block user**.)
 
 1. In Sales Connect, open the list of myGroNext stores and choose the store.
-2. Press **Block**. (To stop only one person, block that Partner User instead.)
-3. The store's people lose access within about 15 seconds. The store's account data is deleted from myGroNext at the same time. It is filled again from SAP if the store is switched on later.
-4. To bring the store back, press **Unblock**. A blocked store is never switched on again by itself, not even when a new approved login arrives. Only an explicit unblock does it.
+2. Press **Block store for everyone**. Write the reason and type the store code to confirm. Only the Credit Head and System Manager can do this.
+3. Everyone of the store is signed out on their next tap (about a second when myGroNext can be reached), even people Sales Connect does not list. The store's account data is deleted from myGroNext at the same time. It is filled again from SAP if the store is switched on later. The store's Owners get a message that the store was blocked.
+4. To bring the store back, the **Credit Head** presses **Unblock store**. myGroNext waits 24 hours (a safety hold, like every unblock), tells the Owners, then switches the store on. A blocked store is never switched on again by itself, not even when a new approved login arrives. After the 24 hours use **Restore access** to give the store back to the people who lost it.
+5. A store that IT switched off on the myGroNext server itself cannot be switched on from Sales Connect: ask IT.
+
+If a block is still not applied 2 minutes after you pressed it (myGroNext cannot be reached), the Credit Head gets a notification, and the Partner User or store form shows a red banner "Block not yet applied in myGroNext - retrying" until it lands. Until then the person may still have access. Call IT if it does not clear.
 
 If you cannot find the store list or buttons, ask IT to run the equivalent command on the server (`firm:deactivate` and `firm:activate`, see [infra README](../../infra/README.md)).
 
@@ -113,6 +119,8 @@ If you cannot find the store list or buttons, ask IT to run the equivalent comma
 
 - **myGroNext Dashboard**: the Sales Connect page that shows what is going on with myGroNext (logins, recent changes and problems). The page name is as given by the project brief. Its exact contents were not checked from this repository.
 - **Partner logins report**: lists the Partner Users, their store, role, status and the last sign-in. Use it to answer "who has access to store X" and "has this person ever signed in". Its exact columns were not checked from this repository.
+
+**Which stores can get push notifications:** IT can print, for every app phone, the app version and whether notifications are on, off, or not possible on that build (`admin devices:report`, see the [infra README](../../infra/README.md#admin-cli-core-vm)). This is not in Sales Connect yet.
 
 Every morning at 08:00 IST IT gets an email digest of the last 24 hours of provisioning events (counts and the last 4 digits of numbers).
 
@@ -222,6 +230,20 @@ Apple and Google reviewers cannot receive WhatsApp codes and are outside India. 
 
 If Sales Connect cannot be reached for more than 30 minutes, the reviewer sign-in turns itself off. One-time server setup is IT's job: see [app release](../deploy/app-release.md).
 
+## 13a. Brand logins (a brand's own staff)
+
+A brand's person (for example a promoter or brand manager, kept in Sales Connect as a **Third Party Employee**) can
+see the products and brand pages of the brands GroNext allows, in the myGroNext app. They see no store's prices,
+orders, invoices or outstanding, and they cannot order. See the Sales Connect page "Brand logins" for the buttons.
+
+1. Staff raise a **Brand Login Request** from the Third Party Employee (New login), with the brands.
+2. The **Credit Head** calls the person back on the number on record, ticks the box and approves.
+3. The person opens the myGroNext app, enters the mobile number and the WhatsApp code. The website does not work for
+   them.
+4. Removing a brand, an earlier To Date or disabling the Third Party Employee applies at once and signs them out.
+   Adding a brand or changing the number needs a new request (a new number waits 24 hours, as for stores).
+5. After the To Date the login stops by itself.
+
 ## 14. When a store phones you
 
 | They say                     | Look at                                                                                                                         |
@@ -233,6 +255,18 @@ If Sales Connect cannot be reached for more than 30 minutes, the reviewer sign-i
 | "I am blocked"               | Check the Partner User and the store status. An unblock takes 24 hours to apply.                                                |
 | "I cannot see prices"        | Prices show to Owners and Purchasers only.                                                                                      |
 | "My new Owner cannot get in" | An added Owner is held 24 hours.                                                                                                |
+
+## 15. See what a person did in myGroNext (Activity)
+
+On a Partner User in Sales Connect press **Activity** (Partner User Maker, Credit Head and System Manager see it, as they see the Partner User). A panel opens on the right:
+
+1. **Status**: "Active now" (something in the last 5 minutes), "Last seen ..." or "Not logged in to myGroNext yet".
+2. **Today at a glance**: logins, searches, products viewed, cart adds, orders.
+3. **Timeline**: everything myGroNext recorded for that person, newest first, in plain words ("searched for ...", "placed order ..." with a link to the order, "signed in on a new device"). Press **Load older** for more (last 30 days).
+4. **Filters**: store (a person can have several) and type (All, Logins, Searches, Orders).
+5. **Last 30 days and devices** (fold-out): first and last login, privacy accepted, counts, top searches, devices and the last 30 login tries (wrong codes and locks too). The mobile shows only its last four digits.
+
+While the panel is open it checks for new events every 30 seconds and puts them on top; it pauses when the browser tab is hidden and stops when you close it. Each opening is recorded with your user name. "myGroNext activity is not set up yet" means IT has not switched it on; "could not be reached" means try again in a minute.
 
 ## Related
 

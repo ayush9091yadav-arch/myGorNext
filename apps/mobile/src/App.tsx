@@ -9,6 +9,8 @@ import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setOnNetwork, setOnUpgradeRequired } from './api/client';
 import { Home } from './Home';
+import { BrandHome } from './brand/BrandHome';
+import { setBrandView } from './brand/brandView';
 import { LoginScreen } from './login/LoginScreen';
 import { Button } from './login/ui';
 import { UpgradeScreen } from './security/UpgradeScreen';
@@ -17,6 +19,7 @@ import { BootScreen } from './security/BootScreen';
 import { releaseSplash } from './security/splash';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
+import { CONNECT_TO_CONTINUE } from './offline/freshness';
 import { SessionProvider, useSession } from './session';
 import { shortcutInbox } from './shortcuts';
 import { setPendingNotice } from './push/pending';
@@ -64,9 +67,23 @@ function Root() {
         <Button label="Try again" onPress={() => void reload()} />
       </View>
     );
+  if (state.status === 'needs_online')
+    return (
+      <View style={s.boot}>
+        <Text style={s.bootText}>{CONNECT_TO_CONTINUE}</Text>
+        <Button label="Try again" onPress={() => void reload()} />
+      </View>
+    );
   // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
-  if (state.status === 'signed_out')
+  if (state.status === 'signed_out') {
+    setBrandView(null);
     return <LoginScreen key={epoch} onSignedIn={() => void reload()} />;
+  }
+  // Owner 08-12-2026: a brand login gets its own small app (its brands' products only); set
+  // before any screen reads, so a store read is never asked.
+  const brand = state.me.brandView ?? null;
+  setBrandView(brand);
+  if (brand !== null) return <BrandHome key={`${epoch}-brand`} me={state.me} view={brand} />;
   return <Home key={`${epoch}-${state.me.firm.id}`} me={state.me} />;
 }
 

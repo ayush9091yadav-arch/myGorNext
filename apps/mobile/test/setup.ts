@@ -20,3 +20,18 @@ vi.mock('../src/contact', () => ({
   loadContactPhone: () => undefined,
   resetContactPhone: () => undefined,
 }));
+
+/**
+ * expo-updates is native and reads `__DEV__` when it loads; no test runs it. The device-info
+ * report (src/push/device-info.ts) reads two values from it: a test that cares mocks it itself.
+ */
+vi.mock('expo-updates', () => ({ updateId: null, runtimeVersion: null }));
+// The same for expo-constants, which src/push/device-info.ts imports for the app config (a test
+// of the config or of the API client mocks it with its own values).
+vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '0.0.0', extra: {} } } }));
+// And expo-notifications, which Home now reaches through the notifications reminder
+// (src/push/PushReminder.tsx -> push.ts -> provider.ts). Push tests mock it with their own.
+vi.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
+  setNotificationHandler: () => undefined,
+}));

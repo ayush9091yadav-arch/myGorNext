@@ -37,6 +37,15 @@ export interface CacheStorage {
   wipe(): Promise<void>;
 }
 
+/**
+ * Block-gaps ruling (08-12-2026): the saved copies open offline only while the last successful
+ * signed-in contact with the server is younger than this (48 hours).
+ */
+export const OFFLINE_MAX_AGE_MS = 48 * 3_600_000;
+
+/** The stored marker of the last time the server answered a signed-in read (kept with the copies). */
+export const CONTACT_KEY = '/__contact';
+
 export interface QueryCacheOptions {
   storage?: CacheStorage;
   /** Which keys may be written to the storage (default: none). */
@@ -48,7 +57,7 @@ export interface QueryCacheOptions {
   maxEntries?: number;
   /** Most copies written to the storage. */
   maxPersisted?: number;
-  /** A stored copy older than this is not loaded (ms). */
+  /** A stored copy older than this is not loaded (ms). Default `OFFLINE_MAX_AGE_MS`. */
   maxStoredAgeMs?: number;
   /** Writes to the storage wait this long, so a burst of reads is one write (ms). */
   saveDelayMs?: number;
@@ -196,6 +205,7 @@ export class QueryCache {
         if (r.etag !== undefined) entry.etag = r.etag;
       }
       this.put(key, entry);
+      this.markContact();
       return entry;
     })();
     this.inflight.set(key, p);
@@ -255,6 +265,7 @@ export class QueryCache {
     this.saveTimer = null;
     const keys = [...this.entries.keys()];
     this.entries.clear();
+    this.contactAt = null;
     this.inflight.clear();
     this.staleKeys.clear();
     this.status = { offline: false, savedAt: null };
@@ -265,7 +276,9 @@ export class QueryCache {
 
   /**
    * Load the stored copies (the phone, at start). Copies older than `maxStoredAgeMs` are left
-   * out; a copy already fetched in this run wins. False when nothing could be loaded.
+   * out, and when the newest stored copy is older than that (the last contact with the server is
+   * too old) nothing is loaded at all; a copy already fetched in this run wins. False when
+   * nothing could be loaded.
    */
   async hydrate(): Promise<boolean> {
     const storage = this.opts.storage;
@@ -278,22 +291,48 @@ export class QueryCache {
       stored = null;
     }
     if (stored === null || gen !== this.generation) return false;
-    const maxAge = this.opts.maxStoredAgeMs ?? 7 * 24 * 3_600_000;
+    const maxAge = this.opts.maxStoredAgeMs ?? OFFLINE_MAX_AGE_MS;
     const now = this.now();
+    // The contact marker is the last time the server answered a signed-in read (an older build
+    // wrote none: its newest copy stands in). Past the limit nothing opens offline.
+    const marker = stored[CONTACT_KEY];
+    const lastContact = isEntry(marker)
+      ? marker.fetchedAt
+      : Object.values(stored).reduce(
+          (m, e) => (isEntry(e) && e.fetchedAt > m ? e.fetchedAt : m),
+          0,
+        );
+    if (now - lastContact > maxAge) return false;
     const rows = Object.entries(stored)
-      .filter(([k, e]) => this.persistable(k) && isEntry(e) && now - e.fetchedAt <= maxAge)
+      .filter(
+        ([k, e]) =>
+          k !== CONTACT_KEY && this.persistable(k) && isEntry(e) && now - e.fetchedAt <= maxAge,
+      )
       .sort((a, b) => a[1].fetchedAt - b[1].fetchedAt);
     for (const [k, e] of rows) {
       if (this.entries.has(k)) continue;
       this.entries.set(k, e);
       this.notify(k);
     }
+    if (this.contactAt === null && rows.length > 0) this.contactAt = lastContact;
     this.trim();
     this.refreshSavedAt();
     // Ruling 399: a stored copy that may no longer be kept (an older build's ledger, say) is
     // wiped from the storage now, not left on disk until the next write.
-    if (Object.keys(stored).some((k) => !this.persistable(k))) await this.save();
+    if (Object.keys(stored).some((k) => k !== CONTACT_KEY && !this.persistable(k)))
+      await this.save();
     return true;
+  }
+
+  /** Note that the server just answered a signed-in read (the 48-hour offline limit counts from here). */
+  markContact(): void {
+    this.contactAt = this.now();
+    this.scheduleSave();
+  }
+
+  /** When the server last answered a signed-in read, or null with none. */
+  lastContactAt(): number | null {
+    return this.contactAt;
   }
 
   /** Write the storage now (tests; the app calls it when going to the background). */
@@ -302,6 +341,8 @@ export class QueryCache {
     this.saveTimer = null;
     await this.save();
   }
+
+  private contactAt: number | null = null;
 
   private persistable(key: string): boolean {
     return this.opts.storage !== undefined && (this.opts.persist?.(key) ?? false);
@@ -357,6 +398,7 @@ export class QueryCache {
     const keep = [...this.entries.entries()].filter(([k]) => this.persistable(k)).slice(-max);
     const snapshot: Record<string, CacheEntry> = {};
     for (const [k, e] of keep) snapshot[k] = e;
+    if (this.contactAt !== null) snapshot[CONTACT_KEY] = { data: true, fetchedAt: this.contactAt };
     if (gen !== this.generation) return;
     await storage.save(snapshot).catch(() => undefined);
   }

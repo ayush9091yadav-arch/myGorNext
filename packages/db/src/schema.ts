@@ -47,7 +47,25 @@ export const person = auth.table('person', {
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   /** Migration 076 (Ruling 504): set when the person's login was erased; never cleared. */
   erasedAt: timestamp('erased_at', { withTimezone: true }),
+  /** Migration 095 (owner 08-12-2026): 'store' or 'brand' (a brand login, no store); never changes. */
+  kind: text('kind', { enum: ['store', 'brand'] })
+    .notNull()
+    .default('store'),
+  /** Migration 095: a brand login's last day (IST); null = no end. Store people: always null. */
+  validUntil: date('valid_until'),
 });
+
+/** Migration 095: the brand codes (catalogue.brand.code) a brand login may see. */
+export const brandScope = auth.table(
+  'brand_scope',
+  {
+    personId: uuid('person_id')
+      .notNull()
+      .references(() => person.id, { onDelete: 'cascade' }),
+    brandCode: text('brand_code').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.brandCode] })],
+);
 
 export const firm = core.table('firm', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -515,6 +533,8 @@ export const catalogueOfferLine = catalogue.table(
     cardCashback: money('card_cashback'),
     cardCashbackPct: numeric('card_cashback_pct', { precision: 5, scale: 2 }),
     cardLabel: text('card_label'),
+    // 094: the store's own cost of a finance line ("Your cost"); null = none sent.
+    dbdPct: numeric('dbd_pct', { precision: 5, scale: 2 }),
     emiType: text('emi_type', { enum: ['no_cost', 'low_cost'] }),
     emiTenures: text('emi_tenures'),
     banks: text('banks'),

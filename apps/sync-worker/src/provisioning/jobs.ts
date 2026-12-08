@@ -5,6 +5,7 @@ import { maskMobile } from '../logger.js';
 import type { Mailer } from '../notify/mailer.js';
 import { formatIst } from '../notify/message-dispatcher.js';
 import { adminBlocked, type HeldChange } from './apply.js';
+import { applyDueFirmUnblocks } from './firm-block.js';
 
 const LOCK = 'mygronext.provisioning';
 const WATCHDOG_MS = 2 * 3_600_000;
@@ -47,6 +48,8 @@ export class ProvisioningJobs {
         );
         if (ok) applied++;
       }
+      // Block-gaps ruling: a store unblock whose 24 h hold is over switches the store on.
+      applied += await applyDueFirmUnblocks(db, now);
       await db.query('COMMIT');
     } catch (err) {
       await db.query('ROLLBACK').catch(() => undefined);

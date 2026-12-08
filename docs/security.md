@@ -72,11 +72,11 @@ What the API checks (`apps/api/src/auth/attest/`):
 
 The three modes:
 
-| `ATTEST_MODE` | What the API does with a proof | Who can be refused because of attestation |
-| --- | --- | --- |
-| `off` (default, the kill switch) | Ignores it. Turnstile for everyone, as before 1.1.0. | Nobody. |
-| `observe` | Verifies it and logs `attest.result`. Turnstile still decides. | Nobody. |
-| `enforce` | A passing proof is enough: no Turnstile needed. A refused proof is `403 attest_failed`, one that could not be checked `503 attest_unavailable`, a used or expired challenge `400 attest_challenge_invalid`. | Nobody: on each of these the app asks again with the Turnstile check. |
+| `ATTEST_MODE`                    | What the API does with a proof                                                                                                                                                                              | Who can be refused because of attestation                             |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `off` (default, the kill switch) | Ignores it. Turnstile for everyone, as before 1.1.0.                                                                                                                                                        | Nobody.                                                               |
+| `observe`                        | Verifies it and logs `attest.result`. Turnstile still decides.                                                                                                                                              | Nobody.                                                               |
+| `enforce`                        | A passing proof is enough: no Turnstile needed. A refused proof is `403 attest_failed`, one that could not be checked `503 attest_unavailable`, a used or expired challenge `400 attest_challenge_invalid`. | Nobody: on each of these the app asks again with the Turnstile check. |
 
 Rules that keep the rollout safe:
 
@@ -150,9 +150,21 @@ A sign-in from outside India is refused (`region_blocked`, when the edge gives a
 
 - **Minimum app version**: `MIN_APP_VERSION`. An older `X-App-Version`, or a bearer token with no version header, gets HTTP 426 `app_upgrade_required` before any route. The web is unaffected. `0.0.0` turns it off.
 - **Screenshot block**: on protected screens (Home, Shop, Outstanding, Documents, Account, Notifications and the sign-in) the app blocks screenshots and screen recording and blurs the app switcher (`apps/mobile/src/security/protect.ts`). Android uses `FLAG_SECURE`. On iPhone it is best effort. A screenshot the system still reports is sent as an audit event with the screen name only (at most 20 an hour a session); the person sees nothing. The sign-in is blocked only (no session yet, so no audit event); Notifications are reported under the name `home`. "Report a problem" and the upgrade screen are not protected.
+- **Offline copies: 48 hours and a foreground check** (block-gaps ruling, 08-12-2026): the saved copies open without a connection only while the last successful signed-in contact with the server is under 48 hours old (the contact time is kept with the encrypted copies, a time only, renewed by a server answer and never by a local write). Past it the app shows "Connect to the internet to continue" and no data. Back in the foreground after 5 minutes or more, the app re-reads `/v1/me`; a blocked person gets 401 and the phone is wiped like any 401. PDFs are never kept offline. The web keeps its cache in memory only (no offline gap).
+- **Whole-store block** (`firm.block`, see the provisioning contract): switches `core.firm.active` off at once (everyone of the store gets 401, data purged), audited as `provisioning.firm_block`, Owners told. Unblock is held 24 hours and only for a store provisioning itself switched off.
 - **Log out offline**: Log out always signs the phone out at once. The token, the encrypted offline copies and their key are wiped even when the server cannot be reached. If the server revoke fails (no signal, 5xx), the old session token is kept in the secure store only to send that revoke later (on the next app start or sign-in screen). The server session also expires by itself.
 - **App attestation** (from app 1.1.0): see [App attestation](#app-attestation-app-sign-in-from-app-110). The iPhone's key lives in the Secure Enclave; only its identifier is kept in the app's secure store.
 - **Signed OTA updates**: updates are signed offline with GroNext's own key and checked against the certificate built into the app. The server never signs (`docs/deploy/app-release.md`).
+
+### Brand logins
+
+A brand's person (owner 08-12-2026) signs in in the app only (the website refuses with `brand_app_only` after a right
+code, so the answer tells nothing about a number before then). Their session has no store: it carries the allowed
+brand codes, a placeholder store id and the least role (`viewer`). The API is an **allow-list** for it: only the
+handlers marked `@BrandView()` answer, every other route is 403 (pinned by a test that walks the router). Each allowed
+read filters to the brands on the server, with an empty row-level-security key, so no store's data, store-only offer
+line, GST rate or price-view row can reach it. A person never changes kind and a brand person can never join a store
+(database triggers). A blocked person, a past last day or a changed brand list ends the sessions at the next request.
 
 ### Reviewer and demo logins
 
@@ -192,23 +204,23 @@ Production start-up checks (`check-config`) refuse shipped example passwords, sh
 
 Retention is enforced by the worker's daily jobs and by database functions. All times IST. See the [worker schedule](architecture.md#worker-schedule).
 
-| Data                                                                       | Kept                                                                                                                      | Where it is enforced                    |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| Login codes, request log, wrong-guess log, burnt codes, lock history       | 24 hours (a code itself is valid 5 minutes)                                                                               | `auth.purge_login_records`, daily 03:00 |
-| Trusted devices                                                            | Deleted after 90 days unused                                                                                              | same                                    |
-| App Attest keys of iPhone installs (`auth.app_attest_key`: public key and counter, no person or number) | Deleted after 180 days unused | the API, when it stores a new key |
-| Sent login alerts and account notices (outbox)                             | 30 days after sending                                                                                                     | same                                    |
-| Owner-loss log                                                             | 30 days                                                                                                                   | same job                                |
-| Web and app sessions (Redis)                                               | Idle 2 h / 7 d, absolute 12 h / 30 d                                                                                      | Redis expiry plus checks in code        |
-| In-app notices                                                             | 90 days; finished alert messages 30 days; push subscriptions unused 90 days                                               | `purge_notifications`, 03:30            |
-| Resolved partner reports                                                   | `ISSUE_RETENTION_DAYS` (default 730, minimum 30) after resolved; open ones are kept                                       | `purge_resolved_issues`, 03:15          |
-| Order requests (with lines and notices)                                    | 3 years after sent                                                                                                        | `purge_old_orders`, 03:20               |
-| Photos of refused order issues                                             | 30 days after the issue was made (photos of sent issues go with the acknowledgement; the issue text stays with its order) | `purge_refused_issue_photos`, 03:22     |
-| Usage events                                                               | `USAGE_RETENTION_MONTHS` (default 24, 1 to 120)                                                                           | `purge_usage_events`, 03:25             |
-| Store account data (documents, PDFs, open items, ledger lines, deliveries) | While the store is active; deleted when a store is deactivated (`firm:deactivate`) and refilled from SAP on reactivation  | `apps/sync-worker/src/cli/admin.ts`     |
-| Audit events and alerts (`audit.*`), provisioning event log                | **No purge job exists in the code.** They grow until someone prunes them.                                                 | not enforced (gap)                      |
-| Database backups                                                           | Nightly, encrypted, 30 days by default on the host and the NAS (`KEEP_DAYS`)                                              | backup scripts                          |
-| Container logs                                                             | 5 files of 10 MB per container                                                                                            | compose logging options                 |
+| Data                                                                                                    | Kept                                                                                                                      | Where it is enforced                    |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Login codes, request log, wrong-guess log, burnt codes, lock history                                    | 24 hours (a code itself is valid 5 minutes)                                                                               | `auth.purge_login_records`, daily 03:00 |
+| Trusted devices                                                                                         | Deleted after 90 days unused                                                                                              | same                                    |
+| App Attest keys of iPhone installs (`auth.app_attest_key`: public key and counter, no person or number) | Deleted after 180 days unused                                                                                             | the API, when it stores a new key       |
+| Sent login alerts and account notices (outbox)                                                          | 30 days after sending                                                                                                     | same                                    |
+| Owner-loss log                                                                                          | 30 days                                                                                                                   | same job                                |
+| Web and app sessions (Redis)                                                                            | Idle 2 h / 7 d, absolute 12 h / 30 d                                                                                      | Redis expiry plus checks in code        |
+| In-app notices                                                                                          | 90 days; finished alert messages 30 days; push subscriptions unused 90 days                                               | `purge_notifications`, 03:30            |
+| Resolved partner reports                                                                                | `ISSUE_RETENTION_DAYS` (default 730, minimum 30) after resolved; open ones are kept                                       | `purge_resolved_issues`, 03:15          |
+| Order requests (with lines and notices)                                                                 | 3 years after sent                                                                                                        | `purge_old_orders`, 03:20               |
+| Photos of refused order issues                                                                          | 30 days after the issue was made (photos of sent issues go with the acknowledgement; the issue text stays with its order) | `purge_refused_issue_photos`, 03:22     |
+| Usage events                                                                                            | `USAGE_RETENTION_MONTHS` (default 24, 1 to 120)                                                                           | `purge_usage_events`, 03:25             |
+| Store account data (documents, PDFs, open items, ledger lines, deliveries)                              | While the store is active; deleted when a store is deactivated (`firm:deactivate`) and refilled from SAP on reactivation  | `apps/sync-worker/src/cli/admin.ts`     |
+| Audit events and alerts (`audit.*`), provisioning event log                                             | **No purge job exists in the code.** They grow until someone prunes them.                                                 | not enforced (gap)                      |
+| Database backups                                                                                        | Nightly, encrypted, 30 days by default on the host and the NAS (`KEEP_DAYS`)                                              | backup scripts                          |
+| Container logs                                                                                          | 5 files of 10 MB per container                                                                                            | compose logging options                 |
 
 Contradictions to resolve with the owner and the lawyer: the privacy notice (`docs/legal/privacy-notice.en.md`) says security logs one year, the audit log three years, and backups up to 12 months. The code never purges the audit log (longer than the notice promises), and the backup script keeps 30 days (shorter than the notice says). One side must change. See the DPDP checklist (`docs/legal/dpdp-compliance-checklist.md`).
 
@@ -228,7 +240,7 @@ Business records (orders, invoices, payments) are kept because they belong to th
 - Logs are JSON (pino) with a request id. The logger masks mobile numbers to the last four digits, e-mail to its tail, and redacts any key that looks like a secret: `otp`, `code` (except status codes), `token`, `secret`, `password`, `cookie`, `authorization`, `signature`, `hmac`, `sid`, PINs and keys (`apps/api/src/logger.ts`, copied into the worker; a test keeps the two identical). Database error details that could quote a row value are redacted.
 - **Login codes are never logged**, by the API or the worker. Locally they are read from the dev inbox only.
 - Feed and push failures log the reason and ids, never keys, signatures or bodies. Alerts carry codes and ids, not values.
-- The `audit.event` table holds who did what and when by id (login, document download, admin command, provisioning, abroad use, screenshot report), never names, numbers or document amounts. Admin commands log the last four digits of a number.
+- The `audit.event` table holds who did what and when by id (login, document download, admin command, provisioning, abroad use, screenshot report), never names, numbers or document amounts. Admin commands log the last four digits of a number. A staff look at a person's activity (Sales Connect Partner User > Activity, [contract](partner-activity-contract.md)) writes one `partner_activity.lookup` event with the person's Partner User name and the Sales Connect user; the answer carries the mobile as the last four digits only and no token, hash, code or amount. The channel has its own key (`PARTNER_ACTIVITY_KEYS`), the provisioning receiver's source-IP and TLS rules, and a limit of 20 lookups a minute per staff user.
 - Postgres logs no statements and no parameters in production (`log_statement=none`, parameter length 0), and `log_error_verbosity=terse` keeps the DETAIL, CONTEXT and QUERY lines (which can quote values) out of error entries.
 
 ## Supply chain

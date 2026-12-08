@@ -33,7 +33,11 @@ export class DealerDb {
       await client.query(
         opts.snapshot === true ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN',
       );
-      await client.query(`SELECT set_config('app.dealer_id', $1, true)`, [s.firmId]);
+      // Owner 08-12-2026: a brand login has no store, so its key stays empty: every per-store
+      // table answers no rows and catalogue.store_line_ids() no store-targeted offer line.
+      await client.query(`SELECT set_config('app.dealer_id', $1, true)`, [
+        s.brands !== undefined ? '' : s.firmId,
+      ]);
       out = await fn(client);
       // Behind PgBouncer (transaction pooling) the next transaction on this server connection
       // may be another firm's request, and the check after COMMIT below may reach a different
