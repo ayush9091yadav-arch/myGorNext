@@ -4120,3 +4120,21 @@ Owner, 08-12-2026 ("do what you feel right"): fix the gaps the block-access test
 - **Not built (offered, not chosen):** a silent "wipe" push on Block (the 48 hour limit and the foreground check cover an offline phone; an online phone is signed out at its next request).
 - Tests: `TEST_DB_PREFIX` lets a worktree use its own test databases (`<prefix><name>` instead of `mygronext_test_<name>`) so parallel branches stop colliding.
 - Migration 098 (`provisioning.firm_state`; written as 095 on `feat/block-gaps`, renumbered when merged into release/next after 094-097).
+
+## Ruling 535 (owner 08-12-2026): staff see a broadcast's results in Sales Connect, read on demand with the activity key
+
+After a GroNext notification is sent, the owner wants to see who got it and what they did. Sales Connect asks myGroNext
+when staff press **See results** (summary counts, then a per-person table); myGroNext answers from data it already
+holds. Contract: [broadcast-stats contract](broadcast-stats-contract.md).
+
+- **Pull on demand, not push.** Nothing is stored in Sales Connect and no new job runs; the numbers are always current.
+  The worker keeps one broadcast's rows for 10 seconds so paging is cheap.
+- **Same key as the activity read (amends 155 for this one case).** `PARTNER_ACTIVITY_KEYS` signs both: both are staff
+  reads of store activity asked by the same Sales Connect process, so one key is one job. No new env var. A leak of that
+  key allows reading, never writing. If the owner wants them apart, add `BROADCAST_STATS_KEYS` (one line in
+  `server.ts` and `config.ts`).
+- **People are named** for staff (name, store, role); no number, token or device id leaves.
+- **"Tapped" means opened in the app's Notifications** (`notification_open`). A tap on the push banner itself is not
+  recorded by the app today; that would be a mobile change.
+- **No migration**, no mobile change, no app release. Undo: unset `PARTNER_ACTIVITY_KEYS` (the route 404s) or remove
+  `registerBroadcastStats`.
