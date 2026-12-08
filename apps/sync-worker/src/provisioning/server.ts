@@ -10,6 +10,7 @@ import {
   ProvisioningEvent,
 } from './contract.js';
 import type { FirmSap } from '../firm/sap-firm.js';
+import { registerBroadcastStats } from '../broadcast-stats/route.js';
 import { registerPartnerActivity } from '../partner-activity/route.js';
 import { verifySignature } from './signature.js';
 import { type ProvisioningTls, TLS_MIN_VERSION } from './tls.js';
@@ -133,6 +134,13 @@ export function buildProvisioningServer(deps: ProvisioningServerDeps): FastifyIn
   });
 
   registerPartnerActivity(app, {
+    pool: deps.pool,
+    keys: deps.activityKeys ?? new Map(),
+    log: deps.log,
+    now,
+  });
+
+  registerBroadcastStats(app, {
     pool: deps.pool,
     keys: deps.activityKeys ?? new Map(),
     log: deps.log,

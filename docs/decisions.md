@@ -4140,3 +4140,21 @@ Owner installed the 1.0.1 Android app fresh and was never asked to allow notific
 ## Ruling 535 (owner 08-12-2026): an active, full-screen ask to turn on notifications
 
 The Home card and bell banner were too passive ("like Uber" wanted). On app open, while push is off or blocked for this phone (not when on, not when hidden), a full-screen ask shows (design: `docs/push-contract.md`, "The full-screen ask"). It replaces the one-time first-open explainer and keeps its gate: one prompt per open, the ask wins over the scheme pop-up (the pop-up comes at the next open). At most once a day per phone until push is on; after 5 "Not now", every 7 days. A phone that said no gets **Open Settings**, and on return to the app the permission is read again and the phone registered at once (a throttled foreground sync, every 10 minutes at most, also covers a permission switched on elsewhere). Brand logins never see it. The Home card and the bell banner stay. Phones that saw the old explainer will see the new ask (its "shown" flag `pask` is no longer read). JavaScript only.
+
+## Ruling 536 (owner 08-12-2026): staff see a broadcast's results in Sales Connect, read on demand with the activity key
+
+After a GroNext notification is sent, the owner wants to see who got it and what they did. Sales Connect asks myGroNext
+when staff press **See results** (summary counts, then a per-person table); myGroNext answers from data it already
+holds. Contract: [broadcast-stats contract](broadcast-stats-contract.md).
+
+- **Pull on demand, not push.** Nothing is stored in Sales Connect and no new job runs; the numbers are always current.
+  The worker keeps one broadcast's rows for 10 seconds so paging is cheap.
+- **Same key as the activity read (amends 155 for this one case).** `PARTNER_ACTIVITY_KEYS` signs both: both are staff
+  reads of store activity asked by the same Sales Connect process, so one key is one job. No new env var. A leak of that
+  key allows reading, never writing. If the owner wants them apart, add `BROADCAST_STATS_KEYS` (one line in
+  `server.ts` and `config.ts`).
+- **People are named** for staff (name, store, role); no number, token or device id leaves.
+- **"Tapped" means opened in the app's Notifications** (`notification_open`). A tap on the push banner itself is not
+  recorded by the app today; that would be a mobile change.
+- **No migration**, no mobile change, no app release. Undo: unset `PARTNER_ACTIVITY_KEYS` (the route 404s) or remove
+  `registerBroadcastStats`.
