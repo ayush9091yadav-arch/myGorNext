@@ -201,12 +201,12 @@ export async function applyEvent(
         : ev.type === 'brand.upsert'
           ? await brandUpsert(run, ev)
           : ev.type === 'user.logout_all'
-          ? await logoutAll(run, ev)
-          : ev.type === 'user.unlock_login'
-            ? await unlockLogin(run, ev)
-            : ev.type === 'firm.block' || ev.type === 'firm.unblock'
-              ? await storeEvent(run, ev)
-              : await statusList(run, ev);
+            ? await logoutAll(run, ev)
+            : ev.type === 'user.unlock_login'
+              ? await unlockLogin(run, ev)
+              : ev.type === 'firm.block' || ev.type === 'firm.unblock'
+                ? await storeEvent(run, ev)
+                : await statusList(run, ev);
 
     if (r.outcome === 'quarantined') {
       await db.query(
@@ -767,8 +767,10 @@ async function brandUpsert(run: Run, ev: BrandUpsert): Promise<Result> {
   if (p?.erased === true) return rejected('erased', ev.personRef);
   if (p !== undefined && p.kind !== 'brand') return rejected('kind_mismatch', ev.personRef);
   if (p !== undefined && ev.seq <= p.seq) return rejected('stale', ev.personRef);
-  if ((p === undefined || ev.mobile !== p.mobile) &&
-    (await mobileTaken(db, ev.mobile, p?.id ?? null, ev.personRef)))
+  if (
+    (p === undefined || ev.mobile !== p.mobile) &&
+    (await mobileTaken(db, ev.mobile, p?.id ?? null, ev.personRef))
+  )
     return quarantine('mobile_in_use', ev.personRef);
   const brands = [...ev.brands].sort();
 

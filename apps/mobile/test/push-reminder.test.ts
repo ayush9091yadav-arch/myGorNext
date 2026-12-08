@@ -15,7 +15,7 @@ vi.mock('expo-secure-store', () => ({
 const rem = await import('../src/push/reminder');
 const NOW = Date.UTC(2026, 11, 8);
 const DAY = 86_400_000;
-const me = { role: 'owner' } as const;
+const me = { brandView: undefined };
 const base = {
   surface: 'home' as const,
   push: 'off' as const,
@@ -40,9 +40,28 @@ describe('reminderVisible', () => {
     }
   });
 
-  it('never shows to a session the single session rule refuses (brand-view sessions later)', () => {
+  it('never shows to a session the single session rule refuses: a brand login', () => {
     expect(rem.reminderSessionOk(me)).toBe(true);
-    expect(rem.reminderVisible({ ...base, sessionOk: false })).toBe(false);
+    const brand = { brandView: { brands: [{ code: 'HP', name: 'HP', slug: 'hp' }], prices: true } };
+    expect(rem.reminderSessionOk(brand)).toBe(false);
+    for (const surface of ['home', 'notifications'] as const)
+      expect(
+        rem.reminderVisible({ ...base, surface, sessionOk: rem.reminderSessionOk(brand) }),
+      ).toBe(false);
+  });
+
+  it('a brand login never registers push or reports device info, and its home has no reminder', () => {
+    const session = readFileSync(join(import.meta.dirname, '../src/session.tsx'), 'utf8');
+    expect(session).toMatch(/brandSession\.current = \(me\.brandView \?\? null\) !== null/);
+    expect(session).toMatch(/me\.features\.push && !brandSession\.current\) void syncPush\(\)/);
+    expect(session.match(/if \(!brandSession\.current\) void reportDeviceInfo\(\)/g)?.length).toBe(
+      2,
+    );
+    const brandHome = readFileSync(join(import.meta.dirname, '../src/brand/BrandHome.tsx'), 'utf8');
+    expect(brandHome).not.toMatch(/PushReminder/);
+    // The 48-hour "connect" screen and the 401 wipe come before the brand view is chosen.
+    const app = readFileSync(join(import.meta.dirname, '../src/App.tsx'), 'utf8');
+    expect(app.indexOf("'needs_online'")).toBeLessThan(app.indexOf('<BrandHome'));
   });
 
   it('Not now hides the surface for 14 days, then it is back', () => {

@@ -176,7 +176,7 @@ export function NotificationsScreen({
   /** Plan 15: push is offered on this phone (features.push). */
   push?: boolean;
   /** Who is signed in: the reminder's session rule (reminder.ts) reads it. */
-  me?: Pick<Me, 'role'>;
+  me?: Pick<Me, 'brandView'>;
   /** A tapped push: opened once the list has loaded, as a row tap does. */
   openId?: string | null;
   onOpened?: () => void;

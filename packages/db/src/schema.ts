@@ -48,7 +48,9 @@ export const person = auth.table('person', {
   /** Migration 076 (Ruling 504): set when the person's login was erased; never cleared. */
   erasedAt: timestamp('erased_at', { withTimezone: true }),
   /** Migration 095 (owner 08-12-2026): 'store' or 'brand' (a brand login, no store); never changes. */
-  kind: text('kind', { enum: ['store', 'brand'] }).notNull().default('store'),
+  kind: text('kind', { enum: ['store', 'brand'] })
+    .notNull()
+    .default('store'),
   /** Migration 095: a brand login's last day (IST); null = no end. Store people: always null. */
   validUntil: date('valid_until'),
 });

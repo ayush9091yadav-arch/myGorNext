@@ -76,7 +76,7 @@ export function PushReminder({
   features,
 }: {
   surface: ReminderSurface;
-  me: Pick<Me, 'role'>;
+  me: Pick<Me, 'brandView'>;
   features: { push: boolean };
 }) {
   const [push, setPush] = useState<PushSwitchState | 'loading'>('loading');

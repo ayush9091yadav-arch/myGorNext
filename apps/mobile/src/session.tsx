@@ -69,6 +69,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signedInRef = useRef(false);
   signedInRef.current = state.status === 'signed_in';
   /** Signed in on the saved copy of `/me` (no connection at start): read it again once online. */
+  const brandSession = useRef(false);
   const fromSaved = useRef(false);
   /** The first `/me` since the app started: signed in then is a session resumed (Ruling 398). */
   const boot = useRef(true);
@@ -108,10 +109,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (boot.current) recordUsage('session_resume');
       boot.current = false;
       setState({ status: 'signed_in', me });
+      // A brand login (owner 08-12-2026) has no store phone to register and its session may not
+      // call the push or device routes (403): neither runs for it.
+      brandSession.current = (me.brandView ?? null) !== null;
       // Plan 15 (Ruling 313): this phone's token, told to the API; nothing while push is off.
-      if (me.features.push) void syncPush();
+      if (me.features.push && !brandSession.current) void syncPush();
       // Push reach (owner 08-12-2026): which build and notification state this phone has.
-      void reportDeviceInfo();
+      if (!brandSession.current) void reportDeviceInfo();
     } catch (err) {
       if (err instanceof ApiError && err.code === 'network') queryCache.setOffline(true);
       if (err instanceof ApiError && err.status === 401) signedOut();
@@ -193,7 +197,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else if (st === 'active') {
         if (awayAt !== null && Date.now() - awayAt >= 30 * 60_000) recordUsage('session_resume');
         awayAt = null;
-        void reportDeviceInfo(); // throttled: the same report is not sent twice in 30 minutes
+        if (!brandSession.current) void reportDeviceInfo(); // throttled: not twice in 30 minutes
         // Block-gaps ruling: back in the foreground with no contact for 5 minutes: ask `/me`
         // again. A blocked person gets a 401 there, which wipes the phone.
         if (recheckDue(queryCache.lastContactAt(), Date.now())) void reload();

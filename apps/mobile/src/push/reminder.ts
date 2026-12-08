@@ -29,12 +29,11 @@ export const EMPTY_REMINDER: ReminderState = {
 
 /**
  * The one place that says whether this session may be reminded at all. A store session always
- * may. A brand-view session (kind 'brand', on the brand-login branch) must return false here
- * when that branch merges: a brand viewer has no store phone to register.
+ * may; a brand login (owner 08-12-2026, `me.brandView` set) never: a brand viewer has no store
+ * phone to register and its session may not call the push routes.
  */
-export function reminderSessionOk(me: Pick<Me, 'role'>): boolean {
-  void me; // a store session always may (a brand-view kind will say no here)
-  return true;
+export function reminderSessionOk(me: Pick<Me, 'brandView'>): boolean {
+  return (me.brandView ?? null) === null;
 }
 
 export interface ReminderInput {
