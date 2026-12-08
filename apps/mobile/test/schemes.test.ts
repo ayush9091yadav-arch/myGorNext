@@ -76,6 +76,7 @@ vi.mock('expo-constants', () => ({
 const sc = await import('../src/schemes/SchemesScreen');
 const sd = await import('../src/schemes/SchemeDetail');
 const prompts = await import('../src/prompts/AppOpenPrompts');
+const askSchedule = await import('../src/push/ask-schedule');
 const push = await import('../src/push/push');
 const photos = await import('../src/schemes/SchemePhotos');
 const hintsMod = await import('../src/schemes/Hints');
@@ -256,7 +257,8 @@ describe('where Schemes sit (no fifth tab)', () => {
     expect(home).toMatch(/openShop\(\{ name: 'brand', slug: d\.slug \}\)/);
     expect(home).toMatch(/else if \(l\.page === 'letter'\) openLetter\(l\.id\);/);
     // a tapped push opens its notice by id, so the same list link decides where it goes
-    expect(home).toMatch(/setOpenNotice\(act === 'open' \? d\.n : null\);/);
+    expect(home).toMatch(/setOpenNotice\(n\);\s+openNotifications\(\);/);
+    expect(src('push/pending.ts')).toMatch(/deps\.open\(act === 'open' \? d\.n : null\);/);
   });
 
   it('the cart and the product page carry the scheme line from the Schemes API', () => {
@@ -364,20 +366,61 @@ describe('notification permission: asked once, on the first open (owner 04-12-20
     expect(await push.pushAskDue({ push: true })).toBe(true);
   });
 
-  it('never due where push is not offered (no call at all), once the phone says no, or when already on', async () => {
+  it('Android 13: denied but can ask again (never asked) is due, so the first open asks', async () => {
+    native.status = { granted: false, status: 'denied', canAskAgain: true };
+    expect(await push.pushAskDue({ push: true })).toBe(true);
+  });
+
+  it('never due where push is not offered (no call at all), when already on, or when the permission is already granted (sync registers it)', async () => {
     expect(await push.pushAskDue({ push: false })).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
-    native.status = { granted: false, status: 'denied', canAskAgain: false };
-    expect(await push.pushAskDue({ push: true })).toBe(false);
+    expect(await push.pushAskDue({ push: true }, false)).toBe(false);
     native.status = { granted: true, status: 'granted', canAskAgain: true };
     expect(await push.pushAskDue({ push: true })).toBe(false);
   });
 
-  it('once the explainer was shown it is never due again, even if the phone was never asked', async () => {
+  it('due again after the phone said no (blocked): the ask now has an Open Settings button', async () => {
+    native.status = { granted: false, status: 'denied', canAskAgain: false };
+    expect(await push.pushAskDue({ push: true })).toBe(true);
+  });
+
+  it('once shown it is not due again for a day; after 5 Not now only every 7 days', async () => {
+    const day = 86_400_000;
     expect(await push.pushAskDue({ push: true })).toBe(true);
     await push.markPushAsked();
-    expect(store.map.get('pask')).toBe('1');
+    expect(JSON.parse(store.map.get('pask2') ?? '{}').count).toBe(0);
     expect(await push.pushAskDue({ push: true })).toBe(false);
+    const last = JSON.parse(store.map.get('pask2') ?? '{}').last as number;
+    expect(await push.pushAskDue({ push: true }, true, last + day - 1000)).toBe(false);
+    expect(await push.pushAskDue({ push: true }, true, last + day + 1000)).toBe(true);
+    for (let i = 0; i < 5; i++) await askSchedule.recordAskDismissed(last);
+    expect(await push.pushAskDue({ push: true }, true, last + 6 * day)).toBe(false);
+    expect(await push.pushAskDue({ push: true }, true, last + 7 * day + 1000)).toBe(true);
+  });
+
+  it('schedule rules are pure: 1 day, then 7 days after 5 dismissals; unreadable state is due', () => {
+    const day = 86_400_000;
+    expect(askSchedule.askScheduleDue({ last: 0, count: 0 }, day)).toBe(true);
+    expect(askSchedule.askScheduleDue({ last: 1000, count: 4 }, 1000 + day - 1)).toBe(false);
+    expect(askSchedule.askScheduleDue({ last: 1000, count: 5 }, 1000 + 6 * day)).toBe(false);
+    expect(askSchedule.parseAskState('not json')).toEqual(askSchedule.EMPTY_ASK);
+  });
+
+  it('foreground re-sync registers a phone whose permission was granted in Settings, at most every 10 minutes', async () => {
+    native.status = { granted: true, status: 'granted', canAskAgain: true };
+    push.resetPushResync();
+    await push.resyncPushOnForeground(1_000_000);
+    await push.resyncPushOnForeground(1_000_000 + 60_000);
+    const posts = fetchMock.mock.calls.filter(
+      (c) =>
+        String(c[0]).includes('/push/subscription/sync') &&
+        (c[1] as RequestInit)?.method === 'POST',
+    );
+    expect(posts).toHaveLength(1);
+    await push.resyncPushOnForeground(1_000_000 + 11 * 60_000);
+    expect(
+      fetchMock.mock.calls.filter((c) => String(c[0]).includes('/push/subscription/sync')),
+    ).toHaveLength(2);
   });
 
   it('Allow asks the system and registers the device with the existing turnOn', async () => {
@@ -393,33 +436,56 @@ describe('notification permission: asked once, on the first open (owner 04-12-20
     });
   });
 
-  it('the explainer is one screen with Allow notifications and Not now; Allow calls back once', () => {
+  it('the ask is one full screen: store name, three rows, yellow button, Not now and the cross; Allow calls back once', () => {
     const onAllow = vi.fn();
     const onLater = vi.fn();
-    const tree = render(prompts.PushAskView, { busy: false, onAllow, onLater });
-    expect(textOf(tree)).toContain('Stay up to date');
-    expect(textOf(tree)).toContain(
-      'Get a notice when your invoice, payment or delivery is updated',
-    );
+    const props = {
+      storeName: 'Digital World(Surat)',
+      settings: false,
+      busy: false,
+      onAllow,
+      onLater,
+    };
+    const tree = render(prompts.PushAskView, props);
+    expect(textOf(tree)).toContain("Don't miss your orders and offers");
+    expect(textOf(tree)).toContain('Turn on notifications for Digital World(Surat)');
+    expect(textOf(tree)).toContain('Order approved, invoiced and delivered');
+    expect(textOf(tree)).toContain('New offers and schemes the day they start');
+    expect(textOf(tree)).toContain('Payments received and documents ready');
     const btns = all(tree).filter((e) => e.props['accessibilityRole'] === 'button');
-    expect(btns.map((b) => textOf(b))).toEqual(['Allow notifications', 'Not now']);
-    (btns[0]?.props['onPress'] as () => void)();
+    // the cross is "Not now" too
+    expect(btns.map((b) => b.props['accessibilityLabel'] ?? textOf(b))).toEqual([
+      'Not now',
+      'Turn on notifications',
+      'Not now',
+    ]);
     (btns[1]?.props['onPress'] as () => void)();
+    (btns[0]?.props['onPress'] as () => void)();
+    (btns[2]?.props['onPress'] as () => void)();
     expect(onAllow).toHaveBeenCalledTimes(1);
-    expect(onLater).toHaveBeenCalledTimes(1);
+    expect(onLater).toHaveBeenCalledTimes(2);
+    expect(textOf(render(prompts.PushAskView, { ...props, settings: true }))).toContain(
+      'Open Settings',
+    );
     expect(
-      all(render(prompts.PushAskView, { busy: true, onAllow, onLater })).find(
-        (e) => e.props['accessibilityRole'] === 'button',
+      all(render(prompts.PushAskView, { ...props, busy: true })).find(
+        (e) =>
+          e.props['accessibilityLabel'] === undefined && e.props['accessibilityRole'] === 'button',
       )?.props['disabled'],
     ).toBe(true);
   });
 
-  it('the explainer takes the open: the scheme pop-up is not asked in the same open', () => {
+  it('the ask takes the open: the scheme pop-up is not asked in the same open; Settings and foreground re-check are wired', () => {
     const code = src('prompts/AppOpenPrompts.tsx');
     expect(code).toMatch(/promptPlan\(\{ pushAskDue: due, maySchemes: may \}\)/);
-    expect(code).toMatch(/await markPushAsked\(\);\s+if \(live\) setAsk\(true\);/);
-    // the push is a flag in the keychain file only: no new storage, no new native module
-    expect(src('auth/token-store.ts')).toMatch(/PUSH_ASKED = 'pask'/);
+    expect(code).toMatch(/await markPushAsked\(\);\s+setSettings\(noMore\);\s+setAsk\(true\);/);
+    expect(code).toMatch(/Linking\.openSettings\(\)/);
+    expect(code).toMatch(/AppState\.addEventListener\('change'/);
+    expect(code).toMatch(/reminderSessionOk\(me\)/);
+    expect(code).toMatch(/void recordAskDismissed\(\)/);
+    // the state is a small JSON in the keychain file only: no new storage, no new native module
+    expect(src('auth/token-store.ts')).toMatch(/PUSH_ASK_STATE = 'pask2'/);
+    expect(src('session.tsx')).toMatch(/resyncPushOnForeground\(\)/);
   });
 });
 

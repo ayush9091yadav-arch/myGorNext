@@ -134,4 +134,21 @@ describe('wiring', () => {
     expect(c).toMatch(/Linking\.openSettings\(\)/);
     expect(c).not.toMatch(/firm|partner portal/i);
   });
+  it('owner look: yellow btnPrimary pill 38 high, teal link, actions under the text column', () => {
+    const c = src('push/PushReminder.tsx');
+    expect(c).toMatch(/backgroundColor: t\.btnPrimary/);
+    expect(c).toMatch(/height: 38/);
+    expect(c).toMatch(/TEXT_INSET = 52/);
+    expect(c).toMatch(/color: az\.link/);
+    expect(c).toMatch(/borderRadius: 12/);
+  });
+  it('words: title, never-asked line, declined line, Open Settings', async () => {
+    const { PUSH_REMINDER_WORDS: w } = await import('@mygronext/shared');
+    expect(w.title).toBe('Notifications are off');
+    expect(w.never).toBe('Turn them on to hear about new offers, orders and deliveries.');
+    expect(w.declined).toBe(
+      'Switch on "Allow Notifications" for myGroNext in your phone\'s Settings.',
+    );
+    expect(w.settings).toBe('Open Settings');
+  });
 });

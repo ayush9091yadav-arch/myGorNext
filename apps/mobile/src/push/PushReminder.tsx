@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { type Me, PUSH_REMINDER_WORDS } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { Sheet } from '../account/ui';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { az } from '../amazon';
+import { fontFamily, lift, r, t } from '../theme';
 import { canAskAgain, loadPush, turnOn, type PushSwitchState } from './push';
 import {
   dismissReminder,
@@ -15,17 +15,17 @@ import {
   type ReminderSurface,
 } from './reminder';
 
-/** The reminder as drawn (pure, for tests). */
+/** The reminder as drawn (pure, for tests). Owner 08-12-2026 look: white card, round bell, yellow pill. */
 export function PushReminderView({
-  label,
+  declined,
   failed,
   busy,
   onTurnOn,
   onNotNow,
   surface,
 }: {
-  /** "Turn on" (the system will ask) or "Open settings" (the system will not ask again). */
-  label: string;
+  /** The phone said no before and will not ask again: "Open Settings" instead of "Turn on". */
+  declined: boolean;
   failed: boolean;
   busy: boolean;
   onTurnOn: () => void;
@@ -33,33 +33,45 @@ export function PushReminderView({
   surface: ReminderSurface;
 }) {
   return (
-    <Sheet label={surface === 'home' ? 'Notifications reminder' : 'Turn on notifications'}>
+    <View
+      style={p.card}
+      accessibilityLabel={surface === 'home' ? 'Notifications reminder' : 'Turn on notifications'}
+    >
       <View style={p.row}>
         <View style={p.ic} importantForAccessibility="no-hide-descendants">
-          <Icon name="bell" size={20} color={t.ink900} />
+          <Icon name="bell" size={20} color={t.amber800} />
         </View>
-        <Text style={p.text}>{PUSH_REMINDER_WORDS.title}</Text>
+        <View style={p.col}>
+          <Text style={p.title}>{PUSH_REMINDER_WORDS.title}</Text>
+          <Text style={p.sub}>
+            {declined ? PUSH_REMINDER_WORDS.declined : PUSH_REMINDER_WORDS.never}
+          </Text>
+        </View>
       </View>
-      {failed && (
-        <Text style={p.bad} accessibilityRole="alert">
-          {PUSH_REMINDER_WORDS.failed}
-        </Text>
-      )}
-      <View style={p.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ busy, disabled: busy }}
-          disabled={busy}
-          onPress={onTurnOn}
-          style={p.gold}
-        >
-          <Text style={p.goldText}>{label}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={onNotNow} style={p.later}>
-          <Text style={p.laterText}>{PUSH_REMINDER_WORDS.notNow}</Text>
-        </Pressable>
+      <View style={p.under}>
+        {failed && (
+          <Text style={p.bad} accessibilityRole="alert">
+            {PUSH_REMINDER_WORDS.failed}
+          </Text>
+        )}
+        <View style={p.actions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy, disabled: busy }}
+            disabled={busy}
+            onPress={onTurnOn}
+            style={p.gold}
+          >
+            <Text style={p.goldText}>
+              {declined ? PUSH_REMINDER_WORDS.settings : PUSH_REMINDER_WORDS.turnOn}
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onNotNow} style={p.later}>
+            <Text style={p.laterText}>{PUSH_REMINDER_WORDS.notNow}</Text>
+          </Pressable>
+        </View>
       </View>
-    </Sheet>
+    </View>
   );
 }
 
@@ -125,9 +137,7 @@ export function PushReminder({
   return (
     <PushReminderView
       surface={surface}
-      label={
-        push === 'blocked' && !askable ? PUSH_REMINDER_WORDS.settings : PUSH_REMINDER_WORDS.turnOn
-      }
+      declined={push === 'blocked' && !askable}
       failed={failed}
       busy={busy}
       onTurnOn={() => void press()}
@@ -136,8 +146,19 @@ export function PushReminder({
   );
 }
 
+/** Left edge of the text column: the 40 icon plus the 12 gap (the actions line up under the text). */
+const TEXT_INSET = 52;
+
 const p = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  card: {
+    marginHorizontal: 12,
+    marginVertical: 6,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: t.cardBg,
+    ...lift,
+  },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   ic: {
     width: 40,
     height: 40,
@@ -146,18 +167,29 @@ const p = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: t.amber100,
   },
-  text: { flex: 1, fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: t.ink900 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  col: { flex: 1 },
+  title: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 22, color: t.ink900 },
+  sub: {
+    marginTop: 2,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#565959',
+  },
+  under: { marginTop: 14, paddingLeft: TEXT_INSET },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   gold: {
-    minHeight: TARGET,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: r.pill,
-    paddingHorizontal: 20,
-    backgroundColor: t.amber500,
+    borderWidth: 1,
+    borderColor: '#FCD200',
+    paddingHorizontal: 18,
+    backgroundColor: t.btnPrimary,
   },
-  goldText: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
-  later: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: 8 },
-  laterText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink700 },
-  bad: { fontFamily: fontFamily.medium, fontSize: 14, color: t.red700 },
+  goldText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  later: { minHeight: 38, justifyContent: 'center' },
+  laterText: { fontFamily: fontFamily.medium, fontSize: 14, color: az.link },
+  bad: { marginBottom: 8, fontFamily: fontFamily.medium, fontSize: 13, color: t.red700 },
 });

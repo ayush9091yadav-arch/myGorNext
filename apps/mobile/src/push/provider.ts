@@ -25,13 +25,13 @@ export interface AppPushProvider {
   setBadge(n: number): Promise<void>;
 }
 
-/** Ruling 320: a push while the app is in front shows no banner, plays no sound, sets no badge. */
+/** Ruling 320 (amended 08-12-2026): a push while the app is in front still shows a banner and plays the sound; the badge stays as the app sets it. */
 Notifications.setNotificationHandler({
   handleNotification: () =>
     Promise.resolve({
-      shouldShowBanner: false,
-      shouldShowList: false,
-      shouldPlaySound: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
       shouldSetBadge: false,
     }),
 });
@@ -46,6 +46,11 @@ export function tapData(raw: unknown): PushData | null {
 
 const dataOf = (r: Notifications.NotificationResponse | null): PushData | null =>
   r === null ? null : tapData(r.notification.request.content.data);
+
+/** The phone's "last tapped notification" is read once: forget it so no later read repeats it. */
+function consumeLast(): void {
+  void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+}
 
 /** Ruling 459: one channel per group (idempotent), and the old single 'alerts' one deleted. */
 async function makeChannels(): Promise<void> {
@@ -66,8 +71,10 @@ export const realProvider: AppPushProvider = {
     return extra?.push === true && (Platform.OS === 'ios' || Platform.OS === 'android');
   },
   async permission() {
+    // Android 13+ says status 'denied' (canAskAgain true) before the first request, so the status
+    // alone cannot tell "never asked" from "said no": only canAskAgain can (owner 08-12-2026).
     const p = await Notifications.getPermissionsAsync();
-    return p.granted ? 'granted' : p.status === 'denied' ? 'denied' : 'undetermined';
+    return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
   },
   async request() {
     if (Platform.OS === 'android') await makeChannels();
@@ -82,12 +89,17 @@ export const realProvider: AppPushProvider = {
   onTap(cb) {
     const s = Notifications.addNotificationResponseReceivedListener((r) => {
       const d = dataOf(r);
-      if (d !== null) cb(d);
+      if (d === null) return;
+      cb(d);
+      consumeLast();
     });
     return () => s.remove();
   },
   async initialTap() {
-    return dataOf(await Notifications.getLastNotificationResponseAsync());
+    const d = dataOf(await Notifications.getLastNotificationResponseAsync());
+    // iPhone keeps the last response in memory until told to forget it: it is handed over once.
+    if (d !== null) consumeLast();
+    return d;
   },
   onReceive(cb) {
     const s = Notifications.addNotificationReceivedListener(() => cb());

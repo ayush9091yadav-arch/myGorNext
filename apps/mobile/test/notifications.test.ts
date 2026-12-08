@@ -249,16 +249,17 @@ describe('no alert settings for partners (owner 04-12-2026)', () => {
   it('tap: a notice of my other firm switches the firm first, then opens', () => {
     expect(pend.noticeAction({ n: N1, firm: FB }, meOf([FA, FB]))).toBe('switch');
     const home = src('Home.tsx');
-    expect(home).toMatch(/if \(act === 'switch'\) \{\s+void switchRef\.current\(d\.firm\)/);
-    // The pending notice is only peeked before the switch, so it survives the remount.
-    expect(home.indexOf('peekPendingNotice()')).toBeLessThan(home.indexOf('takePendingNotice()'));
+    expect(home).toMatch(/switchTo: \(id\) => switchRef\.current\(id\)/);
+    // The pending notice is kept while the switch runs, so it survives the remount (routeNotice).
+    const pendingSrc = src('push/pending.ts');
+    expect(pendingSrc).toMatch(/if \(act === 'switch'\) \{\s+if \(flight === d\.firm\) return;/);
   });
 
   it('tap: a notice of a firm that is not mine, or one that is gone, opens the list', () => {
     expect(pend.noticeAction({ n: N1, firm: FX }, meOf([FA, FB]))).toBe('list');
     expect(ns.noticeToOpen([note(1)], N1.replace('1', '9'))).toBeNull();
     expect(ns.noticeToOpen([note(1)], null)).toBeNull();
-    expect(src('Home.tsx')).toMatch(/setOpenNotice\(act === 'open' \? d\.n : null\);/);
+    expect(src('push/pending.ts')).toMatch(/deps\.open\(act === 'open' \? d\.n : null\);/);
   });
 
   it('tap: signed out, the notice opens after the sign-in; log out forgets it', () => {
@@ -268,8 +269,9 @@ describe('no alert settings for partners (owner 04-12-2026)', () => {
     expect(src('Home.tsx')).toMatch(
       /useEffect\(\(\) => \{\s+handleNotice\(\);\s+return onPendingNotice\(handleNotice\);/,
     );
-    expect(src('App.tsx')).toMatch(/appPush\.initialTap\(\)/);
-    expect(src('App.tsx')).toMatch(/return appPush\.onTap\(setPendingNotice\);/);
+    expect(src('App.tsx')).toMatch(/startTapFeed\(\s+appPush,/);
+    expect(src('push/tap-feed.ts')).toMatch(/src\.initialTap\(\)/);
+    expect(src('push/tap-feed.ts')).toMatch(/src\.onTap\(setPending\)/);
     const session = src('session.tsx');
     // Cleared by a log out only: a 401 or a cold start without a session keeps it for the sign-in.
     expect(session).toMatch(
@@ -284,10 +286,10 @@ describe('no alert settings for partners (owner 04-12-2026)', () => {
     expect(pend.takePendingNotice()).toBeNull();
   });
 
-  it('in front: a push refreshes the bell and shows nothing', () => {
+  it('in front: a push refreshes the bell and still shows the banner', () => {
     expect(src('Home.tsx')).toMatch(/appPush\.onReceive\(askUnread\)/);
     expect(src('account/NotificationsScreen.tsx')).toMatch(/askRef\.current = ask;/);
-    expect(src('push/provider.ts')).toMatch(/shouldShowBanner: false/);
+    expect(src('push/provider.ts')).toMatch(/shouldShowBanner: true/);
   });
 
   it('session: sync runs after sign-in only when features.push', () => {

@@ -54,6 +54,7 @@ vi.mock('expo-notifications', () => ({
     return { remove: () => (native.receive = null) };
   },
   getLastNotificationResponseAsync: async () => null,
+  clearLastNotificationResponseAsync: async () => undefined,
 }));
 vi.mock('react-native', () => rnMock());
 const constants = vi.hoisted(() => ({
@@ -191,6 +192,30 @@ describe('app push (plan 15)', () => {
     expect(native.calls).not.toContain('request');
   });
 
+  it('permission: Android 13 reports denied but can ask again (never asked): undetermined, so the switch is off, not blocked', async () => {
+    native.status = { granted: false, status: 'denied', canAskAgain: true };
+    expect(await provider.realProvider.permission()).toBe('undetermined');
+    expect((await push.loadPush({ push: true })).state).toBe('off');
+    expect(await push.canAskAgain('live')).toBe(true);
+  });
+
+  it('permission: denied and cannot ask again is denied: blocked, the card says Open Settings', async () => {
+    native.status = { granted: false, status: 'denied', canAskAgain: false };
+    expect(await provider.realProvider.permission()).toBe('denied');
+    expect((await push.loadPush({ push: true })).state).toBe('blocked');
+    expect(await push.canAskAgain('live')).toBe(false);
+  });
+
+  it('permission: granted but not registered (Android 12 and older never ask): sync registers silently, no prompt', async () => {
+    native.status = { granted: true, status: 'granted', canAskAgain: true };
+    expect(await provider.realProvider.permission()).toBe('granted');
+    await push.syncPush();
+    expect(of('POST', '/push/subscription/sync').map((s) => s.body)).toEqual([
+      { platform: 'ios', token: IOS_TOKEN.toLowerCase() },
+    ]);
+    expect(native.calls).not.toContain('request');
+  });
+
   it('push: tap data that is not two UUIDs is ignored', () => {
     const got: unknown[] = [];
     const off = provider.realProvider.onTap((d) => got.push(d));
@@ -206,11 +231,11 @@ describe('app push (plan 15)', () => {
     expect(native.tap).toBeNull();
   });
 
-  it('push: a push in front shows no banner and calls the receive listener', async () => {
+  it('push: a push in front shows the banner and sound (no badge) and calls the receive listener', async () => {
     expect(await native.handler?.handleNotification()).toEqual({
-      shouldShowBanner: false,
-      shouldShowList: false,
-      shouldPlaySound: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
       shouldSetBadge: false,
     });
     const seen = vi.fn();
