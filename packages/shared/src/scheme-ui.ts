@@ -274,9 +274,11 @@ export const NOTIFICATIONS_OFF_WORDS = {
 
 /** The gentle reminder to turn notifications on (owner 08-12-2026): Home card and bell banner. */
 export const PUSH_REMINDER_WORDS = {
-  title: 'Turn on notifications to hear about new offers and deliveries',
+  title: 'Notifications are off',
+  never: 'Turn them on to hear about new offers, orders and deliveries.',
+  declined: 'Switch on "Allow Notifications" for myGroNext in your phone\'s Settings.',
   turnOn: 'Turn on',
-  settings: 'Open settings',
+  settings: 'Open Settings',
   notNow: 'Not now',
   failed: 'That did not go through. Try again.',
 } as const;

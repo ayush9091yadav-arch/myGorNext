@@ -161,8 +161,11 @@ report). Phones with no report are older apps that have not been opened since th
 
 ### Reminder to turn notifications on (Ruling 534)
 
-A dismissible card on Home (under the first rail) and a banner on the Notifications list: "Turn on notifications to
-hear about new offers and deliveries", buttons **Turn on** and **Not now**. Shown only while all hold: push is
+A dismissible white card (radius 12, round amber bell) on Home (under the first rail) and the same card on the
+Notifications list: bold "Notifications are off" with a grey line, then a yellow pill button and a teal **Not now**
+link lined up under the text. Never asked: "Turn them on to hear about new offers, orders and deliveries." and **Turn
+on**. Asked before and the phone will not ask again: "Switch on "Allow Notifications" for myGroNext in your phone's
+Settings." and **Open Settings** (owner 08-12-2026, second look). Shown only while all hold: push is
 offered on the app channel (`features.push`), this build can do push, this phone is not registered (the switch's
 `off` or `blocked` state), and the session may be reminded (`reminderSessionOk` in `apps/mobile/src/push/reminder.ts`,
 the one place to extend: a brand-view session must return false there). **Turn on** does what the existing switch
