@@ -47,6 +47,11 @@ export function tapData(raw: unknown): PushData | null {
 const dataOf = (r: Notifications.NotificationResponse | null): PushData | null =>
   r === null ? null : tapData(r.notification.request.content.data);
 
+/** The phone's "last tapped notification" is read once: forget it so no later read repeats it. */
+function consumeLast(): void {
+  void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+}
+
 /** Ruling 459: one channel per group (idempotent), and the old single 'alerts' one deleted. */
 async function makeChannels(): Promise<void> {
   for (const c of PUSH_CHANNELS)
@@ -82,12 +87,17 @@ export const realProvider: AppPushProvider = {
   onTap(cb) {
     const s = Notifications.addNotificationResponseReceivedListener((r) => {
       const d = dataOf(r);
-      if (d !== null) cb(d);
+      if (d === null) return;
+      cb(d);
+      consumeLast();
     });
     return () => s.remove();
   },
   async initialTap() {
-    return dataOf(await Notifications.getLastNotificationResponseAsync());
+    const d = dataOf(await Notifications.getLastNotificationResponseAsync());
+    // iPhone keeps the last response in memory until told to forget it: it is handed over once.
+    if (d !== null) consumeLast();
+    return d;
   },
   onReceive(cb) {
     const s = Notifications.addNotificationReceivedListener(() => cb());

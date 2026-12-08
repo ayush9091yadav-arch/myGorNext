@@ -54,6 +54,7 @@ vi.mock('expo-notifications', () => ({
     return { remove: () => (native.receive = null) };
   },
   getLastNotificationResponseAsync: async () => null,
+  clearLastNotificationResponseAsync: async () => undefined,
 }));
 vi.mock('react-native', () => rnMock());
 const constants = vi.hoisted(() => ({

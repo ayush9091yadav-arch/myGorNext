@@ -256,7 +256,8 @@ describe('where Schemes sit (no fifth tab)', () => {
     expect(home).toMatch(/openShop\(\{ name: 'brand', slug: d\.slug \}\)/);
     expect(home).toMatch(/else if \(l\.page === 'letter'\) openLetter\(l\.id\);/);
     // a tapped push opens its notice by id, so the same list link decides where it goes
-    expect(home).toMatch(/setOpenNotice\(act === 'open' \? d\.n : null\);/);
+    expect(home).toMatch(/setOpenNotice\(n\);\s+openNotifications\(\);/);
+    expect(src('push/pending.ts')).toMatch(/deps\.open\(act === 'open' \? d\.n : null\);/);
   });
 
   it('the cart and the product page carry the scheme line from the Schemes API', () => {

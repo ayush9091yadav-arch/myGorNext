@@ -81,6 +81,18 @@ and the body at most 120.
 The data payload is `{ "n": "<notice id>", "firm": "<firm id>" }` and nothing else (`PushData`).
 A tap opens that notice exactly as a tap in the list does (Ruling 319).
 
+**Tap handling on the phone (Ruling 326, amended 08-12-2026).** A tap reaches the app three ways:
+the live tap event, the tap that started the app, and the phone's "last tapped notification",
+which `App.tsx` reads again every time the app comes to the front (`push/tap-feed.ts`), so a live
+event lost while the app slept or started is still found. The provider hands each tapped response
+over once (it clears the iPhone's last response after reading it), and `setPendingNotice` ignores
+the same notice arriving twice within 3 seconds, so a tap is opened once. The signed-in Home runs
+`routeNotice` (`push/pending.ts`) on mount, on every change of `me` (the 5-minute foreground
+re-check, a switch) and on a tap: it opens the notice of the open store, switches first to another
+store of the person (a switch already running is never started twice and a repeat call never
+drops the notice), or opens the list for a store that is not theirs or a switch that failed. The
+notice stays pending through the switch; the Home of the new store opens it, once.
+
 ## 3. API
 
 `/v1/me` carries `features.push`: true only when push is offered on the caller's own channel

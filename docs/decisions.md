@@ -4120,3 +4120,11 @@ Owner, 08-12-2026 ("do what you feel right"): fix the gaps the block-access test
 - **Not built (offered, not chosen):** a silent "wipe" push on Block (the 48 hour limit and the foreground check cover an offline phone; an online phone is signed out at its next request).
 - Tests: `TEST_DB_PREFIX` lets a worktree use its own test databases (`<prefix><name>` instead of `mygronext_test_<name>`) so parallel branches stop colliding.
 - Migration 098 (`provisioning.firm_state`; written as 095 on `feat/block-gaps`, renumbered when merged into release/next after 094-097).
+
+## Ruling 326 amended (08-12-2026): a tapped push for another store must switch and open
+
+Owner's iPhone (app 1.1.0), signed in on one store, tapped an order notification of another of his stores: the app resumed on the old store and opened nothing; only a later tap switched and opened the order, and the order was then opened twice. Fixes, all in app JavaScript (no native change, so it ships as an OTA):
+
+- **One router, safe to call again.** The tapped notice is run by `routeNotice` (`push/pending.ts`). The old Home code answered a second call during a running switch ("already switching" = false) as a failed switch, dropped the notice and opened the list; the 5-minute foreground `/me` re-check hands Home a new `me`, which re-runs the handler, so exactly that happened. Now a running switch is never started twice, a repeat call keeps the notice, and only a real failed switch opens the list.
+- **A tap cannot be lost to timing.** The phone's last tapped notification is read again whenever the app comes to the front (not only at start), each tapped response is handed over once (cleared after reading, since iOS otherwise answers the same response on every read), and the same notice arriving twice within 3 seconds (live event plus read) counts as one tap.
+- Server payload checked, unchanged: `n` is the notification id and `firm` the firm id (uuid) of the person's own notification row, the same ids the list and `/me` return.

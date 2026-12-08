@@ -79,13 +79,7 @@ import { StackView, TabFade, useBackRoot } from './nav/StackView';
 import { OfflineBar } from './offline/OfflineBar';
 import { useSession } from './session';
 import { shortcutInbox, shortcutPlan } from './shortcuts';
-import {
-  clearPendingNotice,
-  noticeAction,
-  onPendingNotice,
-  peekPendingNotice,
-  takePendingNotice,
-} from './push/pending';
+import { onPendingNotice, routeNotice } from './push/pending';
 import { appPush, pushCapable } from './push/push';
 import { fontFamily, t } from './theme';
 
@@ -513,23 +507,17 @@ export function Home({ me }: { me: Me }) {
     doSwitch(me.firms.find((x) => x.id === id) ?? { id, name: '' });
   const switchRef = useRef(switchById);
   switchRef.current = switchById;
-  const handleNotice = useCallback(() => {
-    const d = peekPendingNotice();
-    if (d === null) return;
-    const act = noticeAction(d, me);
-    if (act === 'switch') {
-      void switchRef.current(d.firm).then((ok) => {
-        if (ok) return;
-        clearPendingNotice();
-        setOpenNotice(null);
-        openNotifications();
-      });
-      return;
-    }
-    takePendingNotice();
-    setOpenNotice(act === 'open' ? d.n : null);
-    openNotifications();
-  }, [me, openNotifications]);
+  const handleNotice = useCallback(
+    () =>
+      routeNotice(me, {
+        switchTo: (id) => switchRef.current(id),
+        open: (n) => {
+          setOpenNotice(n);
+          openNotifications();
+        },
+      }),
+    [me, openNotifications],
+  );
   useEffect(() => {
     handleNotice();
     return onPendingNotice(handleNotice);
