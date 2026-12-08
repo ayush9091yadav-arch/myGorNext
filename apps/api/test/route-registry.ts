@@ -227,6 +227,11 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-person leak: switching push off removes only the caller's device row",
     roleTest: 'role: every role can switch push off; off is 404',
   },
+  // Push reach (owner 08-12-2026): what the app says about its build and notification state.
+  'PUT /v1/device-info': {
+    leakTest: "two-person leak: a device report is stored for the caller's own device only",
+    roleTest: 'role: every role can report its device; a bad body or a web session is 400',
+  },
   'GET /v1/notifications/prefs': {
     leakTest:
       'two-dealer leak: settings are per person and answer 404 while message alerts are off',

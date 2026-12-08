@@ -137,6 +137,7 @@ On an invoice you can see Invoiced, Dispatched, Out for delivery and Delivered, 
 - Alert groups, quiet hours and amounts are set by GroNext, not on your screen: from the app version with Schemes there is no alert settings page. What you chose earlier stays in force. Schemes alerts (new scheme, reward reached or confirmed, ending soon) arrive with the other alerts.
 - Tapping an invoice, credit note or delivered notice (in the list, or on the push when you tap it) opens that exact document. If it is not in your list yet, Documents opens searched for it with a short note; it appears within a few minutes. Delivery status in myGroNext follows GroNext within about 2 to 3 minutes.
 - A message from GroNext (an announcement or a letter) shows in the list; tapping it opens Home, a product, a brand, a scheme or a letter, as GroNext chose.
+- **Turn on notifications**: while notifications are off on your phone, Home and the Notifications list show a card "Turn on notifications to hear about new offers and deliveries". Tap **Turn on** (your phone asks once; if you said no before, it opens your phone's settings). **Not now** hides the card for 14 days.
 - **Notifications on this phone**: switch push on. If it says notifications are off in your phone's settings, tap **Open settings** and allow them.
 - Reply STOP to a GroNext WhatsApp message to stop messages.
 

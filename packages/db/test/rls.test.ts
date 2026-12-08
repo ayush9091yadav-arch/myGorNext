@@ -505,6 +505,9 @@ describe('grants', () => {
       'auth.push_subscription': ['SELECT', 'DELETE'],
       // 090 (Ruling 533): App Attest keys are the login role's own; the sync never touches them.
       'auth.app_attest_key': [],
+      // 094 (Ruling 534): the app's device report is the login role's; the sync only reads it
+      // (the staff report) and it goes with its trusted device.
+      'auth.device_info': ['SELECT'],
       'core.push_channel': ['SELECT', 'INSERT', 'UPDATE'],
     };
     for (const row of r.rows) {

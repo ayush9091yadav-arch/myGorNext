@@ -9,6 +9,7 @@ import {
   bellCount,
   INVALIDATES,
   type Notification,
+  type Me,
   type NotificationLink,
 } from '@mygronext/shared';
 import { apiGet, apiPost } from '../api/client';
@@ -16,7 +17,7 @@ import { BackRow } from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
 import { HelpCard, Sheet, istParts } from './ui';
-import { PushOffLine } from '../push/PushSwitch';
+import { PushReminder } from '../push/PushReminder';
 import { useAccountQuery } from './useAccountQuery';
 import { queryCache } from '../offline/cache';
 import { recordUsage } from '../usage';
@@ -164,6 +165,7 @@ export function noticeToOpen(
 export function NotificationsScreen({
   firmName,
   push = false,
+  me,
   openId = null,
   onOpened,
   onBack,
@@ -173,6 +175,8 @@ export function NotificationsScreen({
   firmName: string;
   /** Plan 15: push is offered on this phone (features.push). */
   push?: boolean;
+  /** Who is signed in: the reminder's session rule (reminder.ts) reads it. */
+  me?: Pick<Me, 'role'>;
   /** A tapped push: opened once the list has loaded, as a row tap does. */
   openId?: string | null;
   onOpened?: () => void;
@@ -246,6 +250,10 @@ export function NotificationsScreen({
           {error}
         </Text>
       )}
+      {/* owner 08-12-2026: the gentle reminder, while this phone is not registered for push */}
+      {push && me !== undefined && (
+        <PushReminder surface="notifications" me={me} features={PUSH_ON} />
+      )}
       <Sheet label="Your notifications">
         {q.state === 'ok' ? (
           <NotificationList items={items} onOpen={open} firmName={firmName} />
@@ -260,8 +268,6 @@ export function NotificationsScreen({
           </View>
         )}
       </Sheet>
-      {/* owner 04-12-2026: no settings for partners; only this line, while the phone says no */}
-      {push && <PushOffLine features={PUSH_ON} />}
       <View style={n.pad}>
         <HelpCard />
       </View>

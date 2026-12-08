@@ -1,4 +1,4 @@
-import { type PushPlatform, PushStateResponse } from '@mygronext/shared';
+import { type DevicePushPermission, type PushPlatform, PushStateResponse } from '@mygronext/shared';
 import { Platform } from 'react-native';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api/client';
 import { tokenStore } from '../auth/token-store';
@@ -125,6 +125,18 @@ export async function setAppBadge(n: number): Promise<void> {
     await real.setBadge(n);
   } catch {
     // never an error
+  }
+}
+
+/**
+ * The system's notification permission for the device-info report (owner 08-12-2026): never asks,
+ * never throws; `unknown` when the phone cannot say.
+ */
+export async function devicePushPermission(): Promise<DevicePushPermission> {
+  try {
+    return await real.permission();
+  } catch {
+    return 'unknown';
   }
 }
 
