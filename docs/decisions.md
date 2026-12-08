@@ -4089,3 +4089,20 @@ Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
   `BRAND_VIEW_PRICES=false`. Open for the owner: whether brand staff should see GroNext's dealer price at all.
 - Undo: block the brand logins in Sales Connect (or `BRAND_VIEW_PRICES=false` for prices only); the store side is
   unchanged.
+
+## Ruling 534 (owner 08-12-2026): record each phone's app and notification state, and remind stores to turn notifications on
+
+Live showed 19 of 22 active people using the app but only 2 push registrations, and the server knew nothing about
+any phone's build or permission. Two changes, both for reach:
+
+- **Device info.** The app reports its version, build, over-the-air update, OS, whether the build can do push and the
+  notification permission (`PUT /v1/device-info`, table `auth.device_info`, migration 097). Staff read it with
+  `admin devices:report`. The data is the phone's own words and never decides access, security or what is sent.
+  `MIN_APP_VERSION` is unchanged. Not added to the Sales Connect feed: the feed's dashboard contents were not
+  checked and a new field needs its own contract; follow-up when asked.
+- **Gentle reminder.** A Home card and a Notifications banner "Turn on notifications to hear about new offers and
+  deliveries" while push is on at the server, the build can do push and the phone is not registered. "Not now"
+  hides it 14 days; after 3 dismissals the Home card stops, the banner keeps coming. Never for a brand-view session
+  (one function to extend).
+- Undo: leave the app update unpublished (the reminder and the report ride the over-the-air update); the table and
+  route are additive and can stay. Contract: [push contract](push-contract.md#device-info-ruling-534).

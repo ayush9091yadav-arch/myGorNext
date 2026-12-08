@@ -114,6 +114,8 @@ If you cannot find the store list or buttons, ask IT to run the equivalent comma
 - **myGroNext Dashboard**: the Sales Connect page that shows what is going on with myGroNext (logins, recent changes and problems). The page name is as given by the project brief. Its exact contents were not checked from this repository.
 - **Partner logins report**: lists the Partner Users, their store, role, status and the last sign-in. Use it to answer "who has access to store X" and "has this person ever signed in". Its exact columns were not checked from this repository.
 
+**Which stores can get push notifications:** IT can print, for every app phone, the app version and whether notifications are on, off, or not possible on that build (`admin devices:report`, see the [infra README](../../infra/README.md#admin-cli-core-vm)). This is not in Sales Connect yet.
+
 Every morning at 08:00 IST IT gets an email digest of the last 24 hours of provisioning events (counts and the last 4 digits of numbers).
 
 ## 8. Announcements, letters and notifications

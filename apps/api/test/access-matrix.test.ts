@@ -172,6 +172,8 @@ const PLAN_15: Readonly<Record<string, Cell>> = {
   'GET /v1/push/subscription': ALL,
   'POST /v1/push/subscription/sync': ALL,
   'PUT /v1/push/subscription': ALL,
+  // Ruling 534: the app's device report, every role.
+  'PUT /v1/device-info': ALL,
 };
 
 /** Ruling 533: the app's attestation challenge, asked for before any credential exists. */

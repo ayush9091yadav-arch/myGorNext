@@ -734,6 +734,7 @@ export function Home({ me }: { me: Me }) {
                                         <NotificationsScreen
                                           firmName={me.firm.name}
                                           push={me.features.push}
+                                          me={me}
                                           openId={openNotice}
                                           onOpened={() => setOpenNotice(null)}
                                           onBack={() => setNotifying(false)}

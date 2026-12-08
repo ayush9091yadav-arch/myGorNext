@@ -272,6 +272,15 @@ export const NOTIFICATIONS_OFF_WORDS = {
   failed: 'That did not go through. Try again.',
 } as const;
 
+/** The gentle reminder to turn notifications on (owner 08-12-2026): Home card and bell banner. */
+export const PUSH_REMINDER_WORDS = {
+  title: 'Turn on notifications to hear about new offers and deliveries',
+  turnOn: 'Turn on',
+  settings: 'Open settings',
+  notNow: 'Not now',
+  failed: 'That did not go through. Try again.',
+} as const;
+
 /** Where a tapped notice goes inside the signed-in app. */
 export type NoticeDestination =
   | { to: 'home' }
