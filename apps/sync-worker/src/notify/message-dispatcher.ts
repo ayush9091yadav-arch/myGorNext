@@ -27,6 +27,9 @@ export const NOTICE_LABELS = {
   unblock: 'Unblock',
   owner_change: 'Owner added or changed',
   owner_removed: 'Owner role removed',
+  store_blocked: 'Store blocked',
+  store_unblock_held: 'Store unblock',
+  store_unblocked: 'Store unblocked',
 } as const;
 export type NoticeChange = keyof typeof NOTICE_LABELS;
 
@@ -44,6 +47,8 @@ export interface ProvisioningNoticeParams {
    * 30 days when a new Owner is held (so blocking the Owners first cannot hide the change).
    */
   notifyPersonIds?: string[];
+  /** Store notices (store_*): the store's name; the notice is about the store, not a person. */
+  store?: string;
 }
 
 interface Recipient {
@@ -351,6 +356,17 @@ export class MessageDispatcher {
       ...(await this.owners(p.firmIds ?? [])),
       ...named,
     ]);
+    if (typeof p.store === 'string' && String(p.change).startsWith('store_'))
+      return {
+        recipients,
+        params: [label, p.store, when, phone],
+        mail: () => ({
+          subject: `${BRAND.name}: store change`,
+          text:
+            `${label}: ${p.store} on ${BRAND.name}. ` +
+            `Takes effect: ${when}${p.effectiveAt ? ' IST' : ''}.\nNot expected? Call ${phone}.`,
+        }),
+      };
     return {
       recipients,
       params: [label, person.name, when, phone],

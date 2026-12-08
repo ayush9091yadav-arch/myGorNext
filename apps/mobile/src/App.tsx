@@ -19,6 +19,7 @@ import { BootScreen } from './security/BootScreen';
 import { releaseSplash } from './security/splash';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
+import { CONNECT_TO_CONTINUE } from './offline/freshness';
 import { SessionProvider, useSession } from './session';
 import { shortcutInbox } from './shortcuts';
 import { setPendingNotice } from './push/pending';
@@ -63,6 +64,13 @@ function Root() {
     return (
       <View style={s.boot}>
         <Text style={s.bootText}>myGroNext could not be reached. Check your connection.</Text>
+        <Button label="Try again" onPress={() => void reload()} />
+      </View>
+    );
+  if (state.status === 'needs_online')
+    return (
+      <View style={s.boot}>
+        <Text style={s.bootText}>{CONNECT_TO_CONTINUE}</Text>
         <Button label="Try again" onPress={() => void reload()} />
       </View>
     );

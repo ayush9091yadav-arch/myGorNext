@@ -4106,3 +4106,17 @@ any phone's build or permission. Two changes, both for reach:
   (one function to extend).
 - Undo: leave the app update unpublished (the reminder and the report ride the over-the-air update); the table and
   route are additive and can stay. Contract: [push contract](push-contract.md#device-info-ruling-534).
+
+## Block-access gaps closed (08-12-2026, block-access test)
+
+Owner, 08-12-2026 ("do what you feel right"): fix the gaps the block-access test found (report `reports/2026-12-08-block-access-test.md`). A Block, Block store or Log out everywhere already locked a person out of every API route in under 0.3 s; what was left:
+
+- **Phone offline: 48 hours (owner's choice of N).** The phone's saved copies (who is signed in, outstanding, documents list and detail, catalogue, offers, cart, wish list, letters, notifications) open without a connection only while the **last successful signed-in contact with the server is under 48 hours old** (was 7 days). Past that the app shows "Connect to the internet to continue" and no data. PDFs are still never kept offline (the folder is emptied at every start). The contact time is stored with the encrypted copies (`/__contact`, a time only) and is renewed only by a read the server answered, never by a local write (a pending cart line, a usage event).
+- **Back to the foreground after 5 minutes: ask `/me` again.** If the app comes back to the foreground and the last contact is 5 minutes old or more, it reads `/me`; a blocked person gets 401 there, which wipes the phone as every 401 does. (`/me` reads the person fresh from the database, which is right for detecting a block.)
+- **The web has no offline gap**: its cache is memory only and `sw.js` is push only. Nothing to change.
+- **Late Block alert (Sales Connect).** A Block / Remove from store / Block store / Log out everywhere event still not delivered 2 minutes after it was raised tells the Credit Heads once (Desk notification, plus email when set up) and shows a red banner on the Partner User form until it lands. No portal change.
+- **Naming and a whole-store block.** "Block firm" in Sales Connect is renamed **Remove from this store** (it only ever removed one person from one store). New: **Block store for everyone** (Credit Head or System Manager; reason and the store code typed) sends a signed `firm.block`; **Unblock store** (Credit Head only) sends `firm.unblock`, held 24 hours like every unblock. myGroNext switches the store off exactly as the admin CLI `firm:deactivate` does (everyone of the store gets 401 at once, data purged), audits it, tells the store's Owners, and never switches it on by itself. A store switched off by the CLI cannot be switched on by Sales Connect (`not_blocked_here`). Wire details: `docs/provisioning-contract.md`.
+- **Doc drift fixed**: the comments in `me.controller.ts` and `admin.ts` said a firm deactivation lags up to 15 s; migration 069 makes it immediate (the 15 s TTL is only the backstop for a lost notification).
+- **Not built (offered, not chosen):** a silent "wipe" push on Block (the 48 hour limit and the foreground check cover an offline phone; an online phone is signed out at its next request).
+- Tests: `TEST_DB_PREFIX` lets a worktree use its own test databases (`<prefix><name>` instead of `mygronext_test_<name>`) so parallel branches stop colliding.
+- Migration 098 (`provisioning.firm_state`; written as 095 on `feat/block-gaps`, renumbered when merged into release/next after 094-097).

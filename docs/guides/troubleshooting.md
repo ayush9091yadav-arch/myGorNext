@@ -145,7 +145,7 @@ Alerts go to the security team by WhatsApp (template `security_alert`) and email
 
 ## 9. If and but: edge cases
 
-**A store is blocked.** All its people lose access in about 15 seconds. Its account data is deleted. It stays blocked until staff press Unblock. A new approved login for a blocked store goes to quarantine `firm_not_activated`. It is never reactivated by itself.
+**A store is blocked.** All its people lose access at once (their next request is refused; a firm change is notified immediately, the 15 second cache only backs up a lost notification). Its account data is deleted. It stays blocked until staff press Unblock. A new approved login for a blocked store goes to quarantine `firm_not_activated`. It is never reactivated by itself.
 
 **A person moved to another store.** Staff add the new store to the Partner User. A non-Owner role works at once. An Owner role is held 24 hours. Leaving the old store out of the list blocks it for that person.
 
@@ -185,7 +185,7 @@ Alerts go to the security team by WhatsApp (template `security_alert`) and email
 
 **PDF not available yet.** See section 3. Credit notes and invoices only; B2B invoices wait for the tax number (up to 3 days).
 
-**Offline mode.** The app shows saved copies of catalogue, cart, outstanding, documents and notifications, with "You're offline". Sending anything (orders, reports) needs a connection.
+**Offline mode.** The app shows saved copies of catalogue, cart, outstanding, documents and notifications, with "You're offline", for up to 48 hours after the last contact with myGroNext. After 48 hours it shows only "Connect to the internet to continue" until the phone is online (block-gaps ruling, 08-12-2026). Sending anything (orders, reports) needs a connection. Coming back to the foreground after 5 minutes re-reads `/v1/me`, so a blocked person is signed out (401) at once when online.
 
 **Time wrong on the phone.** Codes expire on GroNext's clock, not the phone's, so a wrong clock does not change code validity. The "Resend code in" countdown uses the phone's clock and may look off. A badly wrong date can stop secure connections: the app then looks offline (not verified in code). Set the phone to automatic time.
 

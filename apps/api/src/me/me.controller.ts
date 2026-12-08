@@ -78,8 +78,9 @@ export class MeController {
     if (s.brands !== undefined) return this.brandMe(s, fresh, req, reply);
     const firm = fresh?.firms.find((f) => f.id === s.firmId);
     if (fresh === null || firm === undefined) {
-      // The guard's cache can lag by up to 15 s (a firm deactivation does not notify it):
-      // end this session now, like any guard 401.
+      // Defence in depth: the guard's cache is cleared at once by a person or firm change (migration 069
+      // makes a firm deactivation notify too), so this is only a backstop. End this session now,
+      // like any guard 401.
       const cred = requestSid(req);
       if (cred !== null) await this.sessions.destroy(cred.sid);
       void reply.header('set-cookie', CLEAR_SESSION_COOKIE);

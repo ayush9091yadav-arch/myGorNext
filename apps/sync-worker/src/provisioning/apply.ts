@@ -5,11 +5,14 @@ import type {
   Outcome,
   QuarantineReason,
   ProvisioningEvent,
+  FirmBlock,
+  FirmUnblock,
   StatusList,
   UserLogoutAll,
   UserUnlockLogin,
   UserUpsert,
 } from './contract.js';
+import { firmBlock, firmUnblock } from './firm-block.js';
 import { INTERNAL_GROUPS, lookupSapFirm, type FirmSap } from '../firm/sap-firm.js';
 
 /**
@@ -116,6 +119,7 @@ class Run {
     toPerson: boolean,
     held: boolean,
     notifyPersonIds: string[] = [],
+    store?: string,
   ) {
     this.notices.push({
       personId,
@@ -125,6 +129,7 @@ class Run {
         toPerson,
         effectiveAt: held ? this.effectiveAt : null,
         ...(notifyPersonIds.length > 0 && { notifyPersonIds }),
+        ...(store !== undefined && { store }),
       },
     });
   }
@@ -199,7 +204,9 @@ export async function applyEvent(
           ? await logoutAll(run, ev)
           : ev.type === 'user.unlock_login'
             ? await unlockLogin(run, ev)
-            : await statusList(run, ev);
+            : ev.type === 'firm.block' || ev.type === 'firm.unblock'
+              ? await storeEvent(run, ev)
+              : await statusList(run, ev);
 
     if (r.outcome === 'quarantined') {
       await db.query(
@@ -374,6 +381,12 @@ async function autoActivate(
     const bp = await lookupSapFirm(sap, code);
     if (!bp.found) return 'firm_unknown_in_sap';
     if (bp.internal) return 'firm_not_activated';
+    // Block-gaps ruling: a store Sales Connect blocked before it was ever activated here stays off.
+    const blockedHere = await db.query(
+      'SELECT 1 FROM provisioning.firm_state WHERE card_code = $1 AND blocked',
+      [code],
+    );
+    if ((blockedHere.rowCount ?? 0) > 0) return 'firm_not_activated';
     found.set(code, bp);
   }
   const all = ev.memberships.map((m) => m.cardCode);
@@ -878,6 +891,18 @@ async function brandUpsert(run: Run, ev: BrandUpsert): Promise<Result> {
     changes,
     blocks,
     personRef: ev.personRef,
+  };
+}
+
+/** Block-gaps ruling: a store-level event (firm.block / firm.unblock). */
+async function storeEvent(run: Run, ev: FirmBlock | FirmUnblock): Promise<Result> {
+  const r = ev.type === 'firm.block' ? await firmBlock(run, ev) : await firmUnblock(run, ev);
+  return {
+    outcome: r.outcome,
+    ...(r.reason !== undefined && { reason: r.reason }),
+    changes: r.changes.map((c) => `${c}:${ev.cardCode}`),
+    blocks: 0,
+    personRef: null,
   };
 }
 

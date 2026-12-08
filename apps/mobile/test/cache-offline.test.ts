@@ -135,7 +135,9 @@ describe('the encrypted offline file (Ruling 396)', () => {
     expect(st.file).not.toBeNull();
     // Only the allowed reads went to disk (never the team).
     const back = await v.load();
+    // (plus the contact-time marker of the 48-hour offline limit: a time, no data)
     expect(Object.keys(back ?? {}).sort()).toEqual([
+      '/__contact',
       '/account/outstanding',
       '/catalogue/products/p1',
     ]);

@@ -92,6 +92,30 @@ export const BrandUpsert = z.strictObject({
   validUntil: z.iso.date().nullable(),
 });
 export type BrandUpsert = z.infer<typeof BrandUpsert>;
+/**
+ * Block-gaps ruling (08-12-2026): "Block store for everyone" in Sales Connect (Credit Head or System
+ * Manager, a reason and the store code typed). Switches the store off (`core.firm.active = false`,
+ * the same effect as the admin CLI `firm:deactivate`): everyone of the store is signed out of it at
+ * once and its data is purged. Never reactivated automatically.
+ */
+export const FirmBlock = z.strictObject({
+  type: z.literal('firm.block'),
+  cardCode: z.string().min(1).max(30),
+  seq: Seq,
+  blockedBy: z.string().trim().min(1).max(140),
+  reason: z.string().trim().min(1).max(500),
+});
+export type FirmBlock = z.infer<typeof FirmBlock>;
+
+/** "Unblock store" (Credit Head only): held 24 h like every unblock, then the store is switched on. */
+export const FirmUnblock = z.strictObject({
+  type: z.literal('firm.unblock'),
+  cardCode: z.string().min(1).max(30),
+  seq: Seq,
+  unblockedBy: z.string().trim().min(1).max(140),
+  reason: z.string().trim().min(1).max(500),
+});
+export type FirmUnblock = z.infer<typeof FirmUnblock>;
 
 export const StatusList = z.strictObject({
   type: z.literal('status.list'),
@@ -105,6 +129,8 @@ export const ProvisioningEvent = z.discriminatedUnion('type', [
   BrandUpsert,
   UserLogoutAll,
   UserUnlockLogin,
+  FirmBlock,
+  FirmUnblock,
   StatusList,
 ]);
 export type ProvisioningEvent = z.infer<typeof ProvisioningEvent>;

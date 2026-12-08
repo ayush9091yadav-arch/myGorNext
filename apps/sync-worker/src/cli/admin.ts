@@ -395,8 +395,9 @@ async function firmActivate(
 }
 
 /**
- * Partners of the firm lose it within the API's 15-second access cache (Ruling 15): the cache
- * reads `core.firm.active` with each membership. No version bump: their other firms stay.
+ * Partners of the firm lose it at once: `core.firm.active` is read with each membership and
+ * migration 069 makes a firm change notify the API's access cache (Ruling 15; the 15-second TTL
+ * is only the backstop for a lost notification). No version bump: their other firms stay.
  * The firm's account data and sync state are purged in the same transaction (Ruling 97), under
  * the sync's per-firm lock so a publish in flight never writes them back.
  */
