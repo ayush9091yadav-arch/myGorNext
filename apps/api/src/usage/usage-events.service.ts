@@ -28,7 +28,9 @@ export interface UsageEventInput {
 /** A row ready for the batch insert. */
 export interface UsageRow {
   occurredAt: Date;
-  firmId: string;
+  /** Null for a brand login (owner 08-12-2026: no store); `audience` is then 'brand'. */
+  firmId: string | null;
+  audience: 'store' | 'brand';
   personId: string;
   deviceId: string | null;
   client: 'web' | 'app';
@@ -110,7 +112,8 @@ export class UsageEvents implements OnModuleDestroy {
       const ago = Math.min(USAGE_MAX_AGE_SEC, Math.max(0, Math.floor(e.queuedSec ?? 0)));
       this.buf.push({
         occurredAt: new Date(this.clock.now() - ago * 1000),
-        firmId: s.firmId,
+        firmId: s.brands !== undefined ? null : s.firmId,
+        audience: s.brands !== undefined ? 'brand' : 'store',
         personId: s.personId,
         deviceId: UUID.test(s.deviceId) ? s.deviceId : null,
         client: s.transport === 'bearer' ? 'app' : 'web',
@@ -189,9 +192,9 @@ export class UsageEvents implements OnModuleDestroy {
       await c.query(`SET LOCAL statement_timeout = '2s'`);
       await c.query(
         `INSERT INTO analytics.event (occurred_at, firm_id, person_id, device_id, client, kind,
-         subject_type, subject_id, props, request_id)
+         subject_type, subject_id, props, request_id, audience)
        SELECT * FROM unnest($1::timestamptz[], $2::uuid[], $3::uuid[], $4::uuid[], $5::text[],
-         $6::text[], $7::text[], $8::text[], $9::jsonb[], $10::text[])`,
+         $6::text[], $7::text[], $8::text[], $9::jsonb[], $10::text[], $11::text[])`,
         [
           rows.map((r) => r.occurredAt),
           rows.map((r) => r.firmId),
@@ -203,6 +206,7 @@ export class UsageEvents implements OnModuleDestroy {
           rows.map((r) => r.subjectId),
           rows.map((r) => JSON.stringify(r.props)),
           rows.map((r) => r.requestId),
+          rows.map((r) => r.audience),
         ],
       );
       await c.query('COMMIT');

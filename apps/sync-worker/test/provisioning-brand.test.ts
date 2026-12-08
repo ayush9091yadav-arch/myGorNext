@@ -4,11 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../src/logger.js';
 import { FakeMailer } from '../src/notify/mailer.js';
 import { applyEvent, type ApplyResult } from '../src/provisioning/apply.js';
-import {
-  BrandUpsert,
-  ProvisioningEvent,
-  type UserUpsert,
-} from '../src/provisioning/contract.js';
+import { BrandUpsert, ProvisioningEvent, type UserUpsert } from '../src/provisioning/contract.js';
 import { ProvisioningJobs } from '../src/provisioning/jobs.js';
 import { testMobile, useIsolatedDatabase } from './helpers/db.js';
 
@@ -191,7 +187,13 @@ describe('applyEvent: brand logins', () => {
     await apply({ ...first, seq: 3, displayName: 'Renamed', brands: ['MIDEA', 'LG'] });
     expect(await scope(r)).toEqual(['LG', 'MIDEA']);
     expect((await person(r))?.version).toBe(v0 + 1);
-    await apply({ ...first, seq: 4, displayName: 'Renamed', brands: ['LG'], validUntil: '2030-01-01' });
+    await apply({
+      ...first,
+      seq: 4,
+      displayName: 'Renamed',
+      brands: ['LG'],
+      validUntil: '2030-01-01',
+    });
     const p = await person(r);
     expect(p?.version).toBe(v0 + 2);
     expect(p?.valid_until).toBe('2030-01-01');

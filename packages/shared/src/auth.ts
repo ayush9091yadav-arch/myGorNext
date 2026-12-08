@@ -174,8 +174,27 @@ export const Me = z.object({
    * Clear-Site-Data header). Sent once a session per admin request; absent otherwise.
    */
   clearCache: z.literal(true).optional(),
+  /**
+   * Owner 08-12-2026: present only for a brand login (a brand's person, no store). `firm` is then
+   * a placeholder (BRAND_VIEW_FIRM_ID, the allowed brands' names), `firms` is empty, `role` is
+   * `viewer` and every feature is off: the app shows the brand view (Brands, products, search,
+   * Profile) and nothing of a store. `prices`: the product pages carry the price a store sees.
+   */
+  brandView: z
+    .object({
+      brands: z.array(z.object({ code: z.string(), name: z.string(), slug: z.string() })),
+      prices: z.boolean(),
+    })
+    .optional(),
 });
 export type Me = z.infer<typeof Me>;
+
+/**
+ * Owner 08-12-2026: the store id a brand login's session and `/me` carry. No store has it (ids
+ * are random v4 UUIDs), so a query keyed by it finds nothing; the API refuses every store route
+ * for a brand session before any query anyway.
+ */
+export const BRAND_VIEW_FIRM_ID = '00000000-0000-0000-0000-000000000000';
 
 export const Device = z.object({
   id: z.uuid(),
@@ -221,6 +240,8 @@ export const AuthErrorCode = z.enum([
   'privacy_required',
   'firm_required',
   'ambiguous_credentials',
+  // Owner 08-12-2026: a brand login signs in through the myGroNext app only.
+  'brand_app_only',
 ]);
 export type AuthErrorCode = z.infer<typeof AuthErrorCode>;
 

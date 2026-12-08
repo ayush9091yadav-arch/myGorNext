@@ -1,4 +1,4 @@
-import type { Role } from '@mygronext/shared';
+import { istToday, type Role } from '@mygronext/shared';
 import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type pg from 'pg';
 import type { Logger } from 'pino';
@@ -13,7 +13,16 @@ interface MembershipRow {
 }
 interface Entry {
   loadedAt: number;
-  person: { active: boolean; version: number } | null;
+  person: {
+    active: boolean;
+    version: number;
+    /** Migration 094: 'store' or 'brand'. */
+    kind: string;
+    /** A brand login's last day (IST, YYYY-MM-DD) or null. */
+    validUntil: string | null;
+    /** A brand login's brand codes, sorted. */
+    brands: string[];
+  } | null;
   firms: Map<string, MembershipRow>;
   /** The person's trusted devices (security M2): a session on any other device is dead. */
   devices: Set<string>;
@@ -21,6 +30,9 @@ interface Entry {
 interface Row {
   status: string;
   version: number;
+  kind: string;
+  valid_until: string | null;
+  brands: string[] | null;
   firm_id: string | null;
   role: string | null;
   membership_status: string | null;
@@ -70,12 +82,21 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
     version: number,
     role: Role,
     deviceId: string,
+    brands?: readonly string[],
   ): Promise<AccessVerdict> {
     const e = await this.entry(personId);
     if (e.person === null || !e.person.active) return 'revoke_person';
     if (e.person.version !== version) return 'revoke_session';
     // Security M2: a removed or evicted device ends its sessions even if the Redis step was lost.
     if (!e.devices.has(deviceId)) return 'revoke_session';
+    // Owner 08-12-2026: a brand login lives while the person is a brand person, within the last
+    // day (IST), with the same brands; a store session of a brand person never passes.
+    if ((e.person.kind === 'brand') !== (brands !== undefined)) return 'revoke_person';
+    if (brands !== undefined) {
+      const today = istToday(new Date(this.clock.now()));
+      if (e.person.validUntil !== null && today > e.person.validUntil) return 'revoke_person';
+      return [...brands].sort().join('\n') === e.person.brands.join('\n') ? 'ok' : 'revoke_session';
+    }
     const m = e.firms.get(firmId);
     if (m === undefined || !m.active || m.role !== role) return 'revoke_session';
     return 'ok';
@@ -87,8 +108,9 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
     version: number,
     role: Role,
     deviceId: string,
+    brands?: readonly string[],
   ): Promise<boolean> {
-    return (await this.verdict(personId, firmId, version, role, deviceId)) === 'ok';
+    return (await this.verdict(personId, firmId, version, role, deviceId, brands)) === 'ok';
   }
 
   /** Stops LISTEN for good (shutdown; tests simulating a lost notification). */
@@ -146,8 +168,10 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
 
   private async load(personId: string, now: number): Promise<Entry> {
     const { rows } = await this.infra.authPool.query<Row>(
-      `SELECT p.status, p.version, m.firm_id, m.role, m.status AS membership_status,
-              f.active AS firm_active
+      `SELECT p.status, p.version, p.kind, to_char(p.valid_until, 'YYYY-MM-DD') AS valid_until,
+              (SELECT array_agg(s.brand_code ORDER BY s.brand_code COLLATE "C")
+                 FROM auth.brand_scope s WHERE s.person_id = p.id) AS brands,
+              m.firm_id, m.role, m.status AS membership_status, f.active AS firm_active
          FROM auth.person p
          LEFT JOIN auth.membership m ON m.person_id = p.id
          LEFT JOIN core.firm f ON f.id = m.firm_id
@@ -169,7 +193,15 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
     }
     return {
       loadedAt: now,
-      person: first ? { active: first.status === 'active', version: first.version } : null,
+      person: first
+        ? {
+            active: first.status === 'active',
+            version: first.version,
+            kind: first.kind,
+            validUntil: first.valid_until,
+            brands: first.brands ?? [],
+          }
+        : null,
       firms,
       devices: new Set(dev.rows.map((d) => d.id)),
     };

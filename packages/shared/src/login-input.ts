@@ -83,6 +83,9 @@ export function loginHint(code: string, retryAfterSeconds?: number): string {
       return 'The security check did not pass. Try again.';
     case 'login_ticket_missing':
       return 'This sign-in has timed out. Enter your number again.';
+    // Owner 08-12-2026: a brand login signs in through the myGroNext app only.
+    case 'brand_app_only':
+      return 'This number signs in through the myGroNext app. Open the app to continue.';
     case 'network':
       return 'No internet connection. Nothing was sent. Check your connection and try again.';
     default:

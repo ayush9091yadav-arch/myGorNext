@@ -79,6 +79,7 @@ describe('loadConfig login settings', () => {
       messages: false,
       ordering: false,
       bundles: false,
+      brandPrices: true,
     });
     expect(loadConfig({ ...prod, DELIVERIES_ENABLED: '' }).features.deliveries).toBe(false);
     // Ruling 345 (owner 23-11-2026): allowed while the pilot is read-only, as ordering is.
@@ -87,6 +88,7 @@ describe('loadConfig login settings', () => {
       messages: false,
       ordering: false,
       bundles: false,
+      brandPrices: true,
     });
     expect(
       loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'true' }).features
@@ -94,7 +96,13 @@ describe('loadConfig login settings', () => {
     ).toBe(true);
     expect(
       loadConfig({ ...prod, DELIVERIES_ENABLED: 'true', PILOT_READ_ONLY: 'false' }).features,
-    ).toEqual({ deliveries: true, messages: false, ordering: false, bundles: false });
+    ).toEqual({
+      deliveries: true,
+      messages: false,
+      ordering: false,
+      bundles: false,
+      brandPrices: true,
+    });
     expect(() => loadConfig({ ...prod, DELIVERIES_ENABLED: 'yes' })).toThrow(/DELIVERIES_ENABLED/);
   });
 
@@ -103,6 +111,13 @@ describe('loadConfig login settings', () => {
     expect(loadConfig({ ...prod, DEMO_SHOW_PRICES: '' }).demoShowPrices).toBe(false);
     expect(loadConfig({ ...prod, DEMO_SHOW_PRICES: 'true' }).demoShowPrices).toBe(true);
     expect(() => loadConfig({ ...prod, DEMO_SHOW_PRICES: 'yes' })).toThrow(/DEMO_SHOW_PRICES/);
+  });
+
+  it('BRAND_VIEW_PRICES: on by default, only an exact false turns it off (owner 08-12-2026)', () => {
+    expect(loadConfig(prod).features.brandPrices).toBe(true);
+    expect(loadConfig({ ...prod, BRAND_VIEW_PRICES: 'true' }).features.brandPrices).toBe(true);
+    expect(loadConfig({ ...prod, BRAND_VIEW_PRICES: 'false' }).features.brandPrices).toBe(false);
+    expect(() => loadConfig({ ...prod, BRAND_VIEW_PRICES: 'no' })).toThrow(/BRAND_VIEW_PRICES/);
   });
 
   it('bundles are off by default and only an exact true turns them on (Ruling 445)', () => {
@@ -133,6 +148,7 @@ describe('loadConfig login settings', () => {
       messages: false,
       ordering: true,
       bundles: false,
+      brandPrices: true,
     });
     expect(
       loadConfig({ ...prod, ORDERING_ENABLED: '', ORDER_MAX_VALUE_INR: '' }).orders.maxOrderInr,

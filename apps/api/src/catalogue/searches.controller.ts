@@ -104,7 +104,7 @@ export class SearchesController {
     const fresh = this.words !== null && now - this.words.at < TRENDING_TTL_MS;
     const { recent, brands, items } = await this.db.run(s, async (tx) => ({
       recent: await fn(tx),
-      brands: await storeBrands(tx),
+      brands: (await storeBrands(tx)).map(({ slug, name }) => ({ slug, name })),
       items: fresh ? null : await phraseItems(tx),
     }));
     if (items !== null) this.words = { at: now, words: catalogueWords(items) };

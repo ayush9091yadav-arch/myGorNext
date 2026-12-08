@@ -39,9 +39,10 @@ describe('brand login schema (migration 094)', () => {
     );
     expect(r.rows[0]).toEqual({ kind: 'store', valid_until: null });
     await expect(
-      seed.sync.query(`UPDATE auth.person SET kind = 'brand', version = version + 1 WHERE id = $1`, [
-        id,
-      ]),
+      seed.sync.query(
+        `UPDATE auth.person SET kind = 'brand', version = version + 1 WHERE id = $1`,
+        [id],
+      ),
     ).rejects.toThrow(/cannot change kind/);
   });
 

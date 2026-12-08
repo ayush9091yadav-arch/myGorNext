@@ -10,6 +10,7 @@ import type { SessionData } from '../auth/session.store.js';
 import type { AppConfig } from '../config.js';
 import { CONFIG, LOGGER } from '../infra.js';
 import { DealerDb } from '../scope/dealer-db.service.js';
+import { BrandView } from '../scope/brand-view.js';
 import { RateBucket, RequirePermission } from '../scope/permission.decorator.js';
 import { brandArtOverride } from './brand-store.repo.js';
 
@@ -65,6 +66,7 @@ export class BrandArtController {
   @Get(':file')
   @RequirePermission('catalogue.view')
   @RateBucket('photos')
+  @BrandView()
   async file(
     @CurrentSession() s: SessionData,
     @Param('file') file: string,

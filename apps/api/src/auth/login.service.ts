@@ -8,6 +8,7 @@ import {
   type LoginStep,
   type OtpRequestBody,
   type OtpVerifyBody,
+  BRAND_VIEW_FIRM_ID,
   PRIVACY_NOTICE,
   toE164,
 } from '@mygronext/shared';
@@ -101,6 +102,19 @@ const firmRequired = () =>
   loginError(HttpStatus.BAD_REQUEST, 'firm_required', 'Choose one of your stores');
 const privacyRequired = () =>
   loginError(HttpStatus.BAD_REQUEST, 'privacy_required', 'Accept the current privacy notice');
+
+/**
+ * May this identity finish a sign-in: a store person with an active store, or (owner 08-12-2026)
+ * a brand login with at least one brand (loadFresh already left out one past its last day).
+ */
+const maySignIn = (f: FreshIdentity): boolean =>
+  f.brands !== null ? f.brands.length > 0 : f.firms.length > 0;
+const brandAppOnly = () =>
+  loginError(
+    HttpStatus.FORBIDDEN,
+    'brand_app_only',
+    'This number signs in through the myGroNext app',
+  );
 
 const transportOf = (c: LoginClient): Transport => (c === 'app' ? 'bearer' : 'cookie');
 const isAppFamily = (family: string): boolean => family === 'app';
@@ -341,7 +355,9 @@ export class LoginService {
     const personId = row.person_id;
     if (personId === null) throw expired();
     const fresh = await this.identity.loadFresh(personId);
-    if (fresh === null || fresh.firms.length === 0) throw expired();
+    if (fresh === null || !maySignIn(fresh)) throw expired();
+    // Owner 08-12-2026: a brand login has no web screens; told only after a right code.
+    if (fresh.brands !== null && body.client !== 'app') throw brandAppOnly();
     // Security I1: the number changed between verify_otp and this read (014 covers the rest).
     if (fresh.person.mobile !== mobile) throw expired();
     const ticket: LoginTicket = {
@@ -381,7 +397,7 @@ export class LoginService {
     await this.ipBudget('complete', ctx);
     const fresh = await this.identity.loadFresh(ticket.personId);
     // Security I1: a person changed since verify (new number, block, role) starts again.
-    if (fresh === null || fresh.firms.length === 0 || fresh.person.version !== ticket.version) {
+    if (fresh === null || !maySignIn(fresh) || fresh.person.version !== ticket.version) {
       await this.tickets.take(flowSecret);
       throw ticketMissing();
     }
@@ -412,6 +428,12 @@ export class LoginService {
   ): Promise<LoginResult> {
     if (fresh.person.privacyVersion !== PRIVACY_NOTICE.version)
       return { done: false, step: { next: 'privacy', privacy: PRIVACY_NOTICE } };
+    // Owner 08-12-2026: a brand login has no store to choose.
+    if (fresh.brands !== null) {
+      const ticket = await this.tickets.take(flowSecret);
+      if (ticket === null || ticket.client !== 'app') throw ticketMissing();
+      return this.finish(ticket, BRAND_VIEW_FIRM_ID, deviceToken, ctx);
+    }
     let firm = fresh.firms[0];
     if (firmId !== undefined) {
       firm = fresh.firms.find((f) => f.id === firmId);
@@ -448,10 +470,13 @@ export class LoginService {
     try {
       await db.query('BEGIN');
       fresh = await this.identity.loadFresh(ticket.personId, db);
+      const brand = fresh?.brands !== null && fresh?.brands !== undefined;
       if (
         fresh === null ||
         fresh.person.version !== ticket.version ||
-        !fresh.firms.some((f) => f.id === firmId)
+        (brand
+          ? firmId !== BRAND_VIEW_FIRM_ID || !maySignIn(fresh) || ticket.client !== 'app'
+          : !fresh.firms.some((f) => f.id === firmId))
       ) {
         await db.query('ROLLBACK');
         throw ticketMissing();
@@ -497,6 +522,19 @@ export class LoginService {
         { deviceId, ...(ticket.attest !== undefined && { attest: ticket.attest }) },
         ctx,
       );
+      // Owner 08-12-2026: a brand login's sign-in is marked too, with the brands it may see.
+      if (brand && fresh.brands !== null)
+        await this.audit(
+          db,
+          ticket.personId,
+          null,
+          'login.brand',
+          {
+            deviceId,
+            brands: fresh.brands.join(','),
+          },
+          ctx,
+        );
       // Ruling 525: every store reviewer sign-in carries its own marker beside the normal event.
       if (ticket.review === true)
         await this.audit(db, ticket.personId, firmId, 'login.review', { deviceId }, ctx);
@@ -514,12 +552,16 @@ export class LoginService {
     // Security review 30-11: signing in again on a trusted device ends that device's older
     // sessions, so a token left behind (an old app install, a copied bearer) stops working.
     if (newToken === null) await this.sessions.destroyAllForDevice(deviceId);
-    const firm = fresh.firms.find((f) => f.id === firmId);
+    const brands = fresh.brands;
+    const firm =
+      brands !== null
+        ? { id: BRAND_VIEW_FIRM_ID, name: 'Brand view', role: 'viewer' as const }
+        : fresh.firms.find((f) => f.id === firmId);
     if (firm === undefined) throw ticketMissing();
     this.cache.evict(ticket.personId);
     const sid = await this.sessions.create({
       personId: ticket.personId,
-      firmId,
+      firmId: firm.id,
       role: firm.role,
       personVersion: fresh.person.version,
       kind: ticket.kind,
@@ -528,6 +570,8 @@ export class LoginService {
       country: ticket.country,
       transport: transportOf(ticket.client),
       ...(ticket.review === true && { review: true as const }),
+      // Owner 08-12-2026: a brand login's session names its brands (and no store).
+      ...(brands !== null && { brands }),
     });
     // Renew the trusted-device cookie only with the token that really is this device's.
     let renew: string | null = null;
@@ -550,7 +594,7 @@ export class LoginService {
   private async audit(
     db: { query: (sql: string, args: unknown[]) => Promise<unknown> },
     personId: string,
-    firmId: string,
+    firmId: string | null,
     action: string,
     detail: Record<string, string | null>,
     ctx: LoginContext,
@@ -558,7 +602,7 @@ export class LoginService {
     await db.query(
       `INSERT INTO audit.event (actor_person_id, firm_id, action, detail, request_id)
        VALUES ($1, $2, $3, $4, $5)`,
-      [personId, firmId, action, detail, ctx.requestId],
+      [personId, firmId === BRAND_VIEW_FIRM_ID ? null : firmId, action, detail, ctx.requestId],
     );
   }
 }

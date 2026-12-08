@@ -13,6 +13,7 @@ import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import { type Clock, CLOCK } from '../infra.js';
 import { DealerDb, type DealerTx } from '../scope/dealer-db.service.js';
+import { BrandView, brandScopeOf } from '../scope/brand-view.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { catalogueAsOf } from './catalogue.repo.js';
 import { OFFERS_STALE_AFTER_MS, offerDetail, offersAsOf, offersList } from './offers.repo.js';
@@ -42,6 +43,7 @@ export class OffersController {
 
   @Get()
   @RequirePermission('catalogue.view')
+  @BrandView()
   async list(
     @CurrentSession() s: SessionData,
     @Query() raw: Record<string, unknown> | undefined,
@@ -52,18 +54,21 @@ export class OffersController {
     const f = parsed.data;
     const { r, list } = await this.read(s, async (tx, r) => ({
       r,
-      list: r.live ? await offersList(tx, r.today, f) : { offers: [], brands: [], categories: [] },
+      list: r.live
+        ? await offersList(tx, r.today, f, brandScopeOf(s))
+        : { offers: [], brands: [], categories: [] },
     }));
     return OffersResponse.parse({ data: list, asOf: r.asOf.toISOString() });
   }
 
   @Get(':id')
   @RequirePermission('catalogue.view')
+  @BrandView()
   async one(@CurrentSession() s: SessionData, @Param('id') id: string): Promise<OfferResponse> {
     if (!z.uuid().safeParse(id).success) throw notFound();
     const { r, offer } = await this.read(s, async (tx, r) => ({
       r,
-      offer: r.live ? await offerDetail(tx, id, r.today) : null,
+      offer: r.live ? await offerDetail(tx, id, r.today, brandScopeOf(s)) : null,
     }));
     if (offer === null) throw notFound();
     return OfferResponse.parse({ data: offer, asOf: r.asOf.toISOString() });
