@@ -213,6 +213,7 @@ All feed URLs below are https outside development/test, carry no credentials, an
 | `ACCOUNT_DELETION_PUSH_URL`   | Request receiver.                                                                                        | unset   | With `http`.                                                  | Missing, or set without `http`: error.                                    |
 | `ACCOUNT_DELETION_STATUS_URL` | Decision pull endpoint.                                                                                  | unset   | With `http`.                                                  | Same.                                                                     |
 | `ACCOUNT_DELETION_KEYS`       | Its own keys.                                                                                            | unset   | With `http`.                                                  | Missing or shared: error.                                                 |
+| `PARTNER_ACTIVITY_KEYS`       | Keys for the staff read of one person's activity (Sales Connect Partner User, Activity button), `POST /provisioning/v1/activity` on the provisioning receiver; same source-IP and TLS rules. Own keys, `keyId:base64[,keyId:base64]`. | unset   | Optional. Unset: the route answers 404 (feature off).         | Bad format, the dev key, or a key shared with another channel: error.     |
 
 ### Message alerts and push
 

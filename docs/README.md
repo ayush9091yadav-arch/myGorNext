@@ -61,6 +61,7 @@ Who this is for: everyone. Pick your row.
 | [Order requests](order-request-contract.md)                   | Cart, order and change requests       |
 | [Team and issues](team-issues-contract.md)                    | Your GroNext team, Report a problem   |
 | [Account deletion](account-deletion-contract.md)              | Delete my account                     |
+| [Partner activity](partner-activity-contract.md)              | Staff read of one person's activity (Sales Connect Activity panel) |
 | [PDF store](pdf-store-contract.md)                            | Invoice and credit note PDFs          |
 
 ### Legal

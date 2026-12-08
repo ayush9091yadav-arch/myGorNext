@@ -191,6 +191,15 @@ Alerts go to the security team by WhatsApp (template `security_alert`) and email
 
 **Screenshots.** On the phone app screens with figures (and the sign-in and Notifications) block screenshots, and the app records that one was taken. Nothing is shown to the person.
 
+## Staff Activity panel (Sales Connect)
+
+| What the staff member sees | Cause | What to do |
+| --- | --- | --- |
+| "myGroNext activity is not set up yet" | `partner_portal_activity_keys` in Sales Connect or the provisioning address is missing | IT: [partner activity contract](../partner-activity-contract.md) section 6 |
+| "myGroNext did not accept the request" | 401 (keys differ, or clocks differ by more than 5 minutes), 403 (Sales Connect's address is not on `PROVISIONING_ALLOWED_IPS`) or 404 (`PARTNER_ACTIVITY_KEYS` unset on the portal) | Compare the two keys; check the clocks and the allowed addresses |
+| "Too many lookups" | More than 20 lookups a minute for one staff user (429) | Wait a minute; one open panel needs only 2 a minute |
+| "Not logged in to myGroNext yet" | The person is unknown to myGroNext (404 with `found: false`) or has never signed in | Check the Partner User was delivered (its Partner Provisioning Event) |
+
 ## Related
 
 - [Store guide](store-guide.md)

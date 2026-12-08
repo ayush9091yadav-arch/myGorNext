@@ -234,6 +234,18 @@ If Sales Connect cannot be reached for more than 30 minutes, the reviewer sign-i
 | "I cannot see prices"        | Prices show to Owners and Purchasers only.                                                                                      |
 | "My new Owner cannot get in" | An added Owner is held 24 hours.                                                                                                |
 
+## 15. See what a person did in myGroNext (Activity)
+
+On a Partner User in Sales Connect press **Activity** (Partner User Maker, Credit Head and System Manager see it, as they see the Partner User). A panel opens on the right:
+
+1. **Status**: "Active now" (something in the last 5 minutes), "Last seen ..." or "Not logged in to myGroNext yet".
+2. **Today at a glance**: logins, searches, products viewed, cart adds, orders.
+3. **Timeline**: everything myGroNext recorded for that person, newest first, in plain words ("searched for ...", "placed order ..." with a link to the order, "signed in on a new device"). Press **Load older** for more (last 30 days).
+4. **Filters**: store (a person can have several) and type (All, Logins, Searches, Orders).
+5. **Last 30 days and devices** (fold-out): first and last login, privacy accepted, counts, top searches, devices and the last 30 login tries (wrong codes and locks too). The mobile shows only its last four digits.
+
+While the panel is open it checks for new events every 30 seconds and puts them on top; it pauses when the browser tab is hidden and stops when you close it. Each opening is recorded with your user name. "myGroNext activity is not set up yet" means IT has not switched it on; "could not be reached" means try again in a minute.
+
 ## Related
 
 - [Store guide](store-guide.md)
