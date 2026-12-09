@@ -24,9 +24,10 @@ import { INTERNAL_GROUPS, lookupSapFirm, type FirmSap } from '../firm/sap-firm.j
  * up the person's seq, so Sales Connect's "Resend current state" (a new event) can apply
  * once the cause is fixed. There is no portal-side release of a quarantine.
  *
- * Every accepted (applied or held) event raises auth.person.version, which ends the person's
- * sessions: provision_seq lives on the person row, and the Task 2 trigger requires a version
- * bump for any change to it.
+ * Ruling 49 (amended 09-12-2026): only a security-relevant change raises auth.person.version,
+ * which ends every session of the person: a mobile number change, a block (person or store), a
+ * removal from a store, or a role change. A name or e-mail change, a store added, an identical
+ * resend or a held-only change keeps the sessions (the seq lives in provisioning.person_seq).
  */
 
 export const HOLD_MS = 24 * 3_600_000;
@@ -592,6 +593,8 @@ async function updatePerson(
   /** Losses to record in provisioning.membership_block: [firmId, role, reason]. */
   const blockLog: [string, string, 'block' | 'demote'][] = [];
   let blocks = 0;
+  /** A role changed on an active membership (signs the person out, Ruling 49). */
+  let roleChange = false;
 
   /** Keeps an identical pending hold (its 24 h clock runs on), or plans a new one. */
   const want = (change: HeldChange, notice: () => void): boolean => {
@@ -604,9 +607,12 @@ async function updatePerson(
     return true;
   };
 
-  // Contact: held 24 h; devices and sessions end now (security design flow F).
+  // Contact: held 24 h with notice (security design flow F). A new mobile number ends devices and
+  // sessions now; an e-mail change alone does not (Ruling 49 amended 09-12-2026: sign-in is by
+  // the mobile number only).
   let contactChange = false;
-  if (ev.mobile !== p.mobile || ev.email !== p.email)
+  const mobileChange = ev.mobile !== p.mobile;
+  if (mobileChange || ev.email !== p.email)
     contactChange = want({ kind: 'contact', mobile: ev.mobile, email: ev.email }, () =>
       run.notice(p.id, 'contact_change', [], true, true),
     );
@@ -695,6 +701,7 @@ async function updatePerson(
     } else if (c.role !== m.role) {
       setMembership(f.id, m.role, 'active');
       changes.push('role_change');
+      if (c.status === 'active') roleChange = true;
       // Losing the Owner role is logged like a block and told to the person and the firm Owners.
       if (c.role === 'owner' && c.status === 'active') {
         blockLog.push([f.id, 'owner', 'demote']);
@@ -722,17 +729,20 @@ async function updatePerson(
       cancel,
       run.now,
     ]);
-  if (contactChange) await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
+  const newMobile = contactChange && mobileChange;
+  if (newMobile) await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
   for (const step of now) await step();
   for (const h of newHolds) {
     await hold(run, ev.personRef, h.change);
     h.notice();
   }
   for (const [firmId, role, reason] of blockLog) await logBlock(run, p.id, firmId, role, reason);
-  // Ruling 49: only an access change signs the person out: status, a membership written now, or
-  // the start of a contact-change hold. A name change, an identical resend or a held-only change
-  // keeps the sessions.
-  const accessChanged = status !== p.status || now.length > 0 || contactChange;
+  // Ruling 49 (amended 09-12-2026): only a security-relevant change signs the person out: the
+  // person's status, a block or removal from a store (counted in `blocks`), a role change, or the
+  // start of a mobile-number hold. A name or e-mail change, a store added, an identical resend or
+  // a held-only change keeps the sessions (push review 09-12: a routine Sales Connect update must
+  // not look like a random log-out).
+  const accessChanged = status !== p.status || blocks > 0 || roleChange || newMobile;
   await db.query(
     'UPDATE auth.person SET display_name = $2, status = $3, version = version + $4 WHERE id = $1',
     [p.id, ev.displayName, status, accessChanged ? 1 : 0],
@@ -813,7 +823,8 @@ async function brandUpsert(run: Run, ev: BrandUpsert): Promise<Result> {
   const changes: string[] = [];
 
   let contactChange = false;
-  if (ev.mobile !== p.mobile || ev.email !== p.email)
+  const mobileChange = ev.mobile !== p.mobile;
+  if (mobileChange || ev.email !== p.email)
     contactChange = want({ kind: 'contact', mobile: ev.mobile, email: ev.email }, () =>
       run.notice(p.id, 'contact_change', [], true, true),
     );
@@ -862,7 +873,9 @@ async function brandUpsert(run: Run, ev: BrandUpsert): Promise<Result> {
       cancel,
       run.now,
     ]);
-  if (contactChange) await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
+  // As for a store login: only a new mobile number ends devices and sessions (Ruling 49 amended).
+  const newMobile = contactChange && mobileChange;
+  if (newMobile) await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
   if (scopeChanged) {
     await db.query('DELETE FROM auth.brand_scope WHERE person_id = $1', [p.id]);
     await db.query(
@@ -874,7 +887,7 @@ async function brandUpsert(run: Run, ev: BrandUpsert): Promise<Result> {
     await hold(run, ev.personRef, h.change);
     h.notice();
   }
-  const accessChanged = status !== p.status || scopeChanged || untilChanged || contactChange;
+  const accessChanged = status !== p.status || scopeChanged || untilChanged || newMobile;
   await db.query(
     `UPDATE auth.person SET display_name = $2, status = $3, valid_until = $4,
             version = version + $5 WHERE id = $1`,

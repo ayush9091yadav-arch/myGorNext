@@ -707,7 +707,9 @@ describe('applyEvent: blocks, holds and version', () => {
     );
     expect(res).toEqual({ outcome: 'applied' });
     const p = await person(o.ref);
-    expect(p).toMatchObject({ status: 'blocked', display_name: 'Renamed', version: v + 1 });
+    // A store added is more access, not less: no version bump (Ruling 49 amended 09-12); the
+    // person stays blocked, so no session lives anyway.
+    expect(p).toMatchObject({ status: 'blocked', display_name: 'Renamed', version: v });
     expect(await memberships(o.ref)).toHaveLength(2);
     const holds = await admin.query(
       `SELECT 1 FROM provisioning.held_change WHERE person_ref = $1 AND change->>'kind' = 'unblock'
@@ -881,11 +883,13 @@ describe('applyEvent: blocks, holds and version', () => {
     expect((await person(r4))?.version).toBe(before?.version);
   });
 
-  it('every access change raises person.version; a name change does not (Ruling 49)', async () => {
+  it('every security-relevant change raises person.version; a name change or a store added does not (Ruling 49 amended 09-12)', async () => {
     const f = await firm();
     const g = await firm();
     const o = await owner(f);
-    const v0 = (await person(o.ref))?.version ?? 0;
+    const p0 = await person(o.ref);
+    await addDevice(p0?.id);
+    const v0 = p0?.version ?? 0;
     // A name change: applied, no sign-out.
     expect(
       (
@@ -899,17 +903,26 @@ describe('applyEvent: blocks, holds and version', () => {
       ).outcome,
     ).toBe('applied');
     expect(await person(o.ref)).toMatchObject({ display_name: 'Renamed', version: v0 });
+    // A second store, which has never had a user (its first Owner applies at once): more access,
+    // no sign-out (push review 09-12: was a bump that looked like a random log-out).
+    expect(
+      (
+        await apply(
+          upsert(o.ref, 3, {
+            mobile: o.mobile,
+            displayName: 'Renamed',
+            memberships: [
+              { cardCode: f, role: 'owner', status: 'active' },
+              { cardCode: g, role: 'owner', status: 'active' },
+            ],
+          }),
+        )
+      ).outcome,
+    ).toBe('applied');
+    expect((await person(o.ref))?.version).toBe(v0);
+    expect(await deviceCount(p0?.id)).toBe(1);
     const versions = [v0];
     const steps: UserUpsert[] = [
-      // a second firm, which has never had a user: its first Owner applies at once
-      upsert(o.ref, 3, {
-        mobile: o.mobile,
-        displayName: 'Renamed',
-        memberships: [
-          { cardCode: f, role: 'owner', status: 'active' },
-          { cardCode: g, role: 'owner', status: 'active' },
-        ],
-      }),
       // role change other than to Owner
       upsert(o.ref, 4, {
         mobile: o.mobile,
@@ -919,27 +932,91 @@ describe('applyEvent: blocks, holds and version', () => {
           { cardCode: g, role: 'viewer', status: 'active' },
         ],
       }),
+      // removed from a store (missing from the full state)
+      upsert(o.ref, 5, {
+        mobile: o.mobile,
+        displayName: 'Renamed',
+        memberships: [{ cardCode: f, role: 'owner', status: 'active' }],
+      }),
     ];
     for (const ev of steps) {
       expect((await apply(ev)).outcome).toBe('applied');
       versions.push((await person(o.ref))?.version ?? 0);
     }
-    expect((await apply({ type: 'user.logout_all', personRef: o.ref, seq: 5 })).outcome).toBe(
+    expect((await apply({ type: 'user.logout_all', personRef: o.ref, seq: 6 })).outcome).toBe(
       'applied',
     );
     versions.push((await person(o.ref))?.version ?? 0);
     for (let i = 1; i < versions.length; i++) expect(versions[i]).toBe((versions[i - 1] ?? 0) + 1);
-    expect(await seqOf(o.ref)).toBe(5);
+    expect(await seqOf(o.ref)).toBe(6);
     expect(await memberships(o.ref)).toEqual(
       [
         { card_code: f, role: 'owner', status: 'active' },
-        { card_code: g, role: 'viewer', status: 'active' },
+        { card_code: g, role: 'viewer', status: 'blocked' },
       ].sort((a, b) => a.card_code.localeCompare(b.card_code)),
     );
     // The Task 2 trigger still refuses an access change without a version bump.
     await expect(
       sync.query(`UPDATE auth.person SET status = 'blocked' WHERE ext_ref = $1`, [o.ref]),
     ).rejects.toThrow(/version must increase/);
+    await expect(
+      sync.query(`UPDATE auth.person SET mobile = $2 WHERE ext_ref = $1`, [o.ref, testMobile()]),
+    ).rejects.toThrow(/version must increase/);
+  });
+
+  it('an e-mail change alone is held with notice but keeps sessions and devices, also when it applies (Ruling 49 amended 09-12)', async () => {
+    const f = await firm();
+    const o = await owner(f);
+    const p0 = await person(o.ref);
+    await addDevice(p0?.id);
+    const t0 = new Date();
+    const res = await apply(
+      upsert(o.ref, 2, {
+        mobile: o.mobile,
+        email: 'new-address@example.com',
+        memberships: [{ cardCode: f, role: 'owner', status: 'active' }],
+      }),
+      { now: t0 },
+    );
+    expect(res.outcome).toBe('held');
+    expect((await outbox()).filter((m) => m.params['change'] === 'contact_change')).toHaveLength(1);
+    expect((await person(o.ref))?.version).toBe(p0?.version);
+    expect(await deviceCount(p0?.id)).toBe(1);
+    expect(await jobs().applyDueChanges(new Date(t0.getTime() + 24 * HOUR + 1000))).toBe(1);
+    const p1 = await person(o.ref);
+    expect(p1).toMatchObject({ email: 'new-address@example.com', mobile: o.mobile });
+    expect(p1?.version).toBe(p0?.version);
+    expect(await deviceCount(p0?.id)).toBe(1);
+  });
+
+  it('a held Owner role on a store the person was not in applies without a sign-out (Ruling 49 amended 09-12)', async () => {
+    const f = await firm();
+    await owner(f); // f already has a user: a new Owner there is held
+    const g = await firm();
+    const r = ref();
+    const mobile = testMobile();
+    await apply(
+      upsert(r, 1, { mobile, memberships: [{ cardCode: g, role: 'owner', status: 'active' }] }),
+    );
+    const v0 = (await person(r))?.version ?? 0;
+    const t0 = new Date();
+    expect(
+      (
+        await apply(
+          upsert(r, 2, {
+            mobile,
+            memberships: [
+              { cardCode: g, role: 'owner', status: 'active' },
+              { cardCode: f, role: 'owner', status: 'active' },
+            ],
+          }),
+          { now: t0 },
+        )
+      ).outcome,
+    ).toBe('held');
+    expect(await jobs().applyDueChanges(new Date(t0.getTime() + 24 * HOUR + 1000))).toBe(1);
+    expect((await person(r))?.version).toBe(v0);
+    expect((await memberships(r)).map((m) => m.card_code).sort()).toEqual([f, g].sort());
   });
 
   it('an identical resend is applied and keeps sessions (Ruling 49)', async () => {

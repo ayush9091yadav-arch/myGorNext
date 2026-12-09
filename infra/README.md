@@ -16,6 +16,7 @@ Deploy skeleton for myGroNext. Nothing here is applied to a live server by the r
 | `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                                                                                                                               |
 | `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)                                                                                                                          |
 | `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units                                                                                                                |
+| `monitor/`                       | `worker-watch.py` and its systemd timer: e-mails when the sync worker is down or unhealthy (the worker cannot report its own death)                                                                                 |
 | `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167), `pdf-store.yml` (MinIO over TLS, Ruling 292); knows PgBouncer (pooler user 70, LAN pg_hba line on one machine) and the 6-digit login code |
 | `pdf-store/minio-init.sh`        | MinIO stand-in for Inkwell's PDF bucket (development, rehearsal only): bucket, put-only writer, get+list reader                                                                                                     |
 
@@ -73,6 +74,20 @@ The DMZ VM needs no new egress for push.
 
 The worker publishes invoice and credit note PDFs from Inkwell's S3 bucket (`gronext-sap-documents`, AWS ap-south-1) with its own read-only key, after checking each file (Rulings 75, 96, 282-292). Contract, keys and IAM policy: `docs/pdf-store-contract.md`. No store runs on either VM; MinIO stands in for S3 only in `infra/dev/compose.yml` (profile `pdf-store`) and the rehearsal. Check a running worker with `docker compose -f infra/compose/core.yml exec sync-worker node dist/cli/pdf-source.js check`.
 
+**Logs (push review 09-12-2026).** `api` and `sync-worker` log to the host journal (`logging: driver: journald`, tags `mygronext-api`, `mygronext-sync-worker`), so their lines outlive the containers a release replaces; every other service keeps `json-file` 10 MB x 5. `compose.test.sh` checks both. The R440 kit's `compose.r440.yml` must carry the same block ([logs](../docs/operations/logs-and-audit.md#container-logs)).
+
+## Worker watch (host)
+
+`monitor/worker-watch.py` (Python standard library only) asks Docker every 5 minutes about the worker container and e-mails `ALERT_EMAILS` (with the worker's `SMTP_URL` and `MAIL_FROM`) when it is missing, not running, restarting or `unhealthy` on two checks in a row; again every 6 hours while it lasts; one "recovered" e-mail after. The worker's `/health` answers 503 while a job loop has stalled, so that counts too. Install (as root, by a release; owner's OK on the R440): copy `monitor/worker-watch.py` to `/srv/mygronext/deploy/monitor/`, set `User=` in `monitor/systemd/mygronext-worker-watch.service` to the login in the `docker` group, then
+
+```sh
+cp infra/monitor/systemd/mygronext-worker-watch.{service,timer} /etc/systemd/system/ && systemctl daemon-reload
+systemctl enable --now mygronext-worker-watch.timer
+systemctl start mygronext-worker-watch.service && journalctl -u mygronext-worker-watch -n 5   # "worker ok"
+```
+
+Test without mail: `python3 -I infra/monitor/worker-watch.py --dry-run` (prints the mail it would send). Settings: `WATCH_CONTAINER` (default `mygronext-sync-worker-1`), `WATCH_REPEAT_HOURS` (6), `WATCH_STATE_FILE`, `WATCH_DOCKER`.
+
 ## Backups
 
 The scripts below are shared. On the R440 they are driven by `/srv/mygronext/deploy/backup/` (cron at 02:30, NAS copy, container `mygronext-postgres-1`); see [Backup and restore](../docs/operations/backup-restore.md), including the fact that the schedule is not installed on the live server yet.
@@ -125,5 +140,6 @@ The security design requires each kill switch to be tested before the pilot. Run
 ```sh
 MYGRONEXT_TAG=<tag> infra/test/compose.test.sh   # needs the three images built with that tag
 infra/test/backup-roundtrip.sh                   # needs the dev DB up and migrated, and `age` on PATH
+infra/test/worker-watch.sh                       # the host worker watch, with a fake docker (no mail sent)
 MYGRONEXT_TAG=<tag> infra/rehearsal/run.sh /tmp/mygronext-rehearsal   # the whole stack, prod-like
 ```

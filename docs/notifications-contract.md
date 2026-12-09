@@ -82,8 +82,9 @@ A notice is `{ id, kind, title, body, at, read, link }`. `link` is one of:
 
 ## 3. Message alerts (off in the pilot)
 
-Push (plan 15) is the third alert channel, with the same groups and quiet hours: see
-`docs/push-contract.md`. An order notice never makes a WhatsApp message or an e-mail copy.
+Push (plan 15) is the third alert channel: see `docs/push-contract.md`. It differs in two ways (Ruling 544): offers
+and launches push to every registered phone by GroNext's per-type switch alone, and push quiet hours are fixed at
+21:00-09:00 IST. An order notice never makes a WhatsApp message or an e-mail copy.
 
 ### Worker settings (`core.env`)
 

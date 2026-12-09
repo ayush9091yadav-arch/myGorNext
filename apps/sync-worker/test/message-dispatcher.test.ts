@@ -468,6 +468,60 @@ describe('AlertDispatcher', () => {
     expect(texts).not.toContain('9876543210');
   });
 
+  it('push review 09-12 (finding 11): a push alert e-mail carries its channel and reason; free text never', async () => {
+    await admin.query(
+      `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'push_sender_refused', $1)`,
+      [{ channel: 'app', reason: 'credentials' }],
+    );
+    await admin.query(
+      `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'notify_send_failed', $1)`,
+      [{ message_id: 'm-1', channel: 'push', reason: 'http_503' }],
+    );
+    await admin.query(
+      `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'notify_queue_stuck', $1)`,
+      [{ stage: 'send', channel: 'push', count: 12, minutes: 31 }],
+    );
+    await admin.query(`INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'x_test', $1)`, [
+      {
+        channel: 'Call +919876543210',
+        job: 'a b',
+        kind: 'x9876543210',
+        reason: 'token ya29.SECRETTOKEN',
+        count: 'many',
+        minutes: -1,
+      },
+    ]);
+    const mail = new FakeMailer();
+    await new AlertDispatcher({
+      pool: sync,
+      whatsapp: new FakeWhatsAppSender(),
+      mailer: mail,
+      log,
+      mobiles: [],
+      emails: ['sec@example.com'],
+    }).runOnce();
+    const byCode = (c: string) => mail.sent.find((m) => m.subject.includes(c))?.text ?? '';
+    expect(byCode('push_sender_refused')).toContain('channel: app');
+    expect(byCode('push_sender_refused')).toContain('reason: credentials');
+    expect(byCode('notify_send_failed')).toContain('channel: push');
+    expect(byCode('notify_send_failed')).toContain('reason: http_503');
+    expect(byCode('notify_queue_stuck')).toContain('stage: send');
+    expect(byCode('notify_queue_stuck')).toContain('minutes: 31');
+    expect(byCode('notify_queue_stuck')).toContain('count: 12');
+    const bad = byCode('x_test');
+    for (const s of [
+      '9876543210',
+      'SECRET',
+      'channel:',
+      'job:',
+      'kind:',
+      'reason:',
+      'count:',
+      'minutes:',
+    ])
+      expect(bad).not.toContain(s);
+  });
+
   it('snake-case id keys reach the e-mail (Ruling 100)', async () => {
     const firm = randomUUID();
     const doc = randomUUID();

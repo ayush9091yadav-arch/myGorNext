@@ -2,9 +2,15 @@
 
 > **Status and layout (4 December 2026).** Push for the app (FCM and APNs) is **live on the R440** since 3 December 2026 (`NOTIFY_PUSH=direct`, `PUSH_APP=on`, `APNS_ENV=production`); web push is off (`WEB_PUSH=off`, `PUSH_WEB=off`). On the R440 there is one settings file, `/srv/mygronext/config/r440.env`, and one compose file: where this page says `core.env` it means the worker's settings, `dmz.env` the API's, and `infra/compose/core.push.yml` is replaced by a mount of `/srv/mygronext/push-keys` at `/run/secrets/push` in `compose.r440.yml`. Operations: [docs/operations](operations/README.md), keys: [mobile release](operations/mobile-release.md#signing-keys).
 
-Rulings 304-331, 457-459 and 534 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS) and the
-web (browser Web Push) are built and **off**. While off, nothing about push is shown on any
-screen: no switch, no hint, no service worker, no permission prompt.
+Rulings 304-331, 457-459, 534 and 544 in `docs/decisions.md`. Push notifications for the Expo app (Android, iOS)
+and the web (browser Web Push). App push is live (above); web push is built and off. While a channel is off, nothing
+about push is shown on its screens: no hint, no service worker, no permission prompt.
+
+**There is no alert settings screen in the app or on the web** (push review 09-12-2026). A person cannot pick
+groups, quiet hours or "Show amounts", and cannot switch push off inside the app: the phone's own notification
+settings (per Android channel, or the whole app on an iPhone) or a log out do that. What a person gets is decided by
+their role and by GroNext's per-type switch in Sales Connect (`catalogue.notify_settings`,
+[notify settings contract](notify-settings-contract.md)), with the fixed rules below (Ruling 544).
 
 Push is a third channel (`push`) of the notification outbox (`core.notify_message`, plan 10): the
 same notices, the same role map, the same groups, quiet hours, 24-hour expiry, retries and alerts
@@ -12,58 +18,76 @@ as the WhatsApp message and the e-mail copy (`docs/notifications-contract.md`).
 
 ## 1. What pushes
 
-Every notice kind of the in-app list pushes, by the person's groups (`dealer.notify_pref`, one set
-per person per firm, shared by every alert channel; Ruling 316).
+Every notice kind of the in-app list pushes to every registered phone of each person whose role may see it, unless
+GroNext's per-type switch for that kind says push off.
 
-| Group (label)                    | Kinds                       | Default               |
-| -------------------------------- | --------------------------- | --------------------- |
-| Invoices and credit notes        | `invoice`, `credit_note`    | on                    |
-| Payments received                | `receipt`                   | on                    |
-| Deliveries (while deliveries on) | `dispatched`, `delivered`   | on                    |
-| Brand offers                     | `offer`                     | off; at most 2 a week |
-| New launches                     | `launch`                    | off; at most 2 a week |
-| Order updates (push only)        | `order` (while ordering on) | on                    |
+| Group (Android channel)                  | Kinds                       | Pushes                                           |
+| ---------------------------------------- | --------------------------- | ------------------------------------------------ |
+| Invoices and credit notes                | `invoice`, `credit_note`    | yes                                              |
+| Payments received                        | `receipt`                   | yes                                              |
+| Deliveries (while deliveries on)         | `dispatched`, `delivered`   | yes                                              |
+| Customer offers (channel "Brand offers") | `offer`                     | yes (Ruling 544); at most 2 a week with launches |
+| New launches                             | `launch`                    | yes (Ruling 544); at most 2 a week with offers   |
+| Order updates (push only)                | `order` (while ordering on) | yes                                              |
+| Schemes (push only)                      | `scheme`                    | yes                                              |
+| no group (channel "Order updates")       | `broadcast`                 | yes, by its own settings row                     |
 
-- Order updates push only: there is no WhatsApp template and no e-mail copy for an order notice
-  (Ruling 259, amended by 316). The group is listed only while push is offered.
-- Quiet hours (default 21:00-09:00 IST) hold a push until they end. A push not sent within 24 hours
-  of its notice is dropped. Per person at most 20 pushes in 24 hours; the rest stay in the in-app
+- **Offers and launches (Ruling 544, 09-12-2026).** They follow GroNext's per-type switch only and go to every
+  registered phone; no person can turn them on or off. The marketing caps hold: at most **2 offer or launch pushes a
+  week** per person, and every push counts toward **20 a day**. (WhatsApp and the e-mail copy keep the opt-in rule of
+  Ruling 192; both are off on live.)
+- A choice saved earlier by an older app or the web (`dealer.notify_pref`, one row on live) still counts for the
+  other groups; nothing can save a new one.
+- Order updates and schemes push only: there is no WhatsApp template and no e-mail copy (Ruling 259, amended by 316).
+- **Quiet hours are fixed at 21:00-09:00 IST for every push.** A push due in that time waits until 09:00. They cannot
+  be changed per person; GroNext's own quiet hours (Sales Connect settings) hold a push as well when set. A push not
+  sent within 24 hours of its notice is dropped. Per person at most 20 pushes in 24 hours; the rest stay in the in-app
   list.
+- **Send order (push review 09-12-2026).** Each run (every 30 seconds, 20 messages) sends transactional notices
+  first (documents, payments, deliveries, orders, schemes), then broadcasts, then offers and launches, oldest first
+  within each, so a large broadcast never holds up an order update.
 
 Who may get what (Ruling 317, `NOTIFICATION_PERMISSION`), checked at fan-out and again at send:
 
-| Role      | Documents | Payments | Offers | Launches | Deliveries | Orders |
-| --------- | --------- | -------- | ------ | -------- | ---------- | ------ |
-| Owner     | yes       | yes      | yes    | yes      | yes        | yes    |
-| Purchaser | yes       | no       | yes    | yes      | yes        | yes    |
-| Accounts  | yes       | yes      | yes    | yes      | yes        | no     |
-| Viewer    | yes       | no       | yes    | yes      | yes        | no     |
+| Role      | Documents | Payments | Offers | Launches | Deliveries | Orders | Schemes | Broadcasts |
+| --------- | --------- | -------- | ------ | -------- | ---------- | ------ | ------- | ---------- |
+| Owner     | yes       | yes      | yes    | yes      | yes        | yes    | yes     | yes        |
+| Purchaser | yes       | no       | yes    | yes      | yes        | yes    | yes     | yes        |
+| Accounts  | yes       | yes      | yes    | yes      | yes        | no     | no      | yes        |
+| Viewer    | yes       | no       | yes    | yes      | yes        | no     | no      | yes        |
 
-Every role may switch push on for its own device (`notifications.view`).
+Every role may register its own device for push (`notifications.view`).
 
 ## 2. Words
 
 `pushText` in `@mygronext/shared` (Ruling 318). System values only: a document or order
 reference, a date, a brand. Never a price, an outstanding or ledger figure, stock, a firm name, a
-person's name, a serial or a link. Never an offer's title or an item's name. The one exception is
-the amount of an invoice, a credit note, a goods return or a receipt (Ruling 457, below); it is
-never in a WhatsApp message or an e-mail copy.
+person's name, a serial or a link. Never an offer's title or an item's name. A scheme's title only when it holds no
+figure (below). The amount of an invoice, a credit note, a goods return or a receipt (Ruling 457, below) is built
+but **off for everyone**: no screen can switch it on.
 
-| Kind          | Title                                                 | Body                                   |
-| ------------- | ----------------------------------------------------- | -------------------------------------- |
-| `invoice`     | Invoice IN 12345 raised                               | Dated 20-11-2026. See it in Documents. |
-| `credit_note` | Credit note CN 1 issued / Goods return GR 1 recorded  | Dated 20-11-2026. See it in Documents. |
-| `receipt`     | Payment received: RCT 456                             | Dated 20-11-2026. Thank you.           |
-| `dispatched`  | Invoice IN 9 dispatched                               | Dispatched on 20-11-2026.              |
-| `delivered`   | Invoice IN 9 delivered                                | Delivered on 20-11-2026.               |
-| `offer`       | New brand offer from HP                               | Valid to 30-11-2026                    |
-| `launch`      | New launch from Lenovo                                | Open myGroNext to see it.              |
-| `order`       | Order MG-1A2B3C4D approved (and the other six states) | the in-app body of that state          |
+| Kind          | Title                                                                                  | Body                                                                               |
+| ------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `invoice`     | Invoice IN 12345 raised                                                                | Dated 20-11-2026. See it in Documents.                                             |
+| `credit_note` | Credit note CN 1 issued / Goods return GR 1 recorded                                   | Dated 20-11-2026. See it in Documents.                                             |
+| `receipt`     | Payment received: RCT 456                                                              | Dated 20-11-2026. Thank you.                                                       |
+| `dispatched`  | Invoice IN 9 dispatched                                                                | Dispatched on 20-11-2026.                                                          |
+| `delivered`   | Invoice IN 9 delivered                                                                 | Delivered on 20-11-2026.                                                           |
+| `offer`       | New customer offer from HP                                                             | Valid to 30-11-2026                                                                |
+| `launch`      | New launch from Lenovo                                                                 | Open myGroNext to see it.                                                          |
+| `order`       | Order MG-1A2B3C4D approved (and the other states)                                      | the in-app body of that state                                                      |
+| `scheme`      | New scheme for you / Reward reached / Reward confirmed by GroNext / Scheme ending soon | the scheme's title when it holds no figure, else "A scheme update for your store." |
+| `broadcast`   | GroNext's title                                                                        | GroNext's text, cut to 120 characters                                              |
 
-**Amounts (Ruling 457, amends 318 for push only).** An `invoice`, `credit_note` (CN and GR) or
-`receipt` push carries the amount first only when both hold: the person's setting "Show amounts in
-notifications" is on (`dealer.notify_pref.push_amounts`, default off, migration 067) and the role
-may see that figure (`documents.pdf` for the three document kinds, `credit.view` for a receipt;
+**Scheme titles (push review 09-12-2026).** A scheme's partner title is GroNext's own words and may quote a figure
+("Buy 10, get Rs 5,000 credit"). The push carries it only when it passes `amountFree` (no digit, no ₹, no %, no
+"Rs", "INR", "rupees", "per cent", "lakh", "crore"), as a letter's title; otherwise the body is the fixed text
+`SCHEME_PUSH_GENERIC_BODY` ("A scheme update for your store."). The in-app list and the scheme page are unchanged.
+
+**Amounts (Ruling 457, amends 318 for push only; off for everyone).** An `invoice`, `credit_note` (CN and GR) or
+`receipt` push would carry the amount first only when all hold: GroNext's type row has `show_amounts` on, the
+person's setting `dealer.notify_pref.push_amounts` is on (default off, migration 067; **no screen sets it any more**,
+so it stays off) and the role may see that figure (`documents.pdf` for the three document kinds, `credit.view` for a receipt;
 `canSeePushAmount`). The worker reads it at send time: `dealer.document.total` of the notice's
 document in the same firm, or for a receipt the sum of `credit` of the firm's `RCT` ledger lines
 with that number that are not cancelled. None found, or not positive: the plain words, never a
@@ -109,13 +133,11 @@ All routes need `notifications.view` and answer 404 while the caller's channel i
 | `POST /v1/push/subscription/sync` | `PushSyncBody`         | `PushStateResponse`; never creates a row. The app (Ruling 540) calls `PUT /v1/push/subscription` instead when the system already allows notifications and this route last said `on: false` |
 | `DELETE /v1/push/subscription`    |                        | 204                                                                                                                                                                                        |
 
-`GET /v1/notifications/prefs` and `PUT` answer when message alerts or push are offered; the
-Order updates group is listed only while push is offered. `amounts` (boolean, Ruling 457) is in the
-answer only while push is offered on the caller's channel and the role has `documents.pdf` or
-`credit.view`; a `PUT` may carry it (400 when it is not offered), and a body without it leaves the
-stored value as it is. The web and the app show the switch "Show amounts in notifications" (default
-off) while the answer carries it, with a hint that on an iPhone Settings > Notifications > Show
-Previews > When Unlocked keeps notifications off the locked screen.
+`GET /v1/notifications/prefs` and `PUT` still answer when message alerts or push are offered (the Order updates
+group is listed only while push is offered; `amounts`, Ruling 457, only while push is offered on the caller's
+channel and the role has `documents.pdf` or `credit.view`). **No client calls them any more**: the app and the web
+have no alert settings screen. A saved row still counts as section 1 says, except for offers, launches and quiet
+hours of a push (Ruling 544).
 
 **App icon badge (Ruling 458).** Every app push carries the person's unread count for that firm,
 worked out by the worker at send time by the bell's rule (`apps/sync-worker/src/notify/unread.ts`
@@ -127,9 +149,10 @@ in front still changes no badge (Ruling 320). It does show its banner and play i
 
 **Android channels (Ruling 459).** One channel per group, `PUSH_CHANNELS` in `@mygronext/shared`:
 documents "Invoices and credit notes", payments "Payments received", deliveries "Deliveries" and
-orders "Order updates" (high importance); offers "Brand offers" and launches "New launches"
+orders "Order updates" and schemes "Schemes" (high importance); offers "Brand offers" and launches "New launches"
 (default). The app creates exactly these (idempotent) and deletes the old `alerts` channel; FCM
-sends `channel_id` = the notice's group.
+sends `channel_id` = the notice's group (a broadcast: `orders`). A person who wants fewer pushes turns a channel
+off in the phone's settings for myGroNext.
 
 ### Device info (Ruling 534)
 
@@ -239,8 +262,7 @@ None of these limits the pilot: push may be on while `PILOT_READ_ONLY` is true (
 
 - One subscription per trusted device (`auth.push_subscription`, Ruling 311); the API may write a
   token and never read it back.
-- A subscription goes (Ruling 312) when: the switch is turned off on that device; the device logs
-  out; "Log out everywhere"; "Log out this device" or the eviction of a fourth device (cascade);
+- A subscription goes (Ruling 312) when: the device logs out; "Log out everywhere"; "Log out this device" or the eviction of a fourth device (cascade);
   the push service says the token is dead (Rulings 330, 332: FCM 404 with `UNREGISTERED` or 400 on
   the token; APNs 410 or `BadDeviceToken`; web 404 or 410); the device was not
   used for 90 days; the person is deleted. A blocked person or an inactive firm or membership keeps
@@ -326,7 +348,13 @@ node dist/cli/vapid-keys.js`; put both lines into `core.env`. Keep a sealed copy
 - A wrong service account or APNs key raises `push_sender_refused` to the alert numbers within a
   day.
 
-**To switch off again:** `PUSH_APP=off` / `PUSH_WEB=off` in `dmz.env` (the switch disappears at
-the next `/me`), or `NOTIFY_PUSH=off` / `WEB_PUSH=off` in `core.env` (within 5 minutes).
-Subscriptions stay in the database and are used again when it is switched back on; delete them
-with `DELETE FROM auth.push_subscription` if the switch-off is for good.
+**To stop sending:** `NOTIFY_PUSH=off` (app) / `WEB_PUSH=off` (web) in `core.env`, then recreate the worker. Only
+these stop pushes: the worker sends to every registered phone while its sender is on. Within 5 minutes the heartbeat
+says off and the API stops offering push too.
+
+**`PUSH_APP=off` / `PUSH_WEB=off` alone does not stop pushes** (push review 09-12-2026, finding 10). It only stops
+the API offering push on that channel: `features.push` is false at the next `/me`, the app asks no one and
+registers no new phone, and every `/v1/push/*` route answers 404 (also `DELETE`). Phones already registered keep
+getting pushes while the worker's sender is on. Use it to pause new registrations, never to stop sending; to stop
+for good set both (`NOTIFY_PUSH=off` and `PUSH_APP=off`). Subscriptions stay in the database and are used again
+when it is switched back on; delete them with `DELETE FROM auth.push_subscription` if the switch-off is for good.

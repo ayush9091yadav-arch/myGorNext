@@ -97,7 +97,8 @@ import { loadProvisioningTls } from './provisioning/tls.js';
 import { createSyncQueue } from './queues.js';
 import { SapReader } from './sap/sap-reader.js';
 import { OutsideTrafficWatch } from './outside-traffic/watch.js';
-import { dailyAtIst, every, type Stoppable } from './schedule.js';
+import { dailyAtIst, every, failureCause, jobWatch, type Stoppable } from './schedule.js';
+import { WorkerWatch } from './worker-watch.js';
 
 function providers(config: SyncConfig): { whatsapp: WhatsAppSender; mailer: Mailer } {
   // loadConfig allows the fakes only in development or test, and requires the real settings.
@@ -793,13 +794,11 @@ async function main(): Promise<void> {
   const heartbeat = () => writePushHeartbeat(db, new Date(), modes.app, modes.web, modes.publicKey);
   jobs.push(every('push_heartbeat', 60_000, heartbeat, log));
   heartbeat().catch((err: unknown) =>
-    log.warn(
-      { job: 'push_heartbeat', reason: err instanceof Error ? err.constructor.name : 'unknown' },
-      'job failed',
-    ),
+    log.warn({ job: 'push_heartbeat', ...failureCause(err) }, 'job failed'),
   );
   const pushOn = push.app !== undefined || push.web !== undefined;
-  if (notifySender !== undefined || config.notify.email || pushOn) {
+  const notifyQueue = notifySender !== undefined || config.notify.email || pushOn;
+  if (notifyQueue) {
     const notifyMessages = new NotificationMessages({
       pool: db,
       log,
@@ -891,8 +890,13 @@ async function main(): Promise<void> {
     );
   } else log.warn('account deletion: ACCOUNT_DELETION is off; requests wait in their outbox');
 
+  // Push review 09-12 (finding 6): stalled or failing jobs and a late notification queue alert.
+  const workerWatch = new WorkerWatch({ pool: urgentDb, log, watch: jobWatch, notifyQueue });
+  jobs.push(every('worker_watch', 60_000, () => workerWatch.runOnce(), log));
+
   const health = buildHealthServer(
     {
+      checkJobs: () => jobWatch.stalled().length === 0,
       checkRedis: async () => (await healthRedis.ping()) === 'PONG',
       checkDb: async () => {
         await db.query('SELECT 1');

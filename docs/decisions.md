@@ -4202,3 +4202,34 @@ phones that already allow notifications, so after a log out, "Log out everywhere
 12 and older, or back from Settings, push stayed off for good (push review 09-12-2026: 4 of 22 app phones
 registered). There is no in-app off switch any more, so this overrides no choice. App change (`push.ts` `syncPush`):
 reaches phones with the next OTA update.
+
+## Ruling 544 (owner 09-12-2026): offers and launches push to every registered phone; push quiet hours fixed
+
+The app and the web have no alert settings screen any more, and offers and launches were opt-in (Ruling 192), so
+nobody could ever turn them on: 59 offer notices on 7-8 December made 0 pushes (push review 09-12-2026, finding 2).
+Decided by the owner (through the delegate):
+
+- **Offers and new launches follow GroNext's own per-type switch** (the `offer` and `launch` rows of the Sales
+  Connect settings feed, default on) and go to every registered phone of every role that may see them. A person's
+  saved groups no longer apply to them for push. The caps stay: at most **2 offer or launch pushes a week** and **20
+  pushes a day** per person.
+- **Push quiet hours are fixed at 21:00-09:00 IST** for everyone (a push due then waits until 09:00); GroNext's own
+  global quiet hours hold too when set. A saved per-person value no longer changes them.
+- **Amounts stay off**: nothing can switch "Show amounts" on, and the docs no longer promise a switch, groups or an
+  in-app off. A person who wants fewer pushes uses the phone's settings (Android channels "Brand offers", "New
+  launches"; the iPhone's per-app switch).
+- WhatsApp and the e-mail copy keep Ruling 192 (opt-in for offers and launches); both are off on live.
+
+Server only (`notify/messages.ts` `groupOn`, `allowed`); no app update. Undo: drop the push branch of `groupOn` and
+the fixed quiet hours in `allowed`.
+
+## Ruling 49 amended (09-12-2026): only a security-relevant provisioning change signs a person out
+
+A raised `auth.person.version` ends every session of the person, which looks like a random log-out. Live (R440,
+read 09-12-2026): no name change or identical resend raised it, but each "store added" did (9 events), and an e-mail
+change would have. Now only a **mobile number change, a block (person or store), a removal from a store or a role
+change** (and `user.logout_all`; for a brand login its brands or last day) raise it. A store added, a store
+membership unblocked, a name change and an **e-mail change** do not. An e-mail change is still held 24 h with notice
+(security design flow F) but ends no device or session: sign-in is by the mobile number only and no session or cache
+reads the e-mail. Migration 100 exempts `email` from `auth.person_guard`. Server only (`provisioning/apply.ts`,
+`provisioning/jobs.ts`); no app update.

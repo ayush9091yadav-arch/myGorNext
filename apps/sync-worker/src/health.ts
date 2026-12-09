@@ -10,6 +10,12 @@ import { type DevInboxSource, registerDevInbox } from './notify/dev-inbox.js';
 export interface HealthChecks {
   checkRedis: () => Promise<boolean>;
   checkDb: () => Promise<boolean>;
+  /**
+   * Push review 09-12 (finding 6): false while a scheduled job's run has not ended past its
+   * limit (the worker is up but not looping). Then /health answers 503, so Docker marks the
+   * container unhealthy and the host watch (infra/monitor/worker-watch.py) e-mails.
+   */
+  checkJobs?: () => boolean;
   /** The port the server listens on: only Host 127.0.0.1:<port> or localhost:<port> is answered. */
   port?: number;
 }
@@ -31,7 +37,8 @@ async function safe(check: () => Promise<boolean>): Promise<boolean> {
 }
 
 /**
- * Plain Fastify. Always 200; the booleans say what is reachable. Caller binds 127.0.0.1 only.
+ * Plain Fastify. 200 unless a job loop has stalled (503, `checkJobs`); the booleans say what is
+ * reachable (a database or Redis outage still answers 200: it passes, and the jobs retry). Caller binds 127.0.0.1 only.
  * `devInbox` (development with the fake sender only, see devInboxSource) adds `GET /dev/inbox`;
  * `devIssues` (development with ISSUE_PUSH=fake only) adds `GET /dev/issues`, the reports the fake
  * Sales Connect receiver got; `devNotify` (development with NOTIFY_WHATSAPP=fake only) adds
@@ -147,9 +154,17 @@ export function buildHealthServer(
           at: p.at,
         })),
     }));
-  app.get('/health', async () => {
+  app.get('/health', async (_req, reply) => {
     const [redis, db] = await Promise.all([safe(checks.checkRedis), safe(checks.checkDb)]);
-    return { status: 'ok', redis, db };
+    if (checks.checkJobs === undefined) return { status: 'ok', redis, db };
+    let jobs = false;
+    try {
+      jobs = checks.checkJobs();
+    } catch {
+      jobs = false;
+    }
+    if (!jobs) return reply.code(503).send({ status: 'stalled', redis, db, jobs });
+    return { status: 'ok', redis, db, jobs };
   });
   return app;
 }

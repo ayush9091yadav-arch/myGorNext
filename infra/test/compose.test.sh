@@ -50,7 +50,12 @@ bad = []
 for name, s in json.load(sys.stdin)["services"].items():
     if "healthcheck" not in s: bad.append(name + ": healthcheck")
     if s.get("cap_drop") != ["ALL"]: bad.append(name + ": cap_drop ALL")
-    if s.get("logging", {}).get("options", {}).get("max-size") != "10m": bad.append(name + ": log rotation")
+    lg = s.get("logging", {})
+    if name in ("api", "sync-worker"):
+        # Push review 09-12: the host journal, so the logs outlive a new container (each release).
+        if lg.get("driver") != "journald" or lg.get("options", {}).get("tag") != "mygronext-" + name:
+            bad.append(name + ": journald log with tag mygronext-" + name)
+    elif lg.get("options", {}).get("max-size") != "10m": bad.append(name + ": log rotation")
     if "no-new-privileges:true" not in s.get("security_opt", []): bad.append(name + ": no-new-privileges")
     if not s.get("mem_limit"): bad.append(name + ": mem_limit")
     if not s.get("pids_limit"): bad.append(name + ": pids_limit")

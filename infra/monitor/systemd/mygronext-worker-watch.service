@@ -1,0 +1,20 @@
+# Host-side watch of the sync worker (push review 09-12-2026). Applied by a release, by the owner
+# (as root):
+#   cp mygronext-worker-watch.{service,timer} /etc/systemd/system/ && systemctl daemon-reload
+#   systemctl enable --now mygronext-worker-watch.timer
+# EnvironmentFile: the server's settings file, which holds SMTP_URL, MAIL_FROM and ALERT_EMAILS
+# (on the R440 /srv/mygronext/config/r440.env). User: the login in the `docker` group that owns
+# /srv/mygronext (replace `mygronext` below). Set WATCH_CONTAINER if the worker container has another name.
+[Unit]
+Description=myGroNext sync worker watch (e-mails when the worker is down)
+After=docker.service
+
+[Service]
+Type=oneshot
+User=mygronext
+EnvironmentFile=/srv/mygronext/config/r440.env
+Environment=WATCH_CONTAINER=mygronext-sync-worker-1
+StateDirectory=mygronext-worker-watch
+ExecStart=/usr/bin/python3 -I /srv/mygronext/deploy/monitor/worker-watch.py
+# Exit 1 means "the worker is down" (already e-mailed); not a failure of this unit.
+SuccessExitStatus=1

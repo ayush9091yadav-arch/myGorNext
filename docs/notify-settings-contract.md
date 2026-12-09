@@ -37,15 +37,20 @@ arrives (the person's own settings decide, exactly as before).
 - `quiet_hours`: one global pair (IST, `HH:MM`, different), or null. Pushes inside it wait for its end.
 - `broadcast_daily_cap`: broadcasts a partner can get per IST day (1-20, default 2); myGroNext enforces it too.
 - `contact`: accepted (an object or null) and not used by the notify jobs.
-- **How a copy gates the push** (on top of the person's own settings, which installed apps still show and save):
-  a type whose row says `push: false` sends no push (checked at fan-out and again at send, `type_off`); the person's
-  alert groups still count for every kind that has a group; the global quiet hours hold a push as the person's own do
-  (both apply); an amount shows only when the type row's `show_amounts` **and** the person's "Show amounts" are on.
+- **How a copy gates the push.** No app or web screen shows or saves a person's alert settings any more (push
+  review 09-12-2026); a row saved earlier still counts. A type whose row says `push: false` sends no push (checked at
+  fan-out and again at send, `type_off`). For **`offer` and `launch` this row is the only switch** (Ruling 544): on
+  means every registered phone of every role that may see it, at most 2 offer or launch pushes a week per person.
+  The other kinds also honour a group a person turned off earlier. Push quiet hours are fixed at 21:00-09:00 IST for
+  everyone; the global `quiet_hours` hold a push as well (both apply). An amount would show only when the type row's
+  `show_amounts` **and** the person's stored "Show amounts" are on; nothing can set the latter, so amounts stay off.
   `in_app: false` hides the type from the Notifications list and the bell (API and the badge count alike). The
   message channels (WhatsApp, e-mail) ignore the copy: consent defaults and the person's settings, as before.
 - **Consent.** Offers, launches and broadcasts are promotional; the consent text says promotional messages go only to
   people who opted in. The `offer`, `launch` and `broadcast` rows' `push` flag is the owner's switch for them: default
-  on, as asked, but the owner should decide it knowingly.
+  on, as asked (Ruling 544, 09-12-2026), but the owner should decide it knowingly. A person who does not want them
+  turns the "Brand offers" or "New launches" channel off in the phone's settings (Android), or myGroNext's
+  notifications (iPhone).
 
 ## Broadcasts feed: `sales_connect.portal.broadcasts_feed?v=1`
 

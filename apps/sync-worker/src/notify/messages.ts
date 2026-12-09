@@ -41,7 +41,8 @@ import type { Mailer } from './mailer.js';
 import type { NotifySender } from './notify-sender.js';
 import { unreadCount } from './unread.js';
 import { reasonOf } from './otp-dispatcher.js';
-import type { PushOutcome, PushSender, PushTarget } from './push-sender.js';
+import { type PushOutcome, type PushSender, type PushTarget, reasonWord } from './push-sender.js';
+import { failureCause } from '../schedule.js';
 
 /**
  * Message alerts for notifications (plan 10, Rulings 190-194). Off in the read-only pilot: main
@@ -49,8 +50,8 @@ import type { PushOutcome, PushSender, PushTarget } from './push-sender.js';
  *
  * Fan-out: each new notice becomes one core.notify_message row per channel for each active person
  * of the firm whose role may see the kind and who has its group on (Documents, Payments and
- * Deliveries on by default; Offers and New launches only once turned on). A notice older than 24
- * hours gets none. Send: every check is made again at send time (the person, the role, the
+ * Deliveries on by default; Offers and New launches only once turned on, except by push, where
+ * they follow GroNext's per-type switch only: Ruling 544). A notice older than 24 hours gets none. Send: every check is made again at send time (the person, the role, the
  * settings, STOP); quiet hours move a message to their end; marketing messages stop at 2 a person
  * a week; a message not sent within 24 hours of its notice expires; 5 failed tries end it.
  *
@@ -119,8 +120,8 @@ type Channel = 'whatsapp' | 'email' | 'push';
 /**
  * GroNext's settings (catalogue.notify_settings, the last good copy of the settings feed,
  * docs/notify-settings-contract.md): per type push / in-app / amounts, and the global quiet hours.
- * They gate the PUSH channel on top of the person's own settings, which installed apps still show
- * and save: a type whose row says push off sends none, the global quiet hours hold a push as the
+ * They gate the PUSH channel on top of the person's own settings (no app or web screen saves those
+ * any more; a choice saved earlier still counts, except for offers and launches, Ruling 544): a type whose row says push off sends none, the global quiet hours hold a push as the
  * person's do, and an amount shows only while both the type row and the person allow it. With no
  * copy ever synced, nothing changes: every type is on and the person's settings alone decide.
  */
@@ -151,6 +152,34 @@ function typeSetting(
  * that pushes (a broadcast) has no group to switch and the existing channel GROUPLESS_PUSH_CHANNEL.
  */
 const groupOf = (k: NotificationKind): NotifyCategory | null => CATEGORY_OF[k];
+
+/**
+ * Ruling 544 (push review 09-12, finding 2): the app has no alert settings screen any more, so
+ * nobody can turn a group on. For PUSH, offers and launches follow GroNext's per-type switch
+ * (catalogue.notify_settings) only and go to every registered phone; the 2-a-week marketing cap
+ * and the 20-a-day cap still hold. Every other group still honours a choice saved earlier (the
+ * defaults have them on). WhatsApp and the e-mail copy keep the opt-in rule of Ruling 192.
+ */
+function groupOn(prefs: Prefs, category: NotifyCategory | null, channel: Channel): boolean {
+  if (category === null) return true;
+  if (channel === 'push' && MARKETING_CATEGORIES.includes(category)) return true;
+  return prefs.on.includes(category);
+}
+
+/**
+ * Push review 09-12 (finding 9): the send order. Transactional notices (documents, payments,
+ * deliveries, orders, schemes) go first, then GroNext broadcasts, then offers and launches, so a
+ * large broadcast never delays an order update. Within a class: oldest due first.
+ */
+const SEND_PRIORITY = `CASE WHEN q.marketing THEN 2 WHEN n.kind = 'broadcast' THEN 1 ELSE 0 END`;
+
+/** A fixed reason word for an alert detail: `http_500`, `network`, or the error class. */
+export function alertReason(reason: string): string {
+  const http = /HTTP (\d{3})/.exec(reason);
+  if (http) return `http_${http[1]}`;
+  if (/^[a-z][a-z0-9_]{0,39}$/.test(reason)) return reason;
+  return reasonWord(reason.replace(/^SendFailed: /, ''));
+}
 const pushesWithoutGroup = (k: NotificationKind): boolean => GROUPLESS_PUSH_KINDS.includes(k);
 
 interface DueRow {
@@ -343,8 +372,9 @@ export class NotificationMessages {
           const rowsPerson: string[] = [];
           const rowsChannel: Channel[] = [];
           for (const p of people) {
-            if (category !== null && !prefsOf(p).on.includes(category)) continue;
+            const pp = prefsOf(p);
             for (const ch of channels) {
+              if (!groupOn(pp, category, ch)) continue;
               // Plan 13 (Ruling 259, amended by 316): an order notice pushes, never a message
               // (a broadcast too).
               if (!this.kinds(p.role, ch).includes(n.kind)) continue;
@@ -403,12 +433,47 @@ export class NotificationMessages {
               AND EXISTS (SELECT 1 FROM core.firm f WHERE f.id = q.firm_id AND f.active)
          LEFT JOIN dealer.notify_pref pr ON pr.firm_id = q.firm_id AND pr.person_id = q.person_id
         WHERE q.state = 'pending' AND q.next_at <= $1
-        ORDER BY q.next_at, q.id LIMIT $2`,
+        ORDER BY ${SEND_PRIORITY}, q.next_at, q.id LIMIT $2`,
       [now, SEND_BATCH],
     );
     let sent = 0;
-    for (const r of rows) if (await this.one(r, now, st)) sent++;
+    for (const r of rows) {
+      // Push review 09-12 (finding 7): one row whose handling throws must not block the queue
+      // (it would be first again 30 seconds later, forever). It ends failed with a reason.
+      try {
+        if (await this.one(r, now, st)) sent++;
+      } catch (err) {
+        await this.rowFailed(r, now, err);
+      }
+    }
     return sent;
+  }
+
+  /** A row whose handling threw: failed `row_error`, a readable cause logged, one alert. */
+  private async rowFailed(r: DueRow, now: Date, err: unknown): Promise<void> {
+    this.deps.log.warn(
+      {
+        job: 'notify_messages',
+        messageId: r.id,
+        channel: r.channel,
+        kind: r.kind,
+        ...failureCause(err),
+      },
+      'message row failed, moved to failed',
+    );
+    try {
+      await this.finish(r.id, 'failed', 'row_error');
+      await this.alert(now, 'notify_send_failed', 2, {
+        message_id: r.id,
+        channel: r.channel,
+        reason: 'row_error',
+      });
+    } catch (e) {
+      this.deps.log.warn(
+        { job: 'notify_messages', messageId: r.id, ...failureCause(e) },
+        'could not mark the message row failed',
+      );
+    }
   }
 
   private async finish(
@@ -501,7 +566,9 @@ export class NotificationMessages {
       }
       prefs = { ...prefs, amounts: prefs.amounts && t.show_amounts, globalQuiet: st.quiet };
     }
-    if (category !== null && !prefs.on.includes(category)) {
+    // Ruling 544: push quiet hours are fixed at 21:00-09:00 IST for everyone (no screen sets them).
+    if (r.channel === 'push') prefs = { ...prefs, quiet: DEFAULT_QUIET };
+    if (!groupOn(prefs, category, r.channel)) {
       await this.finish(r.id, 'skipped', 'opted_out');
       return null;
     }
@@ -559,7 +626,11 @@ export class NotificationMessages {
       'message alert failed',
     );
     if (done)
-      await this.alert(now, 'notify_send_failed', 2, { message_id: r.id, channel: r.channel });
+      await this.alert(now, 'notify_send_failed', 2, {
+        message_id: r.id,
+        channel: r.channel,
+        reason: alertReason(reason),
+      });
   }
 
   private async markSent(r: DueRow, now: Date): Promise<void> {

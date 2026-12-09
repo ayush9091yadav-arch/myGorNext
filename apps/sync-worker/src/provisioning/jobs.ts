@@ -24,7 +24,8 @@ export class ProvisioningJobs {
   constructor(private readonly deps: ProvisioningJobsDeps) {}
 
   /**
-   * Applies held changes whose 24 h are over (every minute), each with a version bump. A
+   * Applies held changes whose 24 h are over (every minute); a new mobile number, an unblock and a
+   * role change raise the version (Ruling 49 amended 09-12-2026). A
    * cancelled change (a later block, or a newer event that no longer wants it) is skipped.
    * Returns how many were applied.
    */
@@ -65,8 +66,8 @@ export class ProvisioningJobs {
     h: { id: string; person_ref: string; change: HeldChange },
     now: Date,
   ): Promise<boolean> {
-    const pr = await db.query<{ id: string; status: string }>(
-      'SELECT id, status FROM auth.person WHERE ext_ref = $1 FOR UPDATE',
+    const pr = await db.query<{ id: string; status: string; mobile: string }>(
+      'SELECT id, status, mobile FROM auth.person WHERE ext_ref = $1 FOR UPDATE',
       [h.person_ref],
     );
     const p = pr.rows[0];
@@ -84,11 +85,14 @@ export class ProvisioningJobs {
         );
         return false;
       }
-      // Devices enrolled during the hold go too: the new number starts clean.
-      await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
+      // A new number: devices enrolled during the hold go too, the new number starts clean, and
+      // every session ends. An e-mail change alone keeps both (Ruling 49 amended 09-12-2026;
+      // migration 100 lets the e-mail change without a version bump).
+      const newMobile = c.mobile !== p.mobile;
+      if (newMobile) await db.query('DELETE FROM auth.trusted_device WHERE person_id = $1', [p.id]);
       await db.query(
-        'UPDATE auth.person SET mobile = $2, email = $3, version = version + 1 WHERE id = $1',
-        [p.id, c.mobile, c.email],
+        'UPDATE auth.person SET mobile = $2, email = $3, version = version + $4 WHERE id = $1',
+        [p.id, c.mobile, c.email, newMobile ? 1 : 0],
       );
     } else if (c.kind === 'unblock') {
       if (p.status !== 'blocked' || (await adminBlocked(db, p.id))) return false;
@@ -99,12 +103,20 @@ export class ProvisioningJobs {
     } else {
       const f = await db.query('SELECT 1 FROM core.firm WHERE id = $1 AND active', [c.firmId]);
       if ((f.rowCount ?? 0) === 0) return false;
+      const was = await db.query<{ role: string; status: string }>(
+        'SELECT role, status FROM auth.membership WHERE person_id = $1 AND firm_id = $2',
+        [p.id, c.firmId],
+      );
+      const before = was.rows[0];
       await db.query(
         `INSERT INTO auth.membership (person_id, firm_id, role, status) VALUES ($1, $2, $3, 'active')
          ON CONFLICT (person_id, firm_id) DO UPDATE SET role = EXCLUDED.role, status = 'active'`,
         [p.id, c.firmId, c.role],
       );
-      await db.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [p.id]);
+      // Ruling 49 (amended 09-12-2026): a role change on an active membership signs the person
+      // out; a store added or unblocked (more access) does not.
+      if (before !== undefined && before.status === 'active' && before.role !== c.role)
+        await db.query('UPDATE auth.person SET version = version + 1 WHERE id = $1', [p.id]);
     }
     await db.query('INSERT INTO audit.event (at, action, detail) VALUES ($1, $2, $3)', [
       now,
