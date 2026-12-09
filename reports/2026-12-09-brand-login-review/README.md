@@ -180,7 +180,7 @@ No server, API, allow-list or database change. JavaScript only.
 | `node scripts/check-env-docs.mjs`                                                                                                                      | Pass (171 variables)                            |
 
 Docs updated: `docs/guides/store-guide.md` (For brand staff), `docs/architecture.md` (app gating in a brand login),
-`docs/design-tokens.md` (the banner cut), `docs/decisions.md` (Ruling 540: the owner's 09-12 direction and this review).
+`docs/design-tokens.md` (the banner cut), `docs/decisions.md` (Ruling 545: the owner's 09-12 direction and this review).
 
 ## For the owner to decide
 

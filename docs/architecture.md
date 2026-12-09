@@ -237,7 +237,7 @@ code in the **app only** and sees the products and brand pages of their allowed 
   `useCatalogueHome` and the search panel take those in a brand login. You is `BrandYou.tsx`, a short page of the
   store You page's parts (hello, the brands as rows that open each store, what the login shows, Call GroNext, Log
   out). The server still limits every read to the session's brands. No server change.
-- App gating in a brand login (Ruling 540; the server allow-list stays the rule, this only keeps dead or store-only
+- App gating in a brand login (Ruling 545; the server allow-list stays the rule, this only keeps dead or store-only
   controls off the screen): `BrandHome.open` drops the store-only Shop routes (`brandRouteAllowed`: `bought`,
   `explain`); `ExplainLink` ("Explain to customer") is not drawn; the Home banner is `BANNER_BARE_CUT` shorter because
   no cards sit over its foot; a login with no brand yet gets `BrandEmpty` on Home and Shop; the search panel's

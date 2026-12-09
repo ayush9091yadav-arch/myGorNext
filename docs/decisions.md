@@ -4218,7 +4218,7 @@ The store's asked price stays on the line. Before any line is decided the totals
 (`orders.repo.ts` ORDER_COLUMNS and the detail's line totals); no app update needed. Sales Connect takes the same
 approved price, with the NLC at the decision, into the order's own rows.
 
-## Ruling 540 (owner 09-12-2026): the brand app is the store app; review of every brand-login screen
+## Ruling 545 (owner 09-12-2026): the brand app is the store app; review of every brand-login screen
 
 Owner 09-12-2026: **the brand app is the store app.** A brand login uses the store's Home, Shop and tab bar (**Home ·
 Shop · You**) with only its brands' data, plus a short You page with Log out. No range summary card and no brand
