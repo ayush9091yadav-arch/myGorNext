@@ -29,19 +29,24 @@ export const MOTION = {
   popDownMs: 140,
   /** A sheet sliding up (Vaul's curve, `easeSheet`); its scrim fades in the same time. */
   sheetInMs: 320,
-  /** A sheet going away after a tap outside or Back: quicker than it came. */
-  sheetOutMs: 220,
+  /** A sheet going away (any close): quicker than it came, so it never holds a tap up. */
+  sheetOutMs: 200,
   /** A drag on a sheet's handle further than this share of its height closes it on release. */
   sheetCloseShare: 0.4,
-  /** ... or a flick downwards faster than this (pt per ms, PanResponder's vy). */
-  sheetFlick: 0.11,
+  /**
+   * ... or a flick downwards faster than this (pt per ms, PanResponder's vy). Vaul's value for a
+   * drawer (0.11 is Sonner's, for a toast: too easy for a sheet with a list in it).
+   */
+  sheetFlick: 0.45,
   /** A toast rising from the bottom edge, and leaving the same way, a little quicker. */
   toastInMs: 300,
   toastOutMs: 220,
   /** How far a toast travels (pt) and the scale it starts from (never 0). */
   toastRise: 16,
-  /** Something appearing on its own (a toast, a confirmation): from 0.96, never from 0. */
-  enterScale: 0.96,
+  /** A progress bar's fill growing to its new value (explains progress; seen now and then). */
+  fillMs: 450,
+  /** A button's words changing after a tap (cross-fade in place). */
+  swapMs: 150,
   /** A rare moment (an order request sent): its lines arrive this far apart, at most 5. */
   stagger: [0, 50, 90, 120, 140],
   /** ... each rising this far while it fades in. */

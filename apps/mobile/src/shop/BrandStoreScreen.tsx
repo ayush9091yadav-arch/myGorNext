@@ -19,7 +19,7 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
-import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
+import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   BRAND_STORE_LETTERS,
@@ -889,45 +889,47 @@ function Bar({
       >
         <Icon name={Platform.OS === 'android' ? 'share-android' : 'share'} size={22} />
       </Pressable>
-      {menu && (
-        <SheetModal onRequestClose={() => setMenu(false)}>
-          <SheetScrim style={[b.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}>
-            <SheetOutside style={b.outside} onClose={() => setMenu(false)} />
-            <SheetPanel
-              style={[b.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
-              onClose={() => setMenu(false)}
-            >
-              <View accessibilityRole="menu">
-                <Text style={b.sheetTitle} accessibilityRole="header">
-                  {`${d.brand.name} store`}
-                </Text>
-                {tabs.map((x) => {
-                  const isOffers = x.key === 'offers';
-                  const g = 'group' in x ? x.group : undefined;
-                  const sel = isOffers ? offers : !offers && group === g;
-                  return (
-                    <Pressable
-                      key={x.key}
-                      accessibilityRole="menuitem"
-                      accessibilityLabel={x.label}
-                      accessibilityState={{ selected: sel }}
-                      onPress={() => {
-                        setMenu(false);
-                        if (isOffers) onOffers();
-                        else onGroup(g);
-                      }}
-                      style={({ pressed }) => [b.sheetRow, pressed && pressedFx]}
-                    >
-                      <Text style={[b.sheetText, sel && b.sheetTextOn]}>{x.label}</Text>
-                      {sel && <Icon name="check" size={18} color={az.link} />}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </SheetPanel>
-          </SheetScrim>
-        </SheetModal>
-      )}
+      <SheetPresence show={menu}>
+        {menu && (
+          <SheetModal onRequestClose={() => setMenu(false)}>
+            <SheetScrim style={[b.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}>
+              <SheetOutside style={b.outside} onClose={() => setMenu(false)} />
+              <SheetPanel
+                style={[b.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
+                onClose={() => setMenu(false)}
+              >
+                <View accessibilityRole="menu">
+                  <Text style={b.sheetTitle} accessibilityRole="header">
+                    {`${d.brand.name} store`}
+                  </Text>
+                  {tabs.map((x) => {
+                    const isOffers = x.key === 'offers';
+                    const g = 'group' in x ? x.group : undefined;
+                    const sel = isOffers ? offers : !offers && group === g;
+                    return (
+                      <Pressable
+                        key={x.key}
+                        accessibilityRole="menuitem"
+                        accessibilityLabel={x.label}
+                        accessibilityState={{ selected: sel }}
+                        onPress={() => {
+                          setMenu(false);
+                          if (isOffers) onOffers();
+                          else onGroup(g);
+                        }}
+                        style={({ pressed }) => [b.sheetRow, pressed && pressedFx]}
+                      >
+                        <Text style={[b.sheetText, sel && b.sheetTextOn]}>{x.label}</Text>
+                        {sel && <Icon name="check" size={18} color={az.link} />}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </SheetPanel>
+            </SheetScrim>
+          </SheetModal>
+        )}
+      </SheetPresence>
     </Band>
   );
 }

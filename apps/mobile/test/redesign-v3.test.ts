@@ -51,7 +51,7 @@ vi.mock('../src/api/client', () => ({
 
 import { brandInitials } from '../src/home/Hero';
 import { MOTION } from '../src/ui/motion';
-import { rubberBand, sheetRelease } from '../src/ui/Sheet';
+import { SheetPresence, dimAt, inDragZone, rubberBand, sheetRelease } from '../src/ui/Sheet';
 
 const src = (p: string) => readFileSync(join(__dirname, '../src', p), 'utf8');
 
@@ -118,5 +118,54 @@ describe('redesign v3 (proposed Ruling 553): sheets, motion values, small fixes'
       'ordering/AddedSheet.tsx',
     ])
       expect(src(f)).not.toMatch(/animationType="slide"/);
+  });
+
+  it("review B3: the drag zone is the top 64 pt of where the panel really is, and a flick is Vaul's", () => {
+    // the panel lifted by a keyboard: its top is at 300, not at the window height minus its height
+    expect(inDragZone(310, 300, 64)).toBe(true);
+    expect(inDragZone(364, 300, 64)).toBe(true);
+    expect(inDragZone(420, 300, 64)).toBe(false);
+    expect(inDragZone(200, 300, 64)).toBe(false);
+    // not measured yet: never a drag
+    expect(inDragZone(310, null, 64)).toBe(false);
+    expect(MOTION.sheetFlick).toBeGreaterThanOrEqual(0.4);
+    expect(MOTION.sheetFlick).toBeLessThanOrEqual(0.5);
+    expect(sheetRelease(30, 0.2, 400)).toBe('back');
+  });
+
+  it('review S8: the dim follows the sheet: full at rest, half at half way, gone below', () => {
+    expect(dimAt(0, 400)).toBe(1);
+    expect(dimAt(200, 400)).toBe(0.5);
+    expect(dimAt(400, 400)).toBe(0);
+    expect(dimAt(-30, 400)).toBe(1);
+    expect(dimAt(900, 400)).toBe(0);
+  });
+
+  it('review B2: every sheet is kept by a presence, so every close (its buttons too) plays the exit', () => {
+    expect(src('Home.tsx')).toContain('<SheetPresence show={picking}>');
+    expect(src('home/AnnouncementBar.tsx')).toContain(
+      '<SheetPresence show={full && item !== null}>',
+    );
+    expect(src('shop/ProductScreen.tsx')).toContain('<SheetPresence show={!!p && sharing}>');
+    expect(src('shop/BrandStoreScreen.tsx')).toContain('<SheetPresence show={menu}>');
+    expect(src('prompts/AppOpenPrompts.tsx')).toContain('<SheetPresence show={popup !== null}>');
+    expect(src('ordering/AddedSheet.tsx')).toContain('<SheetPresence show={added !== null}>');
+    // without a renderer it is its children while shown, nothing once hidden
+    expect(SheetPresence({ show: false, children: 'x' })).toBeNull();
+    expect(SheetPresence({ show: true, children: 'x' })).not.toBeNull();
+  });
+
+  it('review S7: a close runs once, and the sheet takes no touch once it leaves', () => {
+    const s = src('ui/Sheet.tsx');
+    expect(s).toMatch(/if \(r\.current\.closing\) return;/);
+    expect(s).toMatch(/pointerEvents=\{ctx\.closing \? 'none' : 'auto'\}/);
+    expect(MOTION.sheetOutMs).toBeLessThanOrEqual(200);
+  });
+
+  it('review S6: no toast flash before quick suggestions, one announcement, at most about 3 s', () => {
+    const s = src('ordering/AddedSheet.tsx');
+    expect(s).toMatch(/const TOAST_GRACE_MS = 300;/);
+    expect(s).toMatch(/announceForAccessibility\?\.\('Added to cart'\)/);
+    expect(s).not.toMatch(/accessibilityLiveRegion/);
   });
 });

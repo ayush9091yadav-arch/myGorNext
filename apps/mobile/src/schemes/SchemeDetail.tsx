@@ -1,4 +1,5 @@
 import { Turn } from '../ui/Turn';
+import { BarFill } from '../ui/Fill';
 import { foldNext } from '../ui/motion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -449,11 +450,9 @@ export function Progress({ d, gap }: { d: SchemeDetail; gap: string | null }) {
         >
           {meter.cells === null ? (
             <View style={m.bar}>
-              <View
-                style={[
-                  m.barFill,
-                  { width: `${Math.round(meter.fraction * 100)}%`, backgroundColor: fill },
-                ]}
+              <BarFill
+                style={[m.barFill, { backgroundColor: fill }]}
+                fraction={Math.round(meter.fraction * 100) / 100}
               />
             </View>
           ) : (
@@ -538,7 +537,7 @@ export function Progress({ d, gap }: { d: SchemeDetail; gap: string | null }) {
             }}
           >
             <View style={m.rail}>
-              <View style={[m.railFill, { width: `${track.pos * 100}%`, backgroundColor: fill }]} />
+              <BarFill style={[m.railFill, { backgroundColor: fill }]} fraction={track.pos} />
               {track.stops
                 .filter((x) => x.mark)
                 .map((x) => (

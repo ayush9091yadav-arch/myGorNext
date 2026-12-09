@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
+import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ANNOUNCEMENT_PATH,
@@ -239,14 +239,16 @@ export function AnnouncementBar({ onOpen }: { onOpen?: (l: AnnouncementLink) => 
         onClose={close}
         onMore={() => setFull(true)}
       />
-      {full && item !== null && (
-        <AnnouncementSheetView
-          item={item}
-          onOpen={onOpen}
-          onClose={() => setFull(false)}
-          bottom={insets.bottom}
-        />
-      )}
+      <SheetPresence show={full && item !== null}>
+        {full && item !== null && (
+          <AnnouncementSheetView
+            item={item}
+            onOpen={onOpen}
+            onClose={() => setFull(false)}
+            bottom={insets.bottom}
+          />
+        )}
+      </SheetPresence>
     </>
   );
 }

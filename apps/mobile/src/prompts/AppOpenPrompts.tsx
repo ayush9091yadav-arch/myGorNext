@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
+import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PUSH_ASK_WORDS,
@@ -247,27 +247,30 @@ export function AppOpenPrompts({
         />
       </Modal>
     );
-  if (popup !== null)
-    return (
-      <SheetModal onRequestClose={() => seen(popup)}>
-        <SheetScrim style={s.scrim}>
-          <SheetOutside
-            accessibilityLabel={SCHEME_WORDS.popupClose}
-            style={s.fill}
-            onClose={() => seen(popup)}
-          />
-          <SchemePopupView
-            popup={popup}
-            onOpen={() => {
-              seen(popup);
-              onScheme(popup.link.code);
-            }}
-            onClose={() => seen(popup)}
-          />
-        </SheetScrim>
-      </SheetModal>
-    );
-  return null;
+  // Ruling 553: every close of the pop-up (its buttons too) plays the sheet's exit
+  return (
+    <SheetPresence show={popup !== null}>
+      {popup !== null && (
+        <SheetModal onRequestClose={() => seen(popup)}>
+          <SheetScrim style={s.scrim}>
+            <SheetOutside
+              accessibilityLabel={SCHEME_WORDS.popupClose}
+              style={s.fill}
+              onClose={() => seen(popup)}
+            />
+            <SchemePopupView
+              popup={popup}
+              onOpen={() => {
+                seen(popup);
+                onScheme(popup.link.code);
+              }}
+              onClose={() => seen(popup)}
+            />
+          </SheetScrim>
+        </SheetModal>
+      )}
+    </SheetPresence>
+  );
 }
 
 const s = StyleSheet.create({

@@ -57,8 +57,8 @@ export function Enter({
 }
 
 /**
- * A success mark that lands (an order request sent): from 0.8, never from nothing, on a soft
- * spring. Reduce Motion: a fade. Without a renderer it is its children.
+ * A success mark that lands (an order request sent): from 0.9, never from nothing, on a soft
+ * spring (damping ratio about 0.74: one small settle, no wobble; Emil Kowalski's bounce 0.1-0.3). Reduce Motion: a fade. Without a renderer it is its children.
  */
 export function PopIn({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const v = useAnimatedValue(0);
@@ -76,7 +76,7 @@ export function PopIn({ children, style }: { children: ReactNode; style?: StyleP
         : Animated.spring(v, {
             toValue: 1,
             stiffness: 260,
-            damping: 17,
+            damping: 24,
             mass: 1,
             useNativeDriver: nativeDriver(),
           });
@@ -95,7 +95,7 @@ export function PopIn({ children, style }: { children: ReactNode; style?: StyleP
     outputRange: [0, 1, 1],
     extrapolate: 'clamp',
   });
-  const scale = reduce ? 1 : v.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] });
+  const scale = reduce ? 1 : v.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   return (
     <Animated.View style={[style, { opacity, transform: [{ scale }] }]}>{children}</Animated.View>
   );

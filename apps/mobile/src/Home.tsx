@@ -11,6 +11,7 @@ import {
   usePageScrolled,
 } from './ui/useLayout';
 import { railTotal, STATUS_COLUMN_CLEAR, statusColumn, statusCorner } from './ui/layout';
+import { SheetPresence } from './ui/Sheet';
 import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -649,19 +650,21 @@ export function Home({ me }: { me: Me }) {
         )}
         {barOn && <AnnouncementBar onOpen={openAnnouncement} />}
       </View>
-      {picking && (
-        <FirmSheet
-          me={me}
-          items={ordering?.lines ?? 0}
-          busy={switching}
-          error={error}
-          onPick={(f) => void doSwitch(f)}
-          onClose={() => {
-            setPicking(false);
-            setError('');
-          }}
-        />
-      )}
+      <SheetPresence show={picking}>
+        {picking && (
+          <FirmSheet
+            me={me}
+            items={ordering?.lines ?? 0}
+            busy={switching}
+            error={error}
+            onPick={(f) => void doSwitch(f)}
+            onClose={() => {
+              setPicking(false);
+              setError('');
+            }}
+          />
+        )}
+      </SheetPresence>
       {error !== '' && (
         <Text style={s.error} accessibilityRole="alert">
           {error}

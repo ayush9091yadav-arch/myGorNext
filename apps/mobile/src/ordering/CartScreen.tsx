@@ -441,7 +441,21 @@ export function cartBlocks({
               <Text style={c.subtotal}>{subtotalLabel(cart.units)} </Text>
               <PriceFig fig={rupees(cart.totalInclGst)} size={22} />
             </View>
-            <Text style={c.inclGst}>incl. GST</Text>
+            {/* Ruling 553 (review S9): "Saving your cart changes…" shares the "incl. GST" line
+                (right side), so a units tap never moves the card and no blank band is kept */}
+            <View style={c.inclRow}>
+              <Text style={c.inclGst}>incl. GST</Text>
+              {!offline && (
+                <Text
+                  numberOfLines={1}
+                  style={[o.sub, c.savingText, pending > 0 ? null : c.quiet]}
+                  accessibilityElementsHidden={pending === 0}
+                  importantForAccessibility={pending > 0 ? 'auto' : 'no-hide-descendants'}
+                >
+                  Saving your cart changes…
+                </Text>
+              )}
+            </View>
             {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
             {gst && <GstRows split={gst} />}
             {schemeHint}
@@ -454,17 +468,6 @@ export function cartBlocks({
               />
             </View>
             {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
-            {/* Ruling 553 (Emil Kowalski, layout shift): the line keeps its room, so a units tap
-                never pushes the lines down; it is only seen and read while saving */}
-            {!offline && (
-              <Text
-                style={[o.sub, pending > 0 ? null : c.quiet]}
-                accessibilityElementsHidden={pending === 0}
-                importantForAccessibility={pending > 0 ? 'auto' : 'no-hide-descendants'}
-              >
-                Saving your cart changes…
-              </Text>
-            )}
             {waitingAdds > 0 && (
               <Text style={o.sub}>
                 {unitsText(waitingAdds)} added on this phone will show here once you’re online.
@@ -810,6 +813,8 @@ export function CartScreen({
 const c = StyleSheet.create({
   /** Kept in place, unseen (Ruling 553). */
   quiet: { opacity: 0 },
+  inclRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  savingText: { flexShrink: 1, marginLeft: 'auto', fontSize: 13, lineHeight: 17 },
   split: { flexDirection: 'row' },
   mainPane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   sidePane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', backgroundColor: t.floor },

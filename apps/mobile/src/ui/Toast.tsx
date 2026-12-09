@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, View, type StyleProp, type ViewStyle } from 'react-native';
 import { MOTION, easeOut, nativeDriver, useAnimatedValue, useReduceMotionSafe } from './motion';
+import { usePresence } from './Sheet';
 
 /**
  * Ruling 553: a toast (the store-switch "Now ordering for …", "Added to cart") arrives as Sonner's
@@ -10,7 +11,7 @@ import { MOTION, easeOut, nativeDriver, useAnimatedValue, useReduceMotionSafe } 
  * its children as they were.
  */
 export function ToastIn({
-  show = true,
+  show: wanted = true,
   children,
   style,
 }: {
@@ -22,6 +23,9 @@ export function ToastIn({
 }) {
   const v = useAnimatedValue(0);
   const reduce = useReduceMotionSafe();
+  // inside a SheetPresence (the Added-to-cart toast): it plays its exit when taken away
+  const presence = usePresence();
+  const show = wanted && !(presence?.leaving ?? false);
   let kept: { current: ReactNode } | null = null;
   let gone: [boolean, (b: boolean) => void] | null = null;
   try {
@@ -43,7 +47,10 @@ export function ToastIn({
         useNativeDriver: nativeDriver(),
       });
       a.start(({ finished }) => {
-        if (finished && !show) setGone(true);
+        if (finished && !show) {
+          setGone(true);
+          if (presence?.leaving) presence.done();
+        }
       });
       return () => a.stop();
     }, [show]);

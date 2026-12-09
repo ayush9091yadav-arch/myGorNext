@@ -1,4 +1,5 @@
 import { PressScale } from '../ui/PressScale';
+import { SwapIn } from '../ui/Fill';
 import { useContext, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Band } from '../ui/Bleed';
@@ -280,17 +281,19 @@ export function QuickAdd({
         (state === 'added' || state === 'kept') && o.quickDone,
       ]}
     >
-      <Text style={[o.quickText, big && o.quickBigText]}>
-        {state === 'busy'
-          ? 'Adding…'
-          : state === 'added'
-            ? 'Added ✓'
-            : state === 'kept'
-              ? 'Saved ✓'
-              : state === 'failed'
-                ? 'Try again'
-                : 'Add to cart'}
-      </Text>
+      <SwapIn swap={state}>
+        <Text style={[o.quickText, big && o.quickBigText]}>
+          {state === 'busy'
+            ? 'Adding…'
+            : state === 'added'
+              ? 'Added ✓'
+              : state === 'kept'
+                ? 'Saved ✓'
+                : state === 'failed'
+                  ? 'Try again'
+                  : 'Add to cart'}
+        </Text>
+      </SwapIn>
     </PressScale>
   );
 }

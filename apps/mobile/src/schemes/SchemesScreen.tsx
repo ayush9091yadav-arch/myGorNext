@@ -23,6 +23,7 @@ import { recordUsage } from '../usage';
 import { SchemeScreen } from './SchemeDetail';
 import { SchemeThumb } from './SchemePhotos';
 import { pressedFx } from '../ui/ds';
+import { BarFill } from '../ui/Fill';
 
 /** The bar of a scheme card (nothing when the scheme has no bar). */
 export function SchemeBar({ value, label }: { value: number | null; label: string }) {
@@ -35,7 +36,7 @@ export function SchemeBar({ value, label }: { value: number | null; label: strin
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: pct }}
     >
-      <View style={[c.fill, { width: `${pct}%` }]} />
+      <BarFill style={c.fill} fraction={pct / 100} />
     </View>
   );
 }

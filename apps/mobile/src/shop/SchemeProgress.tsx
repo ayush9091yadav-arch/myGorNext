@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BarFill } from '../ui/Fill';
 import { schemeProgressOf, type SchemeProgress as Progress } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, t, TARGET } from '../theme';
@@ -30,7 +31,7 @@ export function SchemeProgress({
             accessibilityLabel={s.title}
             accessibilityValue={{ min: 0, max: 100, now: pct }}
           >
-            <View style={[x.fill, { width: `${pct}%` }]} />
+            <BarFill style={x.fill} fraction={pct / 100} />
           </View>
         )}
         {s.sub ? <Text style={x.sub}>{s.sub}</Text> : null}

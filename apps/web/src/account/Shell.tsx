@@ -18,7 +18,6 @@ import {
 } from '@mygronext/shared';
 import { apiPost } from '../api/client';
 import { lookUpDocument } from './openDocument';
-import { armPhotoMorph, routeChange } from './photoMorph';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import logoDark from '../assets/brand/mygronext-lockup-dark.svg';
 import { useMe, useSession } from '../session';
@@ -343,7 +342,7 @@ export function Shell() {
     const on = () => {
       const next = routeFromHash(role, { deliveries: deliveriesOn, orders: { place, view } });
       // the same route keeps its object, so the page is not remounted or scrolled
-      routeChange(() => setRoute((r) => (r.page === next.page && r.arg === next.arg ? r : next)));
+      setRoute((r) => (r.page === next.page && r.arg === next.arg ? r : next));
       setMenu(false);
       const link = noticeLink(meRef.current);
       if (link !== null) {
@@ -356,12 +355,10 @@ export function Shell() {
     };
     on(); // the role can change with a firm switch
     window.addEventListener('hashchange', on);
-    document.addEventListener('click', armPhotoMorph, true);
     window.addEventListener('popstate', on);
     return () => {
       window.removeEventListener('hashchange', on);
       window.removeEventListener('popstate', on);
-      document.removeEventListener('click', armPhotoMorph, true);
     };
   }, [role, deliveriesOn, place, view]);
 

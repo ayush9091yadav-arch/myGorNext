@@ -57,6 +57,7 @@ import { FlatSheetContext, SectionHeader, Sheet } from '../account/ui';
 import { StackView } from '../nav/StackView';
 import { ReportScreen } from '../account/ReportScreen';
 import { ShareCardSheet } from './ShareCardSheet';
+import { SheetPresence } from '../ui/Sheet';
 import { AboutView, DeskLine, FamilyPicker, Highlights } from './ProductParts';
 import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpParts';
 import { Icon } from '../account/icons';
@@ -817,15 +818,17 @@ export function ProductScreen({
         </SheetPadContext.Provider>
       </FlatSheetContext.Provider>
       {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
-      {p && sharing && (
-        <ShareCardSheet
-          product={p}
-          firmName={firmName}
-          firmCity={firmCity}
-          firmPhone={firmPhone}
-          onClose={() => setSharing(false)}
-        />
-      )}
+      <SheetPresence show={!!p && sharing}>
+        {p && sharing && (
+          <ShareCardSheet
+            product={p}
+            firmName={firmName}
+            firmCity={firmCity}
+            firmPhone={firmPhone}
+            onClose={() => setSharing(false)}
+          />
+        )}
+      </SheetPresence>
     </View>
   );
   // Owner 27-11: "Report an issue with this product" opens the report screen over the product
