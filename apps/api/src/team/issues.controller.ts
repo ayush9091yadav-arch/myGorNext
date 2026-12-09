@@ -121,7 +121,10 @@ export class IssuesController {
         [s.firmId, s.personId],
       );
       const { today = 0, open = 0 } = c.rows[0] ?? {};
-      if (today >= ISSUE_DAILY_PER_PERSON || open >= ISSUE_OPEN_PER_FIRM) return null;
+      // Review 09-12 L9: the store's open cap must not let other logins (two Viewers) silence the
+      // Owner or a privacy request; those keep only the per-person daily cap.
+      const capped = s.role !== 'owner' && body.data.type !== 'privacy';
+      if (today >= ISSUE_DAILY_PER_PERSON || (capped && open >= ISSUE_OPEN_PER_FIRM)) return null;
       const r = await tx.query<IssueRow>(
         `INSERT INTO dealer.partner_issue (firm_id, person_id, role, type, body)
          VALUES ($1, $2, $3, $4, $5) RETURNING ${COLUMNS}`,

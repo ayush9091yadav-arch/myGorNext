@@ -166,6 +166,19 @@ describe('the schemes feed contract (v1)', () => {
     expect(one({ code: 'a'.repeat(41) }).success).toBe(false);
     expect(one({ letter_url: 'javascript:alert(1)' }).success).toBe(false);
     expect(one({ letter_url: '/letters/x.pdf' }).success).toBe(true);
+    // review 09-12 (web L3): never protocol-relative, never another site
+    for (const bad of [
+      '//evil.example/x.pdf',
+      '/\\evil.example/x.pdf',
+      'https:///x.pdf',
+      'https://evil.example/x.pdf',
+      'https://gronext.in.evil.example/x.pdf',
+      'https://user@xcelerate.gronext.in/x.pdf',
+      'http://xcelerate.gronext.in/x.pdf',
+    ])
+      expect(one({ letter_url: bad }).success, bad).toBe(false);
+    for (const ok of ['https://gronext.in/l.pdf', 'https://xcelerate.gronext.in/files/l.pdf'])
+      expect(one({ letter_url: ok }).success, ok).toBe(true);
   });
 
   it('forbidden keys: NLC, cost, funding, deviations, internal title, approver, credit limit, stock; but not the scheme quantities', () => {

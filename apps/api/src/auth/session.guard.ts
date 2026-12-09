@@ -33,7 +33,7 @@ import {
 } from '../scope/permission.decorator.js';
 import { BRAND_VIEW_KEY } from '../scope/brand-view.js';
 import { AbroadUse } from './abroad-use.js';
-import { PersonVersionCache } from './person-version.cache.js';
+import { PersonVersionCache, type RevokeReason } from './person-version.cache.js';
 import { ReviewLogin } from './review-login.js';
 import { browserFamily, country, type Transport, type UaFamily } from './request-context.js';
 import { budgetKey, type RateBucketName, SessionRate } from './session-rate.js';
@@ -62,6 +62,13 @@ const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
 
 const unauthenticated = () =>
   new UnauthorizedException({ code: 'unauthenticated', message: 'Authentication required' });
+
+const REVOKED_TEXT: Readonly<Record<RevokeReason, string>> = {
+  role_changed: 'Your role in this store changed',
+  store_blocked: 'Access to this store was stopped',
+};
+const revoked = (code: RevokeReason) =>
+  new UnauthorizedException({ code, message: REVOKED_TEXT[code] });
 
 /**
  * Ruling 543: the sid was replaced by a firm switch moments ago and its successor is live. Not a
@@ -211,7 +218,9 @@ export class SessionGuard implements CanActivate {
     if (verdict !== 'ok') {
       if (verdict === 'revoke_person') await this.sessions.destroyAllForPerson(s.personId);
       await end();
-      throw unauthenticated();
+      // Review 09-12 L2: a role change or a block says so (still a sign-out: 401, cookie cleared).
+      const why = await this.access.revokeReason(s.personId, s.firmId, s.role, s.brands);
+      throw why === null ? unauthenticated() : revoked(why);
     }
     if (abroad !== null) {
       // Ruling 514: only a device still trusted (not removed, used within 90 days) goes abroad.

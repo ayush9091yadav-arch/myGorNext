@@ -1,0 +1,10 @@
+# R440 single host (not the two-VM layout).
+[Unit]
+Description=Monthly myGroNext restore drill, 1st at 04:00 IST (R440)
+
+[Timer]
+OnCalendar=*-*-01 04:00:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

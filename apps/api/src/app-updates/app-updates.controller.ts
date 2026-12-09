@@ -20,7 +20,8 @@ import { Controller, Get, HttpException, Inject, Param, Req, Res } from '@nestjs
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { AppConfig } from '../config.js';
-import { CONFIG, LOGGER } from '../infra.js';
+import { CONFIG, Infra, LOGGER } from '../infra.js';
+import { publicIpLimit } from '../public/public-ip-limit.js';
 import { Public } from '../scope/permission.decorator.js';
 
 /** A stored manifest, directive or `current.json` is small; anything bigger is not ours. */
@@ -95,10 +96,14 @@ export class AppUpdatesController {
   constructor(
     @Inject(CONFIG) private readonly cfg: AppConfig,
     @Inject(LOGGER) private readonly log: Logger,
+    @Inject(Infra) private readonly infra: Infra,
   ) {}
 
   @Get('manifest')
   async manifest(@Req() req: FastifyRequest, @Res() reply: FastifyReply): Promise<void> {
+    // Review 09-12 L12: the manifest only; assets are immutable files by hash, and one office's
+    // phones updating together fetch many of them.
+    await publicIpLimit(this.infra, this.cfg, req);
     const root = this.cfg.appUpdatesDir;
     if (root === undefined)
       throw new HttpException({ code: 'not_found', message: 'Not found' }, 404);

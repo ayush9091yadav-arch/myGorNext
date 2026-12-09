@@ -38,9 +38,12 @@ describe('sessions and revocation', () => {
     });
   const exists = async (cookie: string) =>
     (await app.get(Infra).redis.exists(redisKeyOf(cookie))) === 1;
-  const expect401 = (res: { statusCode: number; json: () => unknown }) => {
+  const expect401 = (
+    res: { statusCode: number; json: () => unknown },
+    code: 'unauthenticated' | 'role_changed' | 'store_blocked' = 'unauthenticated',
+  ) => {
     expect(res.statusCode).toBe(401);
-    expect(ApiErrorBody.parse(res.json()).error.code).toBe('unauthenticated');
+    expect(ApiErrorBody.parse(res.json()).error.code).toBe(code);
   };
 
   beforeAll(async () => {
@@ -214,7 +217,11 @@ describe('sessions and revocation', () => {
       `UPDATE auth.person SET status = 'blocked', version = version + 1 WHERE id = $1`,
       [personId],
     );
-    await vi.waitFor(async () => expect401(await get(a)), { timeout: 3000, interval: 50 });
+    // review 09-12 L2: the first refusal says why (still a sign-out)
+    await vi.waitFor(async () => expect401(await get(a), 'store_blocked'), {
+      timeout: 3000,
+      interval: 50,
+    });
     expect(await exists(a)).toBe(false);
     expect(await exists(b)).toBe(false); // every session of the person is gone
     expect(await app.get(Infra).redis.exists(`person-sess:${personId}`)).toBe(0);
@@ -230,7 +237,10 @@ describe('sessions and revocation', () => {
       `UPDATE auth.membership SET status = 'blocked' WHERE person_id = $1 AND firm_id = $2`,
       [personId, firmA],
     );
-    await vi.waitFor(async () => expect401(await get(a)), { timeout: 3000, interval: 50 });
+    await vi.waitFor(async () => expect401(await get(a), 'store_blocked'), {
+      timeout: 3000,
+      interval: 50,
+    });
     expect(await exists(a)).toBe(false);
     expect((await get(b)).statusCode).toBe(200);
   });
@@ -252,14 +262,19 @@ describe('sessions and revocation', () => {
       `UPDATE auth.membership SET role = 'owner' WHERE person_id = $1 AND firm_id = $2`,
       [personId, firmA],
     );
-    await vi.waitFor(async () => expect401(await get(a)), { timeout: 3000, interval: 50 });
+    await vi.waitFor(async () => expect401(await get(a), 'role_changed'), {
+      timeout: 3000,
+      interval: 50,
+    });
     expect(await exists(a)).toBe(false);
+    // the cookie is cleared with it: a sign-out, not a store switch
+    expect401(await get(a));
   });
 
   it('a session whose stored role differs from the membership is rejected at once', async () => {
     const personId = await activePerson('viewer');
     const forged = await loginAs(app, { personId, firmId: firmA, role: 'owner', kind: 'pc' });
-    expect401(await get(forged, '/v1/test-probe/receipts'));
+    expect401(await get(forged, '/v1/test-probe/receipts'), 'role_changed');
   });
 
   it('a session for a firm the person has no membership in is rejected', async () => {
@@ -277,7 +292,7 @@ describe('sessions and revocation', () => {
     expect((await get(s)).statusCode).toBe(404); // no snapshot for C, but authenticated
     await seed.sync.query(`UPDATE core.firm SET active = false WHERE id = $1`, [firmC]);
     vi.setSystemTime(t0 + 15_001);
-    expect401(await get(s));
+    expect401(await get(s), 'store_blocked');
     expect(await exists(s)).toBe(false);
   });
 
@@ -290,7 +305,10 @@ describe('sessions and revocation', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     expect((await get(s)).statusCode).toBe(404); // no snapshot for D, but authenticated
     await seed.sync.query(`UPDATE core.firm SET active = false WHERE id = $1`, [firmD]);
-    await vi.waitFor(async () => expect401(await get(s)), { timeout: 3000, interval: 50 });
+    await vi.waitFor(async () => expect401(await get(s), 'store_blocked'), {
+      timeout: 3000,
+      interval: 50,
+    });
     expect(await exists(s)).toBe(false);
   });
 

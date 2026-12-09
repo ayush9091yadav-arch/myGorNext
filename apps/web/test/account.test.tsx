@@ -117,6 +117,46 @@ describe('session', () => {
     expect(screen.queryByRole('banner')).toBeNull();
   });
 
+  it('review 09-12 L2: a role change or a block signs out and the sign-in screen says why', async () => {
+    const user = await signedIn();
+    api({
+      'GET /me/devices': [
+        {
+          status: 401,
+          body: { error: { code: 'role_changed', message: 'x', requestId: 'r' } },
+        },
+      ],
+    });
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'You' }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Your role in this store was changed. Please sign in again.'),
+    ).toBeInTheDocument();
+    cleanup();
+    api({
+      'GET /me': [
+        {
+          status: 401,
+          body: { error: { code: 'store_blocked', message: 'x', requestId: 'r' } },
+        },
+      ],
+    });
+    render(<App />);
+    expect(
+      await screen.findByText(
+        'Your access to this store was stopped. Please contact GroNext team.',
+      ),
+    ).toBeInTheDocument();
+    // a plain sign-out says nothing extra
+    cleanup();
+    api({ 'GET /me': [unauth] });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(screen.queryByText(/store was/)).toBeNull();
+  });
+
   it('starts at login when GET /me answers 401', async () => {
     api({ 'GET /me': [unauth] });
     render(<App />);

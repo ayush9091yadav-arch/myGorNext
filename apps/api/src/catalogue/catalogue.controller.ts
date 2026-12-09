@@ -522,11 +522,11 @@ export class CatalogueController {
     if (terms !== null) {
       // Finding M3: a search spends its own per-session bucket as well as the default one
       // (deep review L1: keyed by person and device, as every budget).
-      const hit = await bucketHit(
-        this.infra.redis,
-        budgetKey(s),
-        qy.suggest === '1' ? 'suggest' : 'search',
-      );
+      // Review 09-12 L11: `suggest=1` runs the same full search, so it spends the search bucket
+      // too (its own bucket only caps it further); it can no longer lift the 30 a minute.
+      let hit = await bucketHit(this.infra.redis, budgetKey(s), 'search');
+      if (hit.ok && qy.suggest === '1')
+        hit = await bucketHit(this.infra.redis, budgetKey(s), 'suggest');
       if (!hit.ok)
         throw new HttpException(
           {

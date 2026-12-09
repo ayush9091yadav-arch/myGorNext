@@ -1,16 +1,17 @@
-import { Controller, Get, Inject, Res } from '@nestjs/common';
+import { Controller, Get, Inject, Req, Res } from '@nestjs/common';
 import { type LoginSlide, LoginSlides, MAX_LOGIN_SLIDES, slideProblem } from '@mygronext/shared';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { AppConfig } from '../config.js';
 import { CONFIG, Infra, LOGGER } from '../infra.js';
 import { Public } from '../scope/permission.decorator.js';
+import { publicIpLimit } from './public-ip-limit.js';
 
 /**
  * GET /v1/public/login-slides (Ruling 46, Task 12c): the login hero pictures GroNext sets with
  * the admin CLI. Public and pre-login: GroNext's own pictures and alt text, no partner data,
- * no session, no cookies. Cacheable for 5 minutes. Rate limits are the edge's per-IP limits,
- * as for the other public routes (there is no session to count against).
+ * no session, no cookies. Cacheable for 5 minutes. Rate limits: the edge's per-IP limits, and
+ * the API's own per-address cap on the public routes (review 09-12 L12).
  *
  * Every row is checked again against the shared rules (CDN origin, file type, the pilot's
  * alt-text rule), because both are configuration: a row that fails is left out and logged.
@@ -26,7 +27,11 @@ export class SlidesController {
   ) {}
 
   @Get('login-slides')
-  async loginSlides(@Res({ passthrough: true }) reply: FastifyReply): Promise<LoginSlides> {
+  async loginSlides(
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<LoginSlides> {
+    await publicIpLimit(this.infra, this.cfg, req);
     const r = await this.infra.apiPool.query<{
       sort_order: number;
       image_url: string;

@@ -36,8 +36,7 @@ import './orders.css';
 export const justSent = new Map<string, OrderDetail>();
 
 /** Review P1 point 48: said above "Send order request" (web and phone). */
-export const NEXT_STEP_TEXT =
-  'GroNext team confirms the order. You will see each step in Orders.';
+export const NEXT_STEP_TEXT = 'GroNext team confirms the order. You will see each step in Orders.';
 
 const codeOf = (err: unknown) => (err instanceof ApiError ? err.code : undefined);
 const unitsWord = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`;
@@ -445,6 +444,7 @@ export function CheckoutPage() {
           ...(review.remarks ? { remarks: review.remarks } : {}),
           ...(review.partnerRef ? { partnerRef: review.partnerRef } : {}),
           payloadHash: review.payloadHash,
+          firmId,
         },
         OrderResponse,
       );

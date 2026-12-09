@@ -204,6 +204,10 @@ jobs:
         run: infra/test/worker-watch.sh
       - name: Per-IP request limits (nginx)
         run: infra/test/nginx-limits.sh
+      - name: R440 firewall rules (dry run)
+        run: infra/test/r440-firewall.sh
+      - name: R440 backup kit (fake docker, age, NAS)
+        run: infra/test/r440-backup.sh
       - name: Backup and restore round trip
         run: infra/test/backup-roundtrip.sh
       - name: PgBouncer production config (TLS both hops, SCRAM auth_query)

@@ -277,7 +277,12 @@ describe('login', () => {
 
   it('turnstile failure sends nothing', async () => {
     const { mobile } = await partner();
+    const spy = vi.spyOn(app.get(Infra).authPool, 'query');
     const res = await login.request(mobile, { turnstileToken: 'not-a-pass' });
+    // review 09-12 L7: not even the sender warm-up (a pg_notify) before the check has passed
+    const sql = spy.mock.calls.map((c) => String(c[0]));
+    spy.mockRestore();
+    expect(sql.filter((q) => q.includes('otp_warm'))).toEqual([]);
     expect(res.statusCode).toBe(403);
     expect(errorOf(res).code).toBe('turnstile_failed');
     expect(res.headers['set-cookie']).toBeUndefined();
@@ -286,6 +291,12 @@ describe('login', () => {
         toE164(mobile),
       ]),
     ).toBe(0);
+    // a request that passes the check does warm the sender
+    const ok = vi.spyOn(app.get(Infra).authPool, 'query');
+    expect((await login.request(mobile)).statusCode).toBe(202);
+    const after = ok.mock.calls.map((c) => String(c[0]));
+    ok.mockRestore();
+    expect(after.some((q) => q.includes('otp_warm'))).toBe(true);
   });
 
   it('non-India request is refused before turnstile', async () => {

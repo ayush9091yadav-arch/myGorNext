@@ -1,3 +1,4 @@
+# TWO-VM LAYOUT ONLY (core VM, /opt/mygronext, /etc/mygronext). NOT for the R440: use infra/r440/backup/ there.
 # Weekly restore drill (Ruling 166), on the machine that holds the age identity (NOT the core VM):
 # decrypts the newest off-box copy into a throwaway container and runs restore-check.sh.
 # /etc/mygronext/drill.env (0600): BACKUP_OFFBOX_DIR=/backups/mygronext  AGE_IDENTITY=/root/age-identity.txt

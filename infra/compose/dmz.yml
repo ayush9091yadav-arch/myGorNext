@@ -33,6 +33,7 @@ x-hardening: &hardening
 services:
   nginx:
     <<: *hardening
+    logging: { <<: *logging-journal, options: { tag: mygronext-nginx } }
     # Ruling 161: the web image is nginx with the release build of apps/web baked in.
     image: mygronext-web:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
     # Resource caps (audit L4).

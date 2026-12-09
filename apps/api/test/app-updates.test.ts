@@ -8,7 +8,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { acceptsMultipart } from '../src/app-updates/app-updates.controller.js';
 import { loadConfig } from '../src/config.js';
-import { makeApp } from './helpers.js';
+import { anyAddress, makeApp } from './helpers.js';
 import { useIsolatedDatabase } from './helpers/session.js';
 
 /**
@@ -147,7 +147,7 @@ beforeAll(async () => {
   signer = pub.makeSigner(readFileSync(key, 'utf8'), certPem);
   root = join(work, 'store');
   mkdirSync(root, { recursive: true });
-  app = await makeApp({ APP_UPDATES_DIR: root });
+  app = anyAddress(await makeApp({ APP_UPDATES_DIR: root }));
 });
 afterAll(async () => {
   await app.close();
@@ -156,7 +156,7 @@ afterAll(async () => {
 
 describe('app updates: feature switch and request checks (Ruling 512)', () => {
   it('app updates: unset APP_UPDATES_DIR is 404 on both routes', async () => {
-    const off = await makeApp({});
+    const off = anyAddress(await makeApp({}));
     try {
       expect(
         (await off.inject({ method: 'GET', url: MANIFEST, headers: headers() })).statusCode,
@@ -222,7 +222,7 @@ describe('app updates: serving signed manifests', () => {
     expect(res.headers['expo-protocol-version']).toBe('1');
     expect(res.headers['expo-sfv-version']).toBe('0');
     expect(res.headers['content-type']).toBeUndefined();
-    const gone = await makeApp({ APP_UPDATES_DIR: join(work, 'no-such-dir') });
+    const gone = anyAddress(await makeApp({ APP_UPDATES_DIR: join(work, 'no-such-dir') }));
     try {
       expect(
         (await gone.inject({ method: 'GET', url: MANIFEST, headers: headers() })).statusCode,

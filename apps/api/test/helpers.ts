@@ -60,6 +60,8 @@ function actLikeTheApp(app: NestFastifyApplication): NestFastifyApplication {
   const inject = app.inject.bind(app) as (opts?: unknown) => unknown;
   const wrapped = (opts?: unknown) => {
     if (typeof opts !== 'object' || opts === null) return inject(opts);
+    if (ownAddresses.has(app) && !('remoteAddress' in opts))
+      return wrapped({ remoteAddress: anyLoopback(), ...opts });
     const o = opts as { headers?: Record<string, unknown> };
     const headers = o.headers ?? {};
     const hasAuth = Object.keys(headers).some((k) => k.toLowerCase() === 'authorization');
@@ -69,3 +71,18 @@ function actLikeTheApp(app: NestFastifyApplication): NestFastifyApplication {
   Object.defineProperty(app, 'inject', { value: wrapped, configurable: true, writable: true });
   return app;
 }
+
+/**
+ * Review 09-12 L12: the public routes count requests per client address (300 a minute). A test
+ * file that sends many public requests but does not test that cap gives each request its own
+ * loopback address, so it never shares a bucket with another file or an earlier run.
+ */
+const ownAddresses = new WeakSet<object>();
+export function anyAddress(app: NestFastifyApplication): NestFastifyApplication {
+  ownAddresses.add(app);
+  return app;
+}
+const anyLoopback = () => {
+  const byte = () => 1 + Math.floor(Math.random() * 254);
+  return `127.${byte()}.${byte()}.${byte()}`;
+};

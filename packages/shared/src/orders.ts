@@ -216,6 +216,12 @@ export type OrderReviewResponse = z.infer<typeof OrderReviewResponse>;
 /** `POST /v1/orders`. */
 export const OrderSubmit = OrderReviewBody.extend({
   payloadHash: z.string().regex(/^[0-9a-f]{64}$/),
+  /**
+   * The store whose cart was reviewed (optional; older apps do not send it). When it is not the
+   * session's store (switched in another tab or on another phone of the same login), the submit
+   * answers 409 `store_changed` and nothing is stored.
+   */
+  firmId: z.uuid().optional(),
 });
 export type OrderSubmit = z.infer<typeof OrderSubmit>;
 
@@ -604,6 +610,8 @@ export function orderErrorText(code: string | undefined): string {
   switch (code) {
     case 'cart_changed':
       return 'Your cart changed. Please check it again before you send it.';
+    case 'store_changed':
+      return 'You switched to another store. Open the cart again to check what will be sent for this store.';
     case 'cart_not_ready':
       return 'Some lines cannot be sent. Remove them or contact GroNext team.';
     case 'cart_empty':

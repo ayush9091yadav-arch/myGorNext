@@ -1,8 +1,10 @@
-import { Controller, Get, Inject, Res } from '@nestjs/common';
+import { Controller, Get, Inject, Req, Res } from '@nestjs/common';
 import { PublicContact } from '@mygronext/shared';
-import type { FastifyReply } from 'fastify';
-import { Infra } from '../infra.js';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { AppConfig } from '../config.js';
+import { CONFIG, Infra } from '../infra.js';
 import { Public } from '../scope/permission.decorator.js';
+import { publicIpLimit } from './public-ip-limit.js';
 
 /**
  * GET /v1/public/contact: GroNext's one contact number (owner 03-12-2026), set in Sales Connect and
@@ -13,10 +15,17 @@ import { Public } from '../scope/permission.decorator.js';
 @Public()
 @Controller('public')
 export class ContactController {
-  constructor(@Inject(Infra) private readonly infra: Infra) {}
+  constructor(
+    @Inject(Infra) private readonly infra: Infra,
+    @Inject(CONFIG) private readonly cfg: AppConfig,
+  ) {}
 
   @Get('contact')
-  async contact(@Res({ passthrough: true }) reply: FastifyReply): Promise<PublicContact> {
+  async contact(
+    @Req() req: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<PublicContact> {
+    await publicIpLimit(this.infra, this.cfg, req);
     // The last good feed answer (Ruling 525's worker job writes it every 5 minutes); no row, no number.
     const r = await this.infra.apiPool.query<{ contact_phone: string | null }>(
       'SELECT contact_phone FROM catalogue.contact_settings WHERE id',

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Me, busyWait, createEarlyRead } from '@mygronext/shared';
+import { Me, busyWait, createEarlyRead, signedOutText } from '@mygronext/shared';
 import { ApiError, apiGet, apiPost, setOnUnauthenticated } from './api/client';
 import { z } from 'zod';
 import { recordUsage, startUsageFlush, usage } from './usage';
@@ -19,7 +19,8 @@ type State =
   | { status: 'unreachable' }
   /** Review P0 point 63: /me refused as busy (429); try again after `retryAfter` seconds. */
   | { status: 'busy'; retryAfter: number }
-  | { status: 'signed_out' }
+  /** `reason`: the words for the sign-in screen when the server said why (review 09-12 L2). */
+  | { status: 'signed_out'; reason?: string }
   | { status: 'signed_in'; me: Me };
 
 interface Session {
@@ -34,7 +35,7 @@ interface Session {
    */
   logout(): Promise<boolean>;
   /** The server already ended the session (log out everywhere, this device removed). */
-  signedOut(): void;
+  signedOut(reason?: string): void;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -61,10 +62,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** The first `/me` of this page load: signed in then means a session resumed (Ruling 398). */
   const boot = useRef(true);
 
-  const signedOut = useCallback(() => {
+  const signedOut = useCallback((reason?: string) => {
     earlyMe.clear();
     usage.wipe();
-    setState({ status: 'signed_out' });
+    setState(reason === undefined ? { status: 'signed_out' } : { status: 'signed_out', reason });
     setEpoch((e) => e + 1);
   }, []);
 
@@ -78,7 +79,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       void startPush(me.features);
     } catch (err) {
       boot.current = false;
-      if (err instanceof ApiError && err.status === 401) signedOut();
+      if (err instanceof ApiError && err.status === 401)
+        signedOut(signedOutText(err.code) ?? undefined);
       // Not a 401: the session may be fine, so do not send them to the login page for it.
       else if (!signedInRef.current)
         setState(
@@ -125,8 +127,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [signedIn]);
 
   useEffect(() => {
-    setOnUnauthenticated(() => {
-      if (signedInRef.current) signedOut();
+    setOnUnauthenticated((code) => {
+      if (signedInRef.current) signedOut(signedOutText(code) ?? undefined);
     });
     void reload();
     return () => setOnUnauthenticated(null);

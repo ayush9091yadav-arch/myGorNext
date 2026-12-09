@@ -202,6 +202,23 @@ Every channel with Sales Connect uses HMAC-SHA256 over `keyId, timestamp, event 
 
 The admin command line (`infra/README.md`) can pause code sending (`otp:pause`), end every session (`sessions:logout-everyone`), block a person (`person:block`), deactivate a store, unlock a number, and clear every partner's cache. Each writes an `admin.*` audit event. The drill for them is still to be run (see the README).
 
+### Deep review 09-12-2026 (Ruling 550)
+
+- **Sign-out reasons.** When the session guard ends a session because the person's role in the store changed, it answers 401 `role_changed`; when the person, their membership or the store was blocked or switched off, 401 `store_blocked`. Every other ended session is still plain `unauthenticated` (an erased person, an unknown session, a brand login). The web and the app sign out on all three; the web shows the reason on the number screen (`signedOutText` in `packages/shared`). The codes say nothing the person could not already find out by signing in again.
+- **Store changed on submit.** `POST /v1/orders` takes the store id the cart was reviewed for (`firmId`, optional for older apps); a different session store answers 409 `store_changed`, audited, and nothing is sent.
+- **Document reads are budgeted.** `GET /v1/documents/:id` spends the PDF budget (60 per person per hour, 300 per store per day) and writes `document.view`, as the PDF route writes `document.pdf`.
+- **Search suggest.** `?suggest=1` spends the full search budget too, not only the suggest budget.
+- **Public routes.** Login slides, the contact number and the app update manifest (not its assets: immutable files by hash) allow 300 requests a minute per client address (the trusted proxy header only from the trusted proxy).
+- **Robot check first.** The WhatsApp warm-up message is sent only after the robot check passed, so a failed check sends nothing at all (a code may now arrive a moment later on a cold WhatsApp line).
+- **Narrower grants (migration 101).** `portal_api` may UPDATE only the columns it writes (cart `version`, `updated_at`; cart line `units`; saved line `units`, `item_name`, `brand`, `saved_at`; recent view `viewed_at`; search history `searched_at`) and nothing on `wish_item`. `portal_api` and `portal_auth` may INSERT only the columns the code writes into `audit.event` and `audit.alert` (never `at` or `id`).
+- **What is left (by design).** The database cannot know which session wrote an audit or analytics row: the API still chooses the store and person, so an API flaw could write a row for another member of a store. Usage events (`analytics.event`) are not bound either: they are written in batches across stores, and a database check that refused one row would lose the whole batch.
+- **Pop-up "seen" kinds** must be `intro`, today's or yesterday's `e<date>`, or a milestone `m<n>` already reached; anything else is refused.
+- **Issue cap.** The store's cap on open reports does not apply to the Owner, nor to a privacy report, so other members cannot block them.
+- **Letter links** in schemes must be `https://` on `gronext.in` (or a sub-domain) or a site path; `//host` is refused.
+- **Headers.** nginx sends `Permissions-Policy: microphone=(self), camera=(), geolocation=(), payment=(), usb=()`.
+- **Migrations are checksummed**: an applied migration file that was edited stops the deploy's migrate step.
+- **Left for the owner (L8):** a Viewer can still raise order help (issues) on an order. Not changed.
+
 ## Secrets
 
 Secrets are never in git, images or logs. They live in files outside the repository, readable only by the deploy user.

@@ -1,3 +1,4 @@
+# TWO-VM LAYOUT ONLY (core VM, /opt/mygronext, /etc/mygronext). NOT for the R440: use infra/r440/backup/ there.
 # Nightly encrypted backup on the core VM (Ruling 165). Install (as root):
 #   cp mygronext-backup.{service,timer} /etc/systemd/system/ && systemctl daemon-reload
 #   systemctl enable --now mygronext-backup.timer

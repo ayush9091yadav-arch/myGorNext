@@ -100,7 +100,9 @@ Field rules (beyond the types):
 - `kind` needs its figures: `buy_x_get_y` a slab with `block_size` and a `free_qty` **or** a `cn_amount` (a Buy X get Y
   that pays CN only is allowed); `price_support` a slab with `support_per_unit` > 0; `target_slab` a slab with `from_qty`
   or `from_value`. `valid_to` is not before `valid_from`. At most 2000 `items`, 200 schemes, 50 slabs, 30 terms.
-- `letter_url`: `https://...` or a `/path`.
+- `letter_url`: an `https://` address on `gronext.in` or one of its sub-domains, or a `/path` (not `//...`, no backslash).
+  Anything else is refused with the feed (review 09-12, Ruling 550); an older stored value that fails the check is
+  answered as `null`.
 - `current_slab` is 1-based into `slabs` (0 or null: none). `next_gap_units` for buy X get Y is the units to the next
   block; for the other kinds the gap to the next slab; null when there is none.
 - `earned_amount` is the CN earned on billed units before return adjustments; `adjusted_amount` is the CN taken back for

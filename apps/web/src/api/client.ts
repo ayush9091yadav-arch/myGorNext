@@ -32,10 +32,13 @@ export function assertApiPath(path: string): void {
   }
 }
 
-let onUnauthenticated: (() => void) | null = null;
+let onUnauthenticated: ((code?: string) => void) | null = null;
 
-/** Register the hook called once for every 401 response (pass null to clear). */
-export function setOnUnauthenticated(fn: (() => void) | null): void {
+/**
+ * Register the hook called once for every 401 response (pass null to clear), with the 401's code
+ * (review 09-12 L2: `role_changed` / `store_blocked` say why on the sign-in screen).
+ */
+export function setOnUnauthenticated(fn: ((code?: string) => void) | null): void {
   onUnauthenticated = fn;
 }
 
@@ -73,7 +76,7 @@ async function request<T>(
     // Ruling 543: `session_rotated` is a late answer to a request that left with the cookie a
     // store switch has just replaced. The browser already holds the new cookie: not signed out.
     if (res.status === 401 && !(env.success && env.data.error.code === SESSION_ROTATED))
-      onUnauthenticated?.();
+      onUnauthenticated?.(env.success ? env.data.error.code : undefined);
     if (env.success) {
       const { code, message, requestId, details } = env.data.error;
       throw new ApiError(code, res.status, requestId, message, details);
@@ -126,7 +129,7 @@ export async function apiGetConditional<T>(
     // Ruling 543: `session_rotated` is a late answer to a request that left with the cookie a
     // store switch has just replaced. The browser already holds the new cookie: not signed out.
     if (res.status === 401 && !(env.success && env.data.error.code === SESSION_ROTATED))
-      onUnauthenticated?.();
+      onUnauthenticated?.(env.success ? env.data.error.code : undefined);
     if (env.success) {
       const { code, message, requestId, details } = env.data.error;
       throw new ApiError(code, res.status, requestId, message, details);

@@ -110,7 +110,7 @@ export class DownloadLimit {
   /** audit.event with ids and dates only (never a document number or amount). */
   async audit(
     s: SessionData,
-    action: 'document.pdf',
+    action: 'document.pdf' | 'document.view',
     detail: Record<string, string>,
     requestId: string,
   ): Promise<void> {

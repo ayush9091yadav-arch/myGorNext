@@ -60,3 +60,23 @@ describe('GET /v1/public/contact', () => {
     }
   });
 });
+
+describe('review 09-12 L12: the public routes have a per-address cap', () => {
+  it('300 a minute per client address across the public routes, then 429; another address is not affected', async () => {
+    const { PUBLIC_PER_IP_MINUTE } = await import('../src/public/public-ip-limit.js');
+    const from = (remoteAddress: string, url = URL_, headers: Record<string, string> = {}) =>
+      app.inject({ method: 'GET', url, remoteAddress, headers });
+    const ip = `198.51.100.${10 + (Date.now() % 200)}`;
+    for (let i = 0; i < PUBLIC_PER_IP_MINUTE - 1; i++)
+      expect((await from(ip)).statusCode, `request ${i + 1}`).toBe(200);
+    // the slides share the same budget
+    expect((await from(ip, '/v1/public/login-slides')).statusCode).toBe(200);
+    const over = await from(ip);
+    expect(over.statusCode).toBe(429);
+    expect((over.json() as { error: { code: string } }).error.code).toBe('rate_limited');
+    expect((await from(ip, '/v1/public/login-slides')).statusCode).toBe(429);
+    // a proxy header from an untrusted peer is ignored: it cannot pick a fresh address
+    expect((await from(ip, URL_, { 'x-client-ip': '192.0.2.99' })).statusCode).toBe(429);
+    expect((await from('192.0.2.200')).statusCode).toBe(200);
+  }, 60_000);
+});

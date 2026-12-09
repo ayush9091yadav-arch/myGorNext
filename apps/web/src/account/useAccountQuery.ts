@@ -29,6 +29,20 @@ export interface AccountQuery<T> {
 
 /** A copy older than this is dropped, not shown (Ruling 396: half an hour, was 5 minutes). */
 export const CACHE_TTL_MS = 30 * 60_000;
+/**
+ * Review 09-12 (web M4): one page open asks each read once. The shell keeps the page in the
+ * hash, so a new hash is a new page open (Ruling 83: every page open asks the server again);
+ * within one, a part that mounts later (Home's hero, its rails and every Wish List heart read
+ * `/wishlist`) uses the answer already asked for. An invalidated read or a retry always asks.
+ */
+let page = { hash: '', epoch: 0 };
+function pageEpoch(): number {
+  const hash = typeof window === 'undefined' ? '' : window.location.hash;
+  if (page.epoch === 0 || hash !== page.hash) page = { hash, epoch: page.epoch + 1 };
+  return page.epoch;
+}
+/** The page open in which each read was last asked for. */
+const askedIn = new Map<string, number>();
 /** Figures synced longer ago than this are never shown (Ruling 78; the API answers 503). */
 const STALE_MS = 24 * 60 * 60_000;
 
@@ -54,6 +68,7 @@ export function onAccountCacheClear(fn: () => void): void {
 
 export function clearAccountCache(): void {
   firmOf.clear();
+  askedIn.clear();
   // Ruling 398: unsent usage events belong to this firm's session; they go too.
   usage.wipe();
   // Ruling 402: the delivery choice (memory only) is this session's too.
@@ -139,8 +154,8 @@ type Failed<T> = Settled<T> & { path: string };
 
 /**
  * GET an account read (`{ data, asOf }`) and map the portal's sync errors to page states.
- * A fresh in-memory copy is shown at once; the server is asked again on every page open and
- * whenever the read is invalidated (a cart change, an order placed …).
+ * A fresh in-memory copy is shown at once; the server is asked again on every page open (once
+ * per page open) and whenever the read is invalidated (a cart change, an order placed …).
  */
 export function useAccountQuery<T>(
   path: string | null,
@@ -170,6 +185,15 @@ export function useAccountQuery<T>(
     let live = true;
     let busyTimer: ReturnType<typeof setTimeout> | undefined;
     setFailed((f) => (f?.path === path ? f : null));
+    const epoch = pageEpoch();
+    if (
+      attempt === 0 &&
+      askedIn.get(path) === epoch &&
+      usable<T>(path, firmId) !== undefined &&
+      !queryCache.isStale(path)
+    )
+      return;
+    askedIn.set(path, epoch);
     const hadCopy = usable<T>(path, firmId) !== undefined;
     queryCache.fetch(path, fetcherFor(path, schema, firmId)).then(
       () => {

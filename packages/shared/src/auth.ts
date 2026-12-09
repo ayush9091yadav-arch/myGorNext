@@ -225,6 +225,27 @@ export type SwitchFirmBody = z.infer<typeof SwitchFirmBody>;
  */
 export const SESSION_ROTATED = 'session_rotated';
 
+/**
+ * Review 09-12 L2: 401 codes that ARE a sign-out (like `unauthenticated`) but say why: the
+ * person's role in the store changed (sign in again to get the new one), or their access to the
+ * store was stopped (store or person blocked, removed from the store). The web and the app sign
+ * out on them exactly as on `unauthenticated` and show `signedOutText` on the sign-in screen.
+ */
+export const ROLE_CHANGED = 'role_changed';
+export const STORE_BLOCKED = 'store_blocked';
+
+/** The words for the sign-in screen after the server ended the session, or null for none. */
+export function signedOutText(code: string | undefined): string | null {
+  switch (code) {
+    case ROLE_CHANGED:
+      return 'Your role in this store was changed. Please sign in again.';
+    case STORE_BLOCKED:
+      return 'Your access to this store was stopped. Please contact GroNext team.';
+    default:
+      return null;
+  }
+}
+
 /** POST /v1/me/firm: the new firm and role; bearer clients also get the rotated `token`. */
 export const SwitchFirmResponse = z.object({
   firm: FirmChoice,

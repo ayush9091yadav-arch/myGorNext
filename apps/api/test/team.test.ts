@@ -336,6 +336,29 @@ describe('POST /v1/issues', () => {
     ).toBe(201);
   });
 
+  it('review 09-12 L9: other logins filling the open cap cannot block the Owner or a privacy request', async () => {
+    const firm = await seed.firm();
+    for (let k = 0; k < 2; k++) {
+      const v = await who('viewer', [firm]);
+      for (let i = 0; i < 5; i++)
+        expect(
+          (await post(v.cred, { type: 'other', text: `Viewer filler ${i} today` })).statusCode,
+        ).toBe(201);
+    }
+    const third = await who('purchaser', [firm]);
+    expect(
+      (await post(third.cred, { type: 'other', text: 'Over the open cap now' })).statusCode,
+    ).toBe(429);
+    // a privacy request from anyone, and anything from the Owner, still goes through
+    expect(
+      (await post(third.cred, { type: 'privacy', text: 'Please delete my data now' })).statusCode,
+    ).toBe(201);
+    const owner = await who('owner', [firm]);
+    expect(
+      (await post(owner.cred, { type: 'other', text: 'The owner reports a problem' })).statusCode,
+    ).toBe(201);
+  });
+
   it('limits hold under a race: posts at the same moment never pass 5 a person or 10 a firm', async () => {
     const firm = await seed.firm();
     const p = await who('owner', [firm]);

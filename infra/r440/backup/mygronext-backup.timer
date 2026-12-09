@@ -1,0 +1,11 @@
+# R440 single host (not the two-VM layout).
+[Unit]
+Description=Nightly myGroNext backup at 02:30 IST (R440)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Asia/Kolkata
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

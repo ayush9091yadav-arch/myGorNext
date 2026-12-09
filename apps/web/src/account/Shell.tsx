@@ -609,7 +609,8 @@ export function Shell() {
           <OfflineBar />
           <div className={orders.place ? 'band-in has-cart' : 'band-in'}>
             <div className="band-id">
-              <a className="band-logo" href="#" onClick={go('home')}>
+              {/* Review 09-12 (web L1): the visible desktop logo has alt="", so the link names itself */}
+              <a className="band-logo" href="#" aria-label="myGroNext, Home" onClick={go('home')}>
                 {/* Amazon-v2: the dark lockup on the computer's navy band */}
                 <img className="logo-light" src={logo} alt="myGroNext" width={132} height={23} />
                 <img className="logo-dark" src={logoDark} alt="" width={132} height={23} />

@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { PRIVACY_NOTICE } from '@mygronext/shared';
+import { bankArtFiles } from './bank-art-files';
 import { devTls } from './dev-server';
 import { privacyProblem, turnstileKeyProblem } from './release-checks';
 
@@ -15,9 +16,7 @@ function releaseGuard(mode: string, key: string | undefined): Plugin {
     name: 'mygronext-release-checks',
     apply: 'build',
     buildStart() {
-      const problem =
-        turnstileKeyProblem(mode, key) ??
-        privacyProblem(mode, PRIVACY_NOTICE);
+      const problem = turnstileKeyProblem(mode, key) ?? privacyProblem(mode, PRIVACY_NOTICE);
       if (problem) this.error(problem);
     },
   };
@@ -77,6 +76,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      bankArtFiles(),
       privacyPath(),
       termsPath(),
       deleteAccountPath(),

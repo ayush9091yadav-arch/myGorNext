@@ -1,0 +1,18 @@
+# R440 single host. Not for the two-VM layout (that one is infra/backup/systemd/).
+# Needs the age identity at AGE_IDENTITY (default /srv/mygronext/config/age-identity.txt), see backup.env.
+[Unit]
+Description=myGroNext monthly restore drill (R440)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=shubham
+EnvironmentFile=/srv/mygronext/config/backup.env
+ExecStart=/srv/mygronext/repo/infra/r440/backup/restore-drill.sh
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=-/mnt/nas-backups
+TimeoutStartSec=2h

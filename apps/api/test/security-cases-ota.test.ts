@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { makeApp } from './helpers.js';
+import { anyAddress, makeApp } from './helpers.js';
 
 /*
  * Security review 02-12-2026: attack cases against the self-hosted signed app updates
@@ -167,7 +167,7 @@ beforeAll(async () => {
   attackerSigner = pub.makeSigner(evil.key, evil.cert);
   root = join(work, 'store');
   mkdirSync(root, { recursive: true });
-  app = await makeApp({ APP_UPDATES_DIR: root });
+  app = anyAddress(await makeApp({ APP_UPDATES_DIR: root }));
   writeFileSync(join(work, 'secret.txt'), 'TOP-SECRET outside the store');
 });
 afterAll(async () => {
@@ -306,7 +306,7 @@ describe('OTA chain of trust: only the offline key makes a phone accept an updat
     const evilRoot = join(work, 'evil-store');
     mkdirSync(evilRoot, { recursive: true });
     publish('production', { into: evilRoot, with: attackerSigner, tag: 'evil' });
-    const evilApp = await makeApp({ APP_UPDATES_DIR: evilRoot });
+    const evilApp = anyAddress(await makeApp({ APP_UPDATES_DIR: evilRoot }));
     try {
       const res = await get({}, evilApp);
       expect(res.statusCode).toBe(200);

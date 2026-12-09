@@ -61,8 +61,8 @@ const REASON_CODES = new Set<string>(ALERT_REASON_CODES);
  */
 const WORD_KEYS = new Set(['channel', 'reason', 'job', 'stage', 'kind']);
 const FIXED_WORD = /^[a-z][a-z_]{0,39}(_\d{3})?$/;
-/** Detail keys that are small counts (minutes late, rows waiting). */
-const COUNT_KEYS = new Set(['count', 'minutes']);
+/** Detail keys that are small counts (minutes late, rows waiting, days a certificate has left). */
+const COUNT_KEYS = new Set(['count', 'minutes', 'days']);
 
 /** True when this detail entry may leave the database in an alert e-mail. */
 export function mailableDetail(k: string, v: unknown): boolean {

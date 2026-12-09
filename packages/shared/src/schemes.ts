@@ -54,6 +54,19 @@ const Amount = Num.min(0);
 const Count = z.number().int().min(0).max(10_000_000);
 const nul = <T extends z.ZodType>(t: T) => t.nullable().default(null);
 
+/** Hosts a scheme's letter link may point at (review 09-12): gronext.in and its sub-domains. */
+export const LETTER_URL_HOSTS: readonly string[] = ['gronext.in'];
+
+/** A site path without `//` or `\\`, or an https URL to one of LETTER_URL_HOSTS (no login part). */
+export function letterUrlOk(v: string): boolean {
+  if (v.startsWith('/')) return !/^\/[/\\]/.test(v) && !v.includes('\\');
+  // the host is letters, digits, dots and dashes only: no login part (@), no port (:)
+  const m = /^https:\/\/([A-Za-z0-9.-]+)(?:[/?#][^\s\\]*)?$/.exec(v);
+  if (m === null) return false;
+  const h = (m[1] ?? '').toLowerCase();
+  return LETTER_URL_HOSTS.some((d) => h === d || h.endsWith(`.${d}`));
+}
+
 export const FeedSchemeSlab = z.strictObject({
   from_qty: nul(Count),
   to_qty: nul(Count),
@@ -109,7 +122,9 @@ export const FeedScheme = z
         .string()
         .min(1)
         .max(500)
-        .regex(/^(https:\/\/|\/)/),
+        // Review 09-12 (web L3): a path on this site (never `//host`, protocol-relative: another
+        // site), or an https link to GroNext's own hosts (LETTER_URL_HOSTS).
+        .refine(letterUrlOk),
     ),
     items: z.array(z.string().min(1).max(64)).max(SCHEME_ITEMS_MAX),
     slabs: z.array(FeedSchemeSlab).max(50),

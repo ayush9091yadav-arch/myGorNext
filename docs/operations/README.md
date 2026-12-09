@@ -15,7 +15,7 @@ Two layouts exist in this repository. Only one is live.
 | **R440 single host** (one machine, Docker project `mygronext`, Traefik in front, no Cloudflare) | this section, and `/srv/mygronext/deploy` on the server                                                                                                                                                  | **Production since 3 December 2026**                          |
 | Two VMs (a DMZ VM with a Cloudflare tunnel, a core VM)                                          | `infra/compose/dmz.yml`, `infra/compose/core.yml`, [deploy runbook](../deploy/deploy-runbook.md), [rollback runbook](../deploy/rollback-runbook.md), [go-live checklist](../deploy/go-live-checklist.md) | The original plan. Kept as a reference. Not running anywhere. |
 
-The deploy kit of the R440 (`compose.r440.yml`, `setup-r440.sh`, `firewall-r440.sh`, `gen-keys.sh`, `dc.sh`, `apply-sc-config.sh`, `backup/`, `CHECKLIST.md`) lives on the server in `/srv/mygronext/deploy`. It is not in this repository yet (see [Install](install-r440.md)).
+The deploy kit of the R440 (`compose.r440.yml`, `setup-r440.sh`, `gen-keys.sh`, `dc.sh`, `apply-sc-config.sh`, `CHECKLIST.md`) lives on the server in `/srv/mygronext/deploy`. Most of it is not in this repository yet (see [Install](install-r440.md)). The firewall script and the backup kit are: `infra/r440/` (see its [README](../../infra/r440/README.md)).
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ flowchart LR
   worker --> smtp["SES SMTP (alert e-mail)"]
 ```
 
-Only the sync worker may leave the host towards SAP, Sales Connect, WhatsApp, SMTP and push. The API and nginx are blocked from the LAN by the firewall rules in [Install](install-r440.md#step-7-firewall).
+Only the sync worker may leave the host towards SAP, Sales Connect, WhatsApp, SMTP and push. The API and nginx are meant to be blocked from the LAN by the firewall rules in [Install](install-r440.md#step-7-firewall). **These rules are not applied yet (verified 9 December 2026)**; step 7 applies them.
 
 ## Pages
 
@@ -62,7 +62,7 @@ Only the sync worker may leave the host towards SAP, Sales Connect, WhatsApp, SM
 - **Everything of ours lives under `/srv/mygronext`**, a separate 200 GB volume.
 - **The settings file is `/srv/mygronext/config/r440.env`** (mode 600). Never print it. To list names only: `cut -d= -f1`.
 - **Every action is written in `/srv/mygronext/AUDIT-LOG.md`** (see [Logs and the audit log](logs-and-audit.md#the-server-audit-log)).
-- **Backups are not scheduled yet.** The script exists, but its cron line is not installed on the server. See [Backup and restore](backup-restore.md#current-state-4-december-2026). This is the biggest open gap.
+- **Backups are not scheduled yet.** The script exists, but its cron line is not installed on the server. See [Backup and restore](backup-restore.md#current-state-9-december-2026). This is the biggest open gap.
 - **Monitoring is parked** (Ruling 168). Alerts are e-mail only today. See [Monitoring and alerts](monitoring-and-alerts.md#what-is-not-monitored).
 - **In flight, not live:** a PgBouncer pooler and database performance work are in progress on branches. They are not on `main` and not described here.
 

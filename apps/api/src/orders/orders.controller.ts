@@ -309,6 +309,12 @@ export class OrdersController {
     const body = OrderSubmit.safeParse(raw);
     if (!body.success) throw badRequest();
     const hash = body.data.payloadHash;
+    // Review 09-12 (hunt M2): the client reviewed another store's cart; the session has switched
+    // store since (another tab, or the same login on another phone). Never send it to this store.
+    if (body.data.firmId !== undefined && body.data.firmId !== s.firmId)
+      await this.refusedAudited(s, req, 'order.submit_refused', async () => {
+        throw new OrderError('store_changed');
+      });
     // The same submit again (a retry, a double tap) is the same order.
     const again = await this.db.run(s, (tx) => this.existing(s, tx, hash));
     if (again !== null) {

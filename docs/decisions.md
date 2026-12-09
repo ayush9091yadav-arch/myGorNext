@@ -4329,3 +4329,22 @@ JavaScript only. Undo: revert the commit; nothing is stored.
 
 Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
 (GroNext team), not a flat row with a hairline.
+
+## Ruling 550 (owner 09-12-2026, "solve all bugs"): fixes from the API and web deep review
+
+The owner asked for every finding of the 09-12 API and web/infra deep reviews to be fixed, except session rotation (fixed on its own branch). Decided on the owner's behalf:
+
+- A changed order line totals at the approved price for the approved units (M1).
+- Opening a document spends the PDF budget and is audited (`document.view`) (M4).
+- An order reviewed for one store and sent from a session on another answers 409 `store_changed` (hunt M2).
+- A role change answers 401 `role_changed`, a block 401 `store_blocked`; both sign out with a message (L2).
+- Migration 101: two indexes, narrower `portal_api` UPDATE and audit INSERT grants (L3, L4). Usage events are not checked by the database (a refused row would lose its whole batch). Plain indexes (the runner is transactional; the tables are small).
+- Migration files are checksummed; an edited applied file stops migrate (L6).
+- The WhatsApp warm-up waits for the robot check (L7).
+- The Owner and privacy reports are outside the store's open-report cap (L9).
+- Pop-up seen kinds are checked (L10); suggest searches spend the search budget (L11); public routes allow 300 a minute per address (L12).
+- Web: the logo link has a name, nginx sends Permissions-Policy, letter links are limited to `gronext.in` https or site paths, bank logos are separate files (not inside the main script), and one page open asks each read once (Home asked `/wishlist` twice), while every new page open still asks again (Ruling 83).
+- Infra (code only, nothing installed): R440 firewall script letting Traefik reach Xcelerate, nightly encrypted backups to the NAS with a restore drill, journald for Traefik, nginx and Postgres, and a daily certificate check (`cert_expiring` under 21 days).
+- Not changed, for the owner: a Viewer can raise order help (L8).
+
+Undo: revert the commit; migration 101 is undone by a new migration that grants the old rights back.

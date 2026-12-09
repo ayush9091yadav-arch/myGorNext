@@ -251,8 +251,9 @@ describe('ordering schema (migration 028)', () => {
     );
     const all = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
     const want: Record<string, string[]> = {
-      'portal_api cart': all,
-      'portal_api cart_line': all,
+      // migration 101 (review 09-12 L3): UPDATE is a column grant (version, updated_at; units)
+      'portal_api cart': ['SELECT', 'INSERT', 'DELETE'],
+      'portal_api cart_line': ['SELECT', 'INSERT', 'DELETE'],
       'portal_sync cart': ['SELECT', 'DELETE'],
       'portal_sync cart_line': ['SELECT', 'DELETE'],
       'portal_api ship_to': ['SELECT'],

@@ -56,10 +56,13 @@ function useReducedMotion(): boolean {
  * stored in the browser by this page.
  */
 export function LoginPage({
+  notice,
   onDone,
   onCodeStep,
   onSignedIn,
 }: {
+  /** Review 09-12 L2: why the server ended the last session (role changed, access stopped). */
+  notice?: string | undefined;
   onDone(done: LoginDone): void;
   /** Sign-in speed (09-12-2026): the code was sent; the signed-in app may start downloading. */
   onCodeStep?(): void;
@@ -67,7 +70,9 @@ export function LoginPage({
   onSignedIn?(): void;
 }) {
   const callHref = useCallHref();
-  const [state, setState] = useState<State>({ step: 'phone' });
+  const [state, setState] = useState<State>(
+    notice === undefined ? { step: 'phone' } : { step: 'phone', hint: notice },
+  );
   const [mobile, setMobile] = useState('');
   const [accepted, setAccepted] = useState<string | undefined>();
   const [error, setError] = useState('');

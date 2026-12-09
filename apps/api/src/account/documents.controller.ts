@@ -171,10 +171,11 @@ export class DocumentsController {
   async detail(
     @CurrentSession() s: SessionData,
     @Param('id') id: string,
+    @Req() req: FastifyRequest,
   ): Promise<DocumentDetailResponse> {
     if (!z.uuid().safeParse(id).success) throw notFound();
     const withDelivery = this.cfg.features.deliveries && can(s.role, 'deliveries.view');
-    return this.repo.read(s, async (tx, { asOf, today }) => {
+    const out = await this.repo.read(s, async (tx, { asOf, today }) => {
       const d = await this.repo.documentDetail(
         tx,
         s.firmId,
@@ -184,8 +185,13 @@ export class DocumentsController {
         can(s.role, 'catalogue.view'),
       );
       if (d === null) throw notFound();
+      // Review 09-12 M4: the detail carries what the PDF carries (rates, tax, totals), so it spends
+      // the same download budget (60 per person per hour, 300 per store per day) and is audited.
+      await this.limit.take(s.personId, s.firmId);
       return DocumentDetailResponse.parse({ data: d, asOf: asOf.toISOString() });
     });
+    await this.limit.audit(s, 'document.view', { document_id: id }, String(req.id));
+    return out;
   }
 
   /**
