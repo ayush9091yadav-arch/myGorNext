@@ -1,3 +1,5 @@
+import { foldNext } from '../ui/motion';
+import { Turn } from '../ui/Turn';
 import { EmptyState } from '../ui/EmptyState';
 import { AskPrice } from './AskPrice';
 import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
@@ -281,9 +283,9 @@ export function ProductOffers({
         style={p_.custRow}
       >
         <Text style={[p_.blockTitleIn, p_.custTitle]}>{title}</Text>
-        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+        <Turn open={open} closed="90deg" opened="-90deg">
           <Icon name="chevron" size={18} color={t.ink700} />
-        </View>
+        </Turn>
       </Pressable>
       {open && (
         <View style={p_.custBody}>
@@ -739,11 +741,20 @@ export function ProductScreen({
                 role={role}
                 onOpen={nav.open}
                 offersOpen={offersOpen}
-                onToggleOffers={() => setOffersOpen((x) => !x)}
+                onToggleOffers={() => {
+                  foldNext();
+                  setOffersOpen((x) => !x);
+                }}
                 aboutOpen={aboutOpen}
-                onToggleAbout={() => setAboutOpen((x) => !x)}
+                onToggleAbout={() => {
+                  foldNext();
+                  setAboutOpen((x) => !x);
+                }}
                 hpSpecsOpen={hpSpecsOpen}
-                onToggleHpSpecs={() => setHpSpecsOpen((x) => !x)}
+                onToggleHpSpecs={() => {
+                  foldNext();
+                  setHpSpecsOpen((x) => !x);
+                }}
                 family={
                   <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
                 }

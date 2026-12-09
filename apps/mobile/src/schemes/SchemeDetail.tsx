@@ -1,3 +1,5 @@
+import { Turn } from '../ui/Turn';
+import { foldNext } from '../ui/motion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Linking,
@@ -816,13 +818,18 @@ export function Terms({ terms }: { terms: readonly string[] }) {
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${SCHEME_WORDS.terms}, ${SCHEME_PAGE_WORDS.termsCount(terms.length)}`}
-        onPress={() => setOpen((x) => !x)}
+        onPress={() => {
+          foldNext();
+          setOpen((x) => !x);
+        }}
         style={m.termsHead}
       >
         <Text style={m.secTitle}>{SCHEME_WORDS.terms}</Text>
         <Text style={m.note}>{SCHEME_PAGE_WORDS.termsCount(terms.length)}</Text>
-        <View style={[m.termsIc, open && m.termsIcOpen]}>
-          <Icon name="down" size={18} color={t.ink900} />
+        <View style={m.termsIc}>
+          <Turn open={open} closed="0deg" opened="180deg">
+            <Icon name="down" size={18} color={t.ink900} />
+          </Turn>
         </View>
       </Pressable>
       {open && (
@@ -1147,7 +1154,6 @@ const m = StyleSheet.create({
   termsSheet: { paddingTop: 0, paddingBottom: 0 },
   termsHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56 },
   termsIc: { marginLeft: 'auto' },
-  termsIcOpen: { transform: [{ rotate: '180deg' }] },
   termsBody: { gap: 4, paddingBottom: 14 },
   term: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 21, color: t.ink900 },
 

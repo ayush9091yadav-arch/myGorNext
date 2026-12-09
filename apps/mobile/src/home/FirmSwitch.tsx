@@ -1,3 +1,5 @@
+import { PressScale } from '../ui/PressScale';
+import { MOTION } from '../ui/motion';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -373,7 +375,8 @@ export function PartnerCard({
 }) {
   const role = ROLE_LABEL[me.role];
   return (
-    <Pressable
+    <PressScale
+      scale={MOTION.cardScale}
       accessibilityRole="button"
       accessibilityLabel={`Business Partner: ${me.firm.name}, ${me.firm.code}, ${role}. ${SWITCH_TITLE}`}
       onPress={onPress}
@@ -394,7 +397,7 @@ export function PartnerCard({
         <Text style={f.cardGoText}>Switch</Text>
         <Icon name="chevron" size={14} color={t.link} />
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 

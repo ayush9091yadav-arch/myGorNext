@@ -1,3 +1,4 @@
+import { Turn } from '../ui/Turn';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { HP_SPEC_ROWS_SHOWN, type ProductHp } from '@mygronext/shared';
 import { Icon } from '../account/icons';
@@ -86,9 +87,9 @@ export function HpSpecs({
           hitSlop={8}
           style={h.more}
         >
-          <View style={{ transform: [{ rotate: all ? '-90deg' : '90deg' }] }}>
+          <Turn open={all} closed="90deg" opened="-90deg">
             <Icon name="chevron" size={14} color={t.link} />
-          </View>
+          </Turn>
           <Text style={h.moreText}>{all ? 'Show fewer' : `Show all ${rows.length} details`}</Text>
         </Pressable>
       )}

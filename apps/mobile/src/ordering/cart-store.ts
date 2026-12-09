@@ -14,6 +14,7 @@ import {
   sendOps,
   type CartOp,
 } from './offline-cart';
+import { undoPlan, type Removed } from './cart-undo';
 
 /**
  * The cart on the phone (Ruling 396): the server's cart through the query cache (`/cart`, saved
@@ -106,6 +107,23 @@ export function syncPendingCart(): Promise<boolean> {
     syncing = null;
   });
   return syncing;
+}
+
+/**
+ * Ruling 547: put a removed line back with the units it had. A removal still waiting on the
+ * phone is taken back (the line shows again at once, offline too); otherwise the product is
+ * added again through `changeCart` (online to the server, offline kept with the other changes).
+ */
+export async function undoRemove(r: Removed): Promise<{ cart: Cart | null; note: string | null }> {
+  const plan = undoPlan(pendingOps(), r);
+  // While waiting changes are being sent the list must not change under them: add instead.
+  if (plan.kind === 'queue' && syncing === null) {
+    setPending(plan.ops, queryCache.epoch());
+    return { cart: null, note: null };
+  }
+  return changeCart(
+    plan.kind === 'change' ? plan.op : { kind: 'add', productId: r.productId, units: r.units },
+  );
 }
 
 export interface CartView {

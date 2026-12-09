@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { PressScale } from './PressScale';
+import { StyleSheet, Text, View } from 'react-native';
 import { EMPTY_STATE, ERROR_STATE, errorReason } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, light, t, TARGET } from '../theme';
@@ -30,13 +31,13 @@ export function EmptyState({
       </Text>
       <Text style={s.line}>{e.line}</Text>
       {onGo && (
-        <Pressable
+        <PressScale
           accessibilityRole="button"
           onPress={onGo}
           style={({ pressed }) => [s.go, pressed && s.goOn]}
         >
           <Text style={s.goText}>{e.action}</Text>
-        </Pressable>
+        </PressScale>
       )}
     </View>
   );
@@ -67,13 +68,13 @@ export function ErrorState({
         {ERROR_STATE.title}
       </Text>
       <Text style={s.line}>{errorReason(code, what)}</Text>
-      <Pressable
+      <PressScale
         accessibilityRole="button"
         onPress={onRetry}
         style={({ pressed }) => [s.go, pressed && s.goOn]}
       >
         <Text style={s.goText}>{ERROR_STATE.action}</Text>
-      </Pressable>
+      </PressScale>
     </View>
   );
 }

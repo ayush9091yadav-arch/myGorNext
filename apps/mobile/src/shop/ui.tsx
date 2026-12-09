@@ -1,3 +1,5 @@
+import { PressScale } from '../ui/PressScale';
+import { MOTION } from '../ui/motion';
 import {
   createContext,
   useContext,
@@ -401,7 +403,8 @@ export function ProductTile({
 }) {
   const spec = (p.why !== undefined ? p.why : p.specLine) || null;
   return (
-    <Pressable
+    <PressScale
+      scale={MOTION.cardScale}
       accessibilityRole="link"
       accessibilityLabel={`${p.name}${badgeWords(badges ?? cardBadges(p))}`}
       onPress={() => onOpen(p.id)}
@@ -443,7 +446,7 @@ export function ProductTile({
         {/* Ruling 433 (review point 30): "Price on request" has a next step */}
         {onRequest(p) && <AskPrice name={p.name} />}
       </View>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -660,7 +663,8 @@ export function OfferTile({
   inStore?: boolean;
 }) {
   return (
-    <Pressable
+    <PressScale
+      scale={MOTION.cardScale}
       accessibilityRole="link"
       accessibilityLabel={`${o.brand.name}: ${o.headline}. ${offerTitleShown(o.title, o.brand.name)}`}
       onPress={() => onOpen(o.id)}
@@ -702,7 +706,7 @@ export function OfferTile({
       <OfferChips o={o} />
       <Text style={[u.sub, inStore && u.ocDate]}>Valid to {formatDmy(o.validTo)}</Text>
       {inStore && <Text style={u.link}>See offer</Text>}
-    </Pressable>
+    </PressScale>
   );
 }
 

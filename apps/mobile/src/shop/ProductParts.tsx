@@ -1,3 +1,5 @@
+import { foldNext } from '../ui/motion';
+import { Turn } from '../ui/Turn';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
@@ -119,9 +121,10 @@ export function FamilyPicker({ p, onOpen }: { p: Product; onOpen: (id: string) =
       dims={dims}
       onOpen={onOpen}
       openRows={openRows}
-      onToggleRow={(k) =>
-        setOpenRows((rows) => (rows.includes(k) ? rows.filter((x) => x !== k) : [...rows, k]))
-      }
+      onToggleRow={(k) => {
+        foldNext();
+        setOpenRows((rows) => (rows.includes(k) ? rows.filter((x) => x !== k) : [...rows, k]));
+      }}
     />
   );
 }
@@ -177,9 +180,9 @@ export function AboutView({
           hitSlop={8}
           style={f.more}
         >
-          <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+          <Turn open={open} closed="90deg" opened="-90deg">
             <Icon name="chevron" size={14} color={t.link} />
-          </View>
+          </Turn>
           <Text style={f.moreText}>{open ? 'See less' : 'See more'}</Text>
         </Pressable>
       )}

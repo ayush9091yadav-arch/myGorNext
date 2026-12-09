@@ -1,3 +1,5 @@
+import { Turn } from '../ui/Turn';
+import { foldNext } from '../ui/motion';
 import { useContext, useState, type ReactNode } from 'react';
 import { useReadable } from '../ui/Readable';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -262,9 +264,9 @@ export function FoldRow({
               </Text>
             ) : null}
           </View>
-          <View style={open ? x.chevOpen : undefined}>
+          <Turn open={open === true} closed="0deg" opened="90deg">
             <Icon name="chevron" size={18} color={t.ink600} />
-          </View>
+          </Turn>
         </Pressable>
       ) : (
         <Text style={[x.secTitle, x.secTitlePad]} accessibilityRole="header">
@@ -695,7 +697,10 @@ function DocumentPage({
                 firmName={firmName}
                 code={doc.code}
                 open={openTo}
-                onToggle={() => setOpenTo((v) => !v)}
+                onToggle={() => {
+                  foldNext();
+                  setOpenTo((v) => !v);
+                }}
               />
             )}
             <View style={d?.shipTo ? x.divider : undefined}>
@@ -714,7 +719,10 @@ function DocumentPage({
                   title={title}
                   totals={d.totals}
                   open={openSum}
-                  onToggle={() => setOpenSum((v) => !v)}
+                  onToggle={() => {
+                    foldNext();
+                    setOpenSum((v) => !v);
+                  }}
                 />
               </View>
             )}
@@ -861,7 +869,6 @@ const x = StyleSheet.create({
   secTitle: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   secTitlePad: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
   glance: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
-  chevOpen: { transform: [{ rotate: '90deg' }] },
   secBody: { paddingHorizontal: 14, paddingBottom: 12 },
   status: { marginTop: 6, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
   linkRow: { minHeight: TARGET, justifyContent: 'center' },

@@ -1,3 +1,4 @@
+import { PressScale } from '../ui/PressScale';
 import { useContext, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { buyAgainSummary, type BuyAgain } from '@mygronext/shared';
@@ -53,7 +54,7 @@ export function BuyAgainView({
 }) {
   return (
     <View style={compact ? b.rowCompact : b.row}>
-      <Pressable
+      <PressScale
         accessibilityRole="button"
         accessibilityLabel={a11y ?? label}
         accessibilityState={{ busy, disabled: busy }}
@@ -63,7 +64,7 @@ export function BuyAgainView({
       >
         <Icon name="cart" size={compact ? 16 : 18} color={t.btnText} />
         <Text style={compact ? b.smallText : b.btnText}>{busy ? 'Adding…' : label}</Text>
-      </Pressable>
+      </PressScale>
       {note && (
         <View style={b.note}>
           <Text

@@ -1,3 +1,4 @@
+import { PressScale } from '../ui/PressScale';
 import { useContext, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Band } from '../ui/Bleed';
@@ -125,7 +126,7 @@ export function Btn({
   const off = disabled || busy;
   const maxW = actionMaxNow();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
@@ -140,7 +141,7 @@ export function Btn({
       ]}
     >
       <Text style={o.btnText}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -262,7 +263,7 @@ export function QuickAdd({
     setState(problem === null ? 'added' : 'failed');
   };
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={`Add ${name} to cart`}
       accessibilityState={{ busy: state === 'busy' }}
@@ -284,7 +285,7 @@ export function QuickAdd({
               ? 'Try again'
               : 'Add to cart'}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 }
 

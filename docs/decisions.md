@@ -4317,3 +4317,26 @@ JavaScript only. Undo: revert the commit; nothing is stored.
 
 Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
 (GroNext team), not a flat row with a hairline.
+
+## Ruling 547 (owner 09-12-2026): small native-feeling motion in the phone app
+
+Owner 09-12-2026 approved a small set of motions ("do what you feel is right"), each short and none that makes anyone
+wait. Values in [design-tokens.md](design-tokens.md#motion-ruling-547).
+
+- **Press feedback** on the shared buttons and tappable cards (`PressScale`): buttons sink to 0.97, cards to 0.98, 100 ms
+  in and 150 ms out. The tap acts as before; pressed colours are kept. Full-width list rows keep their highlight only.
+- **Tab bar:** the teal marker slides from the old tab to the new one (200 ms); the tab opens at once.
+- **Folds that already existed** (scheme Terms, document sections, product "See more", offers row, HP details, family
+  rows, login privacy notice): height animates and the chevron turns (200 ms). No new folding was added.
+- **Cart Undo:** removing a line shows "Removed <short name>" with **Undo** for 5 s, over the lines just above the tab
+  bar (never over the summary column and its button on a wide window). Undo puts the line back with the same units:
+  online through the cart API (`POST /cart/lines`); offline through the waiting changes of Ruling 396 (a removal still
+  waiting is taken back and the units set again; otherwise the add waits in the queue). Only the latest removal can be
+  undone; the bar goes when the cart is left.
+- **Cart count badge** pops (1.2 and back) when its number changes. No rolling counters for money or amounts anywhere.
+- **Reduce Motion** (iOS) / **Remove animations** (Android) is followed live: when on, no scale, slide, pop or layout
+  motion; the Undo bar still shows.
+
+JS only (React Native `Animated` with the native driver, `LayoutAnimation`); no native module, so it ships as an OTA to
+1.1.0. Brand-login and store screens look the same as before apart from the motion. Proof:
+`reports/2026-12-09-app-motion/` (outside the repo). Undo: revert the commit; nothing is stored.

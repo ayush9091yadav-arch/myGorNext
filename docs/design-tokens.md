@@ -63,6 +63,27 @@ a brand login no cards sit there, so the banner is 96 pt shorter at 390 pt (`BAN
 them, and every block runs on one shared clock. The shapes copy the real screens (card, order row, document row,
 Home account card, banner with its cards) so nothing moves when the data arrives.
 
+## Motion (Ruling 547)
+
+`MOTION` in `apps/mobile/src/ui/motion.ts` (phone app only; the web has no such motion). Every motion is short, starts
+when the finger goes down or the state changes, and never delays a tap or a screen change. All of them ease out
+(`Easing.out(Easing.cubic)`) and use React Native's own `Animated` with the native driver (JS-driven on the web build),
+or `LayoutAnimation` for folds. No native module, so the motion ships as an over-the-air update.
+
+| What                                                                                                                     | Value                             |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| Button press (`PressScale`: `Btn`, `Pill`, `Chip`, login button, empty-state button, Add to cart, Buy again, cart pills) | scale 0.97, in 100 ms, out 150 ms |
+| Card press (product and offer tiles, You grid, Help card, store card)                                                    | scale 0.98, same timings          |
+| Tab bar marker sliding to the new tab (bar and rail)                                                                     | 200 ms                            |
+| Fold height (`foldNext()`, LayoutAnimation) and its chevron turning (`Turn`)                                             | 200 ms                            |
+| Cart count badge pop (only when its number changes; never a money figure)                                                | to 1.2 in 110 ms, back in 170 ms  |
+| Cart Undo bar rise (16 pt + fade) / how long it stays                                                                    | 180 ms / 5 s                      |
+
+Pressed colours stay as they were; the scale is added on top. With Reduce Motion (iOS) or Remove animations (Android)
+on, nothing scales, slides, pops or animates its height; the Undo bar still shows, without its rise. Folds animate
+their height on phones only (`LayoutAnimation` does nothing on the web build; the chevron still turns there). No
+number that is money or an amount is ever animated or rolled.
+
 ## Brand amber is not a button colour
 
 `t.amber500` / `--amber-500` (`#F8A90D`) and `t.gold400` / `--gold-400` (`#FFCC00`) are for the logo's

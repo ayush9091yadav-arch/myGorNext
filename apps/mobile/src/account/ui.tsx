@@ -1,3 +1,5 @@
+import { MOTION } from '../ui/motion';
+import { PressScale } from '../ui/PressScale';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Band } from '../ui/Bleed';
@@ -237,7 +239,8 @@ export function HelpCard({
   const callUrl = useCallUrl();
   if (!callUrl) return null;
   return (
-    <Pressable
+    <PressScale
+      scale={MOTION.cardScale}
       accessibilityRole="link"
       accessibilityLabel={`${lead} ${text}`}
       onPress={() => void Linking.openURL(callUrl)}
@@ -250,7 +253,7 @@ export function HelpCard({
         <Text style={s.bold}>{lead}</Text> {text}
       </Text>
       <Icon name="chevron" size={20} color={t.ink700} />
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -325,7 +328,7 @@ export function Chip({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       accessibilityLabel={count == null ? label : `${label}, ${count}`}
@@ -334,7 +337,7 @@ export function Chip({
     >
       <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>
       {count != null && <Text style={[s.chipN, on && s.chipNOn]}>{count}</Text>}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -349,7 +352,7 @@ export function Pill({
   busy?: boolean;
 }) {
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityState={{ busy: !!busy, disabled: !!busy }}
       disabled={busy}
@@ -357,7 +360,7 @@ export function Pill({
       style={s.pill}
     >
       <Text style={s.pillText}>{busy ? 'Please wait…' : label}</Text>
-    </Pressable>
+    </PressScale>
   );
 }
 

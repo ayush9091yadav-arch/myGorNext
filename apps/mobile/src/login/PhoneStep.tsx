@@ -1,3 +1,4 @@
+import { foldNext } from '../ui/motion';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   StyleSheet,
@@ -180,7 +181,10 @@ export function PhoneStep({ initialMobile, initialHint, turnstile, onSent, onLoc
         <LinkButton
           label="Privacy notice"
           expanded={showNotice}
-          onPress={() => setShowNotice((v) => !v)}
+          onPress={() => {
+            foldNext();
+            setShowNotice((v) => !v);
+          }}
         />
       </View>
       {showNotice && (

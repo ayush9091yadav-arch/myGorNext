@@ -112,6 +112,8 @@ This feature can be off. If you do not see a **Cart** tab, it is off for your st
 4. Add remarks (up to 300 characters) and your own reference, for example your PO number.
 5. Tap **Send order request**.
 
+**Removed a product by mistake?** When you tap **Delete** (or the bin on the units), a dark bar shows at the bottom of the cart for about 5 seconds: "Removed" and the product's name, with **Undo**. Tap **Undo** and the product comes back with the same number of units. It also works without internet: the change waits on your phone and goes to your cart when you are online. Only the last product you removed can be brought back, and the bar goes away when you leave the cart.
+
 You send a request. GroNext checks it and confirms. Open **You, Your Orders** to follow it. The steps are: Received, Partially approved, Approved, Order confirmed, On hold, Billed in part, Billed, Dispatched, Delivered, Ready for pickup, Collected, Cancelled, Declined by GroNext, or Not received by GroNext. A change can take up to 5 minutes to show. Nothing is paid in the app. If GroNext changes a line (other quantity or price) or declines it, the order shows your asked price on the line and the approved quantity and price next to it; the line total and the order total are then the approved ones.
 
 Limits: 20 orders a person a day. One order and one day's total also have a rupee limit. If you reach a limit, the app says so and asks you to contact GroNext.

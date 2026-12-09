@@ -1,3 +1,4 @@
+import { PressScale } from '../ui/PressScale';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { CartSchemeBanner } from '../schemes/Hints';
 import { Pressable, Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
@@ -37,7 +38,10 @@ import { queryCache } from '../offline/cache';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
 import { errorText, orderingApi } from './api';
-import { changeCart, keepCart, useCart } from './cart-store';
+import { changeCart, keepCart, undoRemove, useCart } from './cart-store';
+import { UndoBar, useUndoSlot } from './UndoBar';
+import { OFFLINE_FULL_TEXT } from './offline-cart';
+import { hasRail } from '../ui/layout';
 import { warning } from '../haptics';
 import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
@@ -125,7 +129,7 @@ export function CartLineView({
   // wide windows have room for the four in one row at their own width
   const grid = winW >= 440 && winW < MEDIUM_FROM;
   const pill = (label: string, a11y: string, onPress: () => void) => (
-    <Pressable
+    <PressScale
       key={label}
       accessibilityRole="button"
       accessibilityLabel={a11y}
@@ -135,7 +139,7 @@ export function CartLineView({
       style={({ pressed }) => [c.pill, grid && c.pillCell, pressed && c.pillOn]}
     >
       <Text style={c.pillText}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
@@ -353,13 +357,13 @@ export function cartBlocks({
             </Text>
             <Text style={o.sub}>Add products from Shop and they show here.</Text>
             {onShop && (
-              <Pressable
+              <PressScale
                 accessibilityRole="button"
                 onPress={onShop}
                 style={[o.btn, o.gold, c.emptyGo]}
               >
                 <Text style={o.btnText}>Go to Shop</Text>
-              </Pressable>
+              </PressScale>
             )}
           </View>
         </View>
@@ -533,18 +537,42 @@ export function CartScreen({
   };
   const state: 'loading' | 'ok' | 'error' =
     cart !== null ? 'ok' : q.state === 'loading' ? 'loading' : 'error';
+  // Ruling 547: the latest removal, undoable for about 5 s (gone when the cart is left)
+  const undo = useUndoSlot();
   // Ruling 396: online, a change goes to the server; offline it waits on this phone.
   const change = async (op: CartOp) => {
     if (busy) return;
+    const gone = op.kind === 'remove' ? cart?.lines.find((l) => l.id === op.lineId) : undefined;
     setBusy(true);
     setError('');
     try {
-      await changeCart(op);
+      const r = await changeCart(op);
+      if (gone && r.note !== OFFLINE_FULL_TEXT)
+        undo.offer({
+          lineId: gone.id,
+          productId: gone.product.id,
+          units: gone.units,
+          name: gone.product.name,
+        });
+      if (r.note === OFFLINE_FULL_TEXT) setError(r.note);
     } catch (err) {
       warning();
       setError(errorText(err));
     } finally {
       setBusy(false);
+    }
+  };
+  // Undo acts at once: the line comes back with the units it had (offline too).
+  const putBack = async () => {
+    const r = undo.take();
+    if (!r) return;
+    setError('');
+    try {
+      const x = await undoRemove(r);
+      if (x.note === OFFLINE_FULL_TEXT) setError(x.note);
+    } catch (err) {
+      warning();
+      setError(errorText(err));
     }
   };
   const before: ReactElement[] = [];
@@ -609,7 +637,8 @@ export function CartScreen({
   const inset = useRightInset();
   // Ruling 488: the summary column is at the right edge, under the open Duo's clock column; its
   // content keeps the device's right inset clear (its background still reaches the edge)
-  const deviceRight = useSafeAreaInsets().right;
+  const safe = useSafeAreaInsets();
+  const deviceRight = safe.right;
   const summary =
     cartSplit(win.width) && view.sticky !== null ? view.blocks[view.sticky] : undefined;
   const blocks = summary ? view.blocks.filter((b) => b !== summary) : view.blocks;
@@ -649,6 +678,16 @@ export function CartScreen({
         >
           {summary}
         </EdgeScroll>
+      )}
+      {/* Ruling 547: over the lines only (never over the summary column and its button), just
+          above the tab bar; on the rail layout clear of the home indicator */}
+      {undo.removed && (
+        <UndoBar
+          removed={undo.removed}
+          onUndo={() => void putBack()}
+          bottom={12 + (hasRail(win.width) ? safe.bottom : 0)}
+          right={summary ? widths.side + inset + 8 : 8}
+        />
       )}
     </View>
   );

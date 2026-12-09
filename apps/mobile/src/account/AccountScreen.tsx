@@ -1,3 +1,5 @@
+import { PressScale } from '../ui/PressScale';
+import { MOTION } from '../ui/motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { Image, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
@@ -327,7 +329,8 @@ export function YouGrid({
       {items.map((b) => {
         const sub = subs[b] ?? BUTTON_SUB[b];
         return (
-          <Pressable
+          <PressScale
+            scale={MOTION.cardScale}
             key={b}
             accessibilityRole="link"
             accessibilityLabel={`${YOU_BUTTON_LABEL[b]}, ${sub}`}
@@ -341,7 +344,7 @@ export function YouGrid({
             <Text style={[a.gridSub, alert[b] && a.gridSubAlert]} numberOfLines={2}>
               {sub}
             </Text>
-          </Pressable>
+          </PressScale>
         );
       })}
     </View>

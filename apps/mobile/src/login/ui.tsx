@@ -1,3 +1,4 @@
+import { PressScale } from '../ui/PressScale';
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -76,7 +77,7 @@ export function Button({
 }: ButtonProps) {
   const off = disabled === true;
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
@@ -102,7 +103,7 @@ export function Button({
           </Text>
         </View>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 

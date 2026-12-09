@@ -1,3 +1,4 @@
+import { foldNext } from '../ui/motion';
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -321,7 +322,10 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showPrivacy }}
-                onPress={() => setShowPrivacy((v) => !v)}
+                onPress={() => {
+                  foldNext();
+                  setShowPrivacy((v) => !v);
+                }}
                 style={s.footLink}
               >
                 <Text style={s.footText}>Privacy</Text>

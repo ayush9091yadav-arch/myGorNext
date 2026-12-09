@@ -1,10 +1,94 @@
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { az } from '../amazon';
 import { fontFamily, t } from '../theme';
 import { Icon, type IconName } from './icons';
 import { TAB_LABEL, type Tab } from './model';
 import { RAIL_WIDTH, hasRail, statusColumn } from '../ui/layout';
+import {
+  MOTION,
+  animateTo,
+  badgePops,
+  easeOut,
+  nativeDriver,
+  tabSlideFrom,
+  useAnimatedValue,
+  useReduceMotionSafe,
+} from '../ui/motion';
+
+/** The rail's item height (s.tabRail), the step its bar slides by. */
+const RAIL_STEP = 64;
+
+/**
+ * Ruling 547: the teal bar slides from the old tab to the new one (200 ms, ease-out, native
+ * driver). Returns the offset to draw it at, or null without a renderer (node tests). The bar
+ * is placed at its old spot in the same render the tab changes, so the first frame never shows
+ * it at the new tab; the tab itself opens at once.
+ */
+function useTabSlide(index: number, step: number): Animated.Value | null {
+  const v = useAnimatedValue(0);
+  const reduce = useReduceMotionSafe();
+  try {
+    const prev = useRef<number | null>(null);
+    // the offset still to slide from; kept in a ref so a repeated render cannot lose it
+    const pending = useRef<number | null>(null);
+    if (prev.current !== index) {
+      const from = tabSlideFrom(prev.current, index, step, reduce);
+      prev.current = index;
+      pending.current = from;
+      if (v) v.setValue(from ?? 0);
+    }
+    useEffect(() => {
+      const from = pending.current;
+      pending.current = null;
+      if (v && from !== null) animateTo(v, 0, MOTION.tabMs);
+    }, [v, index]);
+  } catch {
+    return null;
+  }
+  return v;
+}
+
+/**
+ * Ruling 547: the cart count badge pops (to 1.2 and back, 280 ms) when its number changes. The
+ * only counter that moves: money is never animated. Null without a renderer.
+ */
+function useBadgePop(badge: string | null): Animated.Value | null {
+  const v = useAnimatedValue(1);
+  const reduce = useReduceMotionSafe();
+  try {
+    const prev = useRef<string | null | undefined>(undefined);
+    // a count of pops asked for, so a repeated render neither loses nor repeats one
+    const pops = useRef(0);
+    if (prev.current !== badge) {
+      if (badgePops(prev.current, badge, reduce)) pops.current += 1;
+      prev.current = badge;
+    }
+    const n = pops.current;
+    useEffect(() => {
+      if (!v || n === 0) return;
+      v.setValue(1);
+      Animated.sequence([
+        Animated.timing(v, {
+          toValue: MOTION.popScale,
+          duration: MOTION.popUpMs,
+          easing: easeOut(),
+          useNativeDriver: nativeDriver(),
+        }),
+        Animated.timing(v, {
+          toValue: 1,
+          duration: MOTION.popDownMs,
+          easing: easeOut(),
+          useNativeDriver: nativeDriver(),
+        }),
+      ]).start();
+    }, [v, n]);
+  } catch {
+    return null;
+  }
+  return v;
+}
 
 const TAB_ICON: Record<Tab, IconName> = {
   home: 'home',
@@ -45,6 +129,9 @@ export function TabBar({
   const rail = hasRail(win.width);
   // Ruling 495: the status column ends well above the bar, so the bar spans the full width
   const barRight = statusColumn(win.width, win.height, insets.right) ? 0 : insets.right;
+  const step = rail ? RAIL_STEP : (win.width - insets.left - barRight) / Math.max(1, tabs.length);
+  const slide = useTabSlide(tabs.indexOf(current), step);
+  const pop = useBadgePop(tabs.includes('cart') ? tabBadge(cartLines) : null);
   const items = tabs.map((tab) => {
     const on = tab === current;
     const badge = tab === 'cart' ? tabBadge(cartLines) : null;
@@ -61,18 +148,38 @@ export function TabBar({
         onPress={() => onPick(tab)}
         style={[s.tab, rail && s.tabRail]}
       >
-        {on && <View style={rail ? s.markerRail : s.marker} testID="tab-marker" />}
+        {on &&
+          (slide ? (
+            <Animated.View
+              style={[
+                rail ? s.markerRail : s.marker,
+                { transform: [rail ? { translateY: slide } : { translateX: slide }] },
+              ]}
+              testID="tab-marker"
+            />
+          ) : (
+            <View style={rail ? s.markerRail : s.marker} testID="tab-marker" />
+          ))}
         <View>
           <Icon name={TAB_ICON[tab]} size={24} color={on ? az.link : t.ink900} />
-          {badge && (
-            <View
-              style={s.badge}
-              testID="tab-badge"
-              importantForAccessibility="no-hide-descendants"
-            >
-              <Text style={s.badgeText}>{badge}</Text>
-            </View>
-          )}
+          {badge &&
+            (pop ? (
+              <Animated.View
+                style={[s.badge, { transform: [{ scale: pop }] }]}
+                testID="tab-badge"
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Text style={s.badgeText}>{badge}</Text>
+              </Animated.View>
+            ) : (
+              <View
+                style={s.badge}
+                testID="tab-badge"
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Text style={s.badgeText}>{badge}</Text>
+              </View>
+            ))}
         </View>
         <Text
           numberOfLines={1}
