@@ -4228,6 +4228,24 @@ phones that already allow notifications, so after a log out, "Log out everywhere
 registered). There is no in-app off switch any more, so this overrides no choice. App change (`push.ts` `syncPush`):
 reaches phones with the next OTA update.
 
+## Ruling 541 (owner 09-12-2026): a logged-out phone forgets its own push token
+
+On log out the app tells the phone to drop its push token (`Notifications.unregisterForNotificationsAsync`: Android
+deletes the FCM token, iPhone stops remote notifications). Before, an offline log out (or one after the session had
+already ended) never reached the server, so the phone kept getting the store's pushes for up to 90 days. Now the
+next send to that token fails as unregistered and the server drops the row; the next sign-in registers a new token
+(Ruling 540). App change (`push.ts` `forgetPushOnPhone`, called from the session's log out); goes out as an OTA.
+
+## Ruling 542 (owner 09-12-2026, amended the same day: "a user will not wait"): updates apply without waiting
+
+The app opens at once and never waits for an update. It downloads a newer update in the background and restarts
+into it at the first moment that loses nothing: still on the start-up screen, right after a sign-in (so a fresh
+install's first Home is the new code, with the notification ask, Ruling 540), or when the person comes back to the
+app while signed in. Never in the middle of signing in (the code they were sent would be lost). A failed check
+changes nothing. Limit: the code runs only once the phone has it, so a fresh install of the 1.0.1 store build
+starts with its built-in code; the 1.1.0 store build has it built in. (`security/start-update.ts`, used by
+`App.tsx`.)
+
 ## Ruling 543 (owner 09-12-2026): a tapped push for another store, and switching store, must never fail or sign out
 
 Owner, on his iPhone with four stores: "I am in store A but notification comes for B: it just loads the current screen." The same afternoon the same phone was signed out right after switching store by hand. The fix of 08-12 (Ruling 326 amended) was correct but did not touch either cause; it had been proven by unit tests only. This time each fault was first reproduced in the running app. Findings and fixes:
@@ -4299,11 +4317,3 @@ JavaScript only. Undo: revert the commit; nothing is stored.
 
 Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
 (GroNext team), not a flat row with a hairline.
-
-## Ruling 541 (owner 09-12-2026): a logged-out phone forgets its own push token
-
-On log out the app tells the phone to drop its push token (`Notifications.unregisterForNotificationsAsync`: Android
-deletes the FCM token, iPhone stops remote notifications). Before, an offline log out (or one after the session had
-already ended) never reached the server, so the phone kept getting the store's pushes for up to 90 days. Now the
-next send to that token fails as unregistered and the server drops the row; the next sign-in registers a new token
-(Ruling 540). App change (`push.ts` `forgetPushOnPhone`, called from the session's log out); goes out as an OTA.

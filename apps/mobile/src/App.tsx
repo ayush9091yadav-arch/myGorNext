@@ -4,7 +4,7 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setOnNetwork, setOnUpgradeRequired } from './api/client';
@@ -17,6 +17,7 @@ import { UpgradeScreen } from './security/UpgradeScreen';
 import { BusyScreen } from './security/BusyScreen';
 import { BootScreen } from './security/BootScreen';
 import { releaseSplash } from './security/splash';
+import { applyUpdate, fetchNewer, mayApplyNow, type UpdateMoment } from './security/start-update';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { CONNECT_TO_CONTINUE } from './offline/freshness';
@@ -49,6 +50,31 @@ function Root() {
       setPendingNotice,
     );
   }, []);
+  // Ruling 542 (amended): never wait for an update; restart into a downloaded one at a safe moment.
+  const updateReady = useRef(false);
+  const status = useRef(state.status);
+  const tryApply = (moment: UpdateMoment) => {
+    if (updateReady.current && mayApplyNow(moment)) void applyUpdate();
+  };
+  useEffect(() => {
+    void fetchNewer().then((ok) => {
+      updateReady.current = ok;
+      if (status.current === 'loading') tryApply('booting');
+    });
+    let away = false;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') away = true;
+      else if (st === 'active' && away) {
+        away = false;
+        tryApply(status.current === 'signed_out' ? 'signing_in' : 'came_back');
+      }
+    });
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (status.current === 'signed_out' && state.status === 'signed_in') tryApply('just_signed_in');
+    status.current = state.status;
+  }, [state.status]);
   const [fontsLoaded] = useFonts({
     [fontFamily.regular]: Inter_400Regular,
     [fontFamily.medium]: Inter_500Medium,
