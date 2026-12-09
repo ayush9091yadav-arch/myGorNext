@@ -224,11 +224,18 @@ code in the **app only** and sees the products and brand pages of their allowed 
   store is 404; list, search and facets never count it). The dealer key is empty, so no per-store row and no
   store-targeted offer line is ever visible. No GST rate, "bought before", recent views, search history or price-view
   log. Prices: the catalogue NLC (one for every store) unless `BRAND_VIEW_PRICES=false`.
-- App screens: only the Home is a brand screen (`apps/mobile/src/brand/BrandHome.tsx` and `BrandHomePage.tsx`, built from
-  the store Home's own parts: shortcut row, banner slider, brand tiles, category tiles, product rails). The search bar,
-  search, results, product page, brand store and offers are the store app's own screens (`ShopSearch`, `ShopTab`) in
-  `BrandViewContext`, with the photo bearer (`PhotoAuth`) given as the store Home gives it. The Home reads only allowed
-  routes (`/catalogue/brands/:slug`, `/catalogue/products`), so the server's scope decides every row.
+- App screens: only the Home is a brand screen (`apps/mobile/src/brand/BrandHome.tsx` the shell, `BrandHomePage.tsx`
+  the page, `brandHomeModel.ts` its hook-free model), built from the store Home's own parts: shortcut row, banner
+  slider, the cards' box over the banner's foot (here one range summary: products, offers live, new launches), 2 x 2
+  cards, category tiles, offer cards, price chips, product rails, skeletons, the error state and the bottom sheet
+  ("Your login", with Log out). With 2 or more brands a switch (the store's filter chips) scopes every part of Home to
+  one brand by adding `brand=<slug>` to its reads; the server still limits every read to the session's brands, so a
+  scope can only narrow. The search bar, search, results, product page, brand store and offers are the store app's own
+  screens (`ShopSearch`, `ShopTab`) in `BrandViewContext`, with the photo bearer (`PhotoAuth`) given as the store Home
+  gives it. The search screen's panel is fed from the brand Home's reads (the login's brands and categories,
+  `brandSearchPanel`); the store's panel read (`/catalogue/searches`) stays off the allow-list. The Home reads only
+  allowed routes (`/catalogue/brands/:slug`, `/catalogue/products`, `/catalogue/offers`), so the server's scope decides
+  every row. No server change.
 - Revocation: the session cache checks kind, last day (IST, the app clock), status, version and the brand list on every
   request; a change in Sales Connect ends the sessions.
 - Usage: `analytics.event` rows with `audience = 'brand'` and `firm_id` null; the sign-in is audited as

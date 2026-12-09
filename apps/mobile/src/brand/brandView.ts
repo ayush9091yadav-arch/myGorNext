@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Me, Role } from '@mygronext/shared';
+import type { Me, Role, SearchHistory } from '@mygronext/shared';
 
 /**
  * Owner 08-12-2026: brand logins. A brand's person sees only Products and Brands (their own
@@ -13,10 +13,22 @@ let current: BrandView | null = null;
 
 /** Set from the signed-in /me (null for a store login or signed out). */
 export function setBrandView(v: BrandView | null): void {
+  if (v === null) panel = null;
   current = v;
 }
 
 export const isBrandView = (): boolean => current !== null;
+
+/**
+ * Owner 09-12-2026: the search screen's panel for a brand login (its brands as stores, its
+ * categories), made by the brand Home from reads the login may make. The store's own panel read
+ * (`/catalogue/searches`: history and every store's trending words) is never asked.
+ */
+let panel: SearchHistory | null = null;
+export function setBrandSearchPanel(p: SearchHistory | null): void {
+  panel = current === null ? null : p;
+}
+export const brandSearchPanelNow = (): SearchHistory | null => (current === null ? null : panel);
 
 /** The reads (paths after /v1) a brand login may make: the server's @BrandView routes. */
 const ALLOWED: readonly RegExp[] = [

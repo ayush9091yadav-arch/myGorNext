@@ -132,13 +132,20 @@ describe('brand view: the reduced app', () => {
     expect(home).toContain('PhotoAuth.Provider');
     expect(home).toContain('<ShopTab');
     expect(home).not.toContain('TextInput');
+    // Owner 09-12-2026: Log out is inside "Your login", never beside the search box
+    expect(home).toContain('accessibilityLabel="Your login"');
+    expect(home.indexOf('label="Log out"')).toBeGreaterThan(home.indexOf('function LoginSheet'));
+    expect(home.indexOf('label="Log out"')).toBeLessThan(home.indexOf('export function BrandHome'));
     const page = readFileSync(join(__dirname, '../src/brand/BrandHomePage.tsx'), 'utf8');
     for (const part of [
       'BannerCarousel',
       'ShortcutRowView',
-      'BrandSheet',
       'CategoryTiles',
-      'RailRead',
+      'QuadRow',
+      'RailSheet',
+      'OfferTile',
+      'SkeletonHero',
+      'ErrorState',
     ])
       expect(page).toContain(part);
   });

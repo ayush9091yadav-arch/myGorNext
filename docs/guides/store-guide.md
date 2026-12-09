@@ -185,14 +185,29 @@ The saved copies open for **48 hours** after the last time the app reached myGro
 If GroNext opened a brand login for you (you work for a brand, not a store), sign in in the **myGroNext app** with
 your mobile number and the WhatsApp code. You see only your brands (one or several, for example Toshiba and Midea).
 
-- **Home** is the one page that is yours: the search bar, a round row with your brands' logos, a slide for each brand
-  (its best live offer), **Shop by brand** when you have two or more brands, **Shop by category**, and rows of
-  products: **New arrivals**, **Bestsellers**, **With customer offers** and **More from** each brand.
+- **Home** is the one page that is yours. From the top:
+  - the **search bar**, and a person button that opens **Your login** (your name, your brands, what this login shows,
+    **Call GroNext** and **Log out**);
+  - with two or more brands, a **brand switch** (**All brands**, then each brand): tap a brand and the whole page
+    shows only that brand; tap **All brands** to see everything again;
+  - a round row: **New launches**, **Customer offers** and your brands' logos (a logo opens that brand's store);
+  - a **slider**: each brand's best live customer offer, its new launches and its store;
+  - **your range on myGroNext** in one card: how many **Products**, **Offers live** and **New launches** GroNext
+    shows now. Tap a number to open its list. A 0 means there is none at the moment;
+  - picture cards for **New launches**, **Bestsellers** and **With customer offers**;
+  - **Shop by category**, **Customer offers** (the live offers, with **See all**), **Shop by price** (only when
+    prices are shown) and one row of products for each category;
+  - **About this login**: what you can see, and **Call GroNext**.
+- While the page loads you see grey shapes where the parts will be. If it cannot load, the page says so with
+  **Try again**. Going back from a product returns you to the same place on Home.
+- **Search** opens with your brands under **Popular stores** and your categories under **Shop by category**. No
+  search history is kept for a brand login.
 - **Everything else is the same as the store app:** the same search bar and full-screen search, the same results list,
   product page (with the photos, specifications and offers), brand store and Offers page. What you can open is decided
   by GroNext's server: a product, photo or offer of a brand that is not yours is never sent to you, and "not found" is
   what you see if you try.
-- There is no cart, orders, invoices, schemes or account pages. To log out, tap **Log out** next to the search bar.
+- There is no cart, orders, invoices, schemes or account pages. To log out, tap the person button next to the search
+  bar, then **Log out**.
   The website does not sign brand staff in.
 
 ## Related

@@ -4087,6 +4087,17 @@ Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
   an API allow-list (`@BrandView`), app-only sign-in, and a brand Home screen (BrandHome). Owner 09-12-2026: the Home is
   the only brand-specific screen; search, results, product page and brand page are the store app's own screens, and
   the photo bearer is given on the brand app as on the store Home (brand photos did not load before).
+- Owner 09-12-2026 (review and redesign of the brand Home; the first one was "very bland and not enough components").
+  Home answers one question first, "what of my brand is live on myGroNext": the slider (offer, new launches, store),
+  then one summary card with the range's real counts (products, offers live, new launches; server totals, a 0 is
+  shown as 0). With 2 or more brands a switch under the search band scopes all of Home to one brand (kept while the
+  app is open). Then 2 x 2 cards, Shop by category (6 on a phone, 8 wide), Customer offers (one per brand first), Shop
+  by price (only while prices are on) and one rail per category. Log out moved off the search band into "Your login"
+  (a slip beside the search box cost a new WhatsApp code). The search screen shows the login's brands and categories
+  instead of a blank panel. Loading shows the store's skeletons, a failed read an error with Try again; Home stays
+  mounted under the open screens, so Back returns to the same place. Not done, on purpose: recently viewed (the
+  server keeps none for a brand login, and a copy on the phone would show old prices), a tab bar or rail (one
+  destination), small labels over slide headlines. JavaScript only: no route, no server change.
 - Price shown: the catalogue price the price roles see (the same for every store), switchable off with
   `BRAND_VIEW_PRICES=false`. Open for the owner: whether brand staff should see GroNext's dealer price at all.
 - Undo: block the brand logins in Sales Connect (or `BRAND_VIEW_PRICES=false` for prices only); the store side is
