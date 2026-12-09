@@ -4,7 +4,6 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,8 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
+import { ToastIn } from '../ui/Toast';
 import {
   FIRM_SEARCH_MIN,
   ROLE_LABEL,
@@ -33,6 +34,7 @@ import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 import { useStatusCorner } from '../ui/useLayout';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 433 (Switch firm, review point 81; amends Ruling 432(a) and (c)): the firm's name is the
@@ -80,7 +82,7 @@ export function OrderingForRow({
           accessibilityLabel={`${label} ${name}. ${SWITCH_TITLE}`}
           hitSlop={{ top: 4, bottom: 4 }}
           onPress={onPress}
-          style={f.lineMain}
+          style={({ pressed }) => [f.lineMain, pressed && pressedFx]}
         >
           {body}
         </Pressable>
@@ -216,12 +218,14 @@ export function FirmSheetBody({
 }) {
   const shown = v.rows.filter((x) => firmMatches(x, v.term));
   return (
-    <View
+    <SheetPanel
       style={[
         f.sheet,
         v.aside !== undefined && { alignSelf: 'flex-end', maxWidth: v.aside },
         { paddingBottom: v.bottom + 16 },
       ]}
+      onClose={onClose}
+      handle={false}
       accessibilityViewIsModal
     >
       <View style={f.grab} testID="fs-grab" />
@@ -236,7 +240,7 @@ export function FirmSheetBody({
           accessibilityRole="button"
           accessibilityLabel="Close"
           onPress={onClose}
-          style={f.close}
+          style={({ pressed }) => [f.close, pressed && pressedFx]}
         >
           <Icon name="close" size={20} color={t.ink700} />
         </Pressable>
@@ -249,11 +253,15 @@ export function FirmSheetBody({
             accessibilityState={{ busy: v.busy, disabled: v.busy }}
             disabled={v.busy}
             onPress={onSwitch}
-            style={[f.btn, f.btnYellow]}
+            style={({ pressed }) => [f.btn, f.btnYellow, pressed && pressedFx]}
           >
             <Text style={f.btnText}>{v.busy ? SWITCHING : 'Switch'}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={onStay} style={[f.btn, f.btnWhite]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onStay}
+            style={({ pressed }) => [f.btn, f.btnWhite, pressed && pressedFx]}
+          >
             <Text style={f.btnText}>Stay</Text>
           </Pressable>
         </View>
@@ -293,7 +301,7 @@ export function FirmSheetBody({
           <Text style={f.errorText}>{v.error}</Text>
         </View>
       )}
-    </View>
+    </SheetPanel>
   );
 }
 
@@ -344,9 +352,9 @@ export function FirmSheet({
     aside: sheetAsideMax(useWindowDimensions().width, sheetRight),
   };
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={[f.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}>
-        <Pressable accessibilityLabel="Close" style={f.outside} onPress={onClose} />
+    <SheetModal onRequestClose={onClose}>
+      <SheetScrim style={[f.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}>
+        <SheetOutside style={f.outside} onClose={onClose} />
         <FirmSheetBody
           v={v}
           onTerm={setTerm}
@@ -355,8 +363,8 @@ export function FirmSheet({
           onStay={() => setAsking(null)}
           onClose={onClose}
         />
-      </View>
-    </Modal>
+      </SheetScrim>
+    </SheetModal>
   );
 }
 
@@ -466,8 +474,13 @@ export function FirmToast({
   bottom?: number;
 }) {
   const x = useSyncExternalStore(subscribe, () => toast);
-  if (x === null || x.firmId !== firmId) return null;
-  return <FirmToastView text={x.text} {...place} />;
+  const on = x !== null && x.firmId === firmId;
+  // Ruling 553: it rises in and sinks away (ToastIn keeps the last words while it goes)
+  return (
+    <ToastIn show={on} style={StyleSheet.absoluteFill}>
+      {on ? <FirmToastView text={x.text} {...place} /> : null}
+    </ToastIn>
+  );
 }
 
 const f = StyleSheet.create({

@@ -18,6 +18,7 @@ import { fontFamily, t } from '../theme';
 import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
 import { MEDIUM_FROM, railVisible } from '../ui/layout';
 import { useContentWidth, useStatusColumn } from '../ui/useLayout';
+import { pressedFx } from '../ui/ds';
 
 /** A brand with its product count (the list's brand facet). */
 export interface BrandCount {
@@ -57,7 +58,7 @@ export function CategoryTiles({
             accessibilityRole="link"
             accessibilityLabel={tileName(g.name)}
             onPress={() => onOpen(g)}
-            style={{ width: w }}
+            style={({ pressed }) => [{ width: w }, pressed && pressedFx]}
           >
             <Photo
               id={g.photo?.id}
@@ -70,7 +71,12 @@ export function CategoryTiles({
           </Pressable>
         ))}
       </View>
-      <Pressable accessibilityRole="link" onPress={onAll} style={st.all} hitSlop={8}>
+      <Pressable
+        accessibilityRole="link"
+        onPress={onAll}
+        style={({ pressed }) => [st.all, pressed && pressedFx]}
+        hitSlop={8}
+      >
         <Text style={st.allText}>See all categories</Text>
       </Pressable>
     </View>

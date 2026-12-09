@@ -12,6 +12,7 @@ import {
 } from '@mygronext/shared';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { o } from './ui';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The radio of an option row (Amazon checkout): a 20pt grey ring; chosen, a dark ring and dot (the
@@ -69,7 +70,7 @@ export function DeliveryChoiceView({
               accessibilityState={{ checked: on, disabled }}
               disabled={disabled}
               onPress={() => set({ fulfilment: v })}
-              style={[optStyles.opt, on && optStyles.optOn]}
+              style={({ pressed }) => [optStyles.opt, on && optStyles.optOn, pressed && pressedFx]}
             >
               <View style={d.mark}>
                 <RadioMark on={on} />
@@ -116,7 +117,11 @@ export function DeliveryChoiceView({
                   accessibilityState={{ checked: on, disabled }}
                   disabled={disabled}
                   onPress={() => set({ branch: b.code })}
-                  style={[optStyles.opt, on && optStyles.optOn]}
+                  style={({ pressed }) => [
+                    optStyles.opt,
+                    on && optStyles.optOn,
+                    pressed && pressedFx,
+                  ]}
                 >
                   <RadioMark on={on} />
                   <Text style={d.optTitle}>{branchText(b.name)}</Text>
@@ -151,7 +156,7 @@ export function DeliveryChoiceView({
                         slot: x.slots.some((s) => s.code === draft.slot) ? draft.slot : null,
                       })
                     }
-                    style={[d.chip, d.day, on && d.chipOn]}
+                    style={({ pressed }) => [d.chip, d.day, on && d.chipOn, pressed && pressedFx]}
                   >
                     <Text style={d.dayTop}>{c.top}</Text>
                     <Text style={d.dayBottom}>{c.bottom}</Text>
@@ -175,7 +180,12 @@ export function DeliveryChoiceView({
                       accessibilityState={{ checked: on, disabled }}
                       disabled={disabled}
                       onPress={() => set({ slot: s.code })}
-                      style={[d.chip, d.slot, on && d.chipOn]}
+                      style={({ pressed }) => [
+                        d.chip,
+                        d.slot,
+                        on && d.chipOn,
+                        pressed && pressedFx,
+                      ]}
                     >
                       <Text style={d.slotText}>{s.label}</Text>
                     </Pressable>

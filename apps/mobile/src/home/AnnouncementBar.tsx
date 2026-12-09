@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ANNOUNCEMENT_PATH,
@@ -17,6 +18,7 @@ import { useUsageView } from '../usage';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Btn } from '../ordering/ui';
 import { SHEET_MAX } from '../ui/layout';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 411: the announcement bar, one thin line under "Deliver to" on Home and Shop, Amazon
@@ -73,7 +75,7 @@ export function AnnouncementBarView({
             accessibilityRole="button"
             accessibilityLabel={`${said}. Read the full notice`}
             onPress={onMore}
-            style={s.main}
+            style={({ pressed }) => [s.main, pressed && pressedFx]}
           >
             {text}
           </Pressable>
@@ -82,7 +84,7 @@ export function AnnouncementBarView({
               accessibilityRole="button"
               accessibilityLabel={`${said}. Open`}
               onPress={() => onOpen?.(link)}
-              style={s.go}
+              style={({ pressed }) => [s.go, pressed && pressedFx]}
             >
               {chevron}
             </Pressable>
@@ -93,7 +95,7 @@ export function AnnouncementBarView({
           accessibilityRole="button"
           accessibilityLabel={`${said}. Open`}
           onPress={() => onOpen?.(link)}
-          style={s.main}
+          style={({ pressed }) => [s.main, pressed && pressedFx]}
         >
           {text}
           {chevron}
@@ -108,7 +110,7 @@ export function AnnouncementBarView({
         accessibilityLabel="Close announcement"
         hitSlop={8}
         onPress={onClose}
-        style={s.close}
+        style={({ pressed }) => [s.close, pressed && pressedFx]}
       >
         <Icon name="close" size={16} color={t.ink700} />
       </Pressable>
@@ -151,10 +153,14 @@ export function AnnouncementSheetView({
   const urgent = item.priority === 'urgent';
   const link = item.link !== null && onOpen ? item.link : null;
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.scrim}>
-        <Pressable accessibilityLabel="Close" style={s.outside} onPress={onClose} />
-        <View style={[s.sheet, { paddingBottom: 16 + bottom }]} accessibilityViewIsModal>
+    <SheetModal onRequestClose={onClose}>
+      <SheetScrim style={s.scrim}>
+        <SheetOutside style={s.outside} onClose={onClose} />
+        <SheetPanel
+          style={[s.sheet, { paddingBottom: 16 + bottom }]}
+          onClose={onClose}
+          accessibilityViewIsModal
+        >
           <View style={s.head}>
             <Icon name="bell" size={18} color={urgent ? t.red700 : t.ink600} />
             <Text style={s.title} accessibilityRole="header">
@@ -164,7 +170,7 @@ export function AnnouncementSheetView({
               accessibilityRole="button"
               accessibilityLabel="Close"
               onPress={onClose}
-              style={s.x}
+              style={({ pressed }) => [s.x, pressed && pressedFx]}
             >
               <Icon name="close" size={22} color={t.ink900} />
             </Pressable>
@@ -184,9 +190,9 @@ export function AnnouncementSheetView({
               />
             )}
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+        </SheetPanel>
+      </SheetScrim>
+    </SheetModal>
   );
 }
 

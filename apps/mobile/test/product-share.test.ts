@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { rnMock } from './rn-shim';
+import { flatten, rnMock } from './rn-shim';
 
 const os = { OS: 'ios' as 'ios' | 'android' };
 vi.mock('react-native', () => ({
@@ -141,7 +141,11 @@ describe('share a product: details and photo (Ruling 450, phone)', () => {
     expect(el.props['accessibilityLabel']).toBe(`Share ${TITLE}`);
     expect(el.props['accessibilityRole']).toBe('button');
     expect(el.props['accessibilityHint']).toBe('Shares the product details and photo, no price');
-    const st = el.props['style'] as { width: number; height: number; backgroundColor: string };
+    const st = flatten(el.props['style'] as never) as {
+      width: number;
+      height: number;
+      backgroundColor: string;
+    };
     expect(Math.min(st.width, st.height)).toBeGreaterThanOrEqual(44);
     expect(st.backgroundColor).toBe('#fff');
     const icon = el.props['children'] as ReactElement<{ name: string }>;

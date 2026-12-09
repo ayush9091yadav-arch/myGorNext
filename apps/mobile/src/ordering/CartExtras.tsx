@@ -18,6 +18,7 @@ import { CardPrice, ClampedName, Photo, CATEGORY_GLYPH } from '../shop/ui';
 import { useCatalogueHome } from '../shop/ShopScreens';
 import { fontFamily, t, TARGET } from '../theme';
 import { RailSheet } from './OrdersExtras';
+import { pressedFx } from '../ui/ds';
 
 /** The first three cart products' pages (cached reads). */
 function useCartProducts(cart: Cart | null): (Product | undefined)[] {
@@ -77,7 +78,7 @@ export function CartExtras({
               accessibilityLabel={`Open ${p.name}`}
               disabled={!onProduct}
               onPress={() => open(p.id)}
-              style={x.row}
+              style={({ pressed }) => [x.row, pressed && pressedFx]}
             >
               <Photo
                 id={p.photo?.id}

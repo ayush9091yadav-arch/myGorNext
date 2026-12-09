@@ -11,6 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import Svg, { G, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import {
   CARD_INK,
@@ -36,6 +37,7 @@ import { base64ToBytes, bytesToBase64 } from './base64';
 import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStatusCorner } from '../ui/useLayout';
+import { pressedFx } from '../ui/ds';
 
 /*
  * Owner 27-11-2026: Share on a product makes the customer card (the same layout as the web's,
@@ -352,114 +354,122 @@ export function ShareCardSheet({
   const aside = sheetAsideMax(width, sheetRight);
   const prev = Math.min((aside ?? width) - 32 - 24, 340);
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={[s.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <Pressable accessibilityLabel="Close" style={s.outside} onPress={onClose} />
-        <View
-          style={[s.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
-          accessibilityViewIsModal
+    <SheetModal onRequestClose={onClose}>
+      <SheetScrim style={s.scrim}>
+        <KeyboardAvoidingView
+          style={[s.lift, { paddingLeft: insets.left, paddingRight: sheetRight }]}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={s.head}>
-            <Text style={s.title} accessibilityRole="header">
-              Share with your customer
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              onPress={onClose}
-              style={s.x}
-            >
-              <Icon name="close" size={22} color={t.ink900} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-            <View style={s.mat}>
-              <View
-                style={[
-                  s.preview,
-                  { width: prev, height: (prev * (layout?.height ?? SHARE_CARD.h)) / SHARE_CARD.w },
-                ]}
-              >
-                {pics && layout ? (
-                  <ShareCardSvg layout={layout} pics={pics} size={prev} />
-                ) : (
-                  <Text style={s.wait} accessibilityLiveRegion="polite">
-                    Making the card…
-                  </Text>
-                )}
-              </View>
-            </View>
-            <Text style={s.label}>Store on the card</Text>
-            <Text style={s.firm}>{firm.name}</Text>
-            {hasOffers && (
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: withOffers }}
-                onPress={() => setWithOffers((x) => !x)}
-                style={s.tick}
-              >
-                <View style={[s.box, withOffers && s.boxOn]}>
-                  {withOffers && <Icon name="check" size={16} color="#fff" />}
-                </View>
-                <Text style={s.tickText}>Add customer offers</Text>
-              </Pressable>
-            )}
-            <Text style={s.label}>Phone number on the card</Text>
-            <TextInput
-              style={s.input}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              maxLength={20}
-              placeholder="e.g. 98250 00000"
-              accessibilityLabel="Phone number on the card"
-              autoComplete="tel"
-            />
-            <Text style={s.hint}>
-              {usable
-                ? 'Your customers call this number. No price is shown on the card.'
-                : blank
-                  ? 'Optional: add the number your customers should call. No price is shown on the card.'
-                  : 'This number looks incomplete.'}
-            </Text>
-            {msg !== '' && (
-              <Text style={s.hint} accessibilityLiveRegion="polite">
-                {msg}
+          <SheetOutside style={s.outside} onClose={onClose} />
+          <SheetPanel
+            style={[s.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
+            onClose={onClose}
+            accessibilityViewIsModal
+          >
+            <View style={s.head}>
+              <Text style={s.title} accessibilityRole="header">
+                Share with your customer
               </Text>
-            )}
-          </ScrollView>
-          <View style={[s.foot, { paddingBottom: footPadBottom(Platform.OS, insets.bottom) }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: off }}
-              disabled={off}
-              onPress={share}
-              style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
-            >
-              <Icon
-                name={Platform.OS === 'ios' ? 'share' : 'share-android'}
-                size={18}
-                color={t.btnText}
-              />
-              <Text style={s.btnText}>Share</Text>
-            </Pressable>
-          </View>
-          {making && pics && layout && (
-            <View style={s.offscreen} pointerEvents="none" onLayout={snap}>
-              <ShareCardSvg layout={layout} pics={pics} innerRef={svg} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                onPress={onClose}
+                style={({ pressed }) => [s.x, pressed && pressedFx]}
+              >
+                <Icon name="close" size={22} color={t.ink900} />
+              </Pressable>
             </View>
-          )}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+            <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+              <View style={s.mat}>
+                <View
+                  style={[
+                    s.preview,
+                    {
+                      width: prev,
+                      height: (prev * (layout?.height ?? SHARE_CARD.h)) / SHARE_CARD.w,
+                    },
+                  ]}
+                >
+                  {pics && layout ? (
+                    <ShareCardSvg layout={layout} pics={pics} size={prev} />
+                  ) : (
+                    <Text style={s.wait} accessibilityLiveRegion="polite">
+                      Making the card…
+                    </Text>
+                  )}
+                </View>
+              </View>
+              <Text style={s.label}>Store on the card</Text>
+              <Text style={s.firm}>{firm.name}</Text>
+              {hasOffers && (
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: withOffers }}
+                  onPress={() => setWithOffers((x) => !x)}
+                  style={({ pressed }) => [s.tick, pressed && pressedFx]}
+                >
+                  <View style={[s.box, withOffers && s.boxOn]}>
+                    {withOffers && <Icon name="check" size={16} color="#fff" />}
+                  </View>
+                  <Text style={s.tickText}>Add customer offers</Text>
+                </Pressable>
+              )}
+              <Text style={s.label}>Phone number on the card</Text>
+              <TextInput
+                style={s.input}
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                maxLength={20}
+                placeholder="e.g. 98250 00000"
+                accessibilityLabel="Phone number on the card"
+                autoComplete="tel"
+              />
+              <Text style={s.hint}>
+                {usable
+                  ? 'Your customers call this number. No price is shown on the card.'
+                  : blank
+                    ? 'Optional: add the number your customers should call. No price is shown on the card.'
+                    : 'This number looks incomplete.'}
+              </Text>
+              {msg !== '' && (
+                <Text style={s.hint} accessibilityLiveRegion="polite">
+                  {msg}
+                </Text>
+              )}
+            </ScrollView>
+            <View style={[s.foot, { paddingBottom: footPadBottom(Platform.OS, insets.bottom) }]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: off }}
+                disabled={off}
+                onPress={share}
+                style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
+              >
+                <Icon
+                  name={Platform.OS === 'ios' ? 'share' : 'share-android'}
+                  size={18}
+                  color={t.btnText}
+                />
+                <Text style={s.btnText}>Share</Text>
+              </Pressable>
+            </View>
+            {making && pics && layout && (
+              <View style={s.offscreen} pointerEvents="none" onLayout={snap}>
+                <ShareCardSvg layout={layout} pics={pics} innerRef={svg} />
+              </View>
+            )}
+          </SheetPanel>
+        </KeyboardAvoidingView>
+      </SheetScrim>
+    </SheetModal>
   );
 }
 
 const s = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },
+  /** The keyboard lifts the sheet; the dim behind is the scrim's (Ruling 553). */
+  lift: { flex: 1, justifyContent: 'flex-end' },
   outside: { flex: 1 },
   sheet: {
     maxHeight: '92%',

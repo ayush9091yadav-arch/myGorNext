@@ -51,6 +51,7 @@ import { StackView } from '../nav/StackView';
 import { DeliveryChip, DocumentDetailScreen } from './DocumentDetail';
 import { SkeletonListRows } from '../ui/Skeleton';
 import { Photo } from '../shop/ui';
+import { pressedFx } from '../ui/ds';
 
 /** One item of the virtualised Documents list (F9): a month's head or a document. */
 export type DocListItem =
@@ -107,7 +108,7 @@ export function DocRow({
         accessibilityState={selected === undefined ? undefined : { selected }}
         disabled={onOpen === undefined}
         onPress={() => onOpen?.(x)}
-        style={d.open}
+        style={({ pressed }) => [d.open, pressed && pressedFx]}
       >
         <View style={o_.line}>
           <View style={o_.doc}>
@@ -180,7 +181,7 @@ export function DocSearch({ text, onText }: { text: string; onText: (v: string) 
             accessibilityRole="button"
             accessibilityLabel="Clear search"
             onPress={() => onText('')}
-            style={d.clear}
+            style={({ pressed }) => [d.clear, pressed && pressedFx]}
           >
             <Icon name="close" size={18} color={t.ink700} />
           </Pressable>
@@ -423,7 +424,7 @@ export function DocumentsScreen({
                   accessibilityState={{ busy }}
                   disabled={busy}
                   onPress={() => void loadMore()}
-                  style={d.more}
+                  style={({ pressed }) => [d.more, pressed && pressedFx]}
                 >
                   <Text style={d.moreText}>{busy ? 'Loading…' : 'Load more'}</Text>
                 </Pressable>

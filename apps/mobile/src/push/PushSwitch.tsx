@@ -3,6 +3,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { NOTIFICATIONS_OFF_WORDS } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
 import { canAskAgain, loadPush, turnOn, type PushSwitchState } from './push';
+import { pressedFx } from '../ui/ds';
 
 /** The line as drawn (pure, for tests): "Notifications are off on this phone - Turn on". */
 export function PushOffView({
@@ -27,7 +28,7 @@ export function PushOffView({
         accessibilityState={{ busy, disabled: busy }}
         disabled={busy}
         onPress={onPress}
-        style={p.btn}
+        style={({ pressed }) => [p.btn, pressed && pressedFx]}
       >
         <Text style={p.btnText}>{label}</Text>
       </Pressable>

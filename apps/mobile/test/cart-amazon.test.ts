@@ -334,9 +334,10 @@ describe('app: Added to cart (owner 27-11)', () => {
     expect(store.peekAdded()).toBeNull();
     expect(src('ordering/context.tsx')).toMatch(/if \(r\.cart !== null\) showAdded\(productId\);/);
     expect(src('Home.tsx')).toContain('<AddedSheet');
-    // reduced motion: no slide
-    expect(src('ordering/AddedSheet.tsx')).toContain(
-      "animationType={reduced ? 'none' : wide ? 'fade' : 'slide'}",
+    // reduced motion: no slide (Ruling 553: the sheet moves itself, the Modal never slides)
+    expect(src('ordering/AddedSheet.tsx')).toContain('animationType="none"');
+    expect(src('ordering/AddedSheet.tsx')).toMatch(
+      /if \(reduced\) \{\n\s+\/\/[^\n]*\n\s+rise\.setValue\(0\);/,
     );
     // Ruling 497: wide, a full-height panel from the right
     expect(src('ordering/AddedSheet.tsx')).toContain('translateX: Animated.add(slide, drag)');

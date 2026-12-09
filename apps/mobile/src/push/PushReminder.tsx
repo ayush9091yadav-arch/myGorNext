@@ -14,6 +14,7 @@ import {
   type ReminderState,
   type ReminderSurface,
 } from './reminder';
+import { pressedFx } from '../ui/ds';
 
 /** The reminder as drawn (pure, for tests). Owner 08-12-2026 look: white card, round bell, yellow pill. */
 export function PushReminderView({
@@ -60,13 +61,17 @@ export function PushReminderView({
             accessibilityState={{ busy, disabled: busy }}
             disabled={busy}
             onPress={onTurnOn}
-            style={p.gold}
+            style={({ pressed }) => [p.gold, pressed && pressedFx]}
           >
             <Text style={p.goldText}>
               {declined ? PUSH_REMINDER_WORDS.settings : PUSH_REMINDER_WORDS.turnOn}
             </Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={onNotNow} style={p.later}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onNotNow}
+            style={({ pressed }) => [p.later, pressed && pressedFx]}
+          >
             <Text style={p.laterText}>{PUSH_REMINDER_WORDS.notNow}</Text>
           </Pressable>
         </View>

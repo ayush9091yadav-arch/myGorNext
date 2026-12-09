@@ -18,6 +18,7 @@ import type { OrderRoute } from '../ordering/model';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { orderingApi } from '../ordering/api';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 350 (23-11-2026, "refer Amazon"): the top of the app has no logo band. Under the
@@ -100,7 +101,7 @@ export function DeliverToRow({
           accessibilityLabel={`${label}. Switch Business Partner`}
           accessibilityState={{ expanded: !!expanded }}
           onPress={onPress}
-          style={b.deliverMain}
+          style={({ pressed }) => [b.deliverMain, pressed && pressedFx]}
         >
           {body}
         </Pressable>
@@ -239,7 +240,7 @@ export function SummaryCardsView({
           accessibilityRole="link"
           accessibilityLabel={`${c.title}, ${c.value}, ${c.note}`}
           onPress={c.go}
-          style={b.card}
+          style={({ pressed }) => [b.card, pressed && pressedFx]}
         >
           <Text style={b.cardTitle}>{c.title}</Text>
           <Text style={b.cardValue} numberOfLines={1}>

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { NEW_LOGIN_ABROAD, UNKNOWN_DEVICE, type Me } from '@mygronext/shared';
 import { ApiError, apiDelete, apiPost } from '../api/client';
 import { fontFamily, r, t } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 export const NEW_LOGIN_FAILED = 'That did not go through. Try again.';
 
@@ -59,7 +60,7 @@ export function NewLoginBannerView({
           disabled={busy}
           hitSlop={4}
           onPress={onOut}
-          style={b.out}
+          style={({ pressed }) => [b.out, pressed && pressedFx]}
         >
           <Text style={b.outText}>Not you? Log it out</Text>
         </Pressable>
@@ -69,7 +70,7 @@ export function NewLoginBannerView({
           disabled={busy}
           hitSlop={4}
           onPress={onMe}
-          style={b.me}
+          style={({ pressed }) => [b.me, pressed && pressedFx]}
         >
           <Text style={b.meText}>It was me</Text>
         </Pressable>

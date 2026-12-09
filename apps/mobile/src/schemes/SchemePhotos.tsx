@@ -24,6 +24,7 @@ import { apiUrl } from '../api/client';
 import { Icon } from '../account/icons';
 import { PhotoAuth } from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The photos staff attached to a scheme (feed change 14): the posters. The views below are pure
@@ -135,7 +136,10 @@ export function GalleryView({
               accessibilityLabel={p.caption ?? `${title}, ${schemePhotoLabel(k, n)}`}
               accessibilityHint="Opens the photo full screen"
               onPress={() => onOpen(k)}
-              style={{ width: width > 0 ? width : '100%', height: '100%' }}
+              style={({ pressed }) => [
+                { width: width > 0 ? width : '100%', height: '100%' },
+                pressed && pressedFx,
+              ]}
             >
               <Image source={source(p.id, 'full', headers)} style={g.fill} resizeMode="contain" />
             </Pressable>
@@ -151,7 +155,7 @@ export function GalleryView({
               accessibilityLabel={schemePhotoLabel(k, n)}
               accessibilityState={{ selected: k === index }}
               onPress={() => onDot(k)}
-              style={g.dotHit}
+              style={({ pressed }) => [g.dotHit, pressed && pressedFx]}
             >
               <View style={[g.dot, k === index && g.dotOn]} />
             </Pressable>
@@ -325,7 +329,7 @@ export function PhotoViewer({
             accessibilityRole="button"
             accessibilityLabel="Close photo"
             onPress={() => onClose(k)}
-            style={g.viewX}
+            style={({ pressed }) => [g.viewX, pressed && pressedFx]}
           >
             <Icon name="close" size={22} color="#FFFFFF" />
           </Pressable>

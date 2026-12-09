@@ -13,6 +13,7 @@ import {
   type Until,
 } from './model';
 import { Chip } from './ui';
+import { pressedFx } from '../ui/ds';
 
 export interface PeriodSheetViewProps {
   value: Range;
@@ -48,7 +49,7 @@ export function PeriodSheetView(p: PeriodSheetViewProps) {
         accessibilityLabel={`Period, ${label}. ${p.open ? 'Close' : 'Change'}`}
         accessibilityState={{ expanded: p.open }}
         onPress={p.onToggle}
-        style={ps.btn}
+        style={({ pressed }) => [ps.btn, pressed && pressedFx]}
       >
         <Icon name="calendar" size={18} color={t.ink700} />
         <Text style={ps.btnText}>{label}</Text>
@@ -101,10 +102,18 @@ export function PeriodSheetView(p: PeriodSheetViewProps) {
             </Text>
           )}
           <View style={ps.acts}>
-            <Pressable accessibilityRole="button" onPress={p.onCancel} style={ps.cancel}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={p.onCancel}
+              style={({ pressed }) => [ps.cancel, pressed && pressedFx]}
+            >
               <Text style={ps.cancelText}>Cancel</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={p.onApply} style={ps.apply}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={p.onApply}
+              style={({ pressed }) => [ps.apply, pressed && pressedFx]}
+            >
               <Text style={ps.applyText}>Apply</Text>
             </Pressable>
           </View>

@@ -23,6 +23,7 @@ import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } f
 import { fontFamily, t, TARGET } from '../theme';
 import { EmptyState } from '../ui/EmptyState';
 import { SkeletonListRows } from '../ui/Skeleton';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The Wish List on the phone (Ruling 400): the server's list, through the query cache (`/wishlist`,
@@ -147,7 +148,7 @@ export function WishRowView({
         }
         disabled={id === null}
         onPress={() => id !== null && onOpen(id)}
-        style={[w.thumb, !item.listed && w.gone]}
+        style={({ pressed }) => [w.thumb, !item.listed && w.gone, pressed && pressedFx]}
       >
         <Photo id={p.photo?.id} glyph={CATEGORY_GLYPH[p.category]} label={p.name} />
         {/* Ruling 408: the product's first two badges. */}
@@ -173,7 +174,7 @@ export function WishRowView({
               accessibilityState={{ disabled: busy || !priced }}
               disabled={busy || !priced}
               onPress={onAdd}
-              style={[w.add, (busy || !priced) && o.off]}
+              style={({ pressed }) => [w.add, (busy || !priced) && o.off, pressed && pressedFx]}
             >
               <Text style={w.addText}>Add to cart</Text>
             </Pressable>

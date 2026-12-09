@@ -68,6 +68,7 @@ import { GRID_GAP, SEARCH_MAX, gridCellPct } from '../ui/layout';
 import { railVisible } from '../ui/layout';
 import { useContentWidth, useGridColumns, useWindow } from '../ui/useLayout';
 import { usePaneContentWidth, usePaneGrid } from '../ui/PaneWidth';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The Shop's building blocks (plan 8), the app's version of the web's catalogue cards: the same
@@ -475,7 +476,7 @@ export function ProductRow({
         accessibilityRole="link"
         accessibilityLabel={label}
         onPress={() => onOpen(p.id)}
-        style={u.rowMain}
+        style={({ pressed }) => [u.rowMain, pressed && pressedFx]}
       >
         <View style={u.rowArt}>
           <Photo
@@ -713,7 +714,11 @@ export function OfferTile({
 /** A compact offer row (the product page). */
 export function OfferRow({ o, onOpen }: { o: OfferCard; onOpen: (id: string) => void }) {
   return (
-    <Pressable accessibilityRole="link" onPress={() => onOpen(o.id)} style={u.orow}>
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => onOpen(o.id)}
+      style={({ pressed }) => [u.orow, pressed && pressedFx]}
+    >
       <View style={u.orowMain}>
         <Text style={u.orowHead}>
           {o.headline} <Text style={u.orowBrand}>{o.brand.name}</Text>
@@ -774,7 +779,7 @@ export function TileGrid({
           accessibilityRole="link"
           accessibilityLabel={x.a11y ? `${x.label}, ${x.a11y}` : x.label}
           onPress={() => onOpen(x)}
-          style={[u.tile, { width: g.tile }]}
+          style={({ pressed }) => [u.tile, { width: g.tile }, pressed && pressedFx]}
         >
           {x.logo !== undefined && 'brand' in x.open && hasLogoFile(x.open.brand) ? (
             // Ruling 423: a brand tile shows the brand's official logo on white
@@ -920,7 +925,7 @@ export function SearchField({
       style={[u.searchBand, right !== undefined && u.searchBandTop, win.wide && u.searchBandWide]}
     >
       <Pressable
-        style={[u.search, win.wide && u.searchWide]}
+        style={({ pressed }) => [u.search, win.wide && u.searchWide, pressed && pressedFx]}
         disabled={!onOpen}
         onPress={onOpen}
         accessible={!!onOpen}
@@ -980,7 +985,7 @@ export function BackRow({
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
       onPress={onPress}
-      style={bleed(join ? [u.back, u.backJoin] : u.back)}
+      style={({ pressed }) => [bleed(join ? [u.back, u.backJoin] : u.back), pressed && pressedFx]}
     >
       <Icon name="back" size={18} color={t.link} />
       <Text style={u.backText} numberOfLines={1}>
@@ -1039,7 +1044,12 @@ export function Note({ children }: { children: ReactNode }) {
 /** A plain link in amber ink. */
 export function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="link" onPress={onPress} style={u.linkBox} hitSlop={6}>
+    <Pressable
+      accessibilityRole="link"
+      onPress={onPress}
+      style={({ pressed }) => [u.linkBox, pressed && pressedFx]}
+      hitSlop={6}
+    >
       <Text style={u.link}>{label}</Text>
       <Icon name="chevron" size={16} color={t.link} />
     </Pressable>

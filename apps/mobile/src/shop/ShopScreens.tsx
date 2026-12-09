@@ -120,6 +120,7 @@ import { CategoryBand } from './CategoryBand';
 import { BundlesContext } from './bundles';
 import { EdgeInsetContext, useContentWidth, useWindow } from '../ui/useLayout';
 import { cappedOnWide } from '../ui/layout';
+import { pressedFx } from '../ui/ds';
 
 type HomeData = CatalogueHome['data'];
 
@@ -336,7 +337,11 @@ export function ShopMenuView({
     <>
       {onOrders && (
         <Sheet label="Your orders">
-          <Pressable accessibilityRole="link" onPress={onOrders} style={[m_.link, m_.linkLast]}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={onOrders}
+            style={({ pressed }) => [m_.link, m_.linkLast, pressed && pressedFx]}
+          >
             <View style={m_.linkMain}>
               <Text style={m_.linkTitle}>Your orders</Text>
               <Text style={m_.linkSub}>Follow your order requests and buy again</Text>
@@ -367,7 +372,7 @@ export function ShopMenuView({
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={e.label}
                   onPress={() => onPick(e.id)}
-                  style={[m_.railItem, on && m_.railOn]}
+                  style={({ pressed }) => [m_.railItem, on && m_.railOn, pressed && pressedFx]}
                 >
                   {on && <View style={m_.railBar} />}
                   <Photo id={e.photo} glyph={glyph} style={m_.railPhoto} />
@@ -746,7 +751,7 @@ export function ProductListView({
           <Pressable
             accessibilityRole="button"
             onPress={() => onFindDocument(docTerm)}
-            style={m_.docOfferBtn}
+            style={({ pressed }) => [m_.docOfferBtn, pressed && pressedFx]}
           >
             <Text style={m_.docOfferBtnText}>Find document {docTerm}</Text>
           </Pressable>
@@ -812,7 +817,7 @@ export function ProductListView({
                   accessibilityState={{ busy: moreBusy, disabled: moreBusy }}
                   disabled={moreBusy}
                   onPress={onMore}
-                  style={m_.more}
+                  style={({ pressed }) => [m_.more, pressed && pressedFx]}
                 >
                   <Text style={m_.moreText}>{moreBusy ? 'Loading…' : 'Show more'}</Text>
                 </Pressable>
@@ -1106,7 +1111,7 @@ export function StoreCard({
       accessibilityRole="link"
       accessibilityLabel={`Visit the ${storeLabel(store.name)}`}
       onPress={() => onOpen(store)}
-      style={bleed(m_.storeCard)}
+      style={({ pressed }) => [bleed(m_.storeCard), pressed && pressedFx]}
     >
       <View style={m_.storeLogo}>
         {hasBrandLogo(store.slug) ? (

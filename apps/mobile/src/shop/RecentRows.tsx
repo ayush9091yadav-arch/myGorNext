@@ -19,6 +19,7 @@ import type { ShopRoute } from './model';
 import { Photo, ProductRail } from './ui';
 import { useContentWidth, useWindow } from '../ui/useLayout';
 import { keepWidth } from '../ui/layout';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 406: Home's own rows after the catalogue rails, Amazon's "Keep shopping for" and "Your
@@ -108,7 +109,12 @@ function KeepCard({
       accessibilityRole="link"
       accessibilityLabel={`Keep shopping for ${g.group.name}`}
       onPress={() => open({ name: 'products', query: { group: g.group.slug } })}
-      style={[k.card, { width: size.card }, size.row && k.cardRow]}
+      style={({ pressed }) => [
+        k.card,
+        { width: size.card },
+        size.row && k.cardRow,
+        pressed && pressedFx,
+      ]}
     >
       {!size.row && head}
       {size.row || shown.length !== 3 ? (

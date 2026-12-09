@@ -22,6 +22,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { fontFamily, r, t } from '../theme';
 import type { ShopNav } from './model';
 import { Photo, ProductRail, TileGrid } from './ui';
+import { pressedFx } from '../ui/ds';
 
 /*
  * Ruling 373: a Shop category as a landing page on the phone, Amazon-app density, from the
@@ -121,7 +122,7 @@ export function BundleChips({
             accessibilityRole="link"
             accessibilityLabel={`${x.title}, ${x.count} ${x.count === 1 ? 'product' : 'products'}`}
             onPress={() => nav.open({ name: 'products', query: x.query })}
-            style={l.band}
+            style={({ pressed }) => [l.band, pressed && pressedFx]}
           >
             <Text style={l.bandText}>{x.title}</Text>
             <Icon name="chevron" size={14} color={t.ink700} />
@@ -195,7 +196,7 @@ export function BrandAndPrice({
                 accessibilityRole="link"
                 accessibilityLabel={b.label}
                 onPress={() => nav.open({ name: 'products', query: b.query })}
-                style={l.band}
+                style={({ pressed }) => [l.band, pressed && pressedFx]}
               >
                 <Text style={l.bandText}>{b.label}</Text>
                 <Icon name="chevron" size={14} color={t.ink700} />
@@ -241,7 +242,7 @@ export function QuadRow({
                   accessibilityRole="link"
                   accessibilityLabel={p.name}
                   onPress={() => nav.open({ name: 'product', id: p.id })}
-                  style={{ width: cell }}
+                  style={({ pressed }) => [{ width: cell }, pressed && pressedFx]}
                 >
                   <Photo
                     id={p.photo?.id}
@@ -257,7 +258,7 @@ export function QuadRow({
               accessibilityRole="link"
               accessibilityLabel={`See all ${q.title}`}
               onPress={() => nav.open({ name: 'products', query: q.query })}
-              style={l.quadMore}
+              style={({ pressed }) => [l.quadMore, pressed && pressedFx]}
             >
               <Text style={l.quadMoreText}>See all</Text>
             </Pressable>

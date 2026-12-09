@@ -53,6 +53,7 @@ import {
   useStatusColumn,
   useWindow,
 } from '../ui/useLayout';
+import { pressedFx } from '../ui/ds';
 
 /** Ease-out (Ruling 433: a 350 ms move), read when a motion starts (node tests need no Easing). */
 const easeOut = () => Easing.out(Easing.cubic);
@@ -140,7 +141,7 @@ export function ShortcutRowView({
           accessibilityRole="link"
           accessibilityLabel={x.label}
           onPress={() => onOpen(x.key)}
-          style={s.shortcut}
+          style={({ pressed }) => [s.shortcut, pressed && pressedFx]}
         >
           <View style={[s.circle, { backgroundColor: SHORTCUT_TINT[x.key] }]}>
             {x.photo !== null ? (
@@ -160,7 +161,7 @@ export function ShortcutRowView({
           accessibilityRole="link"
           accessibilityLabel={`${b.name} store`}
           onPress={() => onBrand?.(b)}
-          style={s.shortcut}
+          style={({ pressed }) => [s.shortcut, pressed && pressedFx]}
         >
           <View style={[s.circle, s.brandCircle]}>
             {hasLogoFile(b.slug) ? (
@@ -706,10 +707,11 @@ export function HeroCardsView({
       accessibilityRole="link"
       accessibilityLabel={cardLabel(c)}
       onPress={() => onOpen(c)}
-      style={[
+      style={({ pressed }) => [
         s.card,
         share ? s.cardShare : fit !== undefined && { width: fit },
         compact && s.cardCompact,
+        pressed && pressedFx,
       ]}
     >
       <Text style={s.cardTitle} numberOfLines={2}>

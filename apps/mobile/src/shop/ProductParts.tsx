@@ -20,6 +20,7 @@ import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { useContactPhone } from '../contact';
 import { fontFamily, t } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The app's product page as amazon.in's (owner 27-11-2026), the same parts as the web's:
@@ -63,7 +64,12 @@ function FamilyRow({
               .join(', ')}
             disabled={v.current}
             onPress={() => onOpen(v.id)}
-            style={[f.opt, !v.exact && !v.current && f.optDim, v.current && f.optOn]}
+            style={({ pressed }) => [
+              f.opt,
+              !v.exact && !v.current && f.optDim,
+              v.current && f.optOn,
+              pressed && pressedFx,
+            ]}
           >
             <Text style={[f.val, v.current && f.valOn, !v.exact && !v.current && f.valDim]}>
               {v.value}
@@ -72,7 +78,11 @@ function FamilyRow({
           </Pressable>
         ))}
         {dim.values.length > shown.length || all ? (
-          <Pressable accessibilityRole="button" onPress={onToggle} style={[f.opt, f.optMore]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onToggle}
+            style={({ pressed }) => [f.opt, f.optMore, pressed && pressedFx]}
+          >
             <Text style={f.moreChip}>{all ? 'Show fewer' : `+${more} more`}</Text>
           </Pressable>
         ) : null}
@@ -178,7 +188,7 @@ export function AboutView({
           accessibilityState={{ expanded: open }}
           onPress={onToggle}
           hitSlop={8}
-          style={f.more}
+          style={({ pressed }) => [f.more, pressed && pressedFx]}
         >
           <Turn open={open} closed="90deg" opened="-90deg">
             <Icon name="chevron" size={14} color={t.link} />
@@ -200,7 +210,7 @@ export function DeskLineView({ phone }: { phone: string | null }) {
       accessibilityLabel={`Call GroNext ${formatPhone(phone)}`}
       onPress={() => void Linking.openURL(url)}
       hitSlop={6}
-      style={f.call}
+      style={({ pressed }) => [f.call, pressed && pressedFx]}
     >
       <Icon name="phone" size={16} color={t.link} />
       <Text style={f.callText}>

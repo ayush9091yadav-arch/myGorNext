@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PUSH_ASK_WORDS,
@@ -21,6 +22,7 @@ import { reminderSessionOk } from '../push/reminder';
 import { SchemeThumb } from '../schemes/SchemePhotos';
 import { az } from '../amazon';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /**
  * At most one prompt per app open (owner 04-12-2026). The JavaScript runs once per open, so the
@@ -64,7 +66,7 @@ export function PushAskView({
         accessibilityRole="button"
         accessibilityLabel={PUSH_ASK_WORDS.later}
         onPress={onLater}
-        style={s.cross}
+        style={({ pressed }) => [s.cross, pressed && pressedFx]}
       >
         <Icon name="close" size={22} color={t.ink900} />
       </Pressable>
@@ -92,11 +94,15 @@ export function PushAskView({
         accessibilityState={{ busy, disabled: busy }}
         disabled={busy}
         onPress={onAllow}
-        style={s.yellow}
+        style={({ pressed }) => [s.yellow, pressed && pressedFx]}
       >
         <Text style={s.btnText}>{settings ? PUSH_ASK_WORDS.settings : PUSH_ASK_WORDS.allow}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={onLater} style={s.later}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onLater}
+        style={({ pressed }) => [s.later, pressed && pressedFx]}
+      >
         <Text style={s.laterText}>{PUSH_ASK_WORDS.later}</Text>
       </Pressable>
     </View>
@@ -114,7 +120,7 @@ export function SchemePopupView({
   onClose: () => void;
 }) {
   return (
-    <View style={s.sheet} accessibilityViewIsModal>
+    <SheetPanel style={s.sheet} onClose={onClose} accessibilityViewIsModal>
       {popup.photo ? (
         <SchemeThumb photo={popup.photo} size="full" fit style={s.popPhoto} />
       ) : (
@@ -126,13 +132,21 @@ export function SchemePopupView({
         {popup.title}
       </Text>
       <Text style={s.popBody}>{popup.body}</Text>
-      <Pressable accessibilityRole="button" onPress={onOpen} style={[s.btn, s.gold]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onOpen}
+        style={({ pressed }) => [s.btn, s.gold, pressed && pressedFx]}
+      >
         <Text style={s.btnText}>{SCHEME_WORDS.popupOpen}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={onClose} style={[s.btn, s.white]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onClose}
+        style={({ pressed }) => [s.btn, s.white, pressed && pressedFx]}
+      >
         <Text style={s.btnText}>{SCHEME_WORDS.popupClose}</Text>
       </Pressable>
-    </View>
+    </SheetPanel>
   );
 }
 
@@ -235,12 +249,12 @@ export function AppOpenPrompts({
     );
   if (popup !== null)
     return (
-      <Modal visible transparent animationType="slide" onRequestClose={() => seen(popup)}>
-        <View style={s.scrim}>
-          <Pressable
+      <SheetModal onRequestClose={() => seen(popup)}>
+        <SheetScrim style={s.scrim}>
+          <SheetOutside
             accessibilityLabel={SCHEME_WORDS.popupClose}
             style={s.fill}
-            onPress={() => seen(popup)}
+            onClose={() => seen(popup)}
           />
           <SchemePopupView
             popup={popup}
@@ -250,8 +264,8 @@ export function AppOpenPrompts({
             }}
             onClose={() => seen(popup)}
           />
-        </View>
-      </Modal>
+        </SheetScrim>
+      </SheetModal>
     );
   return null;
 }

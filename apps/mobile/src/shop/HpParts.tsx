@@ -5,6 +5,7 @@ import { Icon } from '../account/icons';
 import { Sheet, SectionHeader } from '../account/ui';
 import { fontFamily, t } from '../theme';
 import { ProductRail } from './ui';
+import { pressedFx } from '../ui/ds';
 
 /**
  * HP product content on the product page (owner 07-12-2026), the same blocks as the web's: HP's
@@ -85,7 +86,7 @@ export function HpSpecs({
           accessibilityState={{ expanded: all }}
           onPress={onToggle}
           hitSlop={8}
-          style={h.more}
+          style={({ pressed }) => [h.more, pressed && pressedFx]}
         >
           <Turn open={all} closed="90deg" opened="-90deg">
             <Icon name="chevron" size={14} color={t.link} />
@@ -110,7 +111,7 @@ export function HpDocuments({ hp }: { hp: ProductHp | undefined }) {
           accessibilityRole="link"
           accessibilityLabel={`${d.title}, ${d.type}, opens outside the app`}
           onPress={() => void Linking.openURL(d.url)}
-          style={h.doc}
+          style={({ pressed }) => [h.doc, pressed && pressedFx]}
         >
           <Icon name="invoice" size={18} color={t.link} />
           <View style={h.docText}>

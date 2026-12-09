@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import { openPdf, pdfMessage, type FileType, type PdfAction } from './pdf';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Opens a document PDF in the phone's viewer (Ruling 135), and beside it "Share" hands
@@ -47,7 +48,10 @@ export function PdfButton({
           accessibilityState={{ busy: busy === 'open', disabled: busy !== null }}
           disabled={busy !== null}
           onPress={() => void run('open')}
-          style={full ? [s.btn, s.btnF] : compact ? s.btnC : s.btn}
+          style={({ pressed }) => [
+            full ? [s.btn, s.btnF] : compact ? s.btnC : s.btn,
+            pressed && pressedFx,
+          ]}
           hitSlop={compact ? 6 : 0}
         >
           <Icon name="download" size={compact ? 16 : 18} color={compact ? t.link : t.ink900} />
@@ -60,7 +64,10 @@ export function PdfButton({
           accessibilityState={{ busy: busy === 'share', disabled: busy !== null }}
           disabled={busy !== null}
           onPress={() => void run('share')}
-          style={full ? [s.btn, s.btnF] : compact ? s.btnC : s.btn}
+          style={({ pressed }) => [
+            full ? [s.btn, s.btnF] : compact ? s.btnC : s.btn,
+            pressed && pressedFx,
+          ]}
           hitSlop={compact ? 6 : 0}
         >
           <Text style={compact ? s.textC : s.text}>

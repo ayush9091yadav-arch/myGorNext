@@ -7,6 +7,7 @@ import { tap, warning } from '../haptics';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { errorText, orderingApi } from './api';
 import { OrderingContext, type Ordering } from './context';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 406: Buy again on an order row, an order line and an invoice. The API adds what is still
@@ -75,7 +76,12 @@ export function BuyAgainView({
             {note.text}
           </Text>
           {note.ok && (
-            <Pressable accessibilityRole="link" onPress={onCart} style={b.cart} hitSlop={6}>
+            <Pressable
+              accessibilityRole="link"
+              onPress={onCart}
+              style={({ pressed }) => [b.cart, pressed && pressedFx]}
+              hitSlop={6}
+            >
               <Text style={b.link}>Go to cart</Text>
             </Pressable>
           )}

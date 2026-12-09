@@ -59,6 +59,7 @@ import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
 import { Block, Btn, Stepper, o } from './ui';
 import { GstRows, useGstSplit, type GstSplit } from './gst';
+import { pressedFx } from '../ui/ds';
 
 /** Why a line cannot go as it is (Rulings 110, 244); never a stock word. */
 const PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
@@ -88,7 +89,7 @@ function OpenProduct({
       accessibilityRole="link"
       accessibilityLabel={`Open ${name}`}
       onPress={onOpen}
-      style={[style, c.openTarget]}
+      style={({ pressed }) => [style, c.openTarget, pressed && pressedFx]}
     >
       {children}
     </Pressable>
@@ -520,7 +521,11 @@ export function cartBlocks({
     );
   blocks.push(
     <Block key="orders">
-      <Pressable accessibilityRole="link" onPress={onOrders} style={c.ordersLink}>
+      <Pressable
+        accessibilityRole="link"
+        onPress={onOrders}
+        style={({ pressed }) => [c.ordersLink, pressed && pressedFx]}
+      >
         <Text style={o.link}>Your orders</Text>
       </Pressable>
     </Block>,

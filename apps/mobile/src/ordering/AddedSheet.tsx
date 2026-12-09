@@ -39,10 +39,13 @@ import { changeCart, useCart } from './cart-store';
 import { closeAdded, useAdded, type Added } from './added-store';
 import { o } from './ui';
 import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
+import { MOTION, easeOut, easeSheet, nativeDriver } from '../ui/motion';
+import { ToastIn } from '../ui/Toast';
 
 /** Ruling 497: the wide Added-to-cart panel's width (Amazon's side panel is about this). */
 const SIDE_PANEL_MAX = 400;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { pressedFx } from '../ui/ds';
 
 /** Reduce Motion (iOS) / Remove animations (Android): the sheet then appears without a slide. */
 function useReducedMotion(): boolean {
@@ -106,7 +109,7 @@ function Row({
         accessibilityLabel={`Open ${p.name}`}
         disabled={!onProduct}
         onPress={() => onProduct?.(p.id)}
-        style={x.rowOpen}
+        style={({ pressed }) => [x.rowOpen, pressed && pressedFx]}
       >
         <Photo
           id={p.photo?.id}
@@ -128,7 +131,7 @@ function Row({
           disabled={busy || done}
           onPress={onAdd}
           hitSlop={{ top: 4, bottom: 4 }}
-          style={[x.add, done && x.addDone]}
+          style={({ pressed }) => [x.add, done && x.addDone, pressed && pressedFx]}
         >
           {done && <Icon name="check" size={14} color={t.green700} />}
           <Text style={[x.addText, done && x.addTextDone]}>{done ? 'Added' : '+ Add'}</Text>
@@ -163,7 +166,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
           accessibilityLabel="Close"
           onPress={p.onClose}
           hitSlop={8}
-          style={x.close}
+          style={({ pressed }) => [x.close, pressed && pressedFx]}
         >
           <Icon name="close" size={22} />
         </Pressable>
@@ -179,7 +182,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
         <Pressable
           accessibilityRole="button"
           onPress={p.onCart}
-          style={[x.btn, x.btnPlain, p.wide && x.btnSmall]}
+          style={({ pressed }) => [x.btn, x.btnPlain, p.wide && x.btnSmall, pressed && pressedFx]}
         >
           <Text style={x.btnText}>Cart</Text>
         </Pressable>
@@ -188,7 +191,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
           accessibilityState={{ disabled: !p.cart?.ready }}
           disabled={!p.cart?.ready}
           onPress={p.onReview}
-          style={[x.btn, x.btnGold, !p.cart?.ready && o.off]}
+          style={({ pressed }) => [x.btn, x.btnGold, !p.cart?.ready && o.off, pressed && pressedFx]}
         >
           <Text style={x.btnText}>Proceed to order</Text>
         </Pressable>
@@ -217,7 +220,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
               accessibilityRole="link"
               onPress={() => p.onSeeMore?.(g)}
               hitSlop={8}
-              style={x.more}
+              style={({ pressed }) => [x.more, pressed && pressedFx]}
             >
               <Text style={x.moreText}>See more</Text>
             </Pressable>
@@ -236,12 +239,12 @@ export function AddedSheetView(p: AddedSheetViewProps) {
 /** The small dark toast when there is nothing to suggest. */
 export function AddedToast() {
   return (
-    <View style={x.toastWrap} pointerEvents="none">
+    <ToastIn style={x.toastWrap} pointerEvents="none">
       <View style={x.toast} accessibilityRole="alert" accessibilityLiveRegion="polite">
         <Icon name="check" size={20} color="#fff" />
         <Text style={x.toastText}>Added to cart</Text>
       </View>
-    </View>
+    </ToastIn>
   );
 }
 
@@ -318,10 +321,34 @@ function Shown({
     : null;
   const drag = useRef(new Animated.Value(0)).current;
   const slide = useRef(new Animated.Value(wide && !reduced ? panelW : 0)).current;
+  // Ruling 553 (Emil Kowalski's Vaul sheet): the dim fades in while the sheet slides up on the
+  // iOS drawer curve; before, React Native's own slide pushed the grey dim up with the sheet.
+  const rise = useRef(new Animated.Value(!wide && !reduced ? win.height : 0)).current;
+  const dim = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
-    if (!wide || reduced) return;
-    Animated.timing(slide, { toValue: 0, duration: 220, useNativeDriver: true }).start();
-  }, [slide, wide, reduced]);
+    if (reduced) {
+      // the setting can arrive after the first frame: then the sheet simply shows
+      rise.setValue(0);
+      slide.setValue(0);
+      dim.setValue(1);
+      return;
+    }
+    const ms = wide ? 240 : MOTION.sheetInMs;
+    Animated.parallel([
+      Animated.timing(wide ? slide : rise, {
+        toValue: 0,
+        duration: ms,
+        easing: easeSheet(),
+        useNativeDriver: nativeDriver(),
+      }),
+      Animated.timing(dim, {
+        toValue: 1,
+        duration: ms,
+        easing: easeOut(),
+        useNativeDriver: nativeDriver(),
+      }),
+    ]).start();
+  }, [slide, rise, dim, wide, reduced]);
   const shown = useRef<{ groups: RecGroup[]; title: string } | null>(null);
   useEffect(() => {
     const tm = setTimeout(() => setWaited(true), WAIT_MS);
@@ -337,8 +364,19 @@ function Shown({
             : g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
         onPanResponderMove: (_, g) => drag.setValue(Math.max(0, wide ? g.dx : g.dy)),
         onPanResponderRelease: (_, g) => {
-          if ((wide ? g.dx : g.dy) > SWIPE_CLOSE) closeAdded();
-          else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
+          // Ruling 553: a flick closes it too, and a short drag springs back without a wobble
+          const d = wide ? g.dx : g.dy;
+          const v = wide ? g.vx : g.vy;
+          if (d > SWIPE_CLOSE || (d > 0 && v > MOTION.sheetFlick)) closeAdded();
+          else
+            Animated.spring(drag, {
+              toValue: 0,
+              velocity: v,
+              stiffness: 438.6,
+              damping: 33.5,
+              mass: 1,
+              useNativeDriver: nativeDriver(),
+            }).start();
         },
       }),
     [drag, wide],
@@ -375,17 +413,19 @@ function Shown({
     <Modal
       transparent
       visible
-      animationType={reduced ? 'none' : wide ? 'fade' : 'slide'}
+      animationType="none"
       onRequestClose={closeAdded}
       statusBarTranslucent
     >
       <View style={[x.layer, !wide && { paddingLeft: insets.left, paddingRight: insets.right }]}>
-        <Pressable
-          style={x.scrim}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={closeAdded}
-        />
+        <Animated.View style={[x.scrim, { opacity: dim }]}>
+          <Pressable
+            style={x.fill}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={closeAdded}
+          />
+        </Animated.View>
         <Animated.View
           style={[
             x.sheet,
@@ -393,7 +433,7 @@ function Shown({
             {
               transform: wide
                 ? [{ translateX: Animated.add(slide, drag) }]
-                : [{ translateY: drag }],
+                : [{ translateY: Animated.add(rise, drag) }],
             },
           ]}
           accessibilityViewIsModal
@@ -449,6 +489,7 @@ export function AddedSheet(props: {
 
 const x = StyleSheet.create({
   layer: { flex: 1, justifyContent: 'flex-end' },
+  fill: { flex: 1 },
   scrim: {
     position: 'absolute',
     top: 0,
@@ -564,7 +605,10 @@ const x = StyleSheet.create({
     bottom: 0,
     left: 0,
     alignItems: 'center',
-    justifyContent: 'center',
+    // Ruling 553 (Sonner): a toast sits at the bottom, just above the tab bar, where the store's
+    // switch toast is, not in the middle of the page
+    justifyContent: 'flex-end',
+    paddingBottom: 88,
   },
   toast: {
     flexDirection: 'row',

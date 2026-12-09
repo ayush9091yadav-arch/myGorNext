@@ -15,6 +15,7 @@ import { Btn } from './ui';
 import { fontFamily, t } from '../theme';
 import { mayPrice } from '../shop/model';
 import { CardPrice, Photo } from '../shop/ui';
+import { pressedFx } from '../ui/ds';
 
 /**
  * "Frequently bought together" (owner 23-11-2026), as the web's: this product and the 2 or 3
@@ -109,7 +110,7 @@ export function BoughtTogetherView({
                 accessibilityState={{ checked: on }}
                 onPress={() => onToggle(e.id)}
                 hitSlop={6}
-                style={[f_.box, on && f_.boxOn]}
+                style={({ pressed }) => [f_.box, on && f_.boxOn, pressed && pressedFx]}
               >
                 {on && <Icon name="check" size={16} color={t.ink900} />}
               </Pressable>
@@ -121,7 +122,7 @@ export function BoughtTogetherView({
                 accessibilityRole="link"
                 accessibilityLabel={`Open ${e.card.name}`}
                 onPress={() => onOpen(e.id)}
-                style={f_.grow}
+                style={({ pressed }) => [f_.grow, pressed && pressedFx]}
               >
                 {text}
               </Pressable>

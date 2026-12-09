@@ -40,7 +40,7 @@ import { Icon } from '../account/icons';
 import { istParts } from '../account/ui';
 import { BackRow, ClampedName, Photo } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
-import { card } from '../ui/ds';
+import { card, pressedFx } from '../ui/ds';
 import { errorText, orderingApi } from './api';
 import { BuyAgainButton, runBuyAgain } from './BuyAgain';
 import { OrderingContext } from './context';
@@ -394,7 +394,7 @@ export function OrderView({
               key={x.number}
               accessibilityRole="link"
               onPress={() => onDocument(x.number)}
-              style={l.inv}
+              style={({ pressed }) => [l.inv, pressed && pressedFx]}
             >
               <Text style={l.invText}>IN {x.number}</Text>
               <Text style={o.sub}>{formatDmy(x.date)}</Text>
@@ -427,7 +427,12 @@ export function OrderView({
               {note.text}
             </Text>
             {note.ok && note.cart && onCart && (
-              <Pressable accessibilityRole="link" onPress={onCart} style={l.cartLink} hitSlop={6}>
+              <Pressable
+                accessibilityRole="link"
+                onPress={onCart}
+                style={({ pressed }) => [l.cartLink, pressed && pressedFx]}
+                hitSlop={6}
+              >
                 <Text style={l.link}>Go to cart</Text>
               </Pressable>
             )}

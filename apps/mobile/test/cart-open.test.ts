@@ -136,8 +136,13 @@ const props = (cart: Partial<Cart>, onProduct?: (id: string) => void) => ({
   onProduct,
 });
 const links = (tree: unknown) => all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
+// a style may be a function of the press (Ruling 553): read it at rest
 const flat = (s: unknown): Record<string, unknown> =>
-  Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : ((s as Record<string, unknown>) ?? {});
+  typeof s === 'function'
+    ? flat((s as (x: { pressed: boolean }) => unknown)({ pressed: false }))
+    : Array.isArray(s)
+      ? Object.assign({}, ...s.map(flat))
+      : (s as Record<string, unknown>) || {};
 
 describe('Cart: the photo and the name open the product (owner 25-11)', () => {
   it('a cart line: photo and name are links "Open <name>" to the product', () => {

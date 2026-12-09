@@ -261,7 +261,9 @@ describe('UX words and loose ends (source)', () => {
     expect(src('Home.tsx')).toMatch(/cartUnits=\{ordering\?\.units \?\? 0\}/);
   });
   it('L4: the bell reaches 48 pt', () => {
-    expect(src('account/NotificationsScreen.tsx')).toMatch(/hitSlop=\{4\}\s*style=\{n\.bell\}/);
+    expect(src('account/NotificationsScreen.tsx')).toMatch(
+      /hitSlop=\{4\}\s*style=\{\(\{ pressed \}\) => \[n\.bell/,
+    );
   });
   it('L7: the Added sheet closes when the Cart tab opens; L8: no bare dash', () => {
     expect(src('Home.tsx')).toMatch(/if \(to === 'cart'\) closeAdded\(\);/);

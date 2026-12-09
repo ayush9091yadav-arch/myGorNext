@@ -7,6 +7,7 @@ import { istParts, SectionHeader, Sheet } from '../account/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { orderingApi } from './api';
 import { StatusText } from './OrdersScreen';
+import { pressedFx } from '../ui/ds';
 
 /** At most this many orders on the You page rail. */
 const RAIL_MAX = 8;
@@ -35,7 +36,7 @@ export function OrdersRailView({
             accessibilityRole="link"
             accessibilityLabel={`Order ${x.ref}`}
             onPress={() => onOpen(x.id)}
-            style={y.railCard}
+            style={({ pressed }) => [y.railCard, pressed && pressedFx]}
           >
             {/* owner 27-11 ("looks empty"; Amazon's Your Orders tiles): the first product's photo */}
             <Photo

@@ -23,6 +23,7 @@ import { fontFamily, r, t, TARGET } from '../theme';
 import { useAccountQuery } from './useAccountQuery';
 import { Chip, HelpCard, Pill, SectionHeader, Sheet, istParts } from './ui';
 import { SkeletonListRows } from '../ui/Skeleton';
+import { pressedFx } from '../ui/ds';
 
 const TONE: Readonly<Record<IssueStatus, { bg: string; fg: string }>> = {
   open: { bg: t.amber100, fg: t.amber800 },
@@ -72,7 +73,11 @@ export function ReportListFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <View style={q.failed}>
       <Text style={q.meta}>Your reports could not be loaded.</Text>
-      <Pressable accessibilityRole="button" onPress={onRetry} style={q.retry}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onRetry}
+        style={({ pressed }) => [q.retry, pressed && pressedFx]}
+      >
         <Text style={q.retryText}>Try again</Text>
       </Pressable>
     </View>

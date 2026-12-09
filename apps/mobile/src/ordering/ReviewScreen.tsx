@@ -48,6 +48,7 @@ import { unitsText } from './model';
 import { Block, Btn, o } from './ui';
 import { useReadable } from '../ui/Readable';
 import { GstRows, useGstSplit, type GstSplit } from './gst';
+import { pressedFx } from '../ui/ds';
 
 /** The ship-to picker: the firm's SAP addresses only (Ruling 247). */
 export function ShipToPicker({
@@ -86,7 +87,7 @@ export function ShipToPicker({
               disabled={disabled}
               onPress={() => onOpen(true)}
               hitSlop={8}
-              style={v.change}
+              style={({ pressed }) => [v.change, pressed && pressedFx]}
             >
               <Text style={v.changeText}>Change</Text>
             </Pressable>
@@ -108,7 +109,12 @@ export function ShipToPicker({
               onPick(a.id);
               onOpen?.(false);
             }}
-            style={[optStyles.opt, v.addr, on && optStyles.optOn]}
+            style={({ pressed }) => [
+              optStyles.opt,
+              v.addr,
+              on && optStyles.optOn,
+              pressed && pressedFx,
+            ]}
           >
             <View style={v.addrMark}>
               <RadioMark on={on} />
@@ -204,7 +210,7 @@ function BlockHead({
           disabled={change.disabled}
           onPress={change.onPress}
           hitSlop={8}
-          style={v.change}
+          style={({ pressed }) => [v.change, pressed && pressedFx]}
         >
           <Text style={v.changeText}>Change</Text>
         </Pressable>

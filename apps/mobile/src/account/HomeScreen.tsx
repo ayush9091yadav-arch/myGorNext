@@ -42,6 +42,7 @@ const PUSH_ON = { push: true } as const;
 export const HOME_BILLS = 3;
 import { LettersStrip } from './LettersScreen';
 import { HomeSchemes } from '../schemes/SchemesScreen';
+import { pressedFx } from '../ui/ds';
 
 /**
  * C9: an open document still owed, with its due badge. The line under the amount reads as the
@@ -75,7 +76,7 @@ export function DueCard({
       disabled={busy}
       onPress={onOpen ?? onPress}
       // redesign 09-12: no coloured left edge; the badge says overdue or due soon
-      style={h.due}
+      style={({ pressed }) => [h.due, pressed && pressedFx]}
     >
       {/* Fable 24-11: one compact row: the number and the amount, then the date and its badge */}
       <View style={h.dueRow}>
@@ -286,7 +287,7 @@ export function HomeScreen({
                         <Pressable
                           accessibilityRole="link"
                           onPress={() => go('outstanding')}
-                          style={h.count}
+                          style={({ pressed }) => [h.count, pressed && pressedFx]}
                         >
                           <Text style={h.countText}>
                             {owed.length > HOME_BILLS

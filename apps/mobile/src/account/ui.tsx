@@ -16,7 +16,7 @@ import {
 } from '@mygronext/shared';
 import { cardGap, cardShadow, fontFamily, home, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
-import { card, cardPad, sp, type } from '../ui/ds';
+import { card, cardPad, sp, type, pressedFx } from '../ui/ds';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 import { useCallUrl } from '../contact';
@@ -152,7 +152,7 @@ export function PageHead({
             accessibilityRole="button"
             accessibilityLabel={`Back to ${backLabel}`}
             onPress={onBack}
-            style={s.pageBack}
+            style={({ pressed }) => [s.pageBack, pressed && pressedFx]}
             hitSlop={4}
           >
             <Icon name="back" size={20} color={t.ink900} />
@@ -197,7 +197,12 @@ export function SectionHeader({
         </Text>
       </View>
       {link && onLink && (
-        <Pressable accessibilityRole="link" onPress={onLink} style={s.seeAll} hitSlop={6}>
+        <Pressable
+          accessibilityRole="link"
+          onPress={onLink}
+          style={({ pressed }) => [s.seeAll, pressed && pressedFx]}
+          hitSlop={6}
+        >
           <Text style={[s.seeAllText, quiet && s.seeAllQuiet]}>{link}</Text>
           <Icon name="chevron" size={16} color={quiet ? t.link : t.link} />
         </Pressable>

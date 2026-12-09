@@ -22,6 +22,7 @@ import { fontFamily, r, t, TARGET } from '../theme';
 import { recordUsage } from '../usage';
 import { SchemeScreen } from './SchemeDetail';
 import { SchemeThumb } from './SchemePhotos';
+import { pressedFx } from '../ui/ds';
 
 /** The bar of a scheme card (nothing when the scheme has no bar). */
 export function SchemeBar({ value, label }: { value: number | null; label: string }) {
@@ -60,7 +61,7 @@ export function SchemeCardRow({
       accessibilityRole="link"
       accessibilityLabel={v.label}
       onPress={() => onOpen(v.code)}
-      style={[c.card, !first && c.cardSep, top && c.cardTop]}
+      style={({ pressed }) => [c.card, !first && c.cardSep, top && c.cardTop, pressed && pressedFx]}
     >
       {pic !== undefined && (
         <SchemeThumb
@@ -185,7 +186,11 @@ export function SchemesScreen({
         ) : (
           <View style={c.errorBox}>
             <Text style={c.empty}>{SCHEME_WORDS.loadError}</Text>
-            <Pressable accessibilityRole="button" onPress={q.retry} style={c.retry}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={q.retry}
+              style={({ pressed }) => [c.retry, pressed && pressedFx]}
+            >
               <Text style={c.retryText}>{SCHEME_WORDS.retry}</Text>
             </Pressable>
           </View>

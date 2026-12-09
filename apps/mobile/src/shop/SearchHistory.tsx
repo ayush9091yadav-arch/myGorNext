@@ -29,6 +29,7 @@ import { brandSearchPanelNow, isBrandView } from '../brand/brandView';
 import { queryCache } from '../offline/cache';
 import { useOfflineStatus } from '../offline/useOffline';
 import { fontFamily, t, TARGET } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 439: the panel fills the full-screen search (SearchScreen), under its bar.
@@ -134,7 +135,7 @@ export function SearchHistoryPanel({
                 accessibilityState={{ disabled: offline }}
                 disabled={offline}
                 onPress={onClear}
-                style={h.clear}
+                style={({ pressed }) => [h.clear, pressed && pressedFx]}
                 hitSlop={4}
               >
                 <Text style={[h.link, offline && h.off]}>Clear all</Text>
@@ -147,7 +148,7 @@ export function SearchHistoryPanel({
                 accessibilityRole="button"
                 accessibilityLabel={`Search ${q}`}
                 onPress={() => onPick(q)}
-                style={h.pick}
+                style={({ pressed }) => [h.pick, pressed && pressedFx]}
               >
                 <Icon name="clock" size={18} color={t.ink600} />
                 {text(q)}
@@ -158,7 +159,7 @@ export function SearchHistoryPanel({
                 accessibilityState={{ disabled: offline }}
                 disabled={offline}
                 onPress={() => onRemove(q)}
-                style={h.remove}
+                style={({ pressed }) => [h.remove, pressed && pressedFx]}
               >
                 <Icon name="close" size={16} color={offline ? t.line300 : t.ink600} />
               </Pressable>
@@ -173,7 +174,7 @@ export function SearchHistoryPanel({
             accessibilityRole="button"
             accessibilityLabel={`Search for ${searchFor}`}
             onPress={() => onPick(searchFor)}
-            style={h.trend}
+            style={({ pressed }) => [h.trend, pressed && pressedFx]}
           >
             <Icon name="search" size={18} color={t.ink600} />
             <Text style={h.word} numberOfLines={1}>
@@ -191,7 +192,7 @@ export function SearchHistoryPanel({
               accessibilityRole="button"
               accessibilityLabel={`Search ${q}, trending`}
               onPress={() => onPick(q)}
-              style={h.trend}
+              style={({ pressed }) => [h.trend, pressed && pressedFx]}
             >
               <Icon name="trend" size={18} color={t.ink600} />
               {text(q)}
@@ -208,7 +209,7 @@ export function SearchHistoryPanel({
               accessibilityRole="link"
               accessibilityLabel={storeLabel(b.name)}
               onPress={() => onStore?.(b)}
-              style={h.trend}
+              style={({ pressed }) => [h.trend, pressed && pressedFx]}
             >
               <View style={h.logo}>
                 {hasBrandLogo(b.slug) ? (
@@ -233,7 +234,7 @@ export function SearchHistoryPanel({
                 accessibilityRole="button"
                 accessibilityLabel={`Search ${q}`}
                 onPress={() => onPick(q)}
-                style={h.trend}
+                style={({ pressed }) => [h.trend, pressed && pressedFx]}
               >
                 <Icon name="search" size={18} color={t.ink600} />
                 {text(q)}
@@ -245,7 +246,7 @@ export function SearchHistoryPanel({
                     accessibilityRole="link"
                     accessibilityLabel={`${s.q} in ${s.label}`}
                     onPress={() => onList?.(s.query)}
-                    style={[h.trend, h.scoped]}
+                    style={({ pressed }) => [h.trend, h.scoped, pressed && pressedFx]}
                   >
                     <Text style={h.inWord} numberOfLines={1}>
                       in <Text style={h.inGroup}>{s.label}</Text>
@@ -269,7 +270,7 @@ export function SearchHistoryPanel({
               accessibilityRole="button"
               accessibilityLabel={`Search ${q}`}
               onPress={() => onPick(q)}
-              style={h.trend}
+              style={({ pressed }) => [h.trend, pressed && pressedFx]}
             >
               <Icon name="search" size={18} color={t.ink600} />
               <Text style={h.word} numberOfLines={1}>
@@ -295,7 +296,7 @@ export function SearchHistoryPanel({
                   accessibilityRole="link"
                   accessibilityLabel={storeLabel(b.name)}
                   onPress={() => onStore?.(b)}
-                  style={[h.tile, wideTiles && h.tileWide]}
+                  style={({ pressed }) => [h.tile, wideTiles && h.tileWide, pressed && pressedFx]}
                 >
                   {hasBrandLogo(b.slug) ? (
                     <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} />
@@ -324,7 +325,7 @@ export function SearchHistoryPanel({
                 accessibilityRole="link"
                 accessibilityLabel={g.label}
                 onPress={() => onList?.({ group: g.slug })}
-                style={h.chip}
+                style={({ pressed }) => [h.chip, pressed && pressedFx]}
               >
                 <Text style={h.chipText}>{g.label}</Text>
               </Pressable>
