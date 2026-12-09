@@ -49,6 +49,11 @@ Buttons are pills (`r.pill` / `--r-pill`). Ready-made styles: on the web `.atc-b
 
 Text on every tone is `ink900`. The photo sits on a white (`cardBg`) plate with `--shadow-pop`.
 
+The app's banner is 390 : 320 (`BANNER_ASPECT`), with the white cards 84 pt over its foot (`BANNER_CARD_OVERLAP`). In
+a brand login no cards sit there, so the banner is 96 pt shorter at 390 pt (`BANNER_BARE_CUT` in
+`apps/mobile/src/home/Hero.tsx`, scaled with the banner's width) and its fade into the page is 24 pt instead of 96 pt
+(Ruling 540). A store's banner is unchanged.
+
 ## Skeleton placeholders (Ruling 406; phone look 07-12-2026)
 
 `skeleton` in `packages/ui/src/index.ts`. `fill` (`#DDE1E1`), `pulseMs` and `pulseMin` are the web's (`--skel-fill`,

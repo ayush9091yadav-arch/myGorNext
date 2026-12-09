@@ -165,6 +165,49 @@ describe('brand view: the reduced app', () => {
     expect(shop).toContain('return isBrandView() ? b : q;');
   });
 
+  it('a store-only Shop screen is never opened from a brand login', () => {
+    expect(bh.brandRouteAllowed({ name: 'bought' })).toBe(false);
+    expect(bh.brandRouteAllowed({ name: 'explain', offer: 'x' })).toBe(false);
+    for (const r of [
+      { name: 'shop' },
+      { name: 'products', query: {} },
+      { name: 'product', id: 'p' },
+      { name: 'brand', slug: 'lumen' },
+      { name: 'offers', filter: {} },
+      { name: 'offer', id: 'o' },
+    ] as const)
+      expect(bh.brandRouteAllowed(r), r.name).toBe(true);
+    const home = readFileSync(join(__dirname, '../src/brand/BrandHome.tsx'), 'utf8');
+    expect(home).toContain('if (!brandRouteAllowed(r)) return;');
+  });
+
+  it('a login with no brand yet gets a plain empty state on Home and Shop, never a blank page', () => {
+    const home = readFileSync(join(__dirname, '../src/brand/BrandHome.tsx'), 'utf8');
+    expect(home).toContain('const none = view.brands.length === 0;');
+    expect(home).toMatch(/\{none \? \(\s*<BrandEmpty \/>/);
+    expect(home).toContain("{tab === 'shop' && none && <BrandEmpty />}");
+    // nothing to search then
+    expect(home).toContain("const searchOnTop = !none && (tab === 'home' || tab === 'shop');");
+  });
+
+  it('You lists the brands as rows that say where they go; no made-up product count', () => {
+    const you = readFileSync(join(__dirname, '../src/brand/BrandYou.tsx'), 'utf8');
+    expect(you).toContain('yourBrandRows(view.brands)');
+    expect(you).toContain('accessibilityLabel={b.label}');
+    expect(you).not.toContain('count: 1');
+    expect(you).toContain('view.brands.length > 0 &&');
+  });
+
+  it('the Home banner is shorter in a brand login (no cards sit over its foot); a store\u2019s is as before', () => {
+    const hero = readFileSync(join(__dirname, '../src/home/Hero.tsx'), 'utf8');
+    expect(hero).toContain('export const BANNER_BARE_CUT = 96;');
+    expect(hero).toContain('const height = bannerHeight(art, bare);');
+    const hh = readFileSync(join(__dirname, '../src/home/HomeHero.tsx'), 'utf8');
+    expect(hh).toContain('bare={brand}');
+    expect(hh).toContain('{loadingHero && !brand && <SkeletonHeroCards />}');
+    expect(hh).toContain('!brand && (banners.length > 0 || loadingHero)');
+  });
+
   it('the app opens BrandHome for a brand login, never the store shell', () => {
     const app = readFileSync(join(__dirname, '../src/App.tsx'), 'utf8');
     expect(app).toMatch(/if \(brand !== null\) return <BrandHome/);

@@ -4217,3 +4217,29 @@ units) in the app are the approved ones: changed = approved units x approved pri
 The store's asked price stays on the line. Before any line is decided the totals are as sent. Server only
 (`orders.repo.ts` ORDER_COLUMNS and the detail's line totals); no app update needed. Sales Connect takes the same
 approved price, with the NLC at the decision, into the order's own rows.
+
+## Ruling 540 (owner 09-12-2026): the brand app is the store app; review of every brand-login screen
+
+Owner 09-12-2026: **the brand app is the store app.** A brand login uses the store's Home, Shop and tab bar (**Home ·
+Shop · You**) with only its brands' data, plus a short You page with Log out. No range summary card and no brand
+switch on Home (see "Brand logins" above for how the direction got there). A screen-by-screen review the same day
+(report: `reports/2026-12-09-brand-login-review/`) kept that and fixed what a brand person could still see or reach
+that is a store's, or that looked unfinished:
+
+- **"Explain to customer" is not shown to a brand login** (offer page and the product page's offers). It is a store's
+  selling tool: the store's own price and shop name on a customer card. No store data was shown (the server sends
+  none); the screen itself was the leak. The route is also dropped in the brand shell, with "Bought before".
+- **Store words:** the product page's "Offers for your customer" reads "Customer offers" in a brand login, and the
+  offer label "For your customers" reads "For customers". A store sees the old words.
+- **Home banner:** 96 pt shorter in a brand login (no cards sit over its foot, so the foot was an empty band); the
+  loading skeleton no longer draws card placeholders that never arrive.
+- **A login with no brand yet** (brand code not in the catalogue): Home and Shop say "No brand is open for this login
+  yet" with GroNext's number when set, instead of a blank grey page and "The catalogue is being set up"; You no longer
+  prints "for :" with nothing after it.
+- **Search while typing** was a blank panel (a brand login has no history and no trending words). It now completes
+  from the login's own brands and product types.
+- **You:** the brands are rows ("Visit the store") instead of small tiles that cut a long name and told a screen
+  reader "1 product".
+
+Not changed: the server allow-list (`@BrandView`), the API, the database, the sign-in screens and every store screen.
+JavaScript only. Undo: revert the commit; nothing is stored.

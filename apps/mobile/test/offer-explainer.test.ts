@@ -209,6 +209,39 @@ describe('Ruling 416: the entry points', () => {
     expect(pressable(p, 'Explain to customer')).toBeUndefined();
   });
 
+  it('a brand login never sees the link (the explainer is a store\u2019s selling tool) and reads "Customer offers", "For customers"', async () => {
+    const bv = await import('../src/brand/brandView');
+    const o: Offer = { ...hp, note: null, productCount: 3 };
+    bv.setBrandView({ brands: [{ code: 'LUM', name: 'Lumen', slug: 'lumen' }], prices: true });
+    try {
+      const onOpen = vi.fn();
+      const tree = render(ps.ProductOffers, { p: product, role: 'purchaser', onOpen, open: true });
+      expect(pressable(tree, 'Explain to customer')).toBeUndefined();
+      expect(textOf(tree)).toContain(`Customer offers (${product.offers.length})`);
+      expect(textOf(tree)).not.toContain('Offers for your customer');
+      const page = render(os.OfferView, {
+        o,
+        products: undefined,
+        role: 'purchaser',
+        nav: { open: onOpen },
+      });
+      expect(pressable(page, 'Explain to customer')).toBeUndefined();
+      expect(textOf(page)).toContain('For customers');
+      expect(textOf(page)).not.toContain('For your customers');
+    } finally {
+      bv.setBrandView(null);
+    }
+    // a store login is as before
+    const store = render(os.OfferView, {
+      o,
+      products: undefined,
+      role: 'owner',
+      nav: { open: vi.fn() },
+    });
+    expect(pressable(store, 'Explain to customer')).toBeDefined();
+    expect(textOf(store)).toContain('For your customers');
+  });
+
   it('a Shop route with its Back label, and a protected Shop screen', () => {
     const r = { name: 'explain', product: product.id } as const;
     expect(sm.push([sm.SHOP_ROOT], r)).toEqual([sm.SHOP_ROOT, r]);

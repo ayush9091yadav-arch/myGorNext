@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { istToday, type Me } from '@mygronext/shared';
 import { useSession } from '../session';
@@ -18,7 +18,10 @@ import type { Tab } from '../account/model';
 import { TabFade } from '../nav/StackView';
 import { railTotal } from '../ui/layout';
 import { setBottomInset, setSideInsets, setWindowWidth } from '../ui/useLayout';
-import { t } from '../theme';
+import { fontFamily, light, t } from '../theme';
+import { Icon } from '../account/icons';
+import { HelpCard, Sheet } from '../account/ui';
+import { NO_BRANDS } from './brandHomeModel';
 import { BrandYou } from './BrandYou';
 import { BrandViewContext, brandDisplayRole, type BrandView } from './brandView';
 
@@ -50,6 +53,38 @@ const resultsQuery = (r: ShopRoute | undefined): string | undefined =>
 
 /** Home's team sheet (Report a problem) is a store's and is not drawn in a brand login. */
 const noReport = () => undefined;
+
+/**
+ * The Shop screens a brand login may open. "Bought before" and the offer explainer (a store's
+ * selling tool: its price, its shop name on a customer card) are a store's: their links are not
+ * drawn in a brand login, and a route to one is dropped here as well.
+ */
+const STORE_ONLY: readonly ShopRoute['name'][] = ['bought', 'explain'];
+export const brandRouteAllowed = (r: ShopRoute): boolean => !STORE_ONLY.includes(r.name);
+
+/**
+ * A login whose brands have no products on myGroNext yet (GroNext has not added them, or the
+ * brand code is new): said plainly on Home and Shop, with GroNext's number when one is set,
+ * instead of an empty page. You (and Log out) stay.
+ */
+export function BrandEmpty() {
+  return (
+    <ScrollView style={s.body} contentContainerStyle={s.emptyBody}>
+      <Sheet label={NO_BRANDS.title}>
+        <View style={s.emptyBox}>
+          <View style={s.emptyCircle} importantForAccessibility="no-hide-descendants">
+            <Icon name="shop" size={40} color={t.ink900} />
+          </View>
+          <Text style={s.emptyTitle} accessibilityRole="header">
+            {NO_BRANDS.title}
+          </Text>
+          <Text style={s.emptyLine}>{NO_BRANDS.text}</Text>
+        </View>
+        <HelpCard />
+      </Sheet>
+    </ScrollView>
+  );
+}
 
 /** The brand app's tabs: the store's bar without the cart. */
 export const BRAND_TABS: readonly Tab[] = ['home', 'shop', 'account'];
@@ -103,6 +138,7 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
   /** Open a Shop screen from Home, You or Shop itself (the store shell's rule). */
   const open = useCallback(
     (r: ShopRoute) => {
+      if (!brandRouteAllowed(r)) return;
       if (tab !== 'shop') {
         setStack(push([SHOP_ROOT], r));
         setFrom(r.name === 'shop' ? 'shop' : 'home');
@@ -170,7 +206,9 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
   setSideInsets(rail + left, 0);
   setWindowWidth(windowWidth);
   setBottomInset(rail > 0 ? insets.bottom : 0);
-  const searchOnTop = tab === 'home' || tab === 'shop';
+  // No brand with products yet: nothing to search or browse; Home and Shop say so.
+  const none = view.brands.length === 0;
+  const searchOnTop = !none && (tab === 'home' || tab === 'shop');
   const foot = (rail > 0 ? insets.bottom : 0) + 16;
 
   return (
@@ -193,7 +231,8 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
             {/* the store shell's fade between tabs; Home is drawn below it, always mounted */}
             {tab !== 'home' && (
               <TabFade tab={tab}>
-                {tab === 'shop' && (
+                {tab === 'shop' && none && <BrandEmpty />}
+                {tab === 'shop' && !none && (
                   <ShopTab
                     stack={stack}
                     role={brandDisplayRole(view)}
@@ -221,7 +260,11 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
               importantForAccessibility={tab === 'home' ? 'auto' : 'no-hide-descendants'}
             >
               {/* The store app's own Home (owner 09-12-2026), in a brand login. */}
-              <HomeScreen me={me} today={today} go={go} shop={open} report={noReport} />
+              {none ? (
+                <BrandEmpty />
+              ) : (
+                <HomeScreen me={me} today={today} go={go} shop={open} report={noReport} />
+              )}
             </View>
           </View>
           <BrandFeeds view={view} />
@@ -238,4 +281,30 @@ const s = StyleSheet.create({
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   body: { flex: 1, backgroundColor: t.pageBg },
   hidden: { display: 'none' },
+  // the shared empty state's values (ui/EmptyState keeps its styles to itself)
+  emptyBody: { paddingTop: 8 },
+  emptyBox: { alignItems: 'center', gap: 8, paddingVertical: 20, paddingHorizontal: 8 },
+  emptyCircle: {
+    width: 96,
+    height: 96,
+    marginBottom: 8,
+    borderRadius: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: light.tint,
+  },
+  emptyTitle: {
+    fontFamily: fontFamily.bold,
+    fontSize: 18,
+    lineHeight: 24,
+    color: t.ink900,
+    textAlign: 'center',
+  },
+  emptyLine: {
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: t.ink600,
+    textAlign: 'center',
+  },
 });

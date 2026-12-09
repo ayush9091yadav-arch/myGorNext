@@ -235,8 +235,13 @@ code in the **app only** and sees the products and brand pages of their allowed 
   `/catalogue/products` and its per-category lists, `/catalogue/offers`) with the hook-free `brandHomeModel.ts`, and
   hands them over through `brandView.ts` (`useBrandHero`, `useBrandShopHome`, `brandSearchPanelNow`); `HomeHero`,
   `useCatalogueHome` and the search panel take those in a brand login. You is `BrandYou.tsx`, a short page of the
-  store You page's parts (hello, brands, what the login shows, Call GroNext, Log out). The server still limits every
-  read to the session's brands. No server change.
+  store You page's parts (hello, the brands as rows that open each store, what the login shows, Call GroNext, Log
+  out). The server still limits every read to the session's brands. No server change.
+- App gating in a brand login (Ruling 540; the server allow-list stays the rule, this only keeps dead or store-only
+  controls off the screen): `BrandHome.open` drops the store-only Shop routes (`brandRouteAllowed`: `bought`,
+  `explain`); `ExplainLink` ("Explain to customer") is not drawn; the Home banner is `BANNER_BARE_CUT` shorter because
+  no cards sit over its foot; a login with no brand yet gets `BrandEmpty` on Home and Shop; the search panel's
+  completions come from the login's own brands and types (`brandSearchPanel`).
 - Revocation: the session cache checks kind, last day (IST, the app clock), status, version and the brand list on every
   request; a change in Sales Connect ends the sessions.
 - Usage: `analytics.event` rows with `audience = 'brand'` and `firm_id` null; the sign-in is audited as

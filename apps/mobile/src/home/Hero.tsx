@@ -260,11 +260,14 @@ export function BannerFace({
   height,
   art = width,
   inset = 0,
+  bare = false,
 }: {
   b: HomeBanner;
   tone: number;
   width: number;
   height: number;
+  /** No cards sit over the foot (a brand login): the fade into the page is a short one. */
+  bare?: boolean;
   /** Ruling 464: the slide's design width (the words and products); the stage fills `width`. */
   art?: number;
   /** Ruling 478: the part of `width` under the right safe area: the stage fills it, the art does not. */
@@ -288,7 +291,7 @@ export function BannerFace({
   const placed = heroLayout(products, 'phone');
   const long = heroLongHeadline(b.headline);
   const quiet = key === 'offers';
-  const fade = 96 * k;
+  const fade = (bare ? 24 : 96) * k;
   return (
     <View style={{ width, height, overflow: 'hidden', backgroundColor: st.to }}>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
@@ -414,6 +417,21 @@ function WideArt({
     </View>
   );
 }
+/**
+ * The foot of a slide is kept free for the white cards that sit over it (BANNER_CARD_OVERLAP). A
+ * Home without those cards (a brand login has none: they are a store's) would show that foot as
+ * an empty band, so its slide is this much shorter at 390 pt, scaled with the art.
+ */
+export const BANNER_BARE_CUT = 96;
+
+/** What a slide without cards over its foot loses in height (0 with cards). */
+export const bannerCut = (art: number, bare = false): number =>
+  bare ? Math.round(BANNER_BARE_CUT * (art / 390)) : 0;
+
+/** A slide's height: the shared ratio, less the unused foot when no cards sit over it. */
+export const bannerHeight = (art: number, bare = false): number =>
+  Math.round(art / BANNER_ASPECT) - bannerCut(art, bare);
+
 interface CarouselProps {
   banners: readonly HomeBanner[];
   index: number;
@@ -422,6 +440,8 @@ interface CarouselProps {
   art?: number;
   /** Ruling 478: the right safe area `width` includes (the stage runs under it; the art stays clear). */
   inset?: number;
+  /** No cards over the foot (a brand login): the slide is BANNER_BARE_CUT shorter. */
+  bare?: boolean;
   panHandlers?: GestureResponderHandlers;
   /** The track's offset (all slides in a row, the first again at the end for the wrap). */
   x?: Animated.Value;
@@ -441,6 +461,7 @@ export function BannerView({
   width,
   art = width,
   inset = 0,
+  bare = false,
   panHandlers,
   x,
   onHold,
@@ -449,7 +470,7 @@ export function BannerView({
 }: CarouselProps) {
   const n = banners.length;
   if (n === 0) return null;
-  const height = Math.round(art / BANNER_ASPECT);
+  const height = bannerHeight(art, bare);
   const row = n > 1 ? [...banners, banners[0]!] : banners;
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
@@ -489,7 +510,15 @@ export function BannerView({
                 }}
                 onPress={() => onOpen(b)}
               >
-                <BannerFace b={b} tone={i} width={width} height={height} art={art} inset={inset} />
+                <BannerFace
+                  b={b}
+                  tone={i}
+                  width={width}
+                  height={height}
+                  art={art}
+                  inset={inset}
+                  bare={bare}
+                />
               </Pressable>
             );
           })}
@@ -516,7 +545,10 @@ export function BannerCarousel({
   banners,
   onOpen,
   onShown,
+  bare = false,
 }: {
+  /** No cards over the banner's foot (a brand login): a shorter slide. */
+  bare?: boolean;
   banners: readonly HomeBanner[];
   onOpen: (b: HomeBanner) => void;
   /** Called once per banner when it is first shown (the banner_view event). */
@@ -619,6 +651,7 @@ export function BannerCarousel({
       width={width}
       art={art}
       inset={inset}
+      bare={bare}
       panHandlers={pan.panHandlers}
       x={x}
       onHold={setHeld}

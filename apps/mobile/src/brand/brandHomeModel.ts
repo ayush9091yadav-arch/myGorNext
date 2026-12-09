@@ -1,7 +1,11 @@
 import {
   CATEGORY_NAMES,
   OFFER_LIMITS,
+  SUGGEST_PHRASES_MAX,
+  SUGGEST_SCOPED_MAX,
+  USAGE_QUERY_MAX,
   dayMonth,
+  groupNoun,
   productsText,
   tileName,
   type BrandStore,
@@ -160,37 +164,71 @@ export function brandSlides(
 
 /**
  * The search screen's panel for a brand login, made from what it may already read: its brands
- * as stores and its categories. No history and no trending words: the server keeps no search
- * history for a brand login (owner 08-12-2026) and trending is every store's searches.
+ * as stores, its categories, and the words to complete while typing (each brand, each type and
+ * "<brand> <type>", counted from the brands' own stores; a type line opens that type's list). No
+ * history and no trending words: the server keeps no search history for a brand login (owner
+ * 08-12-2026) and trending is every store's searches.
  */
 export function brandSearchPanel(
   brands: readonly BrandName[],
   stores: readonly BrandStore[],
 ): SearchHistory {
   const groups = new Map<string, { slug: string; name: string; n: number }>();
-  for (const d of stores)
+  const words = new Map<string, { n: number; g: Map<string, number> }>();
+  const count = (q: string, n: number, slug?: string) => {
+    if (q === '' || q.length > USAGE_QUERY_MAX) return;
+    const w = words.get(q) ?? { n: 0, g: new Map<string, number>() };
+    w.n += n;
+    if (slug !== undefined) w.g.set(slug, (w.g.get(slug) ?? 0) + n);
+    words.set(q, w);
+  };
+  for (const d of stores) {
+    const b = d.brand.name.toLowerCase().replace(/\s+/g, ' ').trim();
+    count(b, d.total);
     for (const g of d.groups) {
       const had = groups.get(g.slug);
       if (had) had.n += g.count;
       else groups.set(g.slug, { slug: g.slug, name: tileName(g.name), n: g.count });
+      const noun = groupNoun(g.name);
+      count(noun, g.count, g.slug);
+      count(`${b} ${noun}`, g.count, g.slug);
     }
+  }
   return {
     recent: [],
     trending: [],
     brands: brands.map(({ slug, name }) => ({ slug, name })),
-    phrases: [],
+    phrases: [...words.entries()]
+      .map(([q, w]) => ({
+        q,
+        n: w.n,
+        g: [...w.g.entries()]
+          .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+          .slice(0, SUGGEST_SCOPED_MAX)
+          .map(([slug]) => slug),
+      }))
+      .sort((x, y) => y.n - x.n || x.q.localeCompare(y.q))
+      .slice(0, SUGGEST_PHRASES_MAX),
     groups: [...groups.values()].sort((a, b) => b.n - a.n),
   };
 }
 
-/** What "Your login" and the foot of Home say this login is, in plain words. */
+/** Said wherever a login has no brand with products yet (Home, Shop, You). */
+export const NO_BRANDS = {
+  title: 'No brand is open for this login yet',
+  text: 'Your brands show here as soon as GroNext adds their products. For help, contact the GroNext team.',
+} as const;
+
+/** What You says this login is, in plain words. With no brand yet: that, and whom to ask. */
 export function loginNote(brands: readonly BrandName[], prices: boolean): string[] {
+  const rest = 'Store accounts, orders and schemes are not part of a brand login.';
+  if (brands.length === 0) return [`${NO_BRANDS.title}. ${NO_BRANDS.text}`, rest];
   const names = brandNames(brands);
   return [
     `You see what GroNext shows its stores for ${names}: the products${
       prices ? ', the prices stores see' : ''
     } and the customer offers.`,
-    'Store accounts, orders and schemes are not part of a brand login.',
+    rest,
   ];
 }
 

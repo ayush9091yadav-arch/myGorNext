@@ -1,15 +1,21 @@
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { brandTiles, type Me } from '@mygronext/shared';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { visitStoreLabel, type Me } from '@mygronext/shared';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { LOGOUT_LINK, YouLinkList } from '../account/AccountScreen';
 import { Icon } from '../account/icons';
 import { HelpCard, SectionHeader, Sheet } from '../account/ui';
 import type { ShopRoute } from '../shop/model';
-import { TileGrid } from '../shop/ui';
-import { useContentWidth, useWindow } from '../ui/useLayout';
+import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
 import { cardGap, fontFamily, t } from '../theme';
 import { loginNote } from './brandHomeModel';
 import type { BrandView } from './brandView';
+
+/** A brand row on You: what it says and what a screen reader hears ("Visit the Kelvix store"). */
+export function yourBrandRows(
+  brands: BrandView['brands'],
+): { slug: string; name: string; label: string }[] {
+  return brands.map((b) => ({ slug: b.slug, name: b.name, label: visitStoreLabel(b.name) }));
+}
 
 /**
  * Owner 09-12-2026: the brand login's You page, the store's You page with only what fits a brand
@@ -35,8 +41,6 @@ export function BrandYou({
   error: string;
   bottom: number;
 }) {
-  const width = useContentWidth();
-  const wide = useWindow().wide;
   return (
     <ScrollView style={s.fill} contentContainerStyle={[s.body, { paddingBottom: bottom }]}>
       <View style={s.head}>
@@ -45,27 +49,38 @@ export function BrandYou({
         </Text>
         <Text style={s.lede}>Brand login, mobile ending {me.mobileLast4}</Text>
       </View>
-      <Sheet label="Your brands">
-        <SectionHeader quiet title={view.brands.length === 1 ? 'Your brand' : 'Your brands'} />
-        <TileGrid
-          label="Your brands"
-          wordmarks
-          width={width - 32}
-          columns={wide ? 6 : Math.min(4, Math.max(3, view.brands.length))}
-          tiles={brandTiles(
-            view.brands.map((b) => ({ ...b, count: 1 })),
-            [],
-            {},
-            view.brands.length,
-          )}
-          onOpen={(x) => {
-            if ('brand' in x.open) {
-              const slug = x.open.brand;
-              open({ name: 'brand', slug, title: view.brands.find((b) => b.slug === slug)?.name });
-            }
-          }}
-        />
-      </Sheet>
+      {view.brands.length > 0 && (
+        <Sheet label="Your brands" dense>
+          <SectionHeader quiet title={view.brands.length === 1 ? 'Your brand' : 'Your brands'} />
+          {/* rows as the list below (Ruling 452: words and a chevron, a hairline between), so a
+              long brand name reads whole and twenty brands stay a plain list */}
+          <View accessibilityLabel="Your brands">
+            {yourBrandRows(view.brands).map((b, i) => (
+              <Pressable
+                key={b.slug}
+                accessibilityRole="link"
+                accessibilityLabel={b.label}
+                onPress={() => open({ name: 'brand', slug: b.slug, title: b.name })}
+                style={({ pressed }) => [s.row, pressed && s.pressed]}
+              >
+                {i > 0 && <View style={s.hair} />}
+                {hasLogoFile(b.slug) && (
+                  <View style={s.rowLogo}>
+                    <BrandLogo slug={b.slug} box={{ w: 64, h: 26 }} fill={0.55} />
+                  </View>
+                )}
+                <View style={s.rowWords}>
+                  <Text style={s.rowName} numberOfLines={1}>
+                    {b.name}
+                  </Text>
+                  <Text style={s.rowSub}>Visit the store</Text>
+                </View>
+                <Icon name="chevron" size={16} color={t.ink500} />
+              </Pressable>
+            ))}
+          </View>
+        </Sheet>
+      )}
       <Sheet label="About this login">
         <SectionHeader quiet title="About this login" />
         {loginNote(view.brands, view.prices).map((line) => (
@@ -118,6 +133,21 @@ const s = StyleSheet.create({
     lineHeight: 21,
     color: t.ink700,
   },
+  // the You list's row (AccountScreen `link`): 50 pt or more, a hairline between rows
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
+  pressed: { backgroundColor: t.btnSecondaryPressed },
+  hair: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: t.line300,
+  },
+  rowLogo: { width: 64, alignItems: 'flex-start', justifyContent: 'center' },
+  rowWords: { flex: 1, gap: 2 },
+  rowName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  rowSub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.link },
   error: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   errorText: {
     flex: 1,

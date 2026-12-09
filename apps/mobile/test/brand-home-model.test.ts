@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { HomeBanner, SearchHistory, type BrandStore, type ProductCard } from '@mygronext/shared';
+import {
+  HomeBanner,
+  SearchHistory,
+  suggestWords,
+  type BrandStore,
+  type ProductCard,
+} from '@mygronext/shared';
 import {
   BRAND_SLIDES_MAX,
   brandCatalogueHome,
@@ -8,6 +14,7 @@ import {
   brandSearchPanel,
   brandSlides,
   loginNote,
+  NO_BRANDS,
 } from '../src/brand/brandHomeModel';
 
 // Synthetic brands. The brand home is made from each brand's own (server-scoped) reads.
@@ -176,6 +183,35 @@ describe('brand home: search panel and the note', () => {
     expect(p.brands).toEqual(BRANDS);
     expect(p.groups[0]).toEqual({ slug: 'televisions', name: 'Televisions', n: 16 });
     expect(SearchHistory.safeParse(p).success).toBe(true);
+  });
+
+  it('typing completes from the login\u2019s own brands and types (no blank panel)', () => {
+    const p = brandSearchPanel(BRANDS, [store('lumen', 'Lumen'), store('vexa', 'Vexa')]);
+    const q = p.phrases.map((x) => x.q);
+    expect(q).toContain('lumen');
+    expect(q).toContain('televisions');
+    expect(q).toContain('lumen televisions');
+    // a type both brands have counts both; its line opens that type's list
+    expect(p.phrases.find((x) => x.q === 'televisions')).toEqual({
+      q: 'televisions',
+      n: 16,
+      g: ['televisions'],
+    });
+    const s = suggestWords('tel', p);
+    expect(s.words[0]).toBe('televisions');
+    expect(s.recent).toEqual([]);
+    expect(s.trending).toEqual([]);
+    expect(SearchHistory.safeParse(p).success).toBe(true);
+    // nothing from a brand the login does not have
+    expect(JSON.stringify(p)).not.toMatch(/other|store name/i);
+  });
+
+  it('a login with no brand yet says so, and whom to ask', () => {
+    const note = loginNote([], true).join(' ');
+    expect(note).toContain(NO_BRANDS.title);
+    expect(note).toContain('GroNext team');
+    expect(note).not.toMatch(/for :|firm|portal/);
+    expect(brandSearchPanel([], []).phrases).toEqual([]);
   });
 
   it('the note says what the login shows, in store words, with prices only when on', () => {

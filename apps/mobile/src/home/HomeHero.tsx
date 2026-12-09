@@ -30,7 +30,13 @@ import { orderingApi } from '../ordering/api';
 import type { ShopRoute } from '../shop/model';
 import { recordUsage } from '../usage';
 import { SkeletonHero, SkeletonHeroCards } from '../ui/Skeleton';
-import { BannerCarousel, HeroCardsView, ShortcutRowView, type ShortcutTile } from './Hero';
+import {
+  BannerCarousel,
+  HeroCardsView,
+  ShortcutRowView,
+  bannerHeight,
+  type ShortcutTile,
+} from './Hero';
 
 /** Where a banner opens on the phone (a Shop screen). */
 export function bannerRoute(t: BannerTarget): ShopRoute {
@@ -242,9 +248,14 @@ export function HomeHero({
         brands={brands}
         onBrand={shop ? (b) => shop({ name: 'brand', slug: b.slug, title: b.name }) : undefined}
       />
-      {loadingHero && <SkeletonHero width={full} height={Math.round(width / BANNER_ASPECT)} />}
+      {loadingHero && !brand && (
+        <SkeletonHero width={full} height={Math.round(width / BANNER_ASPECT)} />
+      )}
+      {/* a brand login's banner has no cards over its foot and is that much shorter */}
+      {loadingHero && brand && <SkeletonHero width={full} height={bannerHeight(width, true)} />}
       {banners.length > 0 && (
         <BannerCarousel
+          bare={brand}
           banners={banners}
           onOpen={openBanner}
           onShown={(b) => recordUsage('banner_view', b.id)}
@@ -252,13 +263,14 @@ export function HomeHero({
       )}
       <View
         style={
-          banners.length > 0 || loadingHero
+          // a brand login has no cards over the banner's foot: nothing overlaps it
+          !brand && (banners.length > 0 || loadingHero)
             ? // Ruling 433 (point 69): the overlap scales with the box (84 at 390)
               { marginTop: -BANNER_CARD_OVERLAP * (width / 390) }
             : undefined
         }
       >
-        {loadingHero && <SkeletonHeroCards />}
+        {loadingHero && !brand && <SkeletonHeroCards />}
         <HeroCardsView cards={cards} onOpen={openCard} />
       </View>
     </View>
