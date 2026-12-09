@@ -47,7 +47,7 @@ ALTER ROLE portal_pooler SET statement_timeout = '2s';
 --                     reserve-pool burst (reserve_pool_size 5).
 --   portal_auth   60  the same pooled share (<= 50) plus one direct LISTEN session per API
 --                     replica (4 today) with room to scale replicas.
---   portal_sync   15  worker: main pool 4 + OTP pool 2 + LISTEN 1 + admin CLI / one-off tools.
+--   portal_sync   15  worker: main pool 6 (Ruling 549) + OTP pool 2 + LISTEN 1 + admin CLI / one-off tools.
 --   portal_owner   5  migrations and the admin CLI, occasional.
 --   portal_pooler  3  PgBouncer's auth_query lookups only.
 ALTER ROLE portal_api    CONNECTION LIMIT 55;

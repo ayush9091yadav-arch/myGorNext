@@ -31,16 +31,32 @@ let personId: string;
 
 // ---------------------------------------------------------------- a local Sales Connect fake
 type Mode =
-  'ack' | 'dup' | 'bad_request' | 'down' | 'unsigned' | 'wrong_id' | 'not_found' | 'busy' | 'huge';
+  | 'ack'
+  | 'dup'
+  | 'bad_request'
+  | 'proxy_400'
+  | 'replayed_400'
+  | 'down'
+  | 'unsigned'
+  | 'wrong_id'
+  | 'not_found'
+  | 'busy'
+  | 'huge';
 let mode: Mode = 'ack';
 const received: { headers: IncomingMessage['headers']; body: Buffer; verified: boolean }[] = [];
 let server: Server;
 let url: string;
 
-function answer(res: ServerResponse, status: number, doc: unknown, signed = true): void {
+function answer(
+  res: ServerResponse,
+  status: number,
+  doc: unknown,
+  signed = true,
+  echo?: string,
+): void {
   const body = Buffer.from(JSON.stringify(doc));
   const ts = String(Math.floor(Date.now() / 1000));
-  const ev = randomUUID();
+  const ev = echo ?? randomUUID();
   res.writeHead(status, {
     'content-type': 'application/json',
     ...(signed && {
@@ -92,7 +108,11 @@ beforeAll(async () => {
       if (!v.ok) return answer(res, 401, { error: 'unsigned' });
       if (mode === 'ack') return answer(res, 200, ack);
       if (mode === 'dup') return answer(res, 409, ack);
-      if (mode === 'bad_request') return answer(res, 400, { error: 'bad' });
+      // Ruling 549: a refusal counts only signed for this request (the event id echoed).
+      if (mode === 'bad_request')
+        return answer(res, 400, { error: 'bad' }, true, h('x-portal-event-id'));
+      if (mode === 'proxy_400') return answer(res, 400, { error: 'waf' }, false);
+      if (mode === 'replayed_400') return answer(res, 400, { error: 'bad' });
       if (mode === 'down') return answer(res, 503, { error: 'down' });
       if (mode === 'not_found') return answer(res, 404, { error: 'no such method' }, false);
       if (mode === 'busy') return answer(res, 429, { error: 'slow down' }, false);
@@ -239,8 +259,8 @@ describe('IssuePushJob', () => {
     expect(await alerts()).toHaveLength(2);
   });
 
-  it('a 401, 404 or 429 says nothing about the report: tried again, never refused', async () => {
-    for (const m of ['not_found', 'busy'] as const) {
+  it('a 401, 404 or 429, an unsigned 400 (a proxy or WAF page) or a 400 signed for another request says nothing about the report: tried again, never refused', async () => {
+    for (const m of ['not_found', 'busy', 'proxy_400', 'replayed_400'] as const) {
       await admin.query('DELETE FROM dealer.partner_issue');
       mode = m;
       const id = await issue();

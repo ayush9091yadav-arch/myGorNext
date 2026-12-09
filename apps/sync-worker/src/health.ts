@@ -37,8 +37,9 @@ async function safe(check: () => Promise<boolean>): Promise<boolean> {
 }
 
 /**
- * Plain Fastify. 200 unless a job loop has stalled (503, `checkJobs`); the booleans say what is
- * reachable (a database or Redis outage still answers 200: it passes, and the jobs retry). Caller binds 127.0.0.1 only.
+ * Plain Fastify. 200 unless a job loop has stalled (503 `stalled`, `checkJobs`) or neither the
+ * database nor Redis answers (503 `down`, Ruling 549); the booleans say what is reachable (one of
+ * the two down still answers 200: it passes, and the jobs retry). Caller binds 127.0.0.1 only.
  * `devInbox` (development with the fake sender only, see devInboxSource) adds `GET /dev/inbox`;
  * `devIssues` (development with ISSUE_PUSH=fake only) adds `GET /dev/issues`, the reports the fake
  * Sales Connect receiver got; `devNotify` (development with NOTIFY_WHATSAPP=fake only) adds
@@ -156,6 +157,9 @@ export function buildHealthServer(
     }));
   app.get('/health', async (_req, reply) => {
     const [redis, db] = await Promise.all([safe(checks.checkRedis), safe(checks.checkDb)]);
+    // Ruling 549 (worker review finding 9): with neither the database nor Redis reachable the
+    // worker can do nothing at all: unhealthy (one of the two down still passes: jobs retry).
+    if (!redis && !db) return reply.code(503).send({ status: 'down', redis, db });
     if (checks.checkJobs === undefined) return { status: 'ok', redis, db };
     let jobs = false;
     try {

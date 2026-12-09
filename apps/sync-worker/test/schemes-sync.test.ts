@@ -477,11 +477,13 @@ describe('SchemesSync: contract breaks', () => {
     const allow = setup(feed([], []), T0, true);
     expect((await allow.run()).outcome).toBe('ok');
     expect(await count('catalogue.scheme')).toBe(0);
-    // fewer than 5 before: an empty feed is fine
+    // Ruling 549: any stored scheme going to none is held too; only emptyConfirmed lets it through
     await admin.query('TRUNCATE catalogue.scheme_sync_state');
     const few = setup(feed([buyX('A')], []));
     await few.run();
     few.source.value = feed([], []);
+    expect((await few.run()).outcome).toBe('rejected');
+    few.source.value = { ...feed([], []), emptyConfirmed: true };
     expect((await few.run()).outcome).toBe('ok');
   });
 

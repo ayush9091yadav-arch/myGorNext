@@ -47,6 +47,7 @@ import {
 } from './account-deletion/channel.js';
 import { AccountDeletionPushJob } from './account-deletion/push.js';
 import { AccountDeletionStatusJob } from './account-deletion/status.js';
+import { accountDeletionWaiting } from './account-deletion/waiting.js';
 import { OrderIssuePushJob } from './order-issues/push.js';
 import { OrderIssueStatusJob } from './order-issues/status.js';
 import { OrderPushJob } from './orders/push.js';
@@ -97,7 +98,20 @@ import { loadProvisioningTls } from './provisioning/tls.js';
 import { createSyncQueue } from './queues.js';
 import { SapReader } from './sap/sap-reader.js';
 import { OutsideTrafficWatch } from './outside-traffic/watch.js';
-import { dailyAtIst, every, failureCause, jobWatch, type Stoppable } from './schedule.js';
+import { dailyAtIst, every, failureCause, jobWatch, runSteps, type Stoppable } from './schedule.js';
+import { FeedStaleWatch, type StaleFeed } from './feed-stale.js';
+
+/**
+ * Ruling 549 (worker review finding 11): a status pull that ends `{ outcome: 'failed' }` (Sales
+ * Connect unreachable, an answer refused) fails its `every` run, so the job watch counts it.
+ */
+class RunFailed extends Error {}
+async function failedRun<T extends { outcome: string }>(run: Promise<T>): Promise<T> {
+  const r = await run;
+  if (r.outcome === 'failed')
+    throw new RunFailed(`run failed: ${(r as { reason?: string }).reason ?? 'unknown'}`);
+  return r;
+}
 import { WorkerWatch } from './worker-watch.js';
 
 function providers(config: SyncConfig): { whatsapp: WhatsAppSender; mailer: Mailer } {
@@ -356,6 +370,9 @@ async function main(): Promise<void> {
     runBestsellers().catch(failed('bestseller_sync'));
   }
 
+  // Ruling 549 (worker review finding 2): the catalogue, letters, announcements and pickup have no
+  // stale alert of their own; one watch raises `<feed>_stale` whatever stops them.
+  const staleFeeds: StaleFeed['feed'][] = [];
   // Catalogue (plan 6): the SC-2 feed every 30 minutes, plus once at start, unless off.
   if (config.catalogue.source !== 'off') {
     // loadConfig allows the fixture source only in development or test.
@@ -379,6 +396,7 @@ async function main(): Promise<void> {
         ? null
         : new OffersSync({
             pool: db,
+            allowShrink: config.catalogue.allowShrink === true, // Ruling 549
             source:
               'url' in offersConfig
                 ? new HttpOffersSource({
@@ -397,6 +415,7 @@ async function main(): Promise<void> {
         ? null
         : new LettersSync({
             pool: db,
+            allowShrink: config.catalogue.allowShrink === true, // Ruling 549
             source:
               'url' in lettersConfig
                 ? new HttpLettersSource({
@@ -436,54 +455,33 @@ async function main(): Promise<void> {
                 : new FixturePickupSource(pickupConfig.fixtureDir, config.nodeEnv),
             log,
           });
-    const runBoth = async (): Promise<unknown> => {
-      const out = await catalogueSync.run().catch((err: unknown) => {
-        log.warn(
-          {
-            job: 'catalogue_sync',
-            reason: err instanceof Error ? err.constructor.name : 'unknown',
-          },
-          'job failed',
-        );
-        return null;
-      });
-      // Ruling 408: the stored sales against the products listed now.
-      if (bestsellers !== null) await bestsellers.rerank().catch(failed('bestseller_rerank'));
-      if (offersSync !== null)
-        await offersSync.run().catch((err: unknown) => {
-          log.warn(
-            {
-              job: 'offers_sync',
-              reason: err instanceof Error ? err.constructor.name : 'unknown',
-            },
-            'job failed',
-          );
-        });
-      if (lettersSync !== null)
-        await lettersSync
-          .run()
-          .then(() => letterReads?.run())
-          .catch((err: unknown) => {
-            log.warn(
-              {
-                job: 'letters_sync',
-                reason: err instanceof Error ? err.constructor.name : 'unknown',
-              },
-              'job failed',
-            );
-          });
-      if (pickupSync !== null)
-        await pickupSync.run().catch((err: unknown) => {
-          log.warn(
-            {
-              job: 'pickup_sync',
-              reason: err instanceof Error ? err.constructor.name : 'unknown',
-            },
-            'job failed',
-          );
-        });
-      return out;
-    };
+    // Ruling 549 (worker review finding 2): every step runs whatever the others did, and the run
+    // fails when any step failed, so `every('catalogue_sync')` and the job watch see it (each
+    // step's own failure is logged under its own job name).
+    const runBoth = (): Promise<unknown> =>
+      runSteps(
+        [
+          { name: 'catalogue_sync', run: () => catalogueSync.run() },
+          // Ruling 408: the stored sales against the products listed now.
+          ...(bestsellers !== null
+            ? [{ name: 'bestseller_rerank', run: () => bestsellers.rerank() }]
+            : []),
+          ...(offersSync !== null ? [{ name: 'offers_sync', run: () => offersSync.run() }] : []),
+          ...(lettersSync !== null
+            ? [
+                {
+                  name: 'letters_sync',
+                  run: () => lettersSync.run().then(() => letterReads?.run()),
+                },
+              ]
+            : []),
+          ...(pickupSync !== null ? [{ name: 'pickup_sync', run: () => pickupSync.run() }] : []),
+        ],
+        log,
+      );
+    staleFeeds.push('catalogue');
+    if (lettersSync !== null) staleFeeds.push('letters');
+    if (pickupSync !== null) staleFeeds.push('pickup');
     // Single flight: the start-up run and a tick never overlap (the run's advisory lock also
     // keeps a second process out).
     let running: Promise<unknown> | null = null;
@@ -509,6 +507,7 @@ async function main(): Promise<void> {
   ) {
     const teamSync = new TeamSync({
       pool: db,
+      allowShrink: config.catalogue.allowShrink === true, // Ruling 549
       source:
         'url' in teamConfig
           ? new HttpTeamSource({
@@ -574,6 +573,7 @@ async function main(): Promise<void> {
   ) {
     const annSync = new AnnouncementsSync({
       pool: db,
+      allowShrink: config.catalogue.allowShrink === true, // Ruling 549
       source:
         'url' in annConfig
           ? new HttpAnnouncementsSource({
@@ -588,6 +588,7 @@ async function main(): Promise<void> {
       (running ??= annSync.run().finally(() => {
         running = null;
       }));
+    staleFeeds.push('announcements');
     jobs.push(every('announcements_sync', 5 * 60_000, runAnnSync, log));
     runAnnSync().catch((err: unknown) =>
       log.warn(
@@ -598,6 +599,11 @@ async function main(): Promise<void> {
         'job failed',
       ),
     );
+  }
+
+  if (staleFeeds.length > 0) {
+    const staleWatch = new FeedStaleWatch({ pool: db, log, feeds: staleFeeds });
+    jobs.push(every('feed_stale_watch', 15 * 60_000, () => staleWatch.runOnce(), log));
   }
 
   // GroNext Schemes: the Sales Connect feed every 15 minutes, plus once at start. Absent
@@ -851,7 +857,7 @@ async function main(): Promise<void> {
         every(
           'order_issue_status',
           ORDER_ISSUE_STATUS_PULL_MINUTES * 60_000,
-          () => issueStatusJob.runOnce(),
+          () => failedRun(issueStatusJob.runOnce()),
           log,
         ),
       );
@@ -860,7 +866,12 @@ async function main(): Promise<void> {
     const orderStatus = new OrderStatusJob({ pool: db, channel, log });
     jobs.push(every('order_push', 30_000, () => orderPush.runOnce(), log));
     jobs.push(
-      every('order_status', ORDER_STATUS_PULL_MINUTES * 60_000, () => orderStatus.runOnce(), log),
+      every(
+        'order_status',
+        ORDER_STATUS_PULL_MINUTES * 60_000,
+        () => failedRun(orderStatus.runOnce()),
+        log,
+      ),
     );
   }
 
@@ -884,11 +895,18 @@ async function main(): Promise<void> {
       every(
         'account_deletion_status',
         ACCOUNT_DELETION_STATUS_PULL_MINUTES * 60_000,
-        () => deletionStatus.runOnce(),
+        () => failedRun(deletionStatus.runOnce()),
         log,
       ),
     );
   } else log.warn('account deletion: ACCOUNT_DELETION is off; requests wait in their outbox');
+  // Ruling 549 (finding 6): a request open over 3 days is alerted, channel on or off.
+  jobs.push(
+    every('account_deletion_waiting', 6 * 60 * 60_000, () => accountDeletionWaiting(db), log),
+  );
+  accountDeletionWaiting(db).catch((err: unknown) =>
+    log.warn({ job: 'account_deletion_waiting', ...failureCause(err) }, 'job failed'),
+  );
 
   // Push review 09-12 (finding 6): stalled or failing jobs and a late notification queue alert.
   const workerWatch = new WorkerWatch({ pool: urgentDb, log, watch: jobWatch, notifyQueue });

@@ -7,7 +7,8 @@ import { type JobWatch, stallLimitMs } from './schedule.js';
  *
  * - `worker_job_stalled`: a scheduled job's run has lasted past its limit (3 intervals, 15 minutes
  *   to 2 hours): its loop has stopped, nothing of that job happens until the worker restarts.
- * - `worker_job_failing`: a job has failed every run for at least 15 minutes (5 runs at least).
+ * - `worker_job_failing`: a job has failed every run for at least 15 minutes (5 runs at least; a
+ *   daily job, Ruling 549: 2 days in a row).
  * - `notify_queue_stuck`: the notification outbox is late: a message due more than 15 minutes ago
  *   is still pending (detail `stage: send` and its `channel`), or a notice more than 15 minutes
  *   old was never fanned out (`stage: fan_out`). Checked only while that job runs at all.
@@ -18,6 +19,8 @@ import { type JobWatch, stallLimitMs } from './schedule.js';
 export const QUEUE_STUCK_MINUTES = 15;
 const FAILING_MINUTES = 15;
 const ALERT_REPEAT_HOURS = 24;
+const DAILY_MS = 86_400_000;
+const DAILY_FAILING_RUNS = 2;
 
 export interface WorkerWatchDeps {
   /** portal_sync */
@@ -52,7 +55,11 @@ export class WorkerWatch {
       await this.alert(now, 'worker_job_stalled', { job: s.name }, { minutes });
     }
     for (const s of this.deps.watch.all()) {
-      const runs = Math.max(5, Math.ceil((FAILING_MINUTES * 60_000) / s.intervalMs));
+      // Ruling 549: a daily job (purges, digest) after 2 failed days, not 5.
+      const runs =
+        s.intervalMs >= DAILY_MS
+          ? DAILY_FAILING_RUNS
+          : Math.max(5, Math.ceil((FAILING_MINUTES * 60_000) / s.intervalMs));
       if (s.failuresInRow < runs) continue;
       out.failing.push(s.name);
       await this.alert(now, 'worker_job_failing', { job: s.name }, { count: s.failuresInRow });

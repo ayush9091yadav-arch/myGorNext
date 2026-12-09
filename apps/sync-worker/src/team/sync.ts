@@ -26,6 +26,7 @@ import {
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import { FeedRejected } from '../catalogue/source.js';
+import { feedShrinks } from '../feed-guard.js';
 import type { TeamSource } from './source.js';
 
 const LOCK_KEY = 'team_sync';
@@ -45,6 +46,8 @@ export interface TeamSyncDeps {
   source: TeamSource;
   log: Logger;
   now?: () => Date;
+  /** CATALOGUE_ALLOW_SHRINK=true: the shrink guard is off (Ruling 549). */
+  allowShrink?: boolean;
 }
 
 /** A name cleaned for partners, or null when empty or not plain (refused). */
@@ -137,6 +140,31 @@ export class TeamSync {
       rows.push(row);
       for (const i of f.issues)
         statuses.push({ id: i.id, firmId, status: i.status, at: i.updatedAt });
+    }
+
+    // Ruling 549: a feed that would empty or halve the cards on show is held back, nothing written.
+    // Only stored cards of firms that are still active count (the new set could keep them).
+    const before = (
+      await c.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM dealer.team_contact t
+           JOIN core.firm f ON f.id = t.firm_id AND f.active`,
+      )
+    ).rows[0]!.n;
+    if (
+      feedShrinks({
+        before,
+        kept: rows.length,
+        emptyConfirmed: feed.emptyConfirmed === true,
+        allowShrink: this.deps.allowShrink,
+      })
+    ) {
+      const kept = rows.length;
+      this.deps.log.warn(
+        { job: 'team_sync', outcome: 'held', reason: 'shrunk', before, kept },
+        'team feed held back',
+      );
+      await this.alert(now, 'team_feed_rejected', { reason: 'shrunk', before, kept });
+      return { outcome: 'rejected', reason: 'shrunk' };
     }
 
     const applied = await this.write(c, now, rows, statuses);

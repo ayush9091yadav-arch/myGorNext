@@ -1,105 +1,105 @@
 {
- "v": 1,
- "generated_at": "2026-12-03T19:23:05Z",
- "notification_types": [
-  {
-   "kind": "invoice",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "credit_note",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "receipt",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "dispatched",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "delivered",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "order",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "issue",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "offer",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "launch",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "scheme_new",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "scheme_reward",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "scheme_reward_confirmed",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "scheme_ending",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "announcement",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "letter",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  },
-  {
-   "kind": "broadcast",
-   "push": true,
-   "in_app": true,
-   "show_amounts": false
-  }
- ],
- "quiet_hours": null,
- "broadcast_daily_cap": 2,
- "contact": null
+  "v": 1,
+  "generated_at": "2026-12-03T19:23:05Z",
+  "notification_types": [
+    {
+      "kind": "invoice",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "credit_note",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "receipt",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "dispatched",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "delivered",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "order",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "issue",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "offer",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "launch",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "scheme_new",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "scheme_reward",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "scheme_reward_confirmed",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "scheme_ending",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "announcement",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "letter",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    },
+    {
+      "kind": "broadcast",
+      "push": true,
+      "in_app": true,
+      "show_amounts": false
+    }
+  ],
+  "quiet_hours": null,
+  "broadcast_daily_cap": 2,
+  "contact": null
 }

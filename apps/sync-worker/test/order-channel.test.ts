@@ -735,7 +735,7 @@ describe('OrderStatusJob', () => {
     expect(await alerts()).toEqual([{ code: 'order_status_wrong_firm', detail: { orders: [a] } }]);
   });
 
-  it('a stock-like key anywhere refuses the whole answer', async () => {
+  it('Ruling 549: an entry with a stock-like key is left out (and alerted), never applied', async () => {
     const id = await sent();
     statusDoc = () => ({
       v: 1,
@@ -746,12 +746,33 @@ describe('OrderStatusJob', () => {
       ],
       unknown: [],
     });
-    expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'stock_key' });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 0 });
     expect((await row(id)).state).toBe('received');
     expect((await alerts()).map((a) => a.code)).toEqual(['order_status_stock_refused']);
   });
 
-  it('a reason or any unknown field refuses the answer (strict shape)', async () => {
+  it('Ruling 549: one bad entry no longer stops the rest of the answer', async () => {
+    const bad = await sent();
+    const good = await sent();
+    statusDoc = () => ({
+      v: 1,
+      kind: 'order_status',
+      generatedAt: NOW.toISOString(),
+      orders: [
+        { ...entry(bad, `OA-${tag}`, { state: 'declined' }), reason: 'Credit hold' },
+        entry(good, `OA-${tag}`, { state: 'on_hold' }),
+      ],
+      unknown: [],
+    });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 1 });
+    expect((await row(bad)).state).toBe('received');
+    expect((await row(good)).state).toBe('on_hold');
+    const a = await alerts();
+    expect(a.map((x) => x.code)).toEqual(['order_status_refused']);
+    expect(a[0]?.detail).toMatchObject({ count: 1, orders: [bad] });
+  });
+
+  it('Ruling 549: an entry with a reason or any unknown field is left out (strict shape)', async () => {
     const id = await sent();
     statusDoc = () => ({
       v: 1,
@@ -760,7 +781,7 @@ describe('OrderStatusJob', () => {
       orders: [{ ...entry(id, `OA-${tag}`, { state: 'declined' }), reason: 'Credit hold' }],
       unknown: [],
     });
-    expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'bad_shape' });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 0 });
     expect((await row(id)).state).toBe('received');
   });
 
@@ -790,7 +811,7 @@ describe('OrderStatusJob', () => {
     ]);
   });
 
-  it('Ruling 397: a v1 answer is still applied; a v1 answer with a v2 state is refused', async () => {
+  it('Ruling 397: a v1 answer is still applied; a v1 entry with a v2 state is left out', async () => {
     const id = await sent();
     statusDoc = () => ({
       v: 1,
@@ -799,7 +820,7 @@ describe('OrderStatusJob', () => {
       orders: [entry(id, `OA-${tag}`, { state: 'confirmed' })],
       unknown: [],
     });
-    expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'bad_shape' });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 0 });
     expect((await row(id)).state).toBe('received');
     statusDoc = () => ({
       v: 1,
@@ -812,7 +833,7 @@ describe('OrderStatusJob', () => {
     expect((await row(id)).state).toBe('approved');
   });
 
-  it('Ruling 397: approval detail (which check, approver, SAP order) refuses the answer', async () => {
+  it('Ruling 397: an entry with approval detail (which check, approver, SAP order) is left out', async () => {
     const id = await sent();
     for (const extra of [
       { approvals: [{ check: 'credit', category: null, state: 'done' }] },
@@ -826,9 +847,9 @@ describe('OrderStatusJob', () => {
         orders: [{ ...entry(id, `OA-${tag}`, { state: 'part_approved' }), ...extra }],
         unknown: [],
       });
-      expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'bad_shape' });
+      expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 0 });
     }
-    // and a stock-like key in it is still refused first
+    // and an entry with a stock-like key too
     statusDoc = () => ({
       v: 2,
       kind: 'order_status',
@@ -836,7 +857,7 @@ describe('OrderStatusJob', () => {
       orders: [{ ...entry(id, `OA-${tag}`, { state: 'confirmed' }), warehouse: 'W1' }],
       unknown: [],
     });
-    expect(await statusJob().runOnce()).toEqual({ outcome: 'failed', reason: 'stock_key' });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 0 });
     expect((await row(id)).state).toBe('received');
   });
 
@@ -1130,7 +1151,7 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
     }
   });
 
-  it('a v3 answer without the pickup key, or with an extra pickup field, is refused', async () => {
+  it('a v3 entry without the pickup key, or with an extra pickup field, is left out', async () => {
     const id = await pickupOrder([null, null, null]);
     await pushJob().runOnce();
     statusDoc = () => {
@@ -1138,7 +1159,7 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
       delete doc.orders[0]!['pickup'];
       return doc;
     };
-    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'failed', reason: 'bad_shape' });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 0 });
     statusDoc = v3(id, 'billed', {
       state: 'ready',
       at: null,
@@ -1147,7 +1168,7 @@ describe('self-pickup (Ruling 402): push v2, status v3', () => {
       slot: '12-14',
       markedBy: 'someone',
     });
-    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'failed', reason: 'bad_shape' });
+    expect(await statusJob().runOnce()).toMatchObject({ outcome: 'ok', changed: 0 });
     expect((await pick(id)).pickup_state).toBe('booked');
   });
 

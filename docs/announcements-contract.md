@@ -37,21 +37,35 @@ event id, the answer signed with the request's key. Sales Connect endpoint:
 }
 ```
 
-| Field | Rule |
-|---|---|
-| `code` | `[A-Za-z0-9._-]{1,64}`, unique in the document |
-| `text` | plain text, 1 to 140 characters (UTF-16 units) after cleaning; no markup, e-mail, link or phone number (the decision 118 checks); never a price or amount (the `₹` sign, `Rs` / `Rs.` / `INR` before a number, a number then `/-`); never a percentage (a number then `%`, `percent`, `per cent`). Unlike an offer text, order, delivery, dispatch, warehouse, stock and scheme words ARE allowed: a cut-off or holiday notice needs them |
-| `priority` | `urgent` or `normal` |
-| `link` | `null`, or `{ "target", "ref" }`: `product` (ref = item code), `offer` (offer code), `brand` (brand code), `letter` (letter code), `orders` (ref null), `outstanding` (ref null), `help` (ref = a help page: `report`, Report a problem) |
-| `validFrom`, `validTill` | `YYYY-MM-DD`, India days, both inclusive, both required; `validTill - validFrom` at most 30 days |
-| `publishedAt` | when it was approved, UTC |
-| `audience` | `all` (every myGroNext firm, now and later) or `firms` |
-| `firms` | with `firms`: 1 to 10000 card codes (worked out by Sales Connect at every feed: branch and category); `[]` with `all` |
+| Field                    | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `code`                   | `[A-Za-z0-9._-]{1,64}`, unique in the document                                                                                                                                                                                                                                                                                                                                                                                            |
+| `text`                   | plain text, 1 to 140 characters (UTF-16 units) after cleaning; no markup, e-mail, link or phone number (the decision 118 checks); never a price or amount (the `₹` sign, `Rs` / `Rs.` / `INR` before a number, a number then `/-`); never a percentage (a number then `%`, `percent`, `per cent`). Unlike an offer text, order, delivery, dispatch, warehouse, stock and scheme words ARE allowed: a cut-off or holiday notice needs them |
+| `priority`               | `urgent` or `normal`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `link`                   | `null`, or `{ "target", "ref" }`: `product` (ref = item code), `offer` (offer code), `brand` (brand code), `letter` (letter code), `orders` (ref null), `outstanding` (ref null), `help` (ref = a help page: `report`, Report a problem)                                                                                                                                                                                                  |
+| `validFrom`, `validTill` | `YYYY-MM-DD`, India days, both inclusive, both required; `validTill - validFrom` at most 30 days                                                                                                                                                                                                                                                                                                                                          |
+| `publishedAt`            | when it was approved, UTC                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `audience`               | `all` (every myGroNext firm, now and later) or `firms`                                                                                                                                                                                                                                                                                                                                                                                    |
+| `firms`                  | with `firms`: 1 to 10000 card codes (worked out by Sales Connect at every feed: branch and category); `[]` with `all`                                                                                                                                                                                                                                                                                                                     |
 
 Sent: approved by someone other than its maker, not withdrawn, `validTill` today or later (India). A future
 one (`validFrom` after today) is sent so it shows on its first day without waiting. At most 200. Never sent:
 who made or approved it, the withdrawal reason, the audience rule (branches, category), any firm outside the
 audience.
+
+## Shrink guard and `emptyConfirmed` (Ruling 549)
+
+The document may carry `"emptyConfirmed": true` at the top level (optional; leave it out normally).
+
+- A run that would leave **no** announcements where announcements are stored now, or **under half** of them when at least 4 are
+  stored, is held back: nothing is written, the last good copy stays on every screen, and `announcements_feed_rejected`
+  (reason `shrunk`, detail `before` and `kept`) is raised once a day. The next run tries again.
+- Only stored announcements the new list would still keep count as `before` (announcements not yet ended), so ordinary expiry never trips it.
+- An **empty** list is applied only when the document says `"emptyConfirmed": true` (Sales Connect really has nothing to
+  show). It never lets a shrunken, non-empty list through.
+- `CATALOGUE_ALLOW_SHRINK=true` on the worker switches the guard off for every feed, for one deliberate clear-out; set it
+  back after.
+- A announcement refused for its text is **not deleted**: its last good stored copy (and who dismissed it) stays, and only the update is skipped. One that was never stored is not added.
 
 ## 3. myGroNext
 

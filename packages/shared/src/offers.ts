@@ -275,6 +275,8 @@ export const OffersFeed = z.strictObject({
   generatedAt: z.iso.datetime(),
   offers: z.array(FeedOffer).max(2000),
   bundles: z.array(FeedBundle).max(5000),
+  /** Ruling 549: Sales Connect says an empty set is real, not a failed export. */
+  emptyConfirmed: z.literal(true).optional(),
 });
 export type OffersFeed = z.infer<typeof OffersFeed>;
 

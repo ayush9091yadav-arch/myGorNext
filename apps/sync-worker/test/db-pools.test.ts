@@ -33,8 +33,8 @@ afterAll(async () => {
 });
 
 describe('worker database pools', () => {
-  it('the job pool is 4, the urgent pool 2 and they are separate pools', () => {
-    expect(JOB_POOL_MAX).toBe(4);
+  it('the job pool is 6 (Ruling 549), the urgent pool 2 and they are separate pools', () => {
+    expect(JOB_POOL_MAX).toBe(6);
     expect(URGENT_POOL_MAX).toBe(2);
     expect(pools.jobs).not.toBe(pools.urgent);
     expect((pools.urgent as unknown as { options: { max: number } }).options.max).toBe(2);
@@ -53,9 +53,14 @@ describe('worker database pools', () => {
     const held = await Promise.all(
       Array.from({ length: JOB_POOL_MAX }, () => pools.jobs.connect()),
     );
+    // The job pool is dry: a job now waits (up to JOB_POOL_WAIT_MS, Ruling 549).
+    const waiting = pools.jobs.connect();
     try {
-      // The job pool is dry: a job would now wait and time out.
-      await expect(pools.jobs.connect()).rejects.toThrow(/timeout/i);
+      const first = await Promise.race([
+        waiting.then(() => 'got'),
+        new Promise((r) => setTimeout(() => r('waiting'), 500)),
+      ]);
+      expect(first).toBe('waiting');
       const fake = new FakeWhatsAppSender();
       const d = new OtpDispatcher({
         pool: pools.urgent,
@@ -66,6 +71,7 @@ describe('worker database pools', () => {
       expect(fake.messages).toHaveLength(1);
     } finally {
       for (const c of held) c.release();
+      (await waiting).release();
     }
   });
 });

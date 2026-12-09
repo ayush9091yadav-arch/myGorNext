@@ -603,7 +603,7 @@ describe('the status pull', () => {
     expect((await row(id))['status']).toBe('cancelled');
   });
 
-  it('the answer is strict: an extra field, a bad reason pairing or a stock key refuses it all', async () => {
+  it('the answer is strict: a bad entry is left out (Ruling 549), a bad envelope or a stock key refuses it all', async () => {
     const s = await seedPerson();
     const ch = fake();
     const id = await sent(s, ch);
@@ -614,10 +614,10 @@ describe('the status pull', () => {
       { kind: 'ok' as const, json: { ...doc([]).json, note: 'x' } },
       { kind: 'ok' as const, json: { ...doc([entry(id, s.ref, 'approved')]).json, stock: 3 } },
     ];
-    for (const b of bad) {
+    for (const [i, b] of bad.entries()) {
       ch.nextStatus = [b];
       const run = await statusJob(ch).runOnce();
-      expect(run.outcome).toBe('failed');
+      expect(run.outcome).toBe(i < 3 ? 'ok' : 'failed');
     }
     expect((await row(id))['status']).toBe('requested');
     const p = await sync.query('SELECT erased_at FROM auth.person WHERE id = $1', [s.personId]);

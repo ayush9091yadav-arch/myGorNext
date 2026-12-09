@@ -17,10 +17,10 @@ import {
   AccountDeletionStatusAnswer,
   type AccountDeletionStatusEntry,
   cleanIssueText,
-  stockKeysIn,
 } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
+import { salvageEntries } from '../status-salvage.js';
 import { orderAlert } from '../orders/push.js';
 import type { AccountDeletionChannel } from './channel.js';
 import { erasePerson } from './erase.js';
@@ -107,16 +107,29 @@ export class AccountDeletionStatusJob {
       );
       return { outcome: 'failed', reason: answer.reason };
     }
-    if (stockKeysIn(answer.json).length > 0) {
+    // Ruling 549 (worker review finding 11): a bad entry is left out, the rest applied.
+    const parsed = salvageEntries(answer.json, 'requests', AccountDeletionStatusAnswer);
+    if (!parsed.ok && parsed.why === 'stock_key') {
       await orderAlert(this.deps.pool, now, 'account_deletion_status_refused', {
         why: 'stock_key',
       });
       return { outcome: 'failed', reason: 'stock_key' };
     }
-    const parsed = AccountDeletionStatusAnswer.safeParse(answer.json);
-    if (!parsed.success) {
+    if (parsed.ok && parsed.dropped.length > 0) {
       await orderAlert(this.deps.pool, now, 'account_deletion_status_refused', {
-        problems: parsed.error.issues.slice(0, 5).map((i) => i.path.join('.')),
+        why: parsed.dropped.some((d) => d.why === 'stock_key') ? 'stock_key' : 'bad_shape',
+        count: parsed.dropped.length,
+        requests: parsed.dropped.flatMap((d) => (d.id === null ? [] : [d.id])).slice(0, 20),
+        problems: parsed.dropped.flatMap((d) => d.paths).slice(0, 5),
+      });
+      this.deps.log.warn(
+        { job: 'account_deletion_status', dropped: parsed.dropped.length },
+        'account deletion status answer: bad entries left out, the rest applied',
+      );
+    }
+    if (!parsed.ok) {
+      await orderAlert(this.deps.pool, now, 'account_deletion_status_refused', {
+        problems: parsed.paths,
       });
       this.deps.log.warn(
         { job: 'account_deletion_status' },

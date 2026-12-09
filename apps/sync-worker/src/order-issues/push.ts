@@ -179,6 +179,20 @@ export class OrderIssuePushJob {
       await orderAlert(this.deps.pool, now, 'order_issue_push_failing', {
         ids: failing.slice(0, MAX_ALERT_IDS),
       });
+    // Ruling 549 (worker review finding 10): every refused (or given-up, or orphaned) request for
+    // help that is still open, on every run: `order_issue_push_refused` names them, so the back
+    // office can call the store (orderAlert: again as soon as a new one is refused, else daily).
+    const lost = await c.query<{ id: string; n: number }>(
+      `SELECT id, (count(*) OVER ())::int AS n FROM dealer.order_issue
+        WHERE push_state = 'refused' AND status = 'open'
+        ORDER BY created_at, id LIMIT $1`,
+      [MAX_ALERT_IDS],
+    );
+    if (lost.rows.length > 0)
+      await orderAlert(this.deps.pool, now, 'order_issue_push_refused', {
+        count: lost.rows[0]!.n,
+        issues: lost.rows.map((r) => r.id),
+      });
     if (pending.rows.length > 0 || out.refused > 0)
       this.deps.log.info({ job: 'order_issue_push', ...out }, 'order issue push run');
     return { outcome: 'ok', ...out };

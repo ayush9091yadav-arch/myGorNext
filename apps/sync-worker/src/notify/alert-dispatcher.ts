@@ -42,10 +42,14 @@ interface AlertRow {
 }
 
 const BATCH = 50;
-/** Tries per recipient and channel; after that the recipient is given up for that alert. */
-export const ALERT_MAX_ATTEMPTS = 5;
-/** Minutes before try n+1 (after 1, 2, 3, 4 failures): short, an alert is urgent. */
-const ALERT_BACKOFF_MIN = [1, 2, 5, 10];
+/**
+ * Tries per recipient and channel; after that the recipient is given up for that alert. Ruling
+ * 549 (worker review Low 30): 8, was 5 (given up after about 18 minutes of an SMTP outage, with
+ * e-mail the only channel live); now about 4 hours.
+ */
+export const ALERT_MAX_ATTEMPTS = 8;
+/** Minutes before try n+1 (after 1 ... 7 failures): short first, an alert is urgent. */
+const ALERT_BACKOFF_MIN = [1, 2, 5, 10, 30, 60, 120];
 /**
  * Detail keys that are ids or references; nothing else from detail leaves the database. Snake
  * case too (Ruling 100): the account alerts carry `firm_id`.
@@ -62,11 +66,22 @@ const REASON_CODES = new Set<string>(ALERT_REASON_CODES);
 const WORD_KEYS = new Set(['channel', 'reason', 'job', 'stage', 'kind']);
 const FIXED_WORD = /^[a-z][a-z_]{0,39}(_\d{3})?$/;
 /** Detail keys that are small counts (minutes late, rows waiting). */
-const COUNT_KEYS = new Set(['count', 'minutes']);
+const COUNT_KEYS = new Set(['count', 'minutes', 'before', 'kept']);
+/**
+ * Ruling 549 (worker review finding 8): keys that hold a list of uuids only (the order and
+ * channel alerts' `orders`, `ids`, `issues`, `requests`, `id`). Mailed only when every value is a
+ * uuid.
+ */
+const UUID_LIST_KEYS = new Set(['orders', 'ids', 'issues', 'requests', 'id']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** True when this detail entry may leave the database in an alert e-mail. */
 export function mailableDetail(k: string, v: unknown): boolean {
   if (ID_KEY.test(k)) return true;
+  if (UUID_LIST_KEYS.has(k))
+    return typeof v === 'string'
+      ? UUID.test(v)
+      : Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === 'string' && UUID.test(x));
   if (k === 'reason' && REASON_CODES.has(String(v))) return true;
   if (WORD_KEYS.has(k)) return typeof v === 'string' && FIXED_WORD.test(v);
   if (COUNT_KEYS.has(k)) return Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e7;
@@ -136,7 +151,7 @@ export class AlertDispatcher {
           at: null,
           error: reason,
           retryAt: new Date(
-            now.getTime() + (ALERT_BACKOFF_MIN[attempts - 1] ?? 10) * 60_000,
+            now.getTime() + (ALERT_BACKOFF_MIN[attempts - 1] ?? 120) * 60_000,
           ).toISOString(),
         };
         this.deps.log.warn(

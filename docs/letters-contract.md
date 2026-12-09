@@ -47,16 +47,16 @@ Sales Connect except the read counts (section 3).
 }
 ```
 
-| Field         | Rule                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| `code`        | The Partner Letter name, 1-64 `[A-Za-z0-9._-]`; unique in the document.                                |
-| `kind`        | `gronext_scheme`, `brand_scheme`, `price_change`, `launch`, `policy`, `other`.                         |
-| `brand`       | The catalogue brand code or `null` (a GroNext letter).                                                 |
-| `category`    | `IT`, `CE`, `SDA` or `null`.                                                                           |
-| `title`       | Plain text 1-140. `note`: plain text 1-1000 or `null`. A letter's own words may say "scheme".          |
-| dates         | `letterDate` ISO date; `validFrom` / `validTill` ISO date or `null`, from ≤ till.                      |
-| `publishedAt` | When the checker approved it (UTC, seconds, `Z`).                                                      |
-| `audience`    | `all` (every myGroNext firm, now and later; `firms` is `[]`) or `firms` (1-10,000 card codes).         |
+| Field         | Rule                                                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `code`        | The Partner Letter name, 1-64 `[A-Za-z0-9._-]`; unique in the document.                                                      |
+| `kind`        | `gronext_scheme`, `brand_scheme`, `price_change`, `launch`, `policy`, `other`.                                               |
+| `brand`       | The catalogue brand code or `null` (a GroNext letter).                                                                       |
+| `category`    | `IT`, `CE`, `SDA` or `null`.                                                                                                 |
+| `title`       | Plain text 1-140. `note`: plain text 1-1000 or `null`. A letter's own words may say "scheme".                                |
+| dates         | `letterDate` ISO date; `validFrom` / `validTill` ISO date or `null`, from ≤ till.                                            |
+| `publishedAt` | When the checker approved it (UTC, seconds, `Z`).                                                                            |
+| `audience`    | `all` (every myGroNext firm, now and later; `firms` is `[]`) or `firms` (1-10,000 card codes).                               |
 | `files`       | 1-5; `id` = SHA-256 of the bytes (64 lower-case hex), `name` plain 1-120, `type` `pdf`, `jpeg`, `png`, `bytes` 1-20,971,520. |
 
 Sales Connect resolves every filtered audience (brand dealers: firms with net sales of the brand in
@@ -70,6 +70,21 @@ audience rule itself, any amount Sales Connect holds, or a firm outside the lett
 
 The portal keeps a letter only for the listed firms (`all`: every active firm); a letter the feed no
 longer lists (withdrawn, over its 12 months) is deleted with its files at once.
+
+## Shrink guard and `emptyConfirmed` (Ruling 549)
+
+The document may carry `"emptyConfirmed": true` at the top level (optional; leave it out normally).
+
+- A run that would leave **no** letters where letters are stored now, or **under half** of them when at least 4 are
+  stored, is held back: nothing is written, the last good copy stays on every screen, and `letters_feed_rejected`
+  (reason `shrunk`, detail `before` and `kept`) is raised once a day. The next run tries again.
+- Only stored letters the new list would still keep count as `before` (letters of the last 360 days), so ordinary expiry never trips it.
+- An **empty** list is applied only when the document says `"emptyConfirmed": true` (Sales Connect really has nothing to
+  show). It never lets a shrunken, non-empty list through.
+- `CATALOGUE_ALLOW_SHRINK=true` on the worker switches the guard off for every feed, for one deliberate clear-out; set it
+  back after.
+- A letter refused for its text is **not deleted**: its last good stored copy (and its files and read marks) stays, and only the update is skipped. One that was never stored is not added.
+- Letter files: a file refused for its hash, size or type waits before it is asked again (`tries`, `next_try_at`: 30 minutes doubled each time, at most 24 hours; migration 101), so refused files no longer block every other file. `letter_file_refused` is still raised.
 
 ## 2. A letter file
 

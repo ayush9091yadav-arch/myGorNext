@@ -26,16 +26,30 @@ describe('GET /health', () => {
     await app.close();
   });
 
-  it('returns 200 with false booleans when a check fails or throws', async () => {
+  it('returns 200 with a false boolean when one check fails or throws', async () => {
     const app = buildHealthServer({
-      checkRedis: async () => false,
+      checkRedis: async () => true,
       checkDb: async () => {
         throw new Error('down');
       },
     });
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ status: 'ok', redis: false, db: false });
+    expect(res.json()).toEqual({ status: 'ok', redis: true, db: false });
+    await app.close();
+  });
+
+  it('Ruling 549: returns 503 down when the database and Redis are both unreachable', async () => {
+    const app = buildHealthServer({
+      checkRedis: async () => false,
+      checkDb: async () => {
+        throw new Error('down');
+      },
+      checkJobs: () => true,
+    });
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ status: 'down', redis: false, db: false });
     await app.close();
   });
 });

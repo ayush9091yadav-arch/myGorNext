@@ -20,7 +20,6 @@ import {
   OrderStatusAnswer,
   pickupSettingsFrom,
   slotText,
-  stockKeysIn,
   type OrderStatusEntry,
   type PickupState,
   type ScOrderState,
@@ -29,6 +28,7 @@ import type pg from 'pg';
 import type { Logger } from 'pino';
 import type { OrderChannel } from './channel.js';
 import { orderNotice } from './notices.js';
+import { salvageEntries } from '../status-salvage.js';
 import { orderAlert } from './push.js';
 
 const LOCK_KEY = 'order_status';
@@ -148,21 +148,41 @@ export class OrderStatusJob {
       );
       return { outcome: 'failed', reason: answer.reason };
     }
-    const stock = stockKeysIn(answer.json);
-    if (stock.length > 0) {
+    // Ruling 549 (worker review finding 11): a bad entry is left out, the rest applied.
+    const parsed = salvageEntries(answer.json, 'orders', OrderStatusAnswer);
+    if (!parsed.ok && parsed.why === 'stock_key') {
       await orderAlert(this.deps.pool, now, 'order_status_stock_refused', {
-        keys: stock.slice(0, MAX_ALERT_IDS),
+        keys: parsed.keys.slice(0, MAX_ALERT_IDS),
       });
-      this.deps.log.warn({ job: 'order_status', keys: stock.length }, 'status answer refused');
+      this.deps.log.warn(
+        { job: 'order_status', keys: parsed.keys.length },
+        'status answer refused',
+      );
       return { outcome: 'failed', reason: 'stock_key' };
     }
-    const parsed = OrderStatusAnswer.safeParse(answer.json);
-    if (!parsed.success) {
-      await orderAlert(this.deps.pool, now, 'order_status_refused', {
-        problems: parsed.error.issues.slice(0, 5).map((i) => i.path.join('.')),
-      });
+    if (!parsed.ok) {
+      await orderAlert(this.deps.pool, now, 'order_status_refused', { problems: parsed.paths });
       this.deps.log.warn({ job: 'order_status' }, 'status answer refused: bad shape');
       return { outcome: 'failed', reason: 'bad_shape' };
+    }
+    if (parsed.dropped.length > 0) {
+      const ids = parsed.dropped.flatMap((d) => (d.id === null ? [] : [d.id]));
+      await orderAlert(
+        this.deps.pool,
+        now,
+        parsed.dropped.some((d) => d.why === 'stock_key')
+          ? 'order_status_stock_refused'
+          : 'order_status_refused',
+        {
+          count: parsed.dropped.length,
+          orders: ids.slice(0, MAX_ALERT_IDS),
+          problems: parsed.dropped.flatMap((d) => d.paths).slice(0, 5),
+        },
+      );
+      this.deps.log.warn(
+        { job: 'order_status', dropped: parsed.dropped.length },
+        'status answer: bad entries left out, the rest applied',
+      );
     }
 
     let changed = 0;

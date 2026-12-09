@@ -64,7 +64,11 @@ export class PickupSync {
         WHERE NOT EXISTS (
           SELECT 1 FROM audit.alert
            WHERE code = 'pickup_feed_rejected' AND at > $1::timestamptz - make_interval(hours => $3))`,
-      [this.now(), JSON.stringify({ reason, paths }), ALERT_REPEAT_HOURS],
+      [
+        this.now(),
+        JSON.stringify({ reason, paths: paths.slice(0, 10).map((p) => p.slice(0, 200)) }),
+        ALERT_REPEAT_HOURS,
+      ],
     );
     this.deps.log.warn({ job: 'pickup_sync', reason }, 'pickup feed rejected');
     return { outcome: 'rejected', reason };

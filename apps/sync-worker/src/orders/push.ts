@@ -375,13 +375,49 @@ export class OrderPushJob {
   }
 }
 
-/** One alert of this code per 24 hours (severity 2). */
+/** Detail keys that name the orders, issues or requests an alert is about (uuids). */
+const SUBJECT_KEYS = ['orders', 'ids', 'issues', 'requests', 'id'] as const;
+
+function subjectsOf(detail: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  for (const k of SUBJECT_KEYS) {
+    const v = detail[k];
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) for (const x of v) if (typeof x === 'string') out.push(x);
+  }
+  return out;
+}
+
+/**
+ * One alert of this code per 24 hours (severity 2) for the same orders. Ruling 549 (worker review
+ * finding 8): when the detail names orders, issues or requests (`orders`, `ids`, `issues`,
+ * `requests`, `id`), the alert is raised again as soon as one of them was not named by an alert
+ * of this code in the last 24 hours (order B refused an hour after order A is its own alert);
+ * the e-mail names them (alert-dispatcher mails these uuid lists). Without such a key: once a
+ * day per code, as before.
+ */
 export async function orderAlert(
   pool: pg.Pool,
   now: Date,
   code: string,
   detail: Record<string, unknown>,
 ): Promise<void> {
+  const subjects = subjectsOf(detail);
+  if (subjects.length > 0) {
+    const { rows } = await pool.query<{ detail: Record<string, unknown> }>(
+      `SELECT detail FROM audit.alert
+        WHERE code = $2::text AND at > $1::timestamptz - make_interval(hours => $3)
+        ORDER BY at DESC LIMIT 500`,
+      [now, code, ALERT_REPEAT_HOURS],
+    );
+    const seen = new Set(rows.flatMap((r) => subjectsOf(r.detail ?? {})));
+    if (subjects.every((s) => seen.has(s))) return;
+    await pool.query(
+      `INSERT INTO audit.alert (at, severity, code, detail) VALUES ($1, 2, $2::text, $3::jsonb)`,
+      [now, code, JSON.stringify(detail)],
+    );
+    return;
+  }
   await pool.query(
     `INSERT INTO audit.alert (at, severity, code, detail)
      SELECT $1, 2, $2::text, $3::jsonb

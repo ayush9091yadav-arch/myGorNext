@@ -1,474 +1,445 @@
 {
- "v": 1,
- "generated_at": "2026-12-03T19:23:05Z",
- "schemes": [
-  {
-   "code": "SCH-2026-0046",
-   "title": "Brivex mixers: buy 5, get 1 free (ends soon)",
-   "kind": "buy_x_get_y",
-   "status": "active",
-   "brand": "BRIVEX",
-   "category": "CE",
-   "valid_from": "2026-11-20",
-   "valid_to": "2026-12-06",
-   "terms": [
-    "Counts by order date",
-    "Bought in parts across orders in the period counts together",
-    "The free piece is added to the order that completes a block",
-    "Returns in the period are taken off the count",
-    "Returns after the period are adjusted in the CN",
-    "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
-    "Leftover units after the last block lapse at the period end",
-    "Reward is final on billed units",
-    "Amounts include GST"
-   ],
-   "letter_url": null,
-   "items": [
-    "DEMO-MX-750"
-   ],
-   "slabs": [
+  "v": 1,
+  "generated_at": "2026-12-03T19:23:05Z",
+  "schemes": [
     {
-     "from_qty": 5,
-     "to_qty": null,
-     "from_value": null,
-     "support_per_unit": null,
-     "block_size": 5,
-     "free_qty": 1,
-     "free_item_code": "DEMO-MX-750",
-     "free_item_name": "Brivex 750 W mixer grinder",
-     "reward_options": [
-      "cn",
-      "free"
-     ],
-     "cn_amount": 3000,
-     "reward_text": "₹3,000 CN or 1 free Brivex 750 W mixer grinder"
-    }
-   ],
-   "limit": {
-    "scope": "none",
-    "qty": null,
-    "counts": "units"
-   }
-  },
-  {
-   "code": "SCH-2026-0042",
-   "title": "Brivex laptops: special support on every unit",
-   "kind": "price_support",
-   "status": "active",
-   "brand": "BRIVEX",
-   "category": "CE",
-   "valid_from": "2026-12-01",
-   "valid_to": "2026-12-31",
-   "terms": [
-    "Counts by order date",
-    "Special support is given per unit",
-    "Returns in the period are taken off the count",
-    "Returns after the period are adjusted in the CN",
-    "Reward is final on billed units",
-    "Amounts include GST"
-   ],
-   "letter_url": null,
-   "items": [
-    "DEMO-LT-14",
-    "DEMO-LT-15"
-   ],
-   "slabs": [
-    {
-     "from_qty": 1,
-     "to_qty": null,
-     "from_value": null,
-     "support_per_unit": 1000,
-     "block_size": null,
-     "free_qty": null,
-     "free_item_code": null,
-     "free_item_name": null,
-     "reward_options": [],
-     "cn_amount": null,
-     "reward_text": "Special support ₹1,000 / unit"
-    }
-   ],
-   "limit": {
-    "scope": "none",
-    "qty": null,
-    "counts": "units"
-   }
-  },
-  {
-   "code": "SCH-2026-0043",
-   "title": "Brivex front load: buy 6, get 1 free 32 inch TV",
-   "kind": "buy_x_get_y",
-   "status": "active",
-   "brand": "BRIVEX",
-   "category": "CE",
-   "valid_from": "2026-12-01",
-   "valid_to": "2026-12-31",
-   "terms": [
-    "Counts by order date",
-    "Bought in parts across orders in the period counts together",
-    "The free piece is added to the order that completes a block",
-    "Returns in the period are taken off the count",
-    "Returns after the period are adjusted in the CN",
-    "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
-    "Leftover units after the last block lapse at the period end",
-    "Reward is final on billed units",
-    "Amounts include GST"
-   ],
-   "letter_url": null,
-   "items": [
-    "DEMO-WM-FL7",
-    "DEMO-WM-FL8"
-   ],
-   "slabs": [
-    {
-     "from_qty": 6,
-     "to_qty": null,
-     "from_value": null,
-     "support_per_unit": null,
-     "block_size": 6,
-     "free_qty": 1,
-     "free_item_code": "DEMO-TV-32",
-     "free_item_name": "Brivex 32\" LED TV",
-     "reward_options": [
-      "cn",
-      "free"
-     ],
-     "cn_amount": 12000,
-     "reward_text": "₹12,000 CN or 1 free Brivex 32\" LED TV"
-    }
-   ],
-   "limit": {
-    "scope": "none",
-    "qty": null,
-    "counts": "units"
-   }
-  },
-  {
-   "code": "SCH-2026-0044",
-   "title": "Brivex AC: reach 20 units this month",
-   "kind": "target_slab",
-   "status": "active",
-   "brand": "BRIVEX",
-   "category": "CE",
-   "valid_from": "2026-12-01",
-   "valid_to": "2026-12-31",
-   "terms": [
-    "Counts by bill date: bills less goods returns in the period",
-    "Measured in units",
-    "The highest slab reached pays once, after the period ends",
-    "Returns in the period are taken off the count",
-    "Returns after the period are adjusted in the CN",
-    "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
-    "Reward is final on billed units",
-    "Amounts include GST"
-   ],
-   "letter_url": null,
-   "items": [
-    "DEMO-AC-15"
-   ],
-   "slabs": [
-    {
-     "from_qty": 20,
-     "to_qty": 49,
-     "from_value": null,
-     "support_per_unit": null,
-     "block_size": null,
-     "free_qty": null,
-     "free_item_code": null,
-     "free_item_name": null,
-     "reward_options": [
-      "cn",
-      "trip"
-     ],
-     "cn_amount": 5000,
-     "reward_text": "₹5,000 CN or 1 trip seat"
+      "code": "SCH-2026-0046",
+      "title": "Brivex mixers: buy 5, get 1 free (ends soon)",
+      "kind": "buy_x_get_y",
+      "status": "active",
+      "brand": "BRIVEX",
+      "category": "CE",
+      "valid_from": "2026-11-20",
+      "valid_to": "2026-12-06",
+      "terms": [
+        "Counts by order date",
+        "Bought in parts across orders in the period counts together",
+        "The free piece is added to the order that completes a block",
+        "Returns in the period are taken off the count",
+        "Returns after the period are adjusted in the CN",
+        "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
+        "Leftover units after the last block lapse at the period end",
+        "Reward is final on billed units",
+        "Amounts include GST"
+      ],
+      "letter_url": null,
+      "items": ["DEMO-MX-750"],
+      "slabs": [
+        {
+          "from_qty": 5,
+          "to_qty": null,
+          "from_value": null,
+          "support_per_unit": null,
+          "block_size": 5,
+          "free_qty": 1,
+          "free_item_code": "DEMO-MX-750",
+          "free_item_name": "Brivex 750 W mixer grinder",
+          "reward_options": ["cn", "free"],
+          "cn_amount": 3000,
+          "reward_text": "₹3,000 CN or 1 free Brivex 750 W mixer grinder"
+        }
+      ],
+      "limit": {
+        "scope": "none",
+        "qty": null,
+        "counts": "units"
+      }
     },
     {
-     "from_qty": 50,
-     "to_qty": null,
-     "from_value": null,
-     "support_per_unit": null,
-     "block_size": null,
-     "free_qty": null,
-     "free_item_code": null,
-     "free_item_name": null,
-     "reward_options": [
-      "cn",
-      "trip"
-     ],
-     "cn_amount": 15000,
-     "reward_text": "₹15,000 CN or 2 trip seats"
-    }
-   ],
-   "limit": {
-    "scope": "none",
-    "qty": null,
-    "counts": "units"
-   }
-  },
-  {
-   "code": "SCH-2026-0045",
-   "title": "Brivex microwaves: buy 10, get 1 free",
-   "kind": "buy_x_get_y",
-   "status": "paused",
-   "brand": "BRIVEX",
-   "category": "CE",
-   "valid_from": "2026-12-01",
-   "valid_to": "2026-12-31",
-   "terms": [
-    "Counts by order date",
-    "Bought in parts across orders in the period counts together",
-    "The free piece is added to the order that completes a block",
-    "Returns in the period are taken off the count",
-    "Returns after the period are adjusted in the CN",
-    "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
-    "Leftover units after the last block lapse at the period end",
-    "Reward is final on billed units",
-    "Amounts include GST",
-    "Paused for now: purchases while paused may not count"
-   ],
-   "letter_url": null,
-   "items": [
-    "DEMO-MW-25"
-   ],
-   "slabs": [
-    {
-     "from_qty": 10,
-     "to_qty": null,
-     "from_value": null,
-     "support_per_unit": null,
-     "block_size": 10,
-     "free_qty": 1,
-     "free_item_code": "DEMO-MW-25",
-     "free_item_name": "Brivex 25 L microwave",
-     "reward_options": [
-      "cn",
-      "free"
-     ],
-     "cn_amount": 8000,
-     "reward_text": "₹8,000 CN or 1 free Brivex 25 L microwave"
-    }
-   ],
-   "limit": {
-    "scope": "none",
-    "qty": null,
-    "counts": "units"
-   }
-  },
-  {
-   "code": "SCH-2026-0047",
-   "title": "Brivex 15 inch laptops: store two only",
-   "kind": "price_support",
-   "status": "active",
-   "brand": "BRIVEX",
-   "category": "CE",
-   "valid_from": "2026-12-01",
-   "valid_to": "2026-12-31",
-   "terms": [
-    "Counts by order date",
-    "Special support is given per unit",
-    "Returns in the period are taken off the count",
-    "Returns after the period are adjusted in the CN",
-    "Reward is final on billed units",
-    "Amounts include GST"
-   ],
-   "letter_url": null,
-   "items": [
-    "DEMO-LT-15"
-   ],
-   "slabs": [
-    {
-     "from_qty": 1,
-     "to_qty": null,
-     "from_value": null,
-     "support_per_unit": 1500,
-     "block_size": null,
-     "free_qty": null,
-     "free_item_code": null,
-     "free_item_name": null,
-     "reward_options": [],
-     "cn_amount": null,
-     "reward_text": "Special support ₹1,500 / unit"
-    }
-   ],
-   "limit": {
-    "scope": "none",
-    "qty": null,
-    "counts": "units"
-   }
-  }
- ],
- "progress": [
-  {
-   "card_code": "C-DEV-0001",
-   "scheme_code": "SCH-2026-0046",
-   "units": 3,
-   "value": 0,
-   "current_slab": 0,
-   "next_gap_units": 2,
-   "next_gap_value": null,
-   "blocks_done": 0,
-   "blocks_waiting_choice": 0,
-   "earned_amount": 0,
-   "on_hold_amount": 0,
-   "adjusted_amount": 0,
-   "reward_choice": null,
-   "settled": false,
-   "updated_at": "2026-12-03T18:34:12Z",
-   "lines": [
-    {
-     "date": "2026-11-25",
-     "doc": "Order zzt83279fb",
-     "units": 3,
-     "effect": "counted",
-     "amount": null
-    }
-   ]
-  },
-  {
-   "card_code": "C-DEV-0001",
-   "scheme_code": "SCH-2026-0042",
-   "units": 3,
-   "value": 0,
-   "current_slab": 1,
-   "next_gap_units": null,
-   "next_gap_value": null,
-   "blocks_done": 0,
-   "blocks_waiting_choice": 0,
-   "earned_amount": 0,
-   "on_hold_amount": 0,
-   "adjusted_amount": 0,
-   "reward_choice": null,
-   "settled": false,
-   "updated_at": "2026-12-03T18:34:11Z",
-   "lines": [
-    {
-     "date": "2026-12-02",
-     "doc": "Order zzt987ebac",
-     "units": 3,
-     "effect": "counted",
-     "amount": null
-    }
-   ]
-  },
-  {
-   "card_code": "C-DEV-0001",
-   "scheme_code": "SCH-2026-0043",
-   "units": 12,
-   "value": 0,
-   "current_slab": 1,
-   "next_gap_units": 6,
-   "next_gap_value": null,
-   "blocks_done": 2,
-   "blocks_waiting_choice": 1,
-   "earned_amount": 0,
-   "on_hold_amount": 0,
-   "adjusted_amount": 0,
-   "reward_choice": null,
-   "settled": false,
-   "updated_at": "2026-12-03T18:34:11Z",
-   "lines": [
-    {
-     "date": "2026-12-01",
-     "doc": "IN 70001",
-     "units": 4,
-     "effect": "counted",
-     "amount": null
+      "code": "SCH-2026-0042",
+      "title": "Brivex laptops: special support on every unit",
+      "kind": "price_support",
+      "status": "active",
+      "brand": "BRIVEX",
+      "category": "CE",
+      "valid_from": "2026-12-01",
+      "valid_to": "2026-12-31",
+      "terms": [
+        "Counts by order date",
+        "Special support is given per unit",
+        "Returns in the period are taken off the count",
+        "Returns after the period are adjusted in the CN",
+        "Reward is final on billed units",
+        "Amounts include GST"
+      ],
+      "letter_url": null,
+      "items": ["DEMO-LT-14", "DEMO-LT-15"],
+      "slabs": [
+        {
+          "from_qty": 1,
+          "to_qty": null,
+          "from_value": null,
+          "support_per_unit": 1000,
+          "block_size": null,
+          "free_qty": null,
+          "free_item_code": null,
+          "free_item_name": null,
+          "reward_options": [],
+          "cn_amount": null,
+          "reward_text": "Special support ₹1,000 / unit"
+        }
+      ],
+      "limit": {
+        "scope": "none",
+        "qty": null,
+        "counts": "units"
+      }
     },
     {
-     "date": "2026-12-02",
-     "doc": "IN 70002",
-     "units": 5,
-     "effect": "counted",
-     "amount": null
+      "code": "SCH-2026-0043",
+      "title": "Brivex front load: buy 6, get 1 free 32 inch TV",
+      "kind": "buy_x_get_y",
+      "status": "active",
+      "brand": "BRIVEX",
+      "category": "CE",
+      "valid_from": "2026-12-01",
+      "valid_to": "2026-12-31",
+      "terms": [
+        "Counts by order date",
+        "Bought in parts across orders in the period counts together",
+        "The free piece is added to the order that completes a block",
+        "Returns in the period are taken off the count",
+        "Returns after the period are adjusted in the CN",
+        "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
+        "Leftover units after the last block lapse at the period end",
+        "Reward is final on billed units",
+        "Amounts include GST"
+      ],
+      "letter_url": null,
+      "items": ["DEMO-WM-FL7", "DEMO-WM-FL8"],
+      "slabs": [
+        {
+          "from_qty": 6,
+          "to_qty": null,
+          "from_value": null,
+          "support_per_unit": null,
+          "block_size": 6,
+          "free_qty": 1,
+          "free_item_code": "DEMO-TV-32",
+          "free_item_name": "Brivex 32\" LED TV",
+          "reward_options": ["cn", "free"],
+          "cn_amount": 12000,
+          "reward_text": "₹12,000 CN or 1 free Brivex 32\" LED TV"
+        }
+      ],
+      "limit": {
+        "scope": "none",
+        "qty": null,
+        "counts": "units"
+      }
     },
     {
-     "date": "2026-12-02",
-     "doc": "IN 70002",
-     "units": 1,
-     "effect": "free_piece",
-     "amount": null
+      "code": "SCH-2026-0044",
+      "title": "Brivex AC: reach 20 units this month",
+      "kind": "target_slab",
+      "status": "active",
+      "brand": "BRIVEX",
+      "category": "CE",
+      "valid_from": "2026-12-01",
+      "valid_to": "2026-12-31",
+      "terms": [
+        "Counts by bill date: bills less goods returns in the period",
+        "Measured in units",
+        "The highest slab reached pays once, after the period ends",
+        "Returns in the period are taken off the count",
+        "Returns after the period are adjusted in the CN",
+        "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
+        "Reward is final on billed units",
+        "Amounts include GST"
+      ],
+      "letter_url": null,
+      "items": ["DEMO-AC-15"],
+      "slabs": [
+        {
+          "from_qty": 20,
+          "to_qty": 49,
+          "from_value": null,
+          "support_per_unit": null,
+          "block_size": null,
+          "free_qty": null,
+          "free_item_code": null,
+          "free_item_name": null,
+          "reward_options": ["cn", "trip"],
+          "cn_amount": 5000,
+          "reward_text": "₹5,000 CN or 1 trip seat"
+        },
+        {
+          "from_qty": 50,
+          "to_qty": null,
+          "from_value": null,
+          "support_per_unit": null,
+          "block_size": null,
+          "free_qty": null,
+          "free_item_code": null,
+          "free_item_name": null,
+          "reward_options": ["cn", "trip"],
+          "cn_amount": 15000,
+          "reward_text": "₹15,000 CN or 2 trip seats"
+        }
+      ],
+      "limit": {
+        "scope": "none",
+        "qty": null,
+        "counts": "units"
+      }
     },
     {
-     "date": "2026-12-03",
-     "doc": "GR 90001",
-     "units": 1,
-     "effect": "returned",
-     "amount": null
+      "code": "SCH-2026-0045",
+      "title": "Brivex microwaves: buy 10, get 1 free",
+      "kind": "buy_x_get_y",
+      "status": "paused",
+      "brand": "BRIVEX",
+      "category": "CE",
+      "valid_from": "2026-12-01",
+      "valid_to": "2026-12-31",
+      "terms": [
+        "Counts by order date",
+        "Bought in parts across orders in the period counts together",
+        "The free piece is added to the order that completes a block",
+        "Returns in the period are taken off the count",
+        "Returns after the period are adjusted in the CN",
+        "Reward is confirmed by the GroNext team; if none is chosen by the period end it is paid as CN",
+        "Leftover units after the last block lapse at the period end",
+        "Reward is final on billed units",
+        "Amounts include GST",
+        "Paused for now: purchases while paused may not count"
+      ],
+      "letter_url": null,
+      "items": ["DEMO-MW-25"],
+      "slabs": [
+        {
+          "from_qty": 10,
+          "to_qty": null,
+          "from_value": null,
+          "support_per_unit": null,
+          "block_size": 10,
+          "free_qty": 1,
+          "free_item_code": "DEMO-MW-25",
+          "free_item_name": "Brivex 25 L microwave",
+          "reward_options": ["cn", "free"],
+          "cn_amount": 8000,
+          "reward_text": "₹8,000 CN or 1 free Brivex 25 L microwave"
+        }
+      ],
+      "limit": {
+        "scope": "none",
+        "qty": null,
+        "counts": "units"
+      }
     },
     {
-     "date": "2026-12-03",
-     "doc": "IN 70003",
-     "units": 4,
-     "effect": "counted",
-     "amount": null
+      "code": "SCH-2026-0047",
+      "title": "Brivex 15 inch laptops: store two only",
+      "kind": "price_support",
+      "status": "active",
+      "brand": "BRIVEX",
+      "category": "CE",
+      "valid_from": "2026-12-01",
+      "valid_to": "2026-12-31",
+      "terms": [
+        "Counts by order date",
+        "Special support is given per unit",
+        "Returns in the period are taken off the count",
+        "Returns after the period are adjusted in the CN",
+        "Reward is final on billed units",
+        "Amounts include GST"
+      ],
+      "letter_url": null,
+      "items": ["DEMO-LT-15"],
+      "slabs": [
+        {
+          "from_qty": 1,
+          "to_qty": null,
+          "from_value": null,
+          "support_per_unit": 1500,
+          "block_size": null,
+          "free_qty": null,
+          "free_item_code": null,
+          "free_item_name": null,
+          "reward_options": [],
+          "cn_amount": null,
+          "reward_text": "Special support ₹1,500 / unit"
+        }
+      ],
+      "limit": {
+        "scope": "none",
+        "qty": null,
+        "counts": "units"
+      }
     }
-   ]
-  },
-  {
-   "card_code": "C-DEV-0001",
-   "scheme_code": "SCH-2026-0044",
-   "units": 24,
-   "value": 912000,
-   "current_slab": 1,
-   "next_gap_units": 26,
-   "next_gap_value": null,
-   "blocks_done": 0,
-   "blocks_waiting_choice": 0,
-   "earned_amount": 0,
-   "on_hold_amount": 0,
-   "adjusted_amount": 0,
-   "reward_choice": null,
-   "settled": false,
-   "updated_at": "2026-12-03T20:30:00Z",
-   "lines": [
+  ],
+  "progress": [
     {
-     "date": "2026-12-01",
-     "doc": "IN 70004",
-     "units": 12,
-     "effect": "counted",
-     "amount": null
+      "card_code": "C-DEV-0001",
+      "scheme_code": "SCH-2026-0046",
+      "units": 3,
+      "value": 0,
+      "current_slab": 0,
+      "next_gap_units": 2,
+      "next_gap_value": null,
+      "blocks_done": 0,
+      "blocks_waiting_choice": 0,
+      "earned_amount": 0,
+      "on_hold_amount": 0,
+      "adjusted_amount": 0,
+      "reward_choice": null,
+      "settled": false,
+      "updated_at": "2026-12-03T18:34:12Z",
+      "lines": [
+        {
+          "date": "2026-11-25",
+          "doc": "Order zzt83279fb",
+          "units": 3,
+          "effect": "counted",
+          "amount": null
+        }
+      ]
     },
     {
-     "date": "2026-12-02",
-     "doc": "IN 70005",
-     "units": 14,
-     "effect": "counted",
-     "amount": null
+      "card_code": "C-DEV-0001",
+      "scheme_code": "SCH-2026-0042",
+      "units": 3,
+      "value": 0,
+      "current_slab": 1,
+      "next_gap_units": null,
+      "next_gap_value": null,
+      "blocks_done": 0,
+      "blocks_waiting_choice": 0,
+      "earned_amount": 0,
+      "on_hold_amount": 0,
+      "adjusted_amount": 0,
+      "reward_choice": null,
+      "settled": false,
+      "updated_at": "2026-12-03T18:34:11Z",
+      "lines": [
+        {
+          "date": "2026-12-02",
+          "doc": "Order zzt987ebac",
+          "units": 3,
+          "effect": "counted",
+          "amount": null
+        }
+      ]
     },
     {
-     "date": "2026-12-03",
-     "doc": "GR 90002",
-     "units": 2,
-     "effect": "returned",
-     "amount": null
-    }
-   ]
-  },
-  {
-   "card_code": "C-DEV-0001",
-   "scheme_code": "SCH-2026-0045",
-   "units": 3,
-   "value": 0,
-   "current_slab": 0,
-   "next_gap_units": 7,
-   "next_gap_value": null,
-   "blocks_done": 0,
-   "blocks_waiting_choice": 0,
-   "earned_amount": 0,
-   "on_hold_amount": 0,
-   "adjusted_amount": 0,
-   "reward_choice": null,
-   "settled": false,
-   "updated_at": "2026-12-03T18:34:12Z",
-   "lines": [
+      "card_code": "C-DEV-0001",
+      "scheme_code": "SCH-2026-0043",
+      "units": 12,
+      "value": 0,
+      "current_slab": 1,
+      "next_gap_units": 6,
+      "next_gap_value": null,
+      "blocks_done": 2,
+      "blocks_waiting_choice": 1,
+      "earned_amount": 0,
+      "on_hold_amount": 0,
+      "adjusted_amount": 0,
+      "reward_choice": null,
+      "settled": false,
+      "updated_at": "2026-12-03T18:34:11Z",
+      "lines": [
+        {
+          "date": "2026-12-01",
+          "doc": "IN 70001",
+          "units": 4,
+          "effect": "counted",
+          "amount": null
+        },
+        {
+          "date": "2026-12-02",
+          "doc": "IN 70002",
+          "units": 5,
+          "effect": "counted",
+          "amount": null
+        },
+        {
+          "date": "2026-12-02",
+          "doc": "IN 70002",
+          "units": 1,
+          "effect": "free_piece",
+          "amount": null
+        },
+        {
+          "date": "2026-12-03",
+          "doc": "GR 90001",
+          "units": 1,
+          "effect": "returned",
+          "amount": null
+        },
+        {
+          "date": "2026-12-03",
+          "doc": "IN 70003",
+          "units": 4,
+          "effect": "counted",
+          "amount": null
+        }
+      ]
+    },
     {
-     "date": "2026-12-01",
-     "doc": "Order zzt80c4abe",
-     "units": 3,
-     "effect": "counted",
-     "amount": null
+      "card_code": "C-DEV-0001",
+      "scheme_code": "SCH-2026-0044",
+      "units": 24,
+      "value": 912000,
+      "current_slab": 1,
+      "next_gap_units": 26,
+      "next_gap_value": null,
+      "blocks_done": 0,
+      "blocks_waiting_choice": 0,
+      "earned_amount": 0,
+      "on_hold_amount": 0,
+      "adjusted_amount": 0,
+      "reward_choice": null,
+      "settled": false,
+      "updated_at": "2026-12-03T20:30:00Z",
+      "lines": [
+        {
+          "date": "2026-12-01",
+          "doc": "IN 70004",
+          "units": 12,
+          "effect": "counted",
+          "amount": null
+        },
+        {
+          "date": "2026-12-02",
+          "doc": "IN 70005",
+          "units": 14,
+          "effect": "counted",
+          "amount": null
+        },
+        {
+          "date": "2026-12-03",
+          "doc": "GR 90002",
+          "units": 2,
+          "effect": "returned",
+          "amount": null
+        }
+      ]
+    },
+    {
+      "card_code": "C-DEV-0001",
+      "scheme_code": "SCH-2026-0045",
+      "units": 3,
+      "value": 0,
+      "current_slab": 0,
+      "next_gap_units": 7,
+      "next_gap_value": null,
+      "blocks_done": 0,
+      "blocks_waiting_choice": 0,
+      "earned_amount": 0,
+      "on_hold_amount": 0,
+      "adjusted_amount": 0,
+      "reward_choice": null,
+      "settled": false,
+      "updated_at": "2026-12-03T18:34:12Z",
+      "lines": [
+        {
+          "date": "2026-12-01",
+          "doc": "Order zzt80c4abe",
+          "units": 3,
+          "effect": "counted",
+          "amount": null
+        }
+      ]
     }
-   ]
-  }
- ]
+  ]
 }

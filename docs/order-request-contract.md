@@ -158,23 +158,23 @@ The portal sends each order once Sales Connect has acknowledged none: every 30 s
 
 All objects are strict: an unknown field anywhere is a different version.
 
-| Field             | Meaning                                                                                                                            | Sales Connect                                                                                                                                                                                                                                                                                 |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `v`, `kind`       | `1`, `"order_request"`.                                                                                                            | Anything else: `422`.                                                                                                                                                                                                                                                                         |
-| `id`              | The portal's order id (UUID).                                                                                                      | **Dedupe on it**: SOA `client_request_id`. The same `id` again answers `409` with the same `name`; never a second SOA.                                                                                                                                                                        |
-| `ref`             | The partner's reference for the order, `MG-XXXXXXXX`.                                                                              | Shown on the SOA form and list (a new read-only field), so a salesperson can find the order the partner quotes.                                                                                                                                                                               |
-| `channel`         | Always `"myGroNext"`.                                                                                                              | SOA `order_source` = `Customer Portal` and a channel tag `myGroNext` (new field). `employee` stays empty, as Customer Portal requires.                                                                                                                                                        |
-| `firm`            | The partner's SAP card code.                                                                                                       | SOA `customer`. An unknown or inactive card: `422`.                                                                                                                                                                                                                                           |
-| `placedBy`        | The partner person who sent it.                                                                                                    | New "Placed by (partner)" fields: `ref` is the Partner User name the provisioning push used (`personRef`, or `null`); `name` the display name; `role` `owner` or `purchaser` (only those may order, Ruling 241). `raised_by` is a fixed system user for the portal, never a GroNext employee. |
-| `createdAt`       | When the partner sent it (UTC).                                                                                                    | SOA order date/time.                                                                                                                                                                                                                                                                          |
-| `confirmedByCode` | `true` when the partner entered a fresh WhatsApp code to send it (above the value threshold).                                      | Shown on the form (read-only). Informational: the portal already checked it.                                                                                                                                                                                                                  |
-| `fulfilment`      | `"delivery"` in v1 (Ruling 247). In v2 (Ruling 402) `"pickup"`: the partner collects.                                             | SOA `delivery_type` = `delivery`, or `pickup` with the booking below.                                                                                                                                                                                                                         |
+| Field             | Meaning                                                                                                                                                      | Sales Connect                                                                                                                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`, `kind`       | `1`, `"order_request"`.                                                                                                                                      | Anything else: `422`.                                                                                                                                                                                                                                                                         |
+| `id`              | The portal's order id (UUID).                                                                                                                                | **Dedupe on it**: SOA `client_request_id`. The same `id` again answers `409` with the same `name`; never a second SOA.                                                                                                                                                                        |
+| `ref`             | The partner's reference for the order, `MG-XXXXXXXX`.                                                                                                        | Shown on the SOA form and list (a new read-only field), so a salesperson can find the order the partner quotes.                                                                                                                                                                               |
+| `channel`         | Always `"myGroNext"`.                                                                                                                                        | SOA `order_source` = `Customer Portal` and a channel tag `myGroNext` (new field). `employee` stays empty, as Customer Portal requires.                                                                                                                                                        |
+| `firm`            | The partner's SAP card code.                                                                                                                                 | SOA `customer`. An unknown or inactive card: `422`.                                                                                                                                                                                                                                           |
+| `placedBy`        | The partner person who sent it.                                                                                                                              | New "Placed by (partner)" fields: `ref` is the Partner User name the provisioning push used (`personRef`, or `null`); `name` the display name; `role` `owner` or `purchaser` (only those may order, Ruling 241). `raised_by` is a fixed system user for the portal, never a GroNext employee. |
+| `createdAt`       | When the partner sent it (UTC).                                                                                                                              | SOA order date/time.                                                                                                                                                                                                                                                                          |
+| `confirmedByCode` | `true` when the partner entered a fresh WhatsApp code to send it (above the value threshold).                                                                | Shown on the form (read-only). Informational: the portal already checked it.                                                                                                                                                                                                                  |
+| `fulfilment`      | `"delivery"` in v1 (Ruling 247). In v2 (Ruling 402) `"pickup"`: the partner collects.                                                                        | SOA `delivery_type` = `delivery`, or `pickup` with the booking below.                                                                                                                                                                                                                         |
 | `shipTo`          | `sapAddress`: the SAP name (CRD1 `Address`, AdresType `S`) of one of the firm's ship-to addresses, as the portal read it from SAP. `null` for a pickup (v2). | A new SOA ship-to field; it becomes the SAP Sales Order `ShipToCode` when punched. A name the card no longer has: `422`.                                                                                                                                                                      |
-| `pickup`          | v2 only (Ruling 402): the booking, see below.                                                                                      | The SOA pickup fields; shown on the SOA and in the Pickups report.                                                                                                                                                                                                                            |
-| `partnerRef`      | The partner's own reference (their PO number), 1-30 characters of `A-Z a-z 0-9 space / . _ -`, or `null`.                          | A new field, shown on the form; may go to SAP `NumAtCard` when punched. Plain text.                                                                                                                                                                                                           |
-| `remarks`         | The partner's remarks, plain text, at most 300 characters (cleaned by the portal), or `null`.                                      | SOA `order_remarks`. **Plain text, escaped everywhere** (section 2).                                                                                                                                                                                                                          |
-| `lines`           | 1 to 40 lines.                                                                                                                     | SOA `items`, one child row per line, frozen after insert (as basket lines are).                                                                                                                                                                                                               |
-| `totalInclGst`    | The sum of `units × unitPriceInclGst` over the lines.                                                                              | Check it equals the lines' sum; else `422`.                                                                                                                                                                                                                                                   |
+| `pickup`          | v2 only (Ruling 402): the booking, see below.                                                                                                                | The SOA pickup fields; shown on the SOA and in the Pickups report.                                                                                                                                                                                                                            |
+| `partnerRef`      | The partner's own reference (their PO number), 1-30 characters of `A-Z a-z 0-9 space / . _ -`, or `null`.                                                    | A new field, shown on the form; may go to SAP `NumAtCard` when punched. Plain text.                                                                                                                                                                                                           |
+| `remarks`         | The partner's remarks, plain text, at most 300 characters (cleaned by the portal), or `null`.                                                                | SOA `order_remarks`. **Plain text, escaped everywhere** (section 2).                                                                                                                                                                                                                          |
+| `lines`           | 1 to 40 lines.                                                                                                                                               | SOA `items`, one child row per line, frozen after insert (as basket lines are).                                                                                                                                                                                                               |
+| `totalInclGst`    | The sum of `units × unitPriceInclGst` over the lines.                                                                                                        | Check it equals the lines' sum; else `422`.                                                                                                                                                                                                                                                   |
 
 Each line:
 
@@ -202,12 +202,12 @@ Each line:
 }
 ```
 
-| Field       | Meaning                                                                                                                                                                       | Sales Connect                                                                                                                                       |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branch`    | A branch code from the pickup feed (`SRT`, `AHM`, `BARODA` today), 1-10 of `A-Z 0-9 _ -`.                                                                                     | SOA pickup branch. A code it does not have (or has disabled): signed `422` `unknown_branch`.                                                        |
-| `date`      | `YYYY-MM-DD`, IST: an open date the portal offered (today before the cut-off, up to `daysAhead`; never a closed day).                                                       | SOA pickup date. Shape-checked only (not before the IST day of `createdAt`, at most 15 days after it): a day closed after the portal booked is **taken** and stored; the branch calls the partner. Never `422` for it. |
-| `slot`      | A slot code from the feed (`10-12`, `12-14`, `14-16`, `16-18`, `18-19` today).                                                                                                | SOA pickup slot. An unknown code: signed `422` `unknown_slot`.                                                                                      |
-| `collector` | `null`, or who collects: `name` (1-60, letters, spaces and `.'-`), `phone` (10 digits, 6-9 first) and `vehicle` (4-15 of `A-Z 0-9 space -`), each `null` or set, at least one set. | The SOA collector fields. **Plain text everywhere** (section 2). The partner typed it for the branch only: never in an e-mail, a list export or a message. |
+| Field       | Meaning                                                                                                                                                                            | Sales Connect                                                                                                                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`    | A branch code from the pickup feed (`SRT`, `AHM`, `BARODA` today), 1-10 of `A-Z 0-9 _ -`.                                                                                          | SOA pickup branch. A code it does not have (or has disabled): signed `422` `unknown_branch`.                                                                                                                           |
+| `date`      | `YYYY-MM-DD`, IST: an open date the portal offered (today before the cut-off, up to `daysAhead`; never a closed day).                                                              | SOA pickup date. Shape-checked only (not before the IST day of `createdAt`, at most 15 days after it): a day closed after the portal booked is **taken** and stored; the branch calls the partner. Never `422` for it. |
+| `slot`      | A slot code from the feed (`10-12`, `12-14`, `14-16`, `16-18`, `18-19` today).                                                                                                     | SOA pickup slot. An unknown code: signed `422` `unknown_slot`.                                                                                                                                                         |
+| `collector` | `null`, or who collects: `name` (1-60, letters, spaces and `.'-`), `phone` (10 digits, 6-9 first) and `vehicle` (4-15 of `A-Z 0-9 space -`), each `null` or set, at least one set. | The SOA collector fields. **Plain text everywhere** (section 2). The partner typed it for the branch only: never in an e-mail, a list export or a message.                                                             |
 
 In v2, `fulfilment: "delivery"` with `pickup: null` and a `shipTo` object is also valid (the portal never sends it).
 The ack stays `v: 1`.
@@ -309,8 +309,12 @@ Answer (`200`, signed for the same event):
 
 All objects are strict. **No reason, comment, approver, line type, warehouse, stock or availability field exists, and
 none may be added**: the worker walks the whole answer for a stock-like key (`qty`, `quantity`, `stock`, `warehouse`,
-`on_hand`, `open_box`, `available`) and refuses the whole answer if it finds one, and an unknown field anywhere fails
-the strict shape. A refused answer changes nothing and raises `order_status_stock_refused` or `order_status_refused`.
+`on_hand`, `open_box`, `available`). Since Ruling 549 the answer is read **entry by entry**: an entry with a
+stock-like key or an unknown field (or any other shape fault) is left out and named in `order_status_stock_refused` or
+`order_status_refused` (`count`, the order ids, the paths), and every other entry is applied; the batch moves on
+instead of being asked again for ever. A fault outside the entries (version, `kind`, `unknown`, a stock-like key at the
+top) still refuses the whole answer and changes nothing. The same holds for the help-request (`order_issue_status`,
+section 9.2) and account-deletion status answers.
 
 | Field         | Meaning                                                                                                                            |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -451,7 +455,11 @@ catalogue feed keys, `X-Catalogue-*` over an empty body, decision 117); the work
   "v": 1,
   "kind": "pickup_settings",
   "generatedAt": "2026-11-23T04:30:00.000Z",
-  "branches": [{ "code": "SRT", "name": "Surat" }, { "code": "AHM", "name": "Ahmedabad" }, { "code": "BARODA", "name": "Baroda" }],
+  "branches": [
+    { "code": "SRT", "name": "Surat" },
+    { "code": "AHM", "name": "Ahmedabad" },
+    { "code": "BARODA", "name": "Baroda" }
+  ],
   "slots": [{ "code": "10-12", "label": "10 AM - 12 PM", "start": "10:00", "end": "12:00" }],
   "sameDayCutoff": "12:00",
   "leadMinutes": 120,
@@ -460,19 +468,20 @@ catalogue feed keys, `X-Catalogue-*` over an empty body, decision 117); the work
 }
 ```
 
-| Field           | Meaning                                                                                                                                                    |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `branches`      | 1-10 enabled branches in display order: `code` and `name` only (no address, phone or person).                                                             |
-| `slots`         | 1-12 enabled slots in time order: `code`, `label`, `start` < `end` (`HH:MM`, IST).                                                                         |
-| `sameDayCutoff` | Today can be booked only before this time (IST).                                                                                                          |
-| `leadMinutes`   | A slot today must start at least this long after the order is placed.                                                                                     |
-| `daysAhead`     | Dates from today to today + `daysAhead` (0-14) can be booked.                                                                                             |
+| Field           | Meaning                                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `branches`      | 1-10 enabled branches in display order: `code` and `name` only (no address, phone or person).                                                               |
+| `slots`         | 1-12 enabled slots in time order: `code`, `label`, `start` < `end` (`HH:MM`, IST).                                                                          |
+| `sameDayCutoff` | Today can be booked only before this time (IST).                                                                                                            |
+| `leadMinutes`   | A slot today must start at least this long after the order is placed.                                                                                       |
+| `daysAhead`     | Dates from today to today + `daysAhead` (0-14) can be booked.                                                                                               |
 | `openDates`     | Those dates that are open: not a Holiday row (weekly offs included) of the Holiday List that covers the date. No list covers a date: only Sunday is closed. |
 
 All objects are strict; a stock-like key refuses it as the other feeds. The portal keeps the last good copy and uses
 it for 36 hours; without one it books against the defaults (the values above, every day but Sunday open). Owner values
 (23-11-2026): branches Surat (`SRT`), Ahmedabad (`AHM`), Baroda (`BARODA`, the owner's "BRD"); pickup hours 10:00-19:00
 in the slots 10-12, 12-2, 2-4, 4-6, 6-7 PM.
+
 ## 9. Help with an order (`order_issue`, Ruling 405)
 
 A partner (Owner or Purchaser) asks GroNext for help with one of the firm's orders. Sales Connect makes a **Partner
@@ -484,18 +493,18 @@ requests for help wait in their outbox.
 
 ### 9.1 The push (`order_issue`)
 
-| Field | Meaning |
-| --- | --- |
-| `v` | `1` |
-| `kind` | `order_issue` |
-| `id` | the issue's uuid; Sales Connect dedupes on it (a repeat answers 409 with the same ack) |
-| `orderId` | the order's `id` (section 3). The worker sends an issue only after its order is acknowledged |
-| `firm` | the card code; Sales Connect checks that the order's SOA belongs to it |
-| `placedBy` | `ref`, `name`, `role` (`owner` / `purchaser`) of the partner who asked, as in section 3 |
-| `type` | `missing_item`, `damaged_item`, `wrong_item`, `delivery_delay`, `invoice_price` or `other` |
-| `text` | the partner's note, plain text of 1-500 characters, or `null` |
-| `photos` | 0-4 objects `{ contentType, data }`: `contentType` is `image/jpeg`, `image/png` or `image/webp`; `data` is base64 of at most 1 MB decoded, checked by its first bytes |
-| `createdAt` | when the partner asked (UTC ISO) |
+| Field       | Meaning                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`         | `1`                                                                                                                                                                   |
+| `kind`      | `order_issue`                                                                                                                                                         |
+| `id`        | the issue's uuid; Sales Connect dedupes on it (a repeat answers 409 with the same ack)                                                                                |
+| `orderId`   | the order's `id` (section 3). The worker sends an issue only after its order is acknowledged                                                                          |
+| `firm`      | the card code; Sales Connect checks that the order's SOA belongs to it                                                                                                |
+| `placedBy`  | `ref`, `name`, `role` (`owner` / `purchaser`) of the partner who asked, as in section 3                                                                               |
+| `type`      | `missing_item`, `damaged_item`, `wrong_item`, `delivery_delay`, `invoice_price` or `other`                                                                            |
+| `text`      | the partner's note, plain text of 1-500 characters, or `null`                                                                                                         |
+| `photos`    | 0-4 objects `{ contentType, data }`: `contentType` is `image/jpeg`, `image/png` or `image/webp`; `data` is base64 of at most 1 MB decoded, checked by its first bytes |
+| `createdAt` | when the partner asked (UTC ISO)                                                                                                                                      |
 
 The body is at most 7 MB. The answer is a signed `order_issue_ack` `{ v, kind, id, name }` (`name` is the Partner
 Issue's name) with 200, or with 409 for a duplicate. A signed 400, 413 or 422 is final, for example
@@ -508,13 +517,13 @@ portal deletes its copy of the photos, because Sales Connect keeps them as the i
 Every 5 minutes the worker asks about up to 20 acknowledged issues: open ones, and closed ones for 7 days after
 they close. It sends `{ v: 1, kind: "order_issue_status_request", ids }`. The signed answer, at most 2 MB, is:
 
-| Field | Meaning |
-| --- | --- |
-| `v`, `kind` | `1`, `order_issue_status` |
-| `generatedAt` | when the answer was made |
-| `issues` | one entry per known id: `id`, `firm` (card code), `status` (`open` / `closed`), `statusAt` (when it last changed), `replies` |
-| `replies` | only the comments a GroNext person marked **visible to partner**, oldest first, at most 50: `id` (the Comment name, stable), `text` (plain text, at most 1,000 characters), `at` |
-| `unknown` | the ids Sales Connect does not know |
+| Field         | Meaning                                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`, `kind`   | `1`, `order_issue_status`                                                                                                                                                        |
+| `generatedAt` | when the answer was made                                                                                                                                                         |
+| `issues`      | one entry per known id: `id`, `firm` (card code), `status` (`open` / `closed`), `statusAt` (when it last changed), `replies`                                                     |
+| `replies`     | only the comments a GroNext person marked **visible to partner**, oldest first, at most 50: `id` (the Comment name, stable), `text` (plain text, at most 1,000 characters), `at` |
+| `unknown`     | the ids Sales Connect does not know                                                                                                                                              |
 
 The shape is strict. An extra field (an author, an internal comment, a closing note) or any stock-like key refuses
 the whole answer. An entry naming another firm's card is ignored and alerted. Every new reply, and the move to

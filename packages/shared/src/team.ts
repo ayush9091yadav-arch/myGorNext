@@ -72,6 +72,8 @@ export const TeamFeed = z.strictObject({
   kind: z.literal('team'),
   generatedAt: z.iso.datetime(),
   firms: z.array(TeamFeedFirm).max(20_000),
+  /** Ruling 549: Sales Connect says an empty set is real, not a failed export. */
+  emptyConfirmed: z.literal(true).optional(),
 });
 export type TeamFeed = z.infer<typeof TeamFeed>;
 

@@ -67,14 +67,14 @@ Sales Connect sends one entry for **every customer that has at least one approve
 who may log in). The portal ignores card codes it has not activated, and a firm missing from a good document falls back
 to desk-only cards.
 
-| Field             | Source in Sales Connect                                        | Rule                                                                                                             |
-| ----------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `cardCode`        | Customer name (the SAP CardCode)                               | 1-32 characters, unique in the document.                                                                         |
-| `territory`       | `Customer.territory` (SC-4 syncs it from `OCRD.Territory`)     | The territory's display name, 1-80, or `null` while unknown (empty for all customers today).                     |
-| `buys`            | The categories the partner buys                                | Subset of `IT`, `CE`, `SDA`. Sales Connect decides (category dealership, else the last 12 months of invoices).   |
-| `salesPerson`     | `Customer.custom_sales_person` -> Sales Person / Employee name | `{ "name": … }` (display name, 1-80) or `null`. `null` also when a bought category cannot be named, so that card shows the desk. |
-| `territoryOwners` | The salesperson per category: Customer Category Sales Person, else `custom_sales_person` (the same lookup as a myGroNext order's owner), until the SC-4 territory map exists | One `{ "name" }` or `null` per category; `null` for the whole object only from older Sales Connect builds. |
-| `issues[]`        | Partner Issues with source "Partner portal" for this customer  | At most 500: every open one, plus those closed in the last 90 days. See "Status" below.                          |
+| Field             | Source in Sales Connect                                                                                                                                                      | Rule                                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `cardCode`        | Customer name (the SAP CardCode)                                                                                                                                             | 1-32 characters, unique in the document.                                                                                         |
+| `territory`       | `Customer.territory` (SC-4 syncs it from `OCRD.Territory`)                                                                                                                   | The territory's display name, 1-80, or `null` while unknown (empty for all customers today).                                     |
+| `buys`            | The categories the partner buys                                                                                                                                              | Subset of `IT`, `CE`, `SDA`. Sales Connect decides (category dealership, else the last 12 months of invoices).                   |
+| `salesPerson`     | `Customer.custom_sales_person` -> Sales Person / Employee name                                                                                                               | `{ "name": … }` (display name, 1-80) or `null`. `null` also when a bought category cannot be named, so that card shows the desk. |
+| `territoryOwners` | The salesperson per category: Customer Category Sales Person, else `custom_sales_person` (the same lookup as a myGroNext order's owner), until the SC-4 territory map exists | One `{ "name" }` or `null` per category; `null` for the whole object only from older Sales Connect builds.                       |
+| `issues[]`        | Partner Issues with source "Partner portal" for this customer                                                                                                                | At most 500: every open one, plus those closed in the last 90 days. See "Status" below.                                          |
 
 **A person is a name and nothing else.** The schema has no phone, mobile, e-mail or WhatsApp field, and must never get
 one: partners call the desk lines only (ruling 139). The portal refuses a name that holds markup, a link, an e-mail or
@@ -86,6 +86,19 @@ text**, counted in any script and however they are spaced or separated. So send 
 
 The desk numbers are **not** in the feed: they are the portal's configuration (`TEAM_DESK_IT_PHONE`,
 `TEAM_DESK_CE_SDA_PHONE` on the API), so a missing feed can never leave a partner without a number.
+
+### Shrink guard and `emptyConfirmed` (Ruling 549)
+
+The document may carry `"emptyConfirmed": true` at the top level (optional; leave it out normally).
+
+- A run that would leave **no** team cards where team cards are stored now, or **under half** of them when at least 4 are
+  stored, is held back: nothing is written, the last good copy stays on every screen, and `team_feed_rejected`
+  (reason `shrunk`, detail `before` and `kept`) is raised once a day. The next run tries again.
+- Only stored team cards the new list would still keep count as `before` (cards of active stores), so ordinary expiry never trips it.
+- An **empty** list is applied only when the document says `"emptyConfirmed": true` (Sales Connect really has nothing to
+  show). It never lets a shrunken, non-empty list through.
+- `CATALOGUE_ALLOW_SHRINK=true` on the worker switches the guard off for every feed, for one deliberate clear-out; set it
+  back after.
 
 ### How the portal uses it (rulings 139-140)
 
@@ -179,12 +192,12 @@ Nothing else is sent: no mobile number, no device, no IP, no ledger or document 
 
 ### Answers
 
-| Answer                                                                                                          | Worker                                                                                               |
-| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `200` with a signed `{"v":1,"kind":"issue_ack","id":"<same id>","name":"PI-…"}`                                 | Delivered; keeps `name` as the Sales Connect reference.                                              |
-| `409` (already have it), with the same signed ack body                                                          | Delivered.                                                                                           |
-| `400`, `413` or `422`: **the body itself is refused**                                                           | Refused: not sent again.                                                                             |
-| anything else: another `4xx` (`401`, `403`, `404`, `429` …), `5xx`, a network error, a bad or missing signature | Tried again after 1, 5, 30, then every 60 minutes; `issue_push_failing` alert (daily) after 6 tries. |
+| Answer                                                                                                                                                                | Worker                                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200` with a signed `{"v":1,"kind":"issue_ack","id":"<same id>","name":"PI-…"}`                                                                                       | Delivered; keeps `name` as the Sales Connect reference.                                                                                     |
+| `409` (already have it), with the same signed ack body                                                                                                                | Delivered.                                                                                                                                  |
+| `400`, `413` or `422`: **the body itself is refused**, signed like an ack and with the request's `X-Portal-Event-Id` in the answer's `X-Portal-Event-Id` (Ruling 549) | Refused: not sent again. Unsigned, or signed for another event id (a proxy, WAF or framework page, a replay): tried again like any failure. |
+| anything else: another `4xx` (`401`, `403`, `404`, `429` …), `5xx`, a network error, a bad or missing signature                                                       | Tried again after 1, 5, 30, then every 60 minutes; `issue_push_failing` alert (daily) after 6 tries.                                        |
 
 Rules for the receiver (ruling 152):
 
