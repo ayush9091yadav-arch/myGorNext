@@ -1,7 +1,8 @@
 // Ruling 543: a session id replaced by a firm switch is "replaced", not "ended". These are the
 // bug-hunt proofs of 09-12-2026 (H1, H2, H5, H7 and M3) turned round: each asserted the fault
-// and now asserts the fix.
-import { randomUUID } from 'node:crypto';
+// and now asserts the fix. The deep review of the same day (H1, M2, L1, L3) is turned round at
+// the end of the file.
+import { createHash, randomUUID } from 'node:crypto';
 import {
   ApiErrorBody,
   FAKE_APP_TOKEN_PREFIX,
@@ -11,6 +12,11 @@ import {
 } from '@mygronext/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { UnauthorizedException } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Logger } from 'pino';
+import { ROTATED_TOMBSTONE_MS } from '../src/auth/session.store.js';
+import { sendError } from '../src/errors.filter.js';
 import { PushOfferService } from '../src/push/push-offer.service.js';
 import { PushRepo } from '../src/push/push.repo.js';
 import { Infra } from '../src/infra.js';
@@ -73,18 +79,19 @@ function call(
   });
 }
 
-async function multiFirmPhone(): Promise<{ p: string; bearer: string }> {
+async function multiFirmPhone(): Promise<{ p: string; bearer: string; deviceId: string }> {
   const p = await seed.person('active', toE164(testMobile()));
   for (const f of [firmA, firmB, firmC]) await seed.membership(p, f, 'owner');
+  const deviceId = randomUUID();
   const bearer = await loginAs(app, {
     personId: p,
     firmId: firmA,
     role: 'owner',
     kind: 'phone',
-    deviceId: randomUUID(),
+    deviceId,
     transport: 'bearer',
   });
-  return { p, bearer };
+  return { p, bearer, deviceId };
 }
 
 const auditCount = async (personId: string, action: string): Promise<number> => {
@@ -142,18 +149,19 @@ describe('a sid replaced by a firm switch (Ruling 543)', () => {
     expect(errorOf(replay).code).toBe('unauthenticated');
   });
 
-  it('the tombstone holds a hash for two minutes, never a sid', async () => {
+  it('the tombstone holds a hash and the store for 30 s, never a sid', async () => {
     const a = await multiFirmPhone();
     const sw = await call('POST', '/v1/me/firm', a.bearer, { firmId: firmB });
     const redis = app.get(Infra).redis;
-    const { createHash } = await import('node:crypto');
     const h = (sid: string) => createHash('sha256').update(sid).digest('hex');
     const oldSid = a.bearer.slice('Bearer '.length);
     const newSid = tokenOf(sw).slice('Bearer '.length);
-    expect(await redis.get(`rotated:${h(oldSid)}`)).toBe(h(newSid));
+    // deep review H1: the successor, the store of this switch, and its one replay still open
+    expect(await redis.get(`rotated:${h(oldSid)}`)).toBe(`${h(newSid)}|${firmB}|r`);
+    expect(ROTATED_TOMBSTONE_MS).toBe(30_000);
     const ttl = await redis.pttl(`rotated:${h(oldSid)}`);
-    expect(ttl).toBeGreaterThan(100_000);
-    expect(ttl).toBeLessThanOrEqual(120_000);
+    expect(ttl).toBeGreaterThan(25_000);
+    expect(ttl).toBeLessThanOrEqual(30_000);
     // after the window: an ended session, as before
     await redis.del(`rotated:${h(oldSid)}`);
     expect(errorOf(await call('GET', '/v1/me', a.bearer)).code).toBe('unauthenticated');
@@ -170,11 +178,28 @@ describe('the switch whose answer was lost can be asked again (Ruling 543)', () 
     expect(await firmOf(tokenOf(again))).toBe(firmB);
     // one live session only: the bearer of the lost answer was replaced by the replay
     expect(errorOf(await call('GET', '/v1/me', tokenOf(lost))).code).toBe(SESSION_ROTATED);
-    // asked a third time, still with the first bearer: follows the chain
+    // deep review H1: once only. A third ask with the first bearer changes nothing.
     const third = await call('POST', '/v1/me/firm', bearer, { firmId: firmB });
-    expect(third.statusCode).toBe(200);
-    expect(await firmOf(tokenOf(third))).toBe(firmB);
-    expect(await auditCount(p, 'firm.switch')).toBe(3);
+    expect(third.statusCode).toBe(401);
+    expect(errorOf(third).code).toBe(SESSION_ROTATED);
+    expect((third.json() as { token?: string }).token).toBeUndefined();
+    expect(await firmOf(tokenOf(again))).toBe(firmB);
+    expect(await auditCount(p, 'firm.switch')).toBe(2);
+  });
+
+  it("the app's recovery order still works: asking for another store first does not spend the one replay", async () => {
+    // apps/mobile login-api `recoverSwitch`: the unsure store first, then each of the others;
+    // a wrong store answers session_rotated and the app tries the next one.
+    const { bearer } = await multiFirmPhone();
+    await call('POST', '/v1/me/firm', bearer, { firmId: firmC }); // the answer is lost
+    for (const f of [firmA, firmB]) {
+      const wrong = await call('POST', '/v1/me/firm', bearer, { firmId: f });
+      expect(wrong.statusCode).toBe(401);
+      expect(errorOf(wrong).code).toBe(SESSION_ROTATED);
+    }
+    const right = await call('POST', '/v1/me/firm', bearer, { firmId: firmC });
+    expect(right.statusCode).toBe(200);
+    expect(await firmOf(tokenOf(right))).toBe(firmC);
   });
 
   it('a replay never switches anywhere else: another store, or a bad body, answers session_rotated', async () => {
@@ -342,5 +367,133 @@ describe('request logs can be followed by device (bug hunt L3)', () => {
     logLines.length = 0;
     await call('GET', '/v1/notifications/count', 'Bearer ' + 'x'.repeat(43));
     expect(logLines.some((l) => l.includes('"dev"'))).toBe(false);
+  });
+});
+
+describe('deep review 09-12: session rotation replay, turned round', () => {
+  it('R-SES-1: a copy of the OLD bearer cannot replay a switch the phone has received, nor push the phone out', async () => {
+    const a = await multiFirmPhone();
+    const sw = await call('POST', '/v1/me/firm', a.bearer, { firmId: firmB });
+    expect(sw.statusCode).toBe(200);
+    const legit = tokenOf(sw);
+    expect((await call('GET', '/v1/me', legit)).statusCode).toBe(200); // the phone uses it
+    // someone else holding the pre-switch bearer (S0) "replays" the switch: refused
+    for (let i = 0; i < 3; i++) {
+      const stolen = await call('POST', '/v1/me/firm', a.bearer, { firmId: firmB });
+      expect(stolen.statusCode).toBe(401);
+      expect(errorOf(stolen).code).toBe(SESSION_ROTATED);
+      expect((stolen.json() as { token?: string }).token).toBeUndefined();
+    }
+    // the phone that did the switch stays signed in, on the store it chose
+    expect(await firmOf(legit)).toBe(firmB);
+    expect(await auditCount(a.p, 'firm.switch')).toBe(1);
+  });
+
+  it('R-SES-1b: a replay matches the store of its own switch, not the end of a later chain (A to B to A)', async () => {
+    const a = await multiFirmPhone();
+    const s1 = tokenOf(await call('POST', '/v1/me/firm', a.bearer, { firmId: firmB }));
+    const s2 = await call('POST', '/v1/me/firm', s1, { firmId: firmA });
+    expect(s2.statusCode).toBe(200);
+    for (const f of [firmA, firmB]) {
+      const r = await call('POST', '/v1/me/firm', a.bearer, { firmId: f });
+      expect(r.statusCode).toBe(401);
+      expect(errorOf(r).code).toBe(SESSION_ROTATED);
+    }
+    expect(await firmOf(tokenOf(s2))).toBe(firmA);
+  });
+
+  it('R-SES-1c: two replays at once: exactly one gets a bearer', async () => {
+    const { p, bearer } = await multiFirmPhone();
+    await call('POST', '/v1/me/firm', bearer, { firmId: firmB }); // the answer is lost
+    const rs = await Promise.all([
+      call('POST', '/v1/me/firm', bearer, { firmId: firmB }),
+      call('POST', '/v1/me/firm', bearer, { firmId: firmB }),
+      call('POST', '/v1/me/firm', bearer, { firmId: firmB }),
+    ]);
+    const ok = rs.filter((r) => r.statusCode === 200);
+    expect(ok).toHaveLength(1);
+    for (const r of rs.filter((x) => x.statusCode !== 200))
+      expect(errorOf(r).code).toBe(SESSION_ROTATED);
+    expect(await firmOf(tokenOf(ok[0] as (typeof rs)[number]))).toBe(firmB);
+    expect(await auditCount(p, 'firm.switch')).toBe(2);
+  });
+
+  it('R-SES-1d: the session a replay made cannot itself be replayed', async () => {
+    const { bearer } = await multiFirmPhone();
+    const lost = tokenOf(await call('POST', '/v1/me/firm', bearer, { firmId: firmB }));
+    const again = await call('POST', '/v1/me/firm', bearer, { firmId: firmB });
+    expect(again.statusCode).toBe(200);
+    // whoever had the first (lost) answer cannot take the session back with it
+    const back = await call('POST', '/v1/me/firm', lost, { firmId: firmB });
+    expect(back.statusCode).toBe(401);
+    expect(errorOf(back).code).toBe(SESSION_ROTATED);
+    expect(await firmOf(tokenOf(again))).toBe(firmB);
+  });
+
+  it('R-SES-2: a binding failure (wrong transport) on a replay ends the successor; on a live sid it ends that session', async () => {
+    const asCookie = (sid: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/me/firm',
+        headers: {
+          cookie: `${SESSION_COOKIE}=${sid}`,
+          'x-portal-csrf': '1',
+          origin: ORIGIN,
+          'user-agent': CHROME_UA,
+        },
+        payload: { firmId: firmB },
+      });
+    // control: a live bearer presented as a cookie ends the session (theft signal)
+    const c = await multiFirmPhone();
+    expect((await asCookie(c.bearer.slice('Bearer '.length))).statusCode).toBe(401);
+    expect((await call('GET', '/v1/me', c.bearer)).statusCode).toBe(401);
+    // replay path: S0 presented as a cookie after the switch ends the live successor too
+    for (const used of [false, true]) {
+      const a = await multiFirmPhone();
+      const legit = tokenOf(await call('POST', '/v1/me/firm', a.bearer, { firmId: firmB }));
+      if (used) expect((await call('GET', '/v1/me', legit)).statusCode).toBe(200);
+      const r = await asCookie(a.bearer.slice('Bearer '.length));
+      expect(r.statusCode).toBe(401);
+      expect(errorOf(r).code).toBe('unauthenticated');
+      const after = await call('GET', '/v1/me', legit);
+      expect(after.statusCode).toBe(401);
+      expect(errorOf(after).code).toBe('unauthenticated');
+    }
+  });
+
+  it('L1: the rate budget belongs to the person on this device, so a switch does not start it again', async () => {
+    const { p, bearer, deviceId } = await multiFirmPhone();
+    const redis = app.get(Infra).redis;
+    const key = `rate:sess:${p}:${deviceId}`;
+    await call('GET', '/v1/notifications/count', bearer);
+    await call('GET', '/v1/notifications/count', bearer);
+    const before = Number(await redis.get(key));
+    expect(before).toBeGreaterThanOrEqual(2);
+    const sw = await call('POST', '/v1/me/firm', bearer, { firmId: firmB });
+    await call('GET', '/v1/notifications/count', tokenOf(sw));
+    expect(Number(await redis.get(key))).toBe(before + 2);
+    // never keyed by a sid or its hash
+    const sid = bearer.slice('Bearer '.length);
+    const h = createHash('sha256').update(sid).digest('hex');
+    expect(await redis.exists(`rate:sess:${h}`, `rate:sess:${sid}`)).toBe(0);
+  });
+
+  it('L3: a bare 401 is answered `unauthenticated`, the code the apps treat as signed out', () => {
+    let sent: unknown;
+    const reply = {
+      code: () => reply,
+      header: () => reply,
+      send: (b: unknown) => {
+        sent = b;
+        return reply;
+      },
+    };
+    sendError(
+      new UnauthorizedException(),
+      { id: 'r1' } as unknown as FastifyRequest,
+      reply as unknown as FastifyReply,
+      { error: () => undefined } as unknown as Logger,
+    );
+    expect(ApiErrorBody.parse(sent).error.code).toBe('unauthenticated');
   });
 });

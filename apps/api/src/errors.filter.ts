@@ -5,7 +5,8 @@ import type { Logger } from 'pino';
 
 const BY_STATUS: Record<number, { code: string; message: string }> = {
   400: { code: 'bad_request', message: 'Bad request' },
-  401: { code: 'unauthorized', message: 'Authentication required' },
+  // Deep review L3: the code every client already treats as "signed out" (the guard's own).
+  401: { code: 'unauthenticated', message: 'Authentication required' },
   403: { code: 'forbidden', message: 'Forbidden' },
   404: { code: 'not_found', message: 'Not found' },
   405: { code: 'method_not_allowed', message: 'Method not allowed' },

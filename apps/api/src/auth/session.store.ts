@@ -33,6 +33,13 @@ export interface SessionData {
    * guard lets such a session reach only the routes marked @BrandView (scope/brand-view.ts).
    */
   brands?: string[];
+  /**
+   * Ruling 543 (amended 09-12-2026, deep review H1): set on the session a firm switch has just
+   * made, and dropped by the first request that presents it (`get`). While it is set nobody has
+   * used the new sid yet, so the switch's answer may really have been lost: only then may the
+   * switch be asked again with the old sid (`replaySwitch`).
+   */
+  unclaimed?: true;
   createdAt: number;
   lastSeenAt: number;
 }
@@ -55,6 +62,28 @@ declare module 'ioredis' {
       px: number,
       setPx: number,
       successor: string,
+      tombstonePx: number,
+    ): Result<number, Context>;
+    /**
+     * The one replay of a lost switch answer: if the tombstone KEYS[1] still reads ARGV[1] and
+     * the successor KEYS[2] still reads ARGV[2] (nobody has used it), the successor is replaced
+     * by KEYS[3] (data ARGV[3], PX ARGV[4]), KEYS[1] becomes ARGV[6] (spent, same expiry) and
+     * KEYS[6] = ARGV[7] for ARGV[8] ms. 0 (nothing changed) otherwise.
+     */
+    replaySession(
+      oldTombstone: string,
+      successorKey: string,
+      newKey: string,
+      personSet: string,
+      deviceSet: string,
+      successorTombstone: string,
+      expectTombstone: string,
+      expectSuccessor: string,
+      data: string,
+      px: number,
+      setPx: number,
+      spentTombstone: string,
+      successorTombstoneValue: string,
       tombstonePx: number,
     ): Result<number, Context>;
   }
@@ -98,12 +127,36 @@ return 1
 `;
 
 /**
+ * Ruling 543 amended (deep review H1): one compare-and-swap step, so two replays of the same
+ * tombstone can never both succeed, and a successor that was used meanwhile is never replaced.
+ */
+const REPLAY_SESSION = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+if redis.call('GET', KEYS[2]) ~= ARGV[2] then return 0 end
+local left = redis.call('PTTL', KEYS[1])
+if left <= 0 then return 0 end
+redis.call('SET', KEYS[1], ARGV[6], 'PX', left)
+redis.call('DEL', KEYS[2])
+redis.call('SREM', KEYS[4], KEYS[2])
+redis.call('SREM', KEYS[5], KEYS[2])
+redis.call('SET', KEYS[3], ARGV[3], 'PX', ARGV[4])
+redis.call('SADD', KEYS[4], KEYS[3])
+redis.call('PEXPIRE', KEYS[4], ARGV[5])
+redis.call('SADD', KEYS[5], KEYS[3])
+redis.call('PEXPIRE', KEYS[5], ARGV[5])
+redis.call('SET', KEYS[6], ARGV[7], 'PX', ARGV[8])
+return 1
+`;
+
+/**
  * Ruling 543: how long a replaced sid is remembered as "replaced" (not "ended"). In this window a
  * late request with it is answered `session_rotated` (the guard), and the switch that replaced it
- * can be asked again when its answer was lost (`rotateSuccessor`). The tombstone holds hashes
- * only, never a sid, and gives the old sid no access to any data.
+ * can be asked again ONCE when its answer was lost (`replaySwitch`). The tombstone holds the
+ * successor's hash, the store it was switched to and whether the one replay is still open
+ * (`<hash>|<firmId>|r`, or `|x` once spent or not offered); never a sid, and it gives the old sid
+ * no access to any data. Amended 09-12-2026 (deep review H1): 30 s, was 120 s.
  */
-export const ROTATED_TOMBSTONE_MS = 120_000;
+export const ROTATED_TOMBSTONE_MS = 30_000;
 /** A replaced sid may itself have been replaced again: how far the chain is followed. */
 const ROTATED_HOPS = 8;
 
@@ -115,11 +168,44 @@ export class SessionGoneError extends Error {
   }
 }
 
+/**
+ * `replaySwitch` refused: the one replay is spent, the switch was for another store, or the new
+ * session has been used already (the answer was not lost). Nothing was changed.
+ */
+export class ReplayRefusedError extends Error {
+  constructor() {
+    super('switch replay refused');
+    this.name = 'ReplayRefusedError';
+  }
+}
+
+const HASH = /^[0-9a-f]{64}$/;
+
+/** A tombstone's value: the successor, the store of the switch, and whether a replay is open. */
+interface Tombstone {
+  hash: string;
+  firmId: string | null;
+  replayable: boolean;
+}
+
+function parseTombstone(raw: string | null): Tombstone | null {
+  if (raw === null) return null;
+  const [hash, firmId, flag] = raw.split('|');
+  if (hash === undefined || !HASH.test(hash)) return null;
+  // A bare hash (written by 781c6ce1, gone 120 s after the deploy): "replaced", never replayable.
+  return { hash, firmId: firmId ?? null, replayable: flag === 'r' && firmId !== undefined };
+}
+
+const tombstoneValue = (hash: string, firmId: string, replayable: boolean): string =>
+  `${hash}|${firmId}|${replayable ? 'r' : 'x'}`;
+
 function defineScripts(redis: Redis): void {
   if (typeof (redis as Partial<Redis>).destroySessionSet !== 'function')
     redis.defineCommand('destroySessionSet', { numberOfKeys: 1, lua: DESTROY_SESSION_SET });
   if (typeof (redis as Partial<Redis>).rotateSession !== 'function')
     redis.defineCommand('rotateSession', { numberOfKeys: 5, lua: ROTATE_SESSION });
+  if (typeof (redis as Partial<Redis>).replaySession !== 'function')
+    redis.defineCommand('replaySession', { numberOfKeys: 6, lua: REPLAY_SESSION });
 }
 
 const H = 3_600_000;
@@ -157,6 +243,7 @@ const Stored = z
       .nullable(),
     transport: z.enum(['cookie', 'bearer']),
     review: z.literal(true).optional(),
+    unclaimed: z.literal(true).optional(),
     brands: z.array(z.string().min(1).max(64)).min(1).max(20).optional(),
     createdAt: z.number(),
     lastSeenAt: z.number(),
@@ -171,7 +258,6 @@ const personKey = (personId: string) => `person-sess:${personId}`;
 const deviceKey = (deviceId: string) => `device-sess:${deviceId}`;
 /** The tombstone of a replaced session, by the hash in its key (`sess:<hash>`). */
 const tombstoneOf = (hash: string) => `rotated:${hash}`;
-const HASH = /^[0-9a-f]{64}$/;
 
 /**
  * Sessions in Redis. Only sha256(sid) is ever stored; the raw sid lives in the cookie alone.
@@ -217,38 +303,79 @@ export class SessionStore {
    * Replaces the sid (login, firm switch): the old one stops working in the same atomic step
    * the new one starts. createdAt is kept, so rotation never extends the absolute lifetime.
    * Throws SessionGoneError if the old session is gone. Ruling 543: the same step leaves a
-   * short tombstone for the old sid (ROTATED_TOMBSTONE_MS).
+   * short tombstone for the old sid (ROTATED_TOMBSTONE_MS) naming the store switched to, with its
+   * one replay open; the new session is `unclaimed` until a request presents it.
    */
-  async rotate(sid: string, patch: Partial<Pick<SessionData, 'firmId' | 'role'>>): Promise<string> {
+  async rotate(
+    sid: string,
+    patch: Pick<SessionData, 'firmId'> & Partial<Pick<SessionData, 'role'>>,
+  ): Promise<string> {
     const s = await this.get(sid);
     if (s === null) throw new SessionGoneError();
-    return this.rotateKey(keyOf(sid), s, patch);
-  }
-
-  private async rotateKey(
-    oldKey: string,
-    s: SessionData,
-    patch: Partial<Pick<SessionData, 'firmId' | 'role'>>,
-  ): Promise<string> {
-    const next = randomBytes(32).toString('base64url');
-    const now = this.clock.now();
-    const data: SessionData = { ...s, ...patch, lastSeenAt: now };
-    const life = SESSION_LIFETIME[s.kind];
-    const ttl = Math.min(life.idle, s.createdAt + life.absolute - now);
+    const n = this.successor(s, patch);
     const done = await this.redis().rotateSession(
-      oldKey,
-      keyOf(next),
+      keyOf(sid),
+      keyOf(n.sid),
       personKey(s.personId),
       deviceKey(s.deviceId),
-      tombstoneOf(oldKey.slice('sess:'.length)),
-      JSON.stringify(data),
-      Math.max(ttl, 1),
+      tombstoneOf(hashOf(sid)),
+      n.data,
+      n.px,
       LONGEST_ABSOLUTE,
-      hashOf(next),
+      tombstoneValue(hashOf(n.sid), patch.firmId, true),
       ROTATED_TOMBSTONE_MS,
     );
     if (done !== 1) throw new SessionGoneError();
-    return next;
+    return n.sid;
+  }
+
+  /** A new sid for `s` (with `patch`), unclaimed; createdAt kept. */
+  private successor(
+    s: SessionData,
+    patch: Partial<Pick<SessionData, 'firmId' | 'role'>>,
+  ): { sid: string; data: string; px: number } {
+    const sid = randomBytes(32).toString('base64url');
+    const now = this.clock.now();
+    const data: SessionData = { ...s, ...patch, lastSeenAt: now, unclaimed: true };
+    const life = SESSION_LIFETIME[s.kind];
+    const ttl = Math.min(life.idle, s.createdAt + life.absolute - now);
+    return { sid, data: JSON.stringify(data), px: Math.max(ttl, 1) };
+  }
+
+  /**
+   * Ruling 543 amended (deep review H1, M2): the session that replaced `sid` directly (one hop),
+   * while its tombstone lasts and it is live, with its key (so the guard can end THAT session on
+   * a theft signal). Reads only. Null otherwise.
+   */
+  async replacedBy(sid: string): Promise<{ key: string; session: SessionData } | null> {
+    const hop = await this.directSuccessor(sid);
+    return hop === null ? null : { key: hop.key, session: hop.session };
+  }
+
+  private async directSuccessor(sid: string): Promise<{
+    tombKey: string;
+    tombRaw: string;
+    tomb: Tombstone;
+    key: string;
+    raw: string;
+    session: SessionData;
+  } | null> {
+    if (!SessionStore.isWellFormed(sid)) return null;
+    const tombKey = tombstoneOf(hashOf(sid));
+    const tombRaw = await this.redis().get(tombKey);
+    const tomb = parseTombstone(tombRaw);
+    if (tombRaw === null || tomb === null) return null;
+    const key = `sess:${tomb.hash}`;
+    const raw = await this.redis().get(key);
+    const parsed = Stored.safeParse(safeJson(raw));
+    if (raw === null || !parsed.success || !this.live(parsed.data)) return null;
+    return { tombKey, tombRaw, tomb, key, raw, session: parsed.data };
+  }
+
+  private live(s: SessionData): boolean {
+    const life = SESSION_LIFETIME[s.kind];
+    const now = this.clock.now();
+    return now - s.lastSeenAt < life.idle && s.createdAt + life.absolute - now > 0;
   }
 
   /**
@@ -260,18 +387,12 @@ export class SessionStore {
     if (!SessionStore.isWellFormed(sid)) return null;
     let hash = hashOf(sid);
     for (let hop = 0; hop < ROTATED_HOPS; hop++) {
-      const next = await this.redis().get(tombstoneOf(hash));
-      if (next === null || !HASH.test(next)) return null;
-      const key = `sess:${next}`;
+      const t = parseTombstone(await this.redis().get(tombstoneOf(hash)));
+      if (t === null) return null;
+      const key = `sess:${t.hash}`;
       const parsed = Stored.safeParse(safeJson(await this.redis().get(key)));
-      if (parsed.success) {
-        const s = parsed.data;
-        const life = SESSION_LIFETIME[s.kind];
-        const now = this.clock.now();
-        if (now - s.lastSeenAt >= life.idle || s.createdAt + life.absolute - now <= 0) return null;
-        return { key, session: s };
-      }
-      hash = next; // replaced again: follow on
+      if (parsed.success) return this.live(parsed.data) ? { key, session: parsed.data } : null;
+      hash = t.hash; // replaced again: follow on
     }
     return null;
   }
@@ -282,14 +403,42 @@ export class SessionStore {
   }
 
   /**
-   * Ruling 543: the firm switch asked again with the sid it replaced (its answer was lost on the
-   * way to the phone). The live successor is replaced once more and that new sid returned, so the
-   * raw successor never has to be stored. Throws SessionGoneError when there is none.
+   * Ruling 543, amended 09-12-2026 (deep review H1): the firm switch asked again with the sid it
+   * replaced, because its answer was lost on the way to the phone. The successor is replaced once
+   * more and that new sid returned, so the raw successor never has to be stored. Only:
+   * - the session the switch made directly (one hop, never the end of a later chain);
+   * - for the same store as that switch (`firmId`);
+   * - once per tombstone (spent in the same atomic step as the replacement);
+   * - while nobody has used the successor (`unclaimed`): once the phone has the answer and uses
+   *   it, a copy of the old sid can no longer push it out.
+   * The session the replay makes cannot itself be replayed. Throws SessionGoneError when there is
+   * no live successor, ReplayRefusedError for anything else.
    */
-  async rotateSuccessor(sid: string): Promise<string> {
-    const live = await this.rotatedTo(sid);
-    if (live === null) throw new SessionGoneError();
-    return this.rotateKey(live.key, live.session, {});
+  async replaySwitch(sid: string, firmId: string): Promise<string> {
+    const hop = await this.directSuccessor(sid);
+    if (hop === null) throw new SessionGoneError();
+    const { tomb, session: s } = hop;
+    if (!tomb.replayable || tomb.firmId !== firmId || s.unclaimed !== true)
+      throw new ReplayRefusedError();
+    const n = this.successor(s, {});
+    const done = await this.redis().replaySession(
+      hop.tombKey,
+      hop.key,
+      keyOf(n.sid),
+      personKey(s.personId),
+      deviceKey(s.deviceId),
+      tombstoneOf(tomb.hash),
+      hop.tombRaw,
+      hop.raw,
+      n.data,
+      n.px,
+      LONGEST_ABSOLUTE,
+      tombstoneValue(tomb.hash, firmId, false),
+      tombstoneValue(hashOf(n.sid), firmId, false),
+      ROTATED_TOMBSTONE_MS,
+    );
+    if (done !== 1) throw new ReplayRefusedError();
+    return n.sid;
   }
 
   /**
@@ -321,7 +470,9 @@ export class SessionStore {
       await this.destroyKey(key, s);
       return null;
     }
+    // Deep review H1: the first request that presents a new session claims it (no replay after).
     const touched: SessionData = { ...s, lastSeenAt: now };
+    delete touched.unclaimed;
     // XX: never resurrect a session destroyed meanwhile; if it was, the session is gone.
     const kept = await this.redis().set(
       key,
@@ -335,7 +486,15 @@ export class SessionStore {
 
   async destroy(sid: string): Promise<void> {
     if (!SessionStore.isWellFormed(sid)) return;
-    const key = keyOf(sid);
+    await this.destroyStored(keyOf(sid));
+  }
+
+  /**
+   * Ends the session stored under `key` (`sess:<hash>`, as `replacedBy` returns it). Deep review
+   * M2: a theft signal on a replaced sid ends the live session it was judged against.
+   */
+  async destroyStored(key: string): Promise<void> {
+    if (!/^sess:[0-9a-f]{64}$/.test(key)) return;
     const parsed = Stored.safeParse(safeJson(await this.redis().get(key)));
     await this.destroyKey(key, parsed.success ? parsed.data : undefined);
   }

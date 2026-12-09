@@ -474,12 +474,12 @@ describe('sessions and revocation', () => {
     expect(after).toMatchObject({ firmId: firmB, deviceId, uaFamily: 'chrome', country: 'IN' });
     expect(after?.createdAt).toBe(before?.createdAt); // rotation never extends the absolute life
     expect((await get(cookie)).statusCode).toBe(200);
-    // Ruling 543: the replaced sid is refused as "replaced" (401 session_rotated), for two
-    // minutes; it reads nothing and cannot be rotated again.
+    // Ruling 543: the replaced sid is refused as "replaced" (401 session_rotated), for 30 s
+    // (amended 09-12-2026); it reads nothing and cannot be rotated again.
     const late = await get(old);
     expect(late.statusCode).toBe(401);
     expect(ApiErrorBody.parse(late.json()).error.code).toBe('session_rotated');
-    await expect(store().rotate(sidOf(old), {})).rejects.toThrow();
+    await expect(store().rotate(sidOf(old), { firmId: firmB })).rejects.toThrow();
   });
 
   it('security M2: a session whose trusted device is gone is refused, even from a warm cache', async () => {

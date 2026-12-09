@@ -174,12 +174,14 @@ export function switchFirm(firmId: string, onSwitched?: () => void): Promise<boo
 /**
  * Ruling 543: the server says the bearer this phone holds was replaced by a firm switch, and the
  * phone has no newer one (the switch's answer never arrived: lost on the network, or the app was
- * asleep). The server answers that same switch once more for two minutes, so it is asked again:
+ * asleep). The server answers that same switch once more, for 30 s and only while its answer is
+ * unused (Ruling 543 amended), so it is asked again:
  * first for the firm of the switch that got no answer, then for each of the person's other firms
  * (only the firm the session really moved to is answered; any other gets `session_rotated`
  * again and changes nothing).
  * - 'recovered': the new bearer is stored and `onSwitched` has run;
- * - 'ended': the session is over (the two minutes passed, or it was logged out): sign out;
+ * - 'ended': the session is over (the 30 s passed, the one replay is spent, or it was logged
+ *   out): sign out;
  * - 'unsure': no clear answer (no connection): keep the bearer and try again at the next 401.
  */
 export function recoverSwitch(

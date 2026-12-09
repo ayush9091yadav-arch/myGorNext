@@ -39,9 +39,11 @@ import {
 import {
   SESSION_COOKIE_OPTIONS,
   type SessionData,
+  ReplayRefusedError,
   SessionGoneError,
   SessionStore,
 } from '../auth/session.store.js';
+import { budgetKey } from '../auth/session-rate.js';
 import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
 import type { AppConfig } from '../config.js';
 import { CONFIG, Infra, LOGGER } from '../infra.js';
@@ -219,10 +221,12 @@ export class MeController {
   /**
    * Rotates the sid: the old one stops working in the same step.
    *
-   * Ruling 543:
-   * - asked again with the sid this switch replaced, for the same firm, within two minutes (the
-   *   answer was lost on the way): the successor is replaced once more and returned, so the
-   *   client is never left holding only a dead sid. Any other firm: 401 `session_rotated`;
+   * Ruling 543 (amended 09-12-2026, deep review H1):
+   * - asked again with the sid this switch replaced, for the same firm, within 30 s, while the
+   *   new sid has not been used (the answer was lost on the way): the successor is replaced once
+   *   more and returned, so the client is never left holding only a dead sid. Once only per
+   *   switch. Any other firm, a second replay, or a new sid already in use: 401
+   *   `session_rotated` (nothing changes);
    * - two switches racing on one sid: the loser gets 401 `session_rotated`, not a 500;
    * - the audit row is written after the rotation, so a lost race leaves no row for a switch
    *   that did not happen. If the row cannot be written the answer is a 500 and no sid is handed
@@ -255,9 +259,11 @@ export class MeController {
     let sid: string;
     try {
       sid = replay
-        ? await this.sessions.rotateSuccessor(cred.sid)
+        ? await this.sessions.replaySwitch(cred.sid, firm.id)
         : await this.sessions.rotate(cred.sid, { firmId: firm.id, role: firm.role });
     } catch (err) {
+      // Deep review H1: a replay that may not be answered (spent, another store, new sid in use).
+      if (err instanceof ReplayRefusedError) throw new SessionRotatedException();
       if (!(err instanceof SessionGoneError)) throw err;
       // Lost a race: another switch replaced this sid first (not a sign-out), or it has ended.
       if ((await this.sessions.rotatedTo(cred.sid)) !== null) throw new SessionRotatedException();
@@ -367,9 +373,7 @@ export class MeController {
     const body = ScreenCaptureBody.safeParse(raw);
     if (!body.success)
       throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
-    const cred = requestSid(req);
-    if (cred === null) throw unauthenticated();
-    if (!(await this.takeCapture(SessionStore.hashOf(cred.sid)))) return;
+    if (!(await this.takeCapture(budgetKey(s)))) return;
     await this.audit(
       s,
       'app.screenshot',
@@ -379,12 +383,12 @@ export class MeController {
   }
 
   /**
-   * One screenshot report from the session's hourly budget, as SessionRate counts: a Redis
-   * counter keyed by sha256(sid) (never the raw sid) that starts a one-hour expiry on the first
-   * report. True while under the cap.
+   * One screenshot report from the hourly budget of the person on this device, as SessionRate
+   * counts (deep review L1: `budgetKey`, so a firm switch does not start it again): a Redis
+   * counter that starts a one-hour expiry on the first report. True while under the cap.
    */
-  private async takeCapture(sidHash: string): Promise<boolean> {
-    const key = `rate:shot:${sidHash}`;
+  private async takeCapture(budget: string): Promise<boolean> {
+    const key = `rate:shot:${budget}`;
     const res = await this.infra.redis
       .multi()
       .set(key, '0', 'EX', CAPTURE_WINDOW_SECONDS, 'NX')

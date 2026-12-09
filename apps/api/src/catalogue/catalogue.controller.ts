@@ -59,9 +59,8 @@ import type { FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 import { STALE_AFTER_MS } from '../account/account.repo.js';
-import { bucketHit } from '../auth/session-rate.js';
-import { CurrentSession, requestSid } from '../auth/session.guard.js';
-import { SessionStore } from '../auth/session.store.js';
+import { budgetKey, bucketHit } from '../auth/session-rate.js';
+import { CurrentSession } from '../auth/session.guard.js';
 import type { SessionData } from '../auth/session.store.js';
 import type { AppConfig } from '../config.js';
 import { type Clock, CLOCK, CONFIG, Infra, LOGGER } from '../infra.js';
@@ -521,24 +520,22 @@ export class CatalogueController {
     const exact = qy.exact === '1';
 
     if (terms !== null) {
-      // Finding M3: a search spends its own per-session bucket as well as the default one.
-      const sid = requestSid(req);
-      if (sid !== null) {
-        const hit = await bucketHit(
-          this.infra.redis,
-          SessionStore.hashOf(sid.sid),
-          qy.suggest === '1' ? 'suggest' : 'search',
+      // Finding M3: a search spends its own per-session bucket as well as the default one
+      // (deep review L1: keyed by person and device, as every budget).
+      const hit = await bucketHit(
+        this.infra.redis,
+        budgetKey(s),
+        qy.suggest === '1' ? 'suggest' : 'search',
+      );
+      if (!hit.ok)
+        throw new HttpException(
+          {
+            code: 'rate_limited',
+            message: 'Too many requests',
+            details: { retryAfterSeconds: hit.retryAfterSeconds },
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
         );
-        if (!hit.ok)
-          throw new HttpException(
-            {
-              code: 'rate_limited',
-              message: 'Too many requests',
-              details: { retryAfterSeconds: hit.retryAfterSeconds },
-            },
-            HttpStatus.TOO_MANY_REQUESTS,
-          );
-      }
       // Finding M3: a one-letter search cannot use the trigram index (a full scan), and is not a
       // search anyone means: it answers an empty list, not an error.
       if (terms.tokens.join('').length < MIN_SEARCH_CHARS)
