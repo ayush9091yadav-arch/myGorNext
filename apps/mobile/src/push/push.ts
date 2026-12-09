@@ -63,17 +63,25 @@ export async function turnOff(): Promise<boolean> {
   }
 }
 
-/** After sign-in, only when features.push (Ruling 313). Never asks for permission. */
+/**
+ * After sign-in and on return to the app, only when features.push (Ruling 313). Never asks for
+ * permission; registers the phone when the system already allows it and the server has no row.
+ */
 export async function syncPush(): Promise<void> {
   try {
     const s = (await apiGet(PATH, PushStateResponse)).data;
     const p = providerFor(s.mode);
     if (!p.capable()) return;
-    const body =
-      (await p.permission()) === 'granted'
-        ? { platform: platform(), token: await p.token() }
-        : { none: true as const };
-    await apiPost(`${PATH}/sync`, body, PushStateResponse);
+    if ((await p.permission()) !== 'granted') {
+      await apiPost(`${PATH}/sync`, { none: true as const }, PushStateResponse);
+      return;
+    }
+    const body = { platform: platform(), token: await p.token() };
+    // Owner 09-12-2026 (push review): the system already allows notifications but this phone has no
+    // registration (after a log out, "Log out everywhere", a dead-token clean-up, Android 12 and
+    // older, or back from Settings): register it, as the switch does; sync never creates one.
+    if (!s.on) await apiPut(PATH, body, PushStateResponse);
+    else await apiPost(`${PATH}/sync`, body, PushStateResponse);
   } catch {
     // Best effort: the next sign-in tries again.
   }

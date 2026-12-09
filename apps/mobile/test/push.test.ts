@@ -182,6 +182,7 @@ describe('app push (plan 15)', () => {
 
   it('push: sync sends the token when permission is already granted, none when it is not, and never asks', async () => {
     native.status = { granted: true, status: 'granted', canAskAgain: true };
+    serverOn = true; // registered already: sync refreshes the token
     await push.syncPush();
     native.status = { granted: false, status: 'denied', canAskAgain: true };
     await push.syncPush();
@@ -210,10 +211,29 @@ describe('app push (plan 15)', () => {
     native.status = { granted: true, status: 'granted', canAskAgain: true };
     expect(await provider.realProvider.permission()).toBe('granted');
     await push.syncPush();
+    // owner 09-12-2026: no server row -> the phone is registered (PUT), not only synced
+    expect(of('PUT', '/push/subscription').map((s) => s.body)).toEqual([
+      { platform: 'ios', token: IOS_TOKEN.toLowerCase() },
+    ]);
+    expect(of('POST', '/push/subscription/sync')).toEqual([]);
+    expect(native.calls).not.toContain('request');
+  });
+
+  it('permission: granted and registered: sync refreshes the token, no second registration', async () => {
+    native.status = { granted: true, status: 'granted', canAskAgain: true };
+    serverOn = true;
+    await push.syncPush();
     expect(of('POST', '/push/subscription/sync').map((s) => s.body)).toEqual([
       { platform: 'ios', token: IOS_TOKEN.toLowerCase() },
     ]);
-    expect(native.calls).not.toContain('request');
+    expect(of('PUT', '/push/subscription')).toEqual([]);
+  });
+
+  it('permission: not granted: sync says none and never registers', async () => {
+    native.status = { granted: false, status: 'denied', canAskAgain: true };
+    await push.syncPush();
+    expect(of('POST', '/push/subscription/sync').map((s) => s.body)).toEqual([{ none: true }]);
+    expect(of('PUT', '/push/subscription')).toEqual([]);
   });
 
   it('push: tap data that is not two UUIDs is ignored', () => {
