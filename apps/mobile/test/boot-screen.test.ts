@@ -8,10 +8,7 @@ const src = (f: string) => readFileSync(join(__dirname, '..', 'src', f), 'utf8')
 describe('start-up screen (owner 07-12-2026: the first loading screen on an old Android phone)', () => {
   it('App shows the BootScreen while fonts load or the session is read, not a bare spinner', () => {
     const app = src('App.tsx');
-    // Ruling 542: also while the start-up update check runs (at most START_UPDATE_WAIT_MS)
-    expect(app).toMatch(
-      /!fontsLoaded \|\| !updateChecked \|\| state\.status === 'loading'\) return <BootScreen \/>/,
-    );
+    expect(app).toMatch(/!fontsLoaded \|\| state\.status === 'loading'\) return <BootScreen \/>/);
     expect(app).not.toContain('ActivityIndicator');
   });
   it('BootScreen: the mark centred on white, no text (fonts not loaded), spinner only when slow', () => {
@@ -44,9 +41,7 @@ describe('native start-up screen -> BootScreen -> app reads as one (1.1.0)', () 
 
   it('App releases it once the fonts are loaded and the session is read, and for the update screen', () => {
     const app = src('App.tsx');
-    expect(app).toMatch(
-      /const ready = fontsLoaded && updateChecked && state\.status !== 'loading';/,
-    );
+    expect(app).toMatch(/const ready = fontsLoaded && state\.status !== 'loading';/);
     expect(app).toMatch(
       /useEffect\(\(\) => \{\s*if \(ready\) releaseSplash\(\);\s*\}, \[ready\]\);/,
     );

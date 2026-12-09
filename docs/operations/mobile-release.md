@@ -226,10 +226,10 @@ The channel (`staging` or `production`) is inside the signed bytes, so a staging
 
 ### When a phone uses an update (Ruling 542)
 
-The app checks for an update while its start-up screen shows. An update that downloads within 4 seconds is used at
-once (the app restarts before anything is on screen); otherwise the phone carries on and uses it on the next open.
-A fresh install still starts with the code built into the store binary until that binary carries this check
-(1.1.0 and later).
+The app never waits for an update at start-up. It downloads a newer one in the background and restarts into it when
+nothing is lost: on the start-up screen, right after a sign-in, or when the person comes back to the app while signed
+in (never during a sign-in). A fresh install still starts with the code built into the store binary until that
+binary carries this (1.1.0 and later).
 
 ## Related
 

@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { startUpdate, type UpdatesApi } from '../src/security/start-update';
+import {
+  applyUpdate,
+  fetchNewer,
+  mayApplyNow,
+  type UpdatesApi,
+} from '../src/security/start-update';
 
 function api(over: Partial<UpdatesApi> = {}): UpdatesApi & { calls: string[] } {
   const calls: string[] = [];
@@ -13,37 +20,40 @@ function api(over: Partial<UpdatesApi> = {}): UpdatesApi & { calls: string[] } {
   };
 }
 
-describe('start-up update (Ruling 542)', () => {
-  it('a newer update that arrives in time: the app restarts into it', async () => {
+describe('updates without waiting (Ruling 542, amended 09-12-2026)', () => {
+  it('a newer update downloads in the background and is reported ready, never applied by the download itself', async () => {
     const a = api();
-    expect(await startUpdate(a, 1000)).toBe('reloading');
-    expect(a.calls).toEqual(['check', 'fetch', 'reload']);
+    expect(await fetchNewer(a)).toBe(true);
+    expect(a.calls).toEqual(['check', 'fetch']);
   });
 
-  it('no newer update: carry on, no restart', async () => {
-    const a = api({ checkForUpdateAsync: async () => ({ isAvailable: false }) });
-    expect(await startUpdate(a, 1000)).toBe('go');
-    expect(a.calls).toEqual([]);
-  });
-
-  it('updates off (development, web): carry on without asking', async () => {
-    const a = api({ isEnabled: false });
-    expect(await startUpdate(a, 1000)).toBe('go');
-    expect(a.calls).toEqual([]);
-  });
-
-  it('a slow download: carry on after the wait, never restart under the person', async () => {
-    const a = api({ fetchUpdateAsync: () => new Promise(() => undefined) });
-    expect(await startUpdate(a, 20)).toBe('go');
-    expect(a.calls).not.toContain('reload');
-  });
-
-  it('a failed check or a failed restart: carry on', async () => {
+  it('nothing newer, updates off, or a failed check: not ready', async () => {
     expect(
-      await startUpdate(api({ checkForUpdateAsync: () => Promise.reject(new Error('net')) }), 1000),
-    ).toBe('go');
+      await fetchNewer(api({ checkForUpdateAsync: async () => ({ isAvailable: false }) })),
+    ).toBe(false);
+    expect(await fetchNewer(api({ isEnabled: false }))).toBe(false);
     expect(
-      await startUpdate(api({ reloadAsync: () => Promise.reject(new Error('x')) }), 1000),
-    ).toBe('go');
+      await fetchNewer(api({ checkForUpdateAsync: () => Promise.reject(new Error('net')) })),
+    ).toBe(false);
+  });
+
+  it('applied only when nothing is lost: on the start-up screen, right after sign-in, or on coming back', () => {
+    expect(mayApplyNow('booting')).toBe(true);
+    expect(mayApplyNow('just_signed_in')).toBe(true);
+    expect(mayApplyNow('came_back')).toBe(true);
+    expect(mayApplyNow('in_use')).toBe(false);
+    expect(mayApplyNow('signing_in')).toBe(false); // the code they were sent would be lost
+  });
+
+  it('a failed restart never throws', async () => {
+    await expect(
+      applyUpdate(api({ reloadAsync: () => Promise.reject(new Error('x')) })),
+    ).resolves.toBeUndefined();
+  });
+
+  it('the start-up screen never waits for the update check', () => {
+    const app = readFileSync(join(__dirname, '..', 'src', 'App.tsx'), 'utf8');
+    expect(app).not.toMatch(/updateChecked/);
+    expect(app).toMatch(/void fetchNewer\(\)/);
   });
 });

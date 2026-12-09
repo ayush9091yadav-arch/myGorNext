@@ -4,7 +4,7 @@ import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setOnNetwork, setOnUpgradeRequired } from './api/client';
@@ -17,7 +17,7 @@ import { UpgradeScreen } from './security/UpgradeScreen';
 import { BusyScreen } from './security/BusyScreen';
 import { BootScreen } from './security/BootScreen';
 import { releaseSplash } from './security/splash';
-import { startUpdate } from './security/start-update';
+import { applyUpdate, fetchNewer, mayApplyNow, type UpdateMoment } from './security/start-update';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { CONNECT_TO_CONTINUE } from './offline/freshness';
@@ -50,17 +50,31 @@ function Root() {
       setPendingNotice,
     );
   }, []);
-  // Ruling 542: a newer update is used on this open when it arrives within a few seconds.
-  const [updateChecked, setUpdateChecked] = useState(false);
+  // Ruling 542 (amended): never wait for an update; restart into a downloaded one at a safe moment.
+  const updateReady = useRef(false);
+  const status = useRef(state.status);
+  const tryApply = (moment: UpdateMoment) => {
+    if (updateReady.current && mayApplyNow(moment)) void applyUpdate();
+  };
   useEffect(() => {
-    let live = true;
-    void startUpdate().then((r) => {
-      if (live && r === 'go') setUpdateChecked(true);
+    void fetchNewer().then((ok) => {
+      updateReady.current = ok;
+      if (status.current === 'loading') tryApply('booting');
     });
-    return () => {
-      live = false;
-    };
+    let away = false;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background') away = true;
+      else if (st === 'active' && away) {
+        away = false;
+        tryApply(status.current === 'signed_out' ? 'signing_in' : 'came_back');
+      }
+    });
+    return () => sub.remove();
   }, []);
+  useEffect(() => {
+    if (status.current === 'signed_out' && state.status === 'signed_in') tryApply('just_signed_in');
+    status.current = state.status;
+  }, [state.status]);
   const [fontsLoaded] = useFonts({
     [fontFamily.regular]: Inter_400Regular,
     [fontFamily.medium]: Inter_500Medium,
@@ -69,11 +83,11 @@ function Root() {
   });
   // The native start-up screen comes down once there is a real screen to show (or after
   // SPLASH_MAX_MS on its own; the BootScreen below then looks the same and adds a spinner).
-  const ready = fontsLoaded && updateChecked && state.status !== 'loading';
+  const ready = fontsLoaded && state.status !== 'loading';
   useEffect(() => {
     if (ready) releaseSplash();
   }, [ready]);
-  if (!fontsLoaded || !updateChecked || state.status === 'loading') return <BootScreen />;
+  if (!fontsLoaded || state.status === 'loading') return <BootScreen />;
   if (state.status === 'busy')
     return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
   if (state.status === 'unreachable')

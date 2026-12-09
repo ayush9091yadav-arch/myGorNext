@@ -4203,13 +4203,12 @@ phones that already allow notifications, so after a log out, "Log out everywhere
 registered). There is no in-app off switch any more, so this overrides no choice. App change (`push.ts` `syncPush`):
 reaches phones with the next OTA update.
 
-## Ruling 542 (owner 09-12-2026): the app uses a newer update on the open that finds it
+## Ruling 542 (owner 09-12-2026, amended the same day: "a user will not wait"): updates apply without waiting
 
-While the start-up screen shows, the app asks the update server once and, when a newer update downloads within 4
-seconds (`START_UPDATE_WAIT_MS`), restarts into it at once; nothing is on screen yet, so nothing is lost. A slow or
-failed check carries on with the running version and the background download applies it on the next open, as
-before. Why: a new sign-in must either switch notifications on (phone already allows them, Ruling 540) or show the
-"Turn on notifications" screen, and before this the newest code only ran one open later. Limit: the code itself
-runs only once the phone has it, so a fresh install of the 1.0.1 store build still starts with its built-in code
-on the very first open; the 1.1.0 store build has it (and the ask) built in. (`security/start-update.ts`, used by
+The app opens at once and never waits for an update. It downloads a newer update in the background and restarts
+into it at the first moment that loses nothing: still on the start-up screen, right after a sign-in (so a fresh
+install's first Home is the new code, with the notification ask, Ruling 540), or when the person comes back to the
+app while signed in. Never in the middle of signing in (the code they were sent would be lost). A failed check
+changes nothing. Limit: the code runs only once the phone has it, so a fresh install of the 1.0.1 store build
+starts with its built-in code; the 1.1.0 store build has it built in. (`security/start-update.ts`, used by
 `App.tsx`.)

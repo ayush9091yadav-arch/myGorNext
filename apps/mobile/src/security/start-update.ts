@@ -1,17 +1,18 @@
 import * as Updates from 'expo-updates';
 
 /**
- * Owner 09-12-2026 (Ruling 542): the app uses the newest update on the open that finds it, not one
- * open later. While the start-up screen shows, the app asks the update server once; when a newer
- * update downloads within START_UPDATE_WAIT_MS it restarts into it at once (nothing is on screen
- * yet, so nothing is lost). A slow or failed check just goes on with the running version, and the
- * normal background download still applies it on the next open. A fresh install from the store
- * thereby gets the notification ask and every fix on its first sign-in.
+ * Owner 09-12-2026 (Ruling 542, amended the same day: "a user will not wait"): the app never waits
+ * for an update. It opens at once, downloads a newer update in the background, and restarts into
+ * it at the first moment that loses nothing:
+ * - still on the start-up screen (nothing shown yet);
+ * - right after a sign-in (the new session is saved; the first Home is then the new code, so a
+ *   fresh install gets the notification ask and every fix on its first sign-in);
+ * - when the person comes back to the app after leaving it, while signed in.
+ * Never in the middle of signing in (the code they were sent would be lost). A failed check
+ * changes nothing; the normal background download still applies it on the next open.
  *
  * Only expo-updates JS that every build already has: an over-the-air update can carry this.
  */
-export const START_UPDATE_WAIT_MS = 4000;
-
 export interface UpdatesApi {
   isEnabled: boolean;
   checkForUpdateAsync(): Promise<{ isAvailable: boolean }>;
@@ -19,32 +20,31 @@ export interface UpdatesApi {
   reloadAsync(): Promise<void>;
 }
 
-/** 'reloading' when the app restarts into a newer update; 'go' to carry on. Never throws. */
-export async function startUpdate(
-  api: UpdatesApi = Updates as unknown as UpdatesApi,
-  waitMs: number = START_UPDATE_WAIT_MS,
-): Promise<'reloading' | 'go'> {
-  if (!api.isEnabled) return 'go';
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<'go'>((resolve) => {
-    timer = setTimeout(() => resolve('go'), waitMs);
-  });
-  const run = (async (): Promise<'reloading' | 'go'> => {
-    try {
-      if (!(await api.checkForUpdateAsync()).isAvailable) return 'go';
-      if (!(await api.fetchUpdateAsync()).isNew) return 'go';
-      return 'reloading';
-    } catch {
-      return 'go';
-    }
-  })();
-  const got = await Promise.race([run, timeout]);
-  if (timer !== undefined) clearTimeout(timer);
-  if (got !== 'reloading') return 'go';
+const real = Updates as unknown as UpdatesApi;
+
+/** True when a newer update is downloaded and waiting. Never throws. */
+export async function fetchNewer(api: UpdatesApi = real): Promise<boolean> {
+  if (!api.isEnabled) return false;
+  try {
+    if (!(await api.checkForUpdateAsync()).isAvailable) return false;
+    return (await api.fetchUpdateAsync()).isNew;
+  } catch {
+    return false;
+  }
+}
+
+export type UpdateMoment = 'booting' | 'just_signed_in' | 'came_back' | 'in_use' | 'signing_in';
+
+/** Whether a waiting update may be applied now (see above). */
+export function mayApplyNow(moment: UpdateMoment): boolean {
+  return moment === 'booting' || moment === 'just_signed_in' || moment === 'came_back';
+}
+
+/** Restart into the waiting update. Never throws. */
+export async function applyUpdate(api: UpdatesApi = real): Promise<void> {
   try {
     await api.reloadAsync();
-    return 'reloading';
   } catch {
-    return 'go';
+    // stays on the running version; the next open uses the new one
   }
 }
