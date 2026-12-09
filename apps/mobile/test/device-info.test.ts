@@ -11,6 +11,7 @@ const native = vi.hoisted(() => ({
   capable: true,
   updateId: null as string | null,
   fail: false,
+  idiom: 'phone' as string,
 }));
 vi.mock('react-native', () => {
   const m = rnMock();
@@ -19,6 +20,11 @@ vi.mock('react-native', () => {
     Platform: {
       get OS() {
         return native.os;
+      },
+      get constants() {
+        return native.os === 'ios'
+          ? { interfaceIdiom: native.idiom }
+          : { Manufacturer: 'OnePlus', Brand: 'OnePlus', Model: 'KB2001', Release: '14' };
       },
       get Version() {
         return native.os === 'ios' ? '19.2' : 35;
@@ -72,6 +78,7 @@ beforeEach(() => {
   native.capable = true;
   native.updateId = null;
   native.fail = false;
+  native.idiom = 'phone';
   di.resetDeviceInfoReport();
   vi.stubGlobal(
     'fetch',
@@ -98,6 +105,8 @@ describe('buildDeviceInfo', () => {
       runtimeVersion: '1.1.0',
       os: 'ios',
       osVersion: '19.2',
+      maker: 'Apple',
+      model: 'iPhone',
       pushCapable: true,
       pushPermission: 'granted',
     });
@@ -114,6 +123,15 @@ describe('buildDeviceInfo', () => {
       pushCapable: false,
       pushPermission: 'unknown',
     });
+  });
+  it('names the phone: Android maker and model, iPad on an iPad, nothing invented on iOS', () => {
+    native.os = 'android';
+    expect(di.buildDeviceInfo('granted')).toMatchObject({ maker: 'OnePlus', model: 'KB2001' });
+    native.os = 'ios';
+    native.idiom = 'pad';
+    expect(di.buildDeviceInfo('granted')).toMatchObject({ maker: 'Apple', model: 'iPad' });
+    native.idiom = 'tv';
+    expect(di.buildDeviceInfo('granted')).toMatchObject({ model: null });
   });
   it('sends nothing when the app cannot say its version', () => {
     native.version = undefined;

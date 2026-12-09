@@ -12,6 +12,7 @@ import {
   type ActivityStore,
   type ActivitySummaryItem,
 } from './contract.js';
+import { appLabel, type DeviceInfoRow } from './device-label.js';
 import { AUDIT_SKIP_SQL, CORE_KINDS, type RawRow, describe, labelOf } from './text.js';
 
 const iso = (d: Date | null): string | null => (d === null ? null : d.toISOString());
@@ -118,24 +119,57 @@ export async function buildActivity(
       created_at: Date;
       last_used_at: Date;
       client: string | null;
+      app_version: string | null;
+      os: string | null;
+      os_version: string | null;
+      maker: string | null;
+      model: string | null;
     }>(
       `SELECT d.id, d.ua_family, d.label, d.city, d.created_at, d.last_used_at,
+              i.app_version, i.os, i.os_version, i.maker, i.model,
               (SELECT a.client FROM analytics.event a
                 WHERE a.person_id = d.person_id AND a.device_id = d.id
                 ORDER BY a.occurred_at DESC LIMIT 1) AS client
-         FROM auth.trusted_device d WHERE d.person_id = $1
+         FROM auth.trusted_device d LEFT JOIN auth.device_info i ON i.device_id = d.id
+        WHERE d.person_id = $1
         ORDER BY d.last_used_at DESC LIMIT 20`,
       [pid],
     );
-    const devices: ActivityDevice[] = dev.rows.map((d) => ({
-      uaFamily: d.ua_family,
-      label: d.label,
-      city: d.city,
-      client: d.client === 'app' || d.client === 'web' ? d.client : null,
-      addedAt: d.created_at.toISOString(),
-      lastUsedAt: d.last_used_at.toISOString(),
-    }));
+    const devices: ActivityDevice[] = dev.rows.map((d) => {
+      const client: 'app' | 'web' | null =
+        d.client === 'app' || d.client === 'web' ? d.client : null;
+      const info: DeviceInfoRow | null =
+        d.app_version !== null && d.os !== null
+          ? {
+              app_version: d.app_version,
+              os: d.os,
+              os_version: d.os_version,
+              maker: d.maker,
+              model: d.model,
+            }
+          : null;
+      // An app phone is stored as ua_family "app" (label "Unknown device"); name it from its report.
+      const isApp = d.ua_family === 'app' || info !== null;
+      const base = {
+        uaFamily: d.ua_family,
+        label: isApp ? appLabel(info) : d.label,
+        city: d.city,
+        client: isApp && client === null ? 'app' : client,
+        addedAt: d.created_at.toISOString(),
+        lastUsedAt: d.last_used_at.toISOString(),
+      };
+      return info === null || !isApp
+        ? base
+        : {
+            ...base,
+            os: info.os === 'ios' || info.os === 'android' ? info.os : null,
+            osVersion: info.os_version,
+            appVersion: info.app_version,
+            model: info.model,
+          };
+    });
     const deviceById = new Map(dev.rows.map((d) => [d.id, d]));
+    const labelById = new Map(dev.rows.map((d, n) => [d.id, devices[n]!.label]));
 
     // ---- first login: the earliest of a recorded sign-in and the oldest device
     const first = await db.query<{ at: Date | null }>(
@@ -172,7 +206,7 @@ export async function buildActivity(
             : r.action === 'login.review'
               ? 'review'
               : 'success',
-        device: d?.ua_family ?? null,
+        device: d === undefined ? null : (labelById.get(d.id) ?? d.ua_family),
         city: d?.city ?? null,
       });
     }

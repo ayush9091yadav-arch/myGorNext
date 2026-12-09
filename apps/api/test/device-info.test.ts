@@ -144,6 +144,18 @@ describe('PUT /v1/device-info', () => {
     expect(age.rows[0].fresh).toBe(true);
   });
 
+  it('stores the phone maker and model (09-12-2026), rewrites on change, and accepts apps that send neither', async () => {
+    const w = await who();
+    await put(w.cred, body());
+    expect((await rows())[0]).toMatchObject({ maker: null, model: null });
+    expect(
+      (await put(w.cred, body({ os: 'android', maker: 'OnePlus', model: 'KB2001' }))).statusCode,
+    ).toBe(204);
+    expect((await rows())[0]).toMatchObject({ maker: 'OnePlus', model: 'KB2001', os: 'android' });
+    for (const bad of [{ model: '<b>x</b>' }, { maker: 'x'.repeat(31) }, { model: '' }])
+      expect((await put(w.cred, body(bad))).statusCode).toBe(400);
+  });
+
   it('a removed device takes its row with it', async () => {
     const w = await who();
     await put(w.cred, body());

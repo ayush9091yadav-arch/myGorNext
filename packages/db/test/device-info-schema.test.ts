@@ -70,6 +70,24 @@ const ins = (o: Record<string, unknown> = {}) => {
   );
 };
 
+describe('auth.device_info maker and model (099)', () => {
+  it('are nullable, length and pattern checked, and covered by the same grants', async () => {
+    await ins();
+    await auth.query('UPDATE auth.device_info SET maker = $2, model = $3 WHERE device_id = $1', [
+      device,
+      'OnePlus',
+      'KB2001',
+    ]);
+    const r = await sync.query('SELECT maker, model FROM auth.device_info WHERE device_id = $1', [
+      device,
+    ]);
+    expect(r.rows[0]).toEqual({ maker: 'OnePlus', model: 'KB2001' });
+    await expect(
+      auth.query('UPDATE auth.device_info SET model = $2 WHERE device_id = $1', [device, '<b>']),
+    ).rejects.toThrow();
+  });
+});
+
 describe('auth.device_info', () => {
   it('the login role writes and updates its row; the worker reads; the API role has nothing', async () => {
     await ins();

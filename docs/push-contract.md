@@ -153,6 +153,8 @@ The native build number cannot be read without a native module (`expo-applicatio
 cannot add, so `build` is the number in the app config (an update may carry a newer config than the binary);
 `runtimeVersion` is the reliable marker of which binary a phone has. On Android `osVersion` is the API level.
 
+Phone name (09-12-2026, migration 099): the report also carries optional `maker` and `model`, as JavaScript can read them without a native module: Android `Platform.constants` `Manufacturer` and `Model` (e.g. OnePlus, KB2001); iOS `Apple` and `iPhone` or `iPad` (from `interfaceIdiom`). The exact iPhone model (iPhone 15) needs a native module, so it is not reported. Apps before 1.0.2 send neither (the API accepts both shapes; deploy the API before the update, because the body is strict). The staff Activity panel builds its device label from these ([partner activity contract](partner-activity-contract.md)).
+
 Staff see it with `pnpm admin devices:report` ([infra README](../infra/README.md#admin-cli-core-vm)): per app phone the
 store, person, platform, app version, build, OTA update (first 8 characters, `embedded` for the bundled build), push
 capable, permission, registered and last used; then counts by app version and by push state (push on / can get push

@@ -46,6 +46,11 @@ export interface ActivityDevice {
   label: string;
   city: string | null;
   client: 'app' | 'web' | null;
+  /** App devices only, from the app's own report (null before it reported): optional detail. */
+  os?: 'ios' | 'android' | null;
+  osVersion?: string | null;
+  appVersion?: string | null;
+  model?: string | null;
   addedAt: string;
   lastUsedAt: string;
 }
