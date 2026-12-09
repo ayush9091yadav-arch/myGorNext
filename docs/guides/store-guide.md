@@ -44,7 +44,7 @@ The app and website work the same way. On a computer the website signs you out s
 5. You get 3 tries per code. After 3 wrong tries, ask for a new code. You can ask again after 60 seconds.
 6. First time only: read the privacy notice and tap **I agree**.
 7. If you work for more than one store, pick the store (**Choose a store**).
-8. Home opens.
+8. You see "You are signed in" with a tick for a moment, then Home opens.
 
 Rules to know:
 

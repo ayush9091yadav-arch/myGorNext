@@ -55,7 +55,17 @@ function useReducedMotion(): boolean {
  * Credentials never touch page script: the API sets __Host- cookies (web), and nothing is
  * stored in the browser by this page.
  */
-export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
+export function LoginPage({
+  onDone,
+  onCodeStep,
+  onSignedIn,
+}: {
+  onDone(done: LoginDone): void;
+  /** Sign-in speed (09-12-2026): the code was sent; the signed-in app may start downloading. */
+  onCodeStep?(): void;
+  /** Sign-in speed: the session cookie is set; `/me` may be asked while the tick shows. */
+  onSignedIn?(): void;
+}) {
   const callHref = useCallHref();
   const [state, setState] = useState<State>({ step: 'phone' });
   const [mobile, setMobile] = useState('');
@@ -113,6 +123,14 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
     setState({ step: 'locked', wait, until: waitUntil(wait, Date.now()) });
   }, []);
   const firm = state.step === 'done' ? state.firm : null;
+  const onCode = state.step === 'code';
+  const signedIn = state.step === 'done';
+  useEffect(() => {
+    if (onCode) onCodeStep?.();
+  }, [onCode, onCodeStep]);
+  useEffect(() => {
+    if (signedIn) onSignedIn?.();
+  }, [signedIn, onSignedIn]);
   const open = useCallback(() => {
     if (firm) onDone({ firm });
   }, [firm, onDone]);
@@ -238,8 +256,7 @@ export function LoginPage({ onDone }: { onDone(done: LoginDone): void }) {
                     .
                   </p>
                   <p className="help">
-                    <strong>New to myGroNext?</strong> Contact GroNext team to
-                    get your login.
+                    <strong>New to myGroNext?</strong> Contact GroNext team to get your login.
                   </p>
                 </>
               )}

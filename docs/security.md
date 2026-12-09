@@ -45,12 +45,15 @@ Cloudflare Turnstile guards the code request. The API checks the token server-si
 
 - One token is kept ready. Tokens are single use and Cloudflare accepts them for about 300 s, so a ready token is replaced after 240 s, at most 5 times in a row without a tap (about 20 minutes); after that the next tap waits for a fresh check.
 - A token is handed out once. Right after it is used a new check starts, ready for a Resend or a second try.
+- A background check that fails while nobody is waiting is tried once more after 3 s (`WARM_RETRY_DELAY_MS`, 09-12-2026), then left alone; a tap that was waiting gets the error as before. A retry is one more page load giving one token; nothing else changes.
 - With no token ready the tap waits for the check, as before. The number step then shows "Checking security…", and after 10 s a **Retry** link that drops the check and starts a new one. The 30 s limit (`TURNSTILE_TIMEOUT_MS`, app backstop 35 s) still applies.
 - A background check that needs the person (a visible Cloudflare challenge) is dropped at once, so a challenge never appears before the tap; the tap starts a new, visible check as before.
 - In development with no site key the web and the app still use `fake-pass` (the API's fake mode).
 - Both pages preconnect to `https://challenges.cloudflare.com`; the app's token page (`/turnstile.html`) also preloads Cloudflare's script. Preconnect is not limited by the CSP, and `script-src` / `frame-src` already allow that host, so the CSP is unchanged.
 - The app's token page is unchanged (one page load gives one token), so installed apps that have not taken the update work as before.
 - Look (07-12-2026): the widget is asked for `theme: 'light'` and `size: 'flexible'` (or `'compact'` on a line under 300 px; the app's hidden 1 px page counts as wide). Layout only; the site key handling, the action `otp_request`, the single-use token and the API's `siteverify` check are unchanged. See [Login speed](operations/login-speed.md).
+
+**Server connections kept open (09-12-2026).** The API keeps its TLS connection to `challenges.cloudflare.com` open between code requests (`apps/api/src/net/keep-alive-fetch.ts`, used only by the Turnstile verifier: refuses any other origin; a `GET` of `siteverify` every 100 s keeps it open, and Cloudflare answers it 405 without checking anything). A request that fails on a reused connection before any answer is sent once more on a new one; siteverify is idempotent (`idempotency_key`). When a code request arrives (after the India check, before Turnstile) the API sends `pg_notify('otp_warm', '')` with no payload; the worker then opens its connection to `graph.facebook.com` with one `GET /` carrying no token and no message, at most once every 3 s. Nothing is counted, created or sent by either; expiry, tries, limits and locks are unchanged. See [Login speed](operations/login-speed.md).
 
 ### App attestation (app sign-in, from app 1.1.0)
 

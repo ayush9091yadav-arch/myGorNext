@@ -192,6 +192,21 @@ export class LoginService {
     return { attested: null, turnstileMs, ...(observed !== undefined && { observed }) };
   }
 
+  /**
+   * Sign-in speed (09-12-2026): tell the worker a code may follow, so it opens its connection to
+   * WhatsApp while Cloudflare checks the token (a cold connection from the R440 measured 0.3 s
+   * typically and up to several seconds on a bad line). Nothing is counted, created or sent; the
+   * worker only makes one request with no credential, at most once every few seconds. Fire and
+   * forget: a failure here changes nothing.
+   */
+  private warmSender(): void {
+    this.infra.authPool
+      .query("SELECT pg_catalog.pg_notify('otp_warm', '')")
+      .catch((err: unknown) =>
+        this.log.debug({ reason: err instanceof Error ? err.name : 'unknown' }, 'otp warm failed'),
+      );
+  }
+
   /** India only, when the edge supplies a country (production always does). */
   private assertRegion(ctx: LoginContext): void {
     if (this.cfg.countryHeader !== undefined && ctx.country !== ALLOWED_COUNTRY)
@@ -247,6 +262,7 @@ export class LoginService {
     const started = performance.now();
     if (!review) {
       this.assertRegion(ctx);
+      this.warmSender();
       ({ attested, observed, turnstileMs } = await this.securityCheck(body, ctx));
     }
     const flowSecret = randomBytes(32).toString('base64url');

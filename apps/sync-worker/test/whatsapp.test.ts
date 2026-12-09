@@ -138,4 +138,24 @@ describe('fakes', () => {
     await m.send(['a@example.com'], 'S', 'T');
     expect(m.sent).toEqual([{ to: ['a@example.com'], subject: 'S', text: 'T' }]);
   });
+
+  it('warm(): one GET to graph.facebook.com with no token and no message (sign-in speed)', async () => {
+    const f = fakeFetch(400, '{"error":{}}');
+    await sender(f.fetch).warm();
+    expect(f.calls).toHaveLength(1);
+    const call = f.calls[0];
+    expect(call?.url).toBe('https://graph.facebook.com/');
+    expect(call?.init.method).toBe('GET');
+    expect(call?.init.body).toBeUndefined();
+    expect(call?.init.redirect).toBe('error');
+    expect(new Headers(call?.init.headers).get('authorization')).toBeNull();
+    expect(JSON.stringify(call)).not.toContain('test-access-token');
+  });
+
+  it('warm() never throws', async () => {
+    const failing = (async () => {
+      throw new Error('network');
+    }) as typeof globalThis.fetch;
+    await expect(sender(failing).warm()).resolves.toBeUndefined();
+  });
 });

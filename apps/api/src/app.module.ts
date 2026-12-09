@@ -132,7 +132,13 @@ export class AppModule {
 function turnstileFor(cfg: AppConfig, log: Logger): TurnstileVerifier {
   const t = cfg.turnstile;
   if (t.mode === 'fake') return new FakeTurnstileVerifier();
-  return new CloudflareTurnstileVerifier({ secret: t.secret ?? '', hostnames: t.hostnames, log });
+  const v = new CloudflareTurnstileVerifier({
+    secret: t.secret ?? '',
+    hostnames: t.hostnames,
+    log,
+  });
+  v.keepWarm();
+  return v;
 }
 
 /** Ruling 533: Google's decoder when Play Integrity is set up, else one that always says "cannot ask". */

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Me, busyWait } from '@mygronext/shared';
+import { Me, busyWait, createEarlyRead } from '@mygronext/shared';
 import { ApiError, apiGet, apiPost, setOnUnauthenticated } from './api/client';
 import { z } from 'zod';
 import { recordUsage, startUsageFlush, usage } from './usage';
@@ -40,6 +40,14 @@ interface Session {
 const Ctx = createContext<Session | null>(null);
 
 /**
+ * Sign-in speed (09-12-2026): `/me` for the new session, asked when the sign-in is done (the
+ * login page's tick), not after it; the reload that follows uses this answer. Same call, same
+ * cookie: only earlier.
+ */
+const earlyMe = createEarlyRead(() => apiGet('/me', Me));
+export const prefetchMe = (): void => earlyMe.start();
+
+/**
  * Who is signed in. On mount GET /v1/me decides: the shell, or the login page on 401.
  * Any 401 from any call while signed in drops all in-memory state and shows the login page.
  * On the login page itself a 401 is normal (a wrong code), so the hook ignores it there.
@@ -54,6 +62,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const boot = useRef(true);
 
   const signedOut = useCallback(() => {
+    earlyMe.clear();
     usage.wipe();
     setState({ status: 'signed_out' });
     setEpoch((e) => e + 1);
@@ -61,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     try {
-      const me = await apiGet('/me', Me);
+      const me = await (earlyMe.take() ?? apiGet('/me', Me));
       if (boot.current) recordUsage('session_resume');
       boot.current = false;
       setState({ status: 'signed_in', me });

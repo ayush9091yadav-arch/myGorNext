@@ -189,4 +189,59 @@ describe('OtpDispatcher', () => {
       await d.stop();
     }
   });
+
+  it('sign-in speed: otp_warm opens the provider connection, at most once in the gap, and sends nothing', async () => {
+    let warms = 0;
+    const fake = new FakeWhatsAppSender();
+    const sender = Object.assign(fake, {
+      warm: async () => {
+        warms += 1;
+      },
+    });
+    let t = 0;
+    const listener = new pg.Client({
+      connectionString: (sync.options as { connectionString: string }).connectionString,
+    });
+    const d = new OtpDispatcher({
+      pool: sync,
+      sender,
+      log: memoryLog().log,
+      pollMs: 60_000,
+      warmGapMs: 3000,
+      now: () => t,
+    });
+    await d.start(listener);
+    try {
+      // What the API sends before its Turnstile check (login.service warmSender).
+      await auth.query("SELECT pg_catalog.pg_notify('otp_warm', '')");
+      const deadline = Date.now() + 3000;
+      while (warms === 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+      expect(warms).toBe(1);
+      d.warm(); // within the gap: nothing
+      expect(warms).toBe(1);
+      t = 3000;
+      d.warm();
+      expect(warms).toBe(2);
+      expect(fake.messages).toHaveLength(0);
+    } finally {
+      await d.stop();
+    }
+    d.warm(); // stopped: nothing
+    expect(warms).toBe(2);
+  });
+
+  it('the sent log carries providerMs (milliseconds only)', async () => {
+    const mobile = await partner();
+    const fake = new FakeWhatsAppSender();
+    const mem = memoryLog();
+    await request(mobile);
+    await new OtpDispatcher({ pool: sync, sender: fake, log: mem.log }).runOnce();
+    const sent = mem
+      .text()
+      .split('\n')
+      .filter((l) => l !== '')
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .find((l) => l['msg'] === 'otp sent');
+    expect(typeof sent?.['providerMs']).toBe('number');
+  });
 });

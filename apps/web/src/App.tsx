@@ -4,12 +4,15 @@ import { isTermsPath } from './terms/paths';
 import { isDeleteAccountPath } from './delete-account/paths';
 import { LoginPage } from './login/LoginPage';
 import { BusyScreen } from './account/BusyScreen';
-import { SessionProvider, useSession } from './session';
+import { prefetchMe, SessionProvider, useSession } from './session';
+import { loadShell } from './account/load-shell';
 
 // Login speed (07-12-2026): the signed-in shell (catalogue, orders, documents ...) and the three
 // public pages are not part of the sign-in screen's download. They load when first needed, so
 // the sign-in screen ships about a third of the script it used to.
-const Shell = lazy(() => import('./account/Shell').then((m) => ({ default: m.Shell })));
+const Shell = lazy(() => loadShell().then((m) => ({ default: m.Shell })));
+/** Sign-in speed (09-12-2026): fetched while the partner waits for the WhatsApp code. */
+const preloadShell = () => void loadShell().catch(() => undefined);
 const PrivacyPolicyPage = lazy(() =>
   import('./privacy/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
 );
@@ -39,7 +42,15 @@ function Root() {
       </div>
     );
   // `epoch` remounts each tree after a sign-out, so nothing from the last session survives.
-  if (state.status === 'signed_out') return <LoginPage key={epoch} onDone={() => void reload()} />;
+  if (state.status === 'signed_out')
+    return (
+      <LoginPage
+        key={epoch}
+        onDone={() => void reload()}
+        onCodeStep={preloadShell}
+        onSignedIn={prefetchMe}
+      />
+    );
   return (
     <Suspense fallback={boot}>
       <Shell key={`${epoch}-${state.me.firm.id}`} />

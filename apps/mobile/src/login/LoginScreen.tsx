@@ -43,6 +43,7 @@ import { ShowcaseMore, ShowcaseTop } from './Showcase';
 import { TurnstileToken, type TurnstileHandle } from './TurnstileToken';
 import { useCallUrl } from '../contact';
 import { useProtectedScreen } from '../security/protect';
+import { prefetchMe } from '../session';
 
 /** A step's content, rising in when it appears (the screen change; native driver). */
 function Enter({ reduced, children }: { reduced: boolean; children: ReactNode }) {
@@ -128,6 +129,11 @@ export function LoginScreen({ onSignedIn }: { onSignedIn(firm: FirmChoice): void
   };
 
   const firm = state.step === 'done' ? state.firm : null;
+  // Sign-in speed (09-12-2026): the session is stored; ask `/me` now, while the tick shows.
+  const signedIn = state.step === 'done';
+  useEffect(() => {
+    if (signedIn) prefetchMe();
+  }, [signedIn]);
   const open = useCallback(() => {
     if (firm) onSignedIn(firm);
   }, [firm, onSignedIn]);
