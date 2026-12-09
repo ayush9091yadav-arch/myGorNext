@@ -25,6 +25,7 @@ import { BrandLogo } from './BrandLogo';
 import { apiPost, request } from '../api/client';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { brandSearchPanelNow, isBrandView } from '../brand/brandView';
 import { queryCache } from '../offline/cache';
 import { useOfflineStatus } from '../offline/useOffline';
 import { fontFamily, t, TARGET } from '../theme';
@@ -358,8 +359,11 @@ export function noteSearch(q: string): void {
  * copy held (its read lists the brands); null when none, or not read yet.
  */
 export function exactStore(q: string): BrandStoreHit | null {
-  const held = queryCache.peek<Body>(SEARCHES_PATH)?.data;
-  const hit = matchStore(q, storesOf(held?.data?.brands ?? []));
+  // a brand login: its own brands (it has no panel read)
+  const brands = isBrandView()
+    ? (brandSearchPanelNow()?.brands ?? [])
+    : (queryCache.peek<Body>(SEARCHES_PATH)?.data?.data?.brands ?? []);
+  const hit = matchStore(q, storesOf(brands));
   return hit?.exact ? hit : null;
 }
 
@@ -403,7 +407,10 @@ export function SearchHistoryRows({
   };
   return (
     <SearchHistoryPanel
-      history={q.state === 'ok' ? q.data : undefined}
+      // Owner 09-12-2026: a brand login's panel is its brands and categories (no history is kept)
+      history={
+        isBrandView() ? (brandSearchPanelNow() ?? undefined) : q.state === 'ok' ? q.data : undefined
+      }
       onPick={onPick}
       onRemove={(x) => run(() => removeSearch(x))}
       onClear={() => run(clearSearches)}

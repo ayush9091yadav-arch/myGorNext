@@ -351,3 +351,12 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(wrap).toMatch(/recordUsage\('banner_click'/);
   });
 });
+
+describe('the banner without cards over its foot (a brand login)', () => {
+  it('is BANNER_BARE_CUT shorter at 390 pt, scaled with the art; with cards it is the shared ratio', () => {
+    expect(hero.bannerHeight(390)).toBe(320);
+    expect(hero.bannerHeight(390, true)).toBe(320 - hero.BANNER_BARE_CUT);
+    expect(hero.bannerHeight(780, true)).toBe(640 - 2 * hero.BANNER_BARE_CUT);
+    expect(hero.bannerCut(390)).toBe(0);
+  });
+});

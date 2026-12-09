@@ -60,7 +60,7 @@ import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpParts';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { ProductSchemes } from '../schemes/Hints';
-import { useBrandView } from '../brand/brandView';
+import { isBrandView, useBrandView } from '../brand/brandView';
 import { fontFamily, lift, t } from '../theme';
 import { BrandLogo, hasLogo } from './BrandLogo';
 import { PageBadges } from './Badges';
@@ -268,9 +268,11 @@ export function ProductOffers({
   const cards = benefitCards(p.offers, mayPrice(role) ? (p.price?.amountInclGst ?? null) : null);
   const all = seeAllOffers(p.offers);
   const openOffer = (id: string) => onOpen({ name: 'offer', id });
-  const title = `Offers for your customer (${p.offers.length})`;
+  // A brand login has no customers of its own: the row is named as the Offers page is.
+  const name = isBrandView() ? 'Customer offers' : 'Offers for your customer';
+  const title = `${name} (${p.offers.length})`;
   return (
-    <Sheet label="Offers for your customer">
+    <Sheet label={name}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}

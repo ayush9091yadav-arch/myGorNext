@@ -53,7 +53,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, apiGet } from '../api/client';
 import { Icon, type IconName } from '../account/icons';
 import { HelpCard, Sheet } from '../account/ui';
-import { useAccountQuery } from '../account/useAccountQuery';
+import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
+import { isBrandView, useBrandShopHome } from '../brand/brandView';
 import { OrderingContext } from '../ordering/context';
 import { ORDERS_ROUTE } from '../ordering/model';
 import { cardGap, fontFamily, r, t, TARGET } from '../theme';
@@ -122,7 +123,13 @@ import { cappedOnWide } from '../ui/layout';
 type HomeData = CatalogueHome['data'];
 
 /** The one home read (categories and rails); Home and Shop each hold their own copy in memory. */
-export const useCatalogueHome = () => useAccountQuery('/catalogue/home', CatalogueHome);
+export function useCatalogueHome(): AccountQuery<CatalogueHome['data']> {
+  const q = useAccountQuery('/catalogue/home', CatalogueHome);
+  // Owner 09-12-2026: a brand login never asks the store's Home read; its Shop menu is made
+  // from its own brand-scoped reads (brand/brandHomeModel `brandCatalogueHome`).
+  const b = useBrandShopHome();
+  return isBrandView() ? b : q;
+}
 
 /**
  * The search field, opening "Results for …" (Ruling 132). Ruling 406: focused and empty, the

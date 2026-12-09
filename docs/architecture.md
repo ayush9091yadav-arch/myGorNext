@@ -224,6 +224,24 @@ code in the **app only** and sees the products and brand pages of their allowed 
   store is 404; list, search and facets never count it). The dealer key is empty, so no per-store row and no
   store-targeted offer line is ever visible. No GST rate, "bought before", recent views, search history or price-view
   log. Prices: the catalogue NLC (one for every store) unless `BRAND_VIEW_PRICES=false`.
+- App screens (owner 09-12-2026: "same as store Home"): a brand login runs the store app's own screens.
+  `apps/mobile/src/brand/BrandHome.tsx` is a thin shell in the store shell's shape (search band, the store's `TabBar`
+  with Home, Shop and You; a left rail from 600 pt). Home is the store's `HomeScreen`, Shop and every screen opened
+  from it the store's `ShopTab`, all in `BrandViewContext`; the store components leave a store's own parts out there
+  (`HomeHero`: no Buy again / Wish List / Outstanding shortcuts and no cards; `HomeScreen`: no team sheet; the
+  product page as before), and every store read stays unasked (`gatePath`). Three reads those screens need are a
+  store's and are never asked: the Home banners, the Home/Shop catalogue read and the search panel.
+  `brand/BrandFeeds.tsx` (draws nothing) makes them from reads a brand login may make (`/catalogue/brands/:slug`,
+  `/catalogue/products` and its per-category lists, `/catalogue/offers`) with the hook-free `brandHomeModel.ts`, and
+  hands them over through `brandView.ts` (`useBrandHero`, `useBrandShopHome`, `brandSearchPanelNow`); `HomeHero`,
+  `useCatalogueHome` and the search panel take those in a brand login. You is `BrandYou.tsx`, a short page of the
+  store You page's parts (hello, the brands as rows that open each store, what the login shows, Call GroNext, Log
+  out). The server still limits every read to the session's brands. No server change.
+- App gating in a brand login (Ruling 545; the server allow-list stays the rule, this only keeps dead or store-only
+  controls off the screen): `BrandHome.open` drops the store-only Shop routes (`brandRouteAllowed`: `bought`,
+  `explain`); `ExplainLink` ("Explain to customer") is not drawn; the Home banner is `BANNER_BARE_CUT` shorter because
+  no cards sit over its foot; a login with no brand yet gets `BrandEmpty` on Home and Shop; the search panel's
+  completions come from the login's own brands and types (`brandSearchPanel`).
 - Revocation: the session cache checks kind, last day (IST, the app clock), status, version and the brand list on every
   request; a change in Sales Connect ends the sessions.
 - Usage: `analytics.event` rows with `audience = 'brand'` and `firm_id` null; the sign-in is audited as

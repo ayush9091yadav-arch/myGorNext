@@ -184,9 +184,31 @@ The saved copies open for **48 hours** after the last time the app reached myGro
 ## For brand staff
 
 If GroNext opened a brand login for you (you work for a brand, not a store), sign in in the **myGroNext app** with
-your mobile number and the WhatsApp code. You see only your brands: their store pages, products, photos, specifications
-and offers, and a search over them. There is no cart, orders, invoices or account pages. To log out, tap **Log out** on
-the first page. The website does not sign brand staff in.
+your mobile number and the WhatsApp code. You see only your brands (one or several, for example Toshiba and Midea).
+
+- **The app is the store app, with only your brands in it.** The same three tabs at the foot: **Home**, **Shop** and
+  **You**.
+- **Home** is the store app's Home: the search bar, the round row (**New launches**, **Brands**, **Customer offers**
+  and your brands' logos), the slider (each brand's best live customer offer, its new launches and its store),
+  **Shop by category**, **New launches** and **Shop by brand**. The parts of Home that belong to a store (Buy again,
+  Outstanding, orders, deliveries, Wish List, letters, schemes, the store's name, the GroNext team card) are not
+  shown, and there is no bell. The slider is a little shorter than a store's, because a store's cards sit over its
+  foot and you have none.
+- **Shop** is the store app's Shop: your categories, your brands and the customer offers. Search, the results list,
+  the product page (photos, price, specifications, offers), the brand store and the Offers page are the same as in
+  the store app. What you can open is decided by GroNext's server: a product, photo or offer of a brand that is not
+  yours is never sent to you, and "not found" is what you see if you try.
+- **Customer offers** on a product and on the Offers page are the same offers a store sees. The store's selling tool
+  **Explain to customer** (a card with the store's own price and shop name) is not shown to you, and the label on an
+  offer reads **For customers**.
+- **You** shows your name and the phone the code goes to, your brands (tap one: **Visit the store**), what a brand
+  login shows, **Call GroNext** (when GroNext has set its number) and **Log out**.
+- **Search** opens with your brands under **Popular stores** and your categories under **Shop by category**. As you
+  type, it suggests your own brands and product types (for example "laptops", "kelvix laptops"). No search history is
+  kept for a brand login.
+- **If your brand has no products on myGroNext yet**, Home and Shop say **No brand is open for this login yet**. Your
+  brands show as soon as GroNext adds their products. For help, contact the GroNext team.
+- There is no cart, orders, invoices, schemes or account pages. The website does not sign brand staff in.
 
 ## Related
 

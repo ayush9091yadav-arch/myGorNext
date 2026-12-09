@@ -31,6 +31,7 @@ import { Icon } from './icons';
 import { lookUpDocument } from './lookUpDocument';
 import { accountLines, type Dest } from './model';
 import { useAccountQuery } from './useAccountQuery';
+import { useBrandView } from '../brand/brandView';
 import { TeamSheet } from './Team';
 import { AsOf, Notice, SectionHeader, Sheet, StatusBadge, TypeChip } from './ui';
 
@@ -144,6 +145,9 @@ export function HomeScreen({
   /** Open Your Orders; absent for a person who may not see orders (Ruling 350 summary card). */
   orders?: () => void;
 }) {
+  // Owner 09-12-2026: a brand login's Home is this Home, without a store's own parts: its
+  // account reads are never asked (useAccountQuery), and the team sheet (bills and payments) is left out.
+  const brand = useBrandView();
   const q = useAccountQuery('/account/summary', AccountSummaryResponse);
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
   const sum = q.state === 'ok' ? q.data : undefined;
@@ -295,7 +299,7 @@ export function HomeScreen({
                   </>
                 )}
                 {/* Always shown, also when the account figures cannot be (never an empty Home). */}
-                <TeamSheet onReport={report} />
+                {!brand && <TeamSheet onReport={report} />}
                 <GroNextSlides />
                 {q.asOf && <AsOf asOf={q.asOf} />}
               </EdgeScroll>

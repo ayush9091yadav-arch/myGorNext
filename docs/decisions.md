@@ -4084,7 +4084,32 @@ Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
 - The Credit Head alone creates and approves them (with the call-back tick). A disabled person or a past To Date
   blocks the login.
 - Built as: a person `kind` (store/brand) that never changes, `auth.brand_scope`, provisioning event `brand.upsert`,
-  an API allow-list (`@BrandView`), app-only sign-in, and a separate small app screen (BrandHome).
+  an API allow-list (`@BrandView`), app-only sign-in, and a brand Home screen (BrandHome). Owner 09-12-2026: the Home is
+  the only brand-specific screen; search, results, product page and brand page are the store app's own screens, and
+  the photo bearer is given on the brand app as on the store Home (brand photos did not load before).
+- Owner 09-12-2026, final: **"Same as store Home."** A brand login's Home is the store app's Home itself (the same
+  component, so a change to the store Home reaches brand logins), with only the login's brands' data and without a
+  store's own parts (store name, Buy again, Outstanding, orders, deliveries, Wish List, letters, schemes, recent
+  views, the team card, the bell). The brand app also has the store's tab bar, **Home · Shop · You**: Shop is the
+  store's Shop, You a short page of the store You page's parts with Log out at its foot. The brand-only Home layout of
+  the same morning (summary card, brand switch, picture cards, price chips, "Your login" sheet) is removed. A login's
+  last day ("valid until") is not shown on You: `/me` does not carry it, and adding it is a server change. Undo: none
+  planned. JavaScript only.
+- Owner 09-12-2026, after seeing the redesign: **no range summary card** (products / offers live / new launches
+  counts) and **no brand switch** (All brands / each brand) on the brand Home. Home always shows all the login's
+  brands; the brands are the round logos in the shortcut row (each opens that brand's page). This replaces those two
+  parts of the redesign note below.
+- Owner 09-12-2026 (review and redesign of the brand Home; the first one was "very bland and not enough components").
+  Home answers one question first, "what of my brand is live on myGroNext": the slider (offer, new launches, store),
+  then one summary card with the range's real counts (products, offers live, new launches; server totals, a 0 is
+  shown as 0). With 2 or more brands a switch under the search band scopes all of Home to one brand (kept while the
+  app is open). Then 2 x 2 cards, Shop by category (6 on a phone, 8 wide), Customer offers (one per brand first), Shop
+  by price (only while prices are on) and one rail per category. Log out moved off the search band into "Your login"
+  (a slip beside the search box cost a new WhatsApp code). The search screen shows the login's brands and categories
+  instead of a blank panel. Loading shows the store's skeletons, a failed read an error with Try again; Home stays
+  mounted under the open screens, so Back returns to the same place. Not done, on purpose: recently viewed (the
+  server keeps none for a brand login, and a copy on the phone would show old prices), a tab bar or rail (one
+  destination), small labels over slide headlines. JavaScript only: no route, no server change.
 - Price shown: the catalogue price the price roles see (the same for every store), switchable off with
   `BRAND_VIEW_PRICES=false`. Open for the owner: whether brand staff should see GroNext's dealer price at all.
 - Undo: block the brand logins in Sales Connect (or `BRAND_VIEW_PRICES=false` for prices only); the store side is
@@ -4245,3 +4270,32 @@ membership unblocked, a name change and an **e-mail change** do not. An e-mail c
 (security design flow F) but ends no device or session: sign-in is by the mobile number only and no session or cache
 reads the e-mail. Migration 100 exempts `email` from `auth.person_guard`. Server only (`provisioning/apply.ts`,
 `provisioning/jobs.ts`); no app update.
+
+## Ruling 545 (owner 09-12-2026): the brand app is the store app; review of every brand-login screen
+
+Owner 09-12-2026: **the brand app is the store app.** A brand login uses the store's Home, Shop and tab bar (**Home ·
+Shop · You**) with only its brands' data, plus a short You page with Log out. No range summary card and no brand
+switch on Home (see "Brand logins" above for how the direction got there). A screen-by-screen review the same day
+(report: `reports/2026-12-09-brand-login-review/`) kept that and fixed what a brand person could still see or reach
+that is a store's, or that looked unfinished:
+
+- **"Explain to customer" is not shown to a brand login** (offer page and the product page's offers). It is a store's
+  selling tool: the store's own price and shop name on a customer card. No store data was shown (the server sends
+  none); the screen itself was the leak. The route is also dropped in the brand shell, with "Bought before".
+- **Store words:** the product page's "Offers for your customer" reads "Customer offers" in a brand login, and the
+  offer label "For your customers" reads "For customers". A store sees the old words.
+- **Home banner:** 96 pt shorter in a brand login (no cards sit over its foot, so the foot was an empty band); the
+  loading skeleton no longer draws card placeholders that never arrive.
+- **A login with no brand yet** (brand code not in the catalogue): Home and Shop say "No brand is open for this login
+  yet" with GroNext's number when set, instead of a blank grey page and "The catalogue is being set up"; You no longer
+  prints "for :" with nothing after it.
+- **Search while typing** was a blank panel (a brand login has no history and no trending words). It now completes
+  from the login's own brands and product types.
+- **You:** the brands are rows ("Visit the store") instead of small tiles that cut a long name and told a screen
+  reader "1 product".
+
+Not changed: the server allow-list (`@BrandView`), the API, the database, the sign-in screens and every store screen.
+JavaScript only. Undo: revert the commit; nothing is stored.
+
+Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
+(GroNext team), not a flat row with a hairline.

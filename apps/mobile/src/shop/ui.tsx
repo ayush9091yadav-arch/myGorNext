@@ -61,6 +61,7 @@ import { badge, fontFamily, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
+import { isBrandView } from '../brand/brandView';
 import { GRID_GAP, SEARCH_MAX, gridCellPct } from '../ui/layout';
 import { railVisible } from '../ui/layout';
 import { useContentWidth, useGridColumns, useWindow } from '../ui/useLayout';
@@ -627,14 +628,17 @@ export function ProductRail({
   );
 }
 
-/** Type and audience chips: "Card cashback", "For your customers". */
+/**
+ * Type and audience chips: "Card cashback", "For your customers". A brand login has no
+ * customers of its own, so there the customer chip reads "For customers".
+ */
 export function OfferChips({ o }: { o: Pick<OfferCard, 'type' | 'audience'> }) {
+  const audience =
+    o.audience === 'customers' && isBrandView() ? 'For customers' : AUDIENCE_LABEL[o.audience];
   return (
     <View style={u.ochips}>
       <Text style={u.ochip}>{OFFER_TYPE_LABEL[o.type]}</Text>
-      <Text style={[u.ochip, o.audience === 'partners' && u.ochipP]}>
-        {AUDIENCE_LABEL[o.audience]}
-      </Text>
+      <Text style={[u.ochip, o.audience === 'partners' && u.ochipP]}>{audience}</Text>
     </View>
   );
 }
@@ -1029,6 +1033,9 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
 
 /** Ruling 416: "Explain to customer" (the product page's offers, the offer page). */
 export function ExplainLink({ onPress }: { onPress: () => void }) {
+  // The explainer is a store's selling tool (its price and shop name on a customer card): not
+  // drawn in a brand login.
+  if (isBrandView()) return null;
   return (
     <Pressable
       accessibilityRole="button"
