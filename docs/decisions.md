@@ -4317,3 +4317,12 @@ JavaScript only. Undo: revert the commit; nothing is stored.
 
 Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
 (GroNext team), not a flat row with a hairline.
+
+## Ruling 546 (owner 09-12-2026): the app opens on the full myGroNext logo
+
+Owner on the Android start-up screen ("the o# screen?? ... use mygronext instead"): the "my" mark alone read as a
+garbled shape. The native start-up screen and the BootScreen after it now show the full myGroNext logo (option A,
+amber "my" + the GroNext wordmark) on white, sized to sit wholly inside the 192 dp circle Android 12 and later show
+(values: [Design tokens](design-tokens.md#app-start-up-screen-owner-09-12-2026)). The native screen reaches phones
+only with the next store build (1.1.0); the BootScreen part is JavaScript and goes by update. The launcher icon and
+the notification icon are not changed. Undo: revert the commit.

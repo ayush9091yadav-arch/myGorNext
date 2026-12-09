@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { BRAND } from '@mygronext/shared';
 import type { ConfigContext } from 'expo/config';
@@ -551,10 +552,10 @@ describe('native start-up screen (expo-splash-screen, 1.1.0)', () => {
     (c.plugins ?? []).find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen') as
       [string, Record<string, unknown>] | undefined;
 
-  it('the mark on white at 200 pt, the same in dark mode (the app has no dark mode)', () => {
+  it('the myGroNext logo on white, the art the whole 288 dp canvas, the same in dark mode (no dark mode)', () => {
     expect(plugin()?.[1]).toEqual({
       image: './assets/brand/splash-icon.png',
-      imageWidth: 200,
+      imageWidth: 288,
       backgroundColor: '#FFFFFF',
       resizeMode: 'contain',
       dark: { image: './assets/brand/splash-icon.png', backgroundColor: '#FFFFFF' },
@@ -562,11 +563,25 @@ describe('native start-up screen (expo-splash-screen, 1.1.0)', () => {
     expect(cfg.userInterfaceStyle).toBe('light');
   });
 
-  it('the art exists, is square 1024, and fits Android 12’s 288 dp splash canvas', () => {
+  it('the art is a 1152 px square (288 dp at xxxhdpi) and the logo sits inside Android 12’s 192 dp circle', () => {
     const png = readFileSync(join(import.meta.dirname, '..', SPLASH.image));
     expect(png.subarray(1, 4).toString()).toBe('PNG');
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 1024]);
-    expect(SPLASH.imageWidth).toBeLessThanOrEqual(288);
+    const size = png.readUInt32BE(16);
+    expect([size, png.readUInt32BE(20)]).toEqual([1152, 1152]);
+    // 8-bit RGBA, not interlaced: the only kind opaquePixels below reads
+    expect([png[24], png[25], png[28]]).toEqual([8, 6, 0]);
+    expect(SPLASH.imageWidth).toBe(288);
+    // owner 09-12-2026: the whole lockup, wide and short, not the square "my" mark
+    const box = opaqueBox(png, size);
+    const pxPerDp = size / 288;
+    const [w, h] = [(box.right - box.left + 1) / pxPerDp, (box.bottom - box.top + 1) / pxPerDp];
+    expect(w).toBeGreaterThan(150);
+    expect(w / h).toBeGreaterThan(5);
+    // every corner of the logo at least 8 dp inside the 192 dp circle
+    const c = (size - 1) / 2;
+    for (const x of [box.left, box.right])
+      for (const y of [box.top, box.bottom])
+        expect(Math.hypot(x - c, y - c) / pxPerDp).toBeLessThanOrEqual(96 - 8);
   });
 
   it('every profile carries it, and the package is the SDK 58 one', () => {
@@ -643,3 +658,43 @@ describe('app attestation build settings (Ruling 533)', () => {
     ).toBe('the production profile needs the production OTA certificate, not the dev one');
   });
 });
+
+/** The box around every visible pixel of an 8-bit RGBA PNG (no interlace). */
+function opaqueBox(png: Buffer, size: number) {
+  const chunks: Buffer[] = [];
+  for (let at = 8; at < png.length;) {
+    const len = png.readUInt32BE(at);
+    if (png.toString('latin1', at + 4, at + 8) === 'IDAT')
+      chunks.push(png.subarray(at + 8, at + 8 + len));
+    at += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = size * 4;
+  let prev = Buffer.alloc(stride);
+  const box = { left: size, right: -1, top: size, bottom: -1 };
+  for (let y = 0; y < size; y++) {
+    const filter = raw[y * (stride + 1)];
+    const row = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    for (let i = 0; i < stride; i++) {
+      const a = i >= 4 ? (row[i - 4] ?? 0) : 0;
+      const b = prev[i] ?? 0;
+      const cc = i >= 4 ? (prev[i - 4] ?? 0) : 0;
+      const p = a + b - cc;
+      const pa = Math.abs(p - a),
+        pb = Math.abs(p - b),
+        pc = Math.abs(p - cc);
+      const pred =
+        [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : cc][filter ?? 0] ?? 0;
+      row[i] = ((row[i] ?? 0) + pred) & 0xff;
+    }
+    for (let x = 0; x < size; x++)
+      if ((row[x * 4 + 3] ?? 0) > 0) {
+        box.left = Math.min(box.left, x);
+        box.right = Math.max(box.right, x);
+        box.top = Math.min(box.top, y);
+        box.bottom = Math.max(box.bottom, y);
+      }
+    prev = row;
+  }
+  return box;
+}
