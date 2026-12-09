@@ -237,10 +237,11 @@ describe('announcements sync (Ruling 411)', () => {
     expect((await rows()).map((r) => r.code)).toEqual(['PA-1']);
   });
 
-  it('an empty feed (everything withdrawn) clears the bar', async () => {
+  it('an empty feed Sales Connect confirms (everything withdrawn) clears the bar', async () => {
     source.value = doc([item('PA-1')]);
     await run();
-    source.value = doc([]);
+    // Ruling 549: an unconfirmed empty feed is held back; emptyConfirmed says it is real
+    source.value = { ...doc([]), emptyConfirmed: true };
     expect(await run()).toEqual({ outcome: 'ok', announcements: 0, refused: 0 });
     expect(await rows()).toEqual([]);
   });

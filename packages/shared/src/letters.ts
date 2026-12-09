@@ -96,6 +96,8 @@ export const LettersFeed = z.strictObject({
   kind: z.literal('letters'),
   generatedAt: z.iso.datetime(),
   letters: z.array(FeedLetter).max(LETTER_LIMITS.letters),
+  /** Ruling 549: Sales Connect says an empty set is real, not a failed export. */
+  emptyConfirmed: z.literal(true).optional(),
 });
 export type LettersFeed = z.infer<typeof LettersFeed>;
 

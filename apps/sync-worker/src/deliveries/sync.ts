@@ -58,6 +58,16 @@ export interface DeliverySyncResult {
   ignored: number;
 }
 
+/** The fast pass failed for every store it asked (Ruling 549). */
+export class DeliveryFeedFailing extends Error {
+  constructor(
+    readonly stores: number,
+    readonly reason: string,
+  ) {
+    super(`delivery feed failed for every store asked (${stores})`);
+  }
+}
+
 /** Lock key shared by both passes (class, per-firm object). */
 const LOCK = `pg_advisory_xact_lock(hashtext('delivery_sync'), hashtext($1::text))`;
 const TRY_LOCK = LOCK.replace('pg_advisory_xact_lock', 'pg_try_advisory_xact_lock');
@@ -117,10 +127,13 @@ export async function syncFirmDeliveries(
     const store = new Map<string, { state: 'out_for_delivery' | 'delivered'; on: string | null }>();
     const keep = new Set<string>();
     let ignored = 0;
+    let answered = 0;
     for (let i = 0; i < docs.length; i += DELIVERY_FEED_MAX_INVOICES) {
       const batch = docs.slice(i, i + DELIVERY_FEED_MAX_INVOICES).map((d) => d.doc_entry);
       const asked = new Set(batch);
-      for (const row of await source.states(firm.card_code, batch)) {
+      const answer = await source.states(firm.card_code, batch);
+      answered += answer.length;
+      for (const row of answer) {
         const id = asked.has(row.invoiceDocEntry) ? idOf.get(row.invoiceDocEntry) : undefined;
         if (id === undefined || store.has(id) || keep.has(id)) {
           ignored += 1;
@@ -138,9 +151,14 @@ export async function syncFirmDeliveries(
 
     if (!fresh) await c.query(`SELECT ${LOCK}`, [firmId]);
     const writtenAt = clock();
-    const clear = fresh
-      ? []
-      : docs.map((d) => d.id).filter((id) => !store.has(id) && !keep.has(id));
+    // Ruling 549 (worker review finding 3): an answer with no entry at all is "no news", never
+    // "nothing is out or delivered": one empty answer (a Sales Connect glitch, a half-restored
+    // database) must not take every "Delivered" off the store's screens. Only an answer that
+    // lists something clears what it leaves out.
+    const clear =
+      fresh || answered === 0
+        ? []
+        : docs.map((d) => d.id).filter((id) => !store.has(id) && !keep.has(id));
     // A row written after this pass began is newer than this pass's answer: left alone.
     const cleared =
       (
@@ -212,25 +230,39 @@ export async function syncFreshDeliveries(deps: DeliverySyncDeps): Promise<numbe
   const live = new Set(rows.map((r) => r.firm_id));
   for (const id of lastAsked.keys()) if (!live.has(id)) lastAsked.delete(id);
   let stored = 0;
+  let failed = 0;
+  let lastReason = 'unknown';
   for (const firm_id of due) {
     lastAsked.set(firm_id, (askSeq += 1));
     try {
       stored += (await syncFirmDeliveries(deps, firm_id, { fresh: true })).stored;
     } catch (err) {
+      failed += 1;
+      lastReason =
+        err instanceof Error && 'reason' in err && typeof err.reason === 'string'
+          ? err.reason
+          : err instanceof Error
+            ? err.constructor.name
+            : 'unknown';
       deps.log.warn(
-        {
-          job: 'delivery_fresh',
-          firm_id,
-          reason:
-            err instanceof Error && 'reason' in err && typeof err.reason === 'string'
-              ? err.reason
-              : err instanceof Error
-                ? err.constructor.name
-                : 'unknown',
-        },
+        { job: 'delivery_fresh', firm_id, reason: lastReason },
         'fast delivery pass failed for a store, stored states kept',
       );
     }
+  }
+  // Ruling 549 (worker review finding 3): the feed failed for every store asked (a rotated key,
+  // SC-3 down): `delivery_feed_failing` once a day, and the pass fails, so the job watch counts it.
+  if (due.length > 0 && failed === due.length) {
+    const reason = /^[a-z][a-z_]{0,39}(_\d{3})?$/.test(lastReason) ? lastReason : 'error';
+    await deps.pool.query(
+      `INSERT INTO audit.alert (at, severity, code, detail)
+       SELECT $1, 2, 'delivery_feed_failing', $2::jsonb
+        WHERE NOT EXISTS (
+          SELECT 1 FROM audit.alert
+           WHERE code = 'delivery_feed_failing' AND at > $1::timestamptz - interval '24 hours')`,
+      [now, JSON.stringify({ reason, count: failed })],
+    );
+    throw new DeliveryFeedFailing(failed, reason);
   }
   deps.log.info(
     {

@@ -272,6 +272,12 @@ describe('OrderIssuePushJob', () => {
     expect(received).toHaveLength(0);
     expect((await row(waiting)).push_state).toBe('pending');
     expect((await row(lost)).push_state).toBe('refused');
+    // Ruling 549 (review finding 10): a refused request for help that is still open is alerted, by id.
+    const a = await admin.query<{ detail: { issues: string[] } }>(
+      `SELECT detail FROM audit.alert WHERE code = 'order_issue_push_refused'`,
+    );
+    expect(a.rows).toHaveLength(1);
+    expect(a.rows[0]!.detail.issues).toContain(lost);
   });
 
   it('409 counts as received; a signed 422 is final; an unsigned one or a 503 is tried again', async () => {
@@ -425,7 +431,7 @@ describe('OrderIssueStatusJob', () => {
     ]);
   });
 
-  it('an author, an internal note or a stock key refuses the whole answer', async () => {
+  it('an entry with an author, an internal note or a stock key is left out, never applied (Ruling 549)', async () => {
     const id = await issue(await order());
     await sent(id);
     for (const extra of [
@@ -441,7 +447,7 @@ describe('OrderIssueStatusJob', () => {
         unknown: [],
       });
       const r = await statusJob().runOnce();
-      expect(r.outcome, JSON.stringify(extra)).toBe('failed');
+      expect(r.outcome, JSON.stringify(extra)).toBe('ok');
       expect((await row(id)).status).toBe('open');
     }
     expect(await alerts()).toContain('order_issue_status_refused');

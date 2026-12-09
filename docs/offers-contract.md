@@ -199,6 +199,20 @@ of decision 120 ("guarantee", "assured", "coming soon", "launching soon", "stay 
 phone numbers and the stock, delivery and ordering words are still refused there, and GroNext's own texts (the
 `partnerNote`, add-on names) still refuse the promise words.
 
+## Shrink guard and `emptyConfirmed` (Ruling 549)
+
+The document may carry `"emptyConfirmed": true` at the top level (optional; leave it out normally).
+
+- A run that would leave **no** offers and bundles where offers and bundles are stored now, or **under half** of them when at least 4 are
+  stored, is held back: nothing is written, the last good copy stays on every screen, and `offers_feed_rejected`
+  (reason `shrunk`, detail `before` and `kept`) is raised once a day. The next run tries again.
+- Only stored offers and bundles the new list would still keep count as `before` (an offer or bundle whose end date is today or later), so ordinary expiry never trips it.
+- An **empty** list is applied only when the document says `"emptyConfirmed": true` (Sales Connect really has nothing to
+  show). It never lets a shrunken, non-empty list through.
+- `CATALOGUE_ALLOW_SHRINK=true` on the worker switches the guard off for every feed, for one deliberate clear-out; set it
+  back after.
+- A offer or bundle refused for its text is **not deleted**: its last good stored copy (and its lines and add-ons) stays, and only the update is skipped. One that was never stored is not added.
+
 ## Never sent
 
 The feed must never carry any of these, under any key name:

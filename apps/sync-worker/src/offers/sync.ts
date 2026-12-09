@@ -34,6 +34,7 @@ import {
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import { FeedRejected } from '../catalogue/source.js';
+import { feedShrinks } from '../feed-guard.js';
 import type { OffersSource } from './source.js';
 
 const LOCK_KEY = 'offers_sync';
@@ -53,6 +54,8 @@ export interface OffersSyncDeps {
   source: OffersSource;
   log: Logger;
   now?: () => Date;
+  /** CATALOGUE_ALLOW_SHRINK=true: the shrink guard is off (Ruling 549). */
+  allowShrink?: boolean;
 }
 
 /**
@@ -179,7 +182,17 @@ export class OffersSync {
       else bundles.push(clean);
     }
 
-    await this.write(c, now, offers, bundles);
+    const held = await this.write(c, now, today, offers, bundles, refused, {
+      confirmed: feed.emptyConfirmed === true,
+    });
+    if (held !== null) {
+      this.deps.log.warn(
+        { job: 'offers_sync', outcome: 'held', reason: 'shrunk', ...held },
+        'offers feed held back',
+      );
+      await this.alert(now, 'offers_feed_rejected', { reason: 'shrunk', ...held });
+      return { outcome: 'rejected', reason: 'shrunk' };
+    }
     const dropped = refused.offers.length + refused.bundles.length;
     if (dropped > 0)
       await this.alert(now, 'offers_text_refused', {
@@ -199,16 +212,57 @@ export class OffersSync {
     return { outcome: 'ok', offers: offers.length, bundles: bundles.length, refused: dropped };
   }
 
+  /**
+   * Returns null when written, or the counts when the shrink guard held the run back (Ruling 549:
+   * nothing written). An offer or bundle refused for its text keeps its stored row, lines and
+   * add-ons (the last good words); one never stored is simply not added.
+   */
   private async write(
     c: pg.PoolClient,
     now: Date,
+    today: string,
     offers: FeedOffer[],
     bundles: FeedBundle[],
-  ): Promise<void> {
+    refused: { offers: string[]; bundles: string[] },
+    opts: { confirmed: boolean },
+  ): Promise<{ before: number; kept: number } | null> {
     const O = offers;
     const B = bundles;
     try {
       await c.query('BEGIN');
+      const stayO = (
+        await c.query<{ code: string }>(
+          'SELECT code FROM catalogue.offer WHERE code = ANY($1::text[])',
+          [refused.offers],
+        )
+      ).rows.map((x) => x.code);
+      const stayB = (
+        await c.query<{ code: string }>(
+          'SELECT code FROM catalogue.bundle WHERE code = ANY($1::text[])',
+          [refused.bundles],
+        )
+      ).rows.map((x) => x.code);
+      // Only what the new set would still keep counts: an offer past its end leaves by itself.
+      const before = (
+        await c.query<{ n: number }>(
+          `SELECT (SELECT count(*) FROM catalogue.offer WHERE valid_to >= $1::date)::int
+                + (SELECT count(*) FROM catalogue.bundle WHERE valid_to IS NULL OR valid_to >= $1::date)::int
+                  AS n`,
+          [today],
+        )
+      ).rows[0]!.n;
+      const kept = O.length + B.length + stayO.length + stayB.length;
+      if (
+        feedShrinks({
+          before,
+          kept,
+          emptyConfirmed: opts.confirmed,
+          allowShrink: this.deps.allowShrink,
+        })
+      ) {
+        await c.query('ROLLBACK');
+        return { before, kept };
+      }
       await c.query(
         `INSERT INTO catalogue.offer (code, brand_code, category, title, offer_type, audience,
                                       valid_from, valid_to, partner_note)
@@ -232,10 +286,14 @@ export class OffersSync {
         ],
       );
       await c.query('DELETE FROM catalogue.offer WHERE code <> ALL($1::text[])', [
-        O.map((o) => o.code),
+        [...O.map((o) => o.code), ...stayO],
       ]);
-      // Lines (and their items, by cascade) are replaced whole on every run.
-      await c.query('DELETE FROM catalogue.offer_line');
+      // Lines (and their items, by cascade) are replaced whole on every run, except those of an
+      // offer refused for its text, which keep their last good lines.
+      await c.query(
+        'DELETE FROM catalogue.offer_line WHERE offer_id IN (SELECT id FROM catalogue.offer WHERE code <> ALL($1::text[]))',
+        [stayO],
+      );
       // Owner 28-11: a line with "Show to partners" unticked never reaches the app.
       const L = O.flatMap((o) =>
         o.lines
@@ -326,9 +384,12 @@ export class OffersSync {
         ],
       );
       await c.query('DELETE FROM catalogue.bundle WHERE code <> ALL($1::text[])', [
-        B.map((b) => b.code),
+        [...B.map((b) => b.code), ...stayB],
       ]);
-      await c.query('DELETE FROM catalogue.bundle_add_on');
+      await c.query(
+        'DELETE FROM catalogue.bundle_add_on WHERE bundle_id IN (SELECT id FROM catalogue.bundle WHERE code <> ALL($1::text[]))',
+        [stayB],
+      );
       const A = B.flatMap((b) => b.addOns.map((a, ord) => ({ code: b.code, ord, a })));
       await c.query(
         `INSERT INTO catalogue.bundle_add_on (bundle_id, ord, item_code, name, units, category)
@@ -352,9 +413,10 @@ export class OffersSync {
          VALUES (true, $1, $2, $3)
          ON CONFLICT (id) DO UPDATE SET synced_at = EXCLUDED.synced_at,
            offers = EXCLUDED.offers, bundles = EXCLUDED.bundles`,
-        [now, O.length, B.length],
+        [now, O.length + stayO.length, B.length + stayB.length],
       );
       await c.query('COMMIT');
+      return null;
     } catch (err) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw err;

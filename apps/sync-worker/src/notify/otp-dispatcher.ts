@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { OTP_LENGTH } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
+import { type JobState, type JobWatch, jobWatch } from '../schedule.js';
 import { SendFailed, type WhatsAppSender } from './whatsapp.js';
 
 /** An OTP_LENGTH-digit login code from the CSPRNG, zero-padded. */
@@ -21,7 +22,19 @@ export interface OtpDispatcherDeps {
   /** At most one provider warm-up in this long (default OTP_WARM_GAP_MS). */
   warmGapMs?: number;
   now?: () => number;
+  /** Where each pass reports (default: the worker's job watch), from start() on. */
+  watch?: JobWatch;
 }
+
+/**
+ * Ruling 549 (worker review finding 1): `otp_send_failing` (severity 1, at most once an hour)
+ * when login codes stop going out: at once for a refusal that will not heal by itself (401/403:
+ * the token is revoked or expired; 404: the template is paused or gone), else after this many
+ * failed sends in a row (429, a 5xx, the network). Detail: the HTTP status word and the count.
+ */
+export const OTP_FAIL_ALERT_AFTER = 3;
+const OTP_PERMANENT_STATUSES: ReadonlySet<number> = new Set([401, 403, 404]);
+const OTP_ALERT_REPEAT_MINUTES = 60;
 
 /**
  * Sign-in speed (09-12-2026): the API notifies `otp_warm` when a code request arrives, before its
@@ -43,6 +56,8 @@ export class OtpDispatcher {
   private listener: pg.Client | null = null;
   private stopped = false;
   private lastWarm = Number.NEGATIVE_INFINITY;
+  private failsInRow = 0;
+  private jobState: JobState | null = null;
 
   constructor(private readonly deps: OtpDispatcherDeps) {}
 
@@ -86,8 +101,10 @@ export class OtpDispatcher {
         .catch((e: unknown) =>
           this.deps.log.warn({ challengeId, reason: reasonOf(e) }, 'otp mark_otp_sent failed'),
         );
+      this.failsInRow = 0;
       this.deps.log.info({ challengeId, mobile, providerMs }, 'otp sent');
     } catch (err) {
+      this.failsInRow++;
       await this.deps.pool
         .query('SELECT auth.fail_otp_send($1)', [challengeId])
         .catch((e: unknown) =>
@@ -95,7 +112,31 @@ export class OtpDispatcher {
         );
       // Only the error class and status: a provider message may echo the request.
       this.deps.log.warn({ challengeId, mobile, reason: reasonOf(err) }, 'otp send failed');
+      await this.failingAlert(err).catch((e: unknown) =>
+        this.deps.log.error({ reason: reasonOf(e) }, 'otp_send_failing alert not written'),
+      );
     }
+  }
+
+  private async failingAlert(err: unknown): Promise<void> {
+    const status = err instanceof SendFailed ? err.status : null;
+    const permanent = status !== null && OTP_PERMANENT_STATUSES.has(status);
+    if (!permanent && this.failsInRow < OTP_FAIL_ALERT_AFTER) return;
+    const now = new Date((this.deps.now ?? Date.now)());
+    // A fixed word (mailable): `http_401`, `network`, else `error`.
+    const reason =
+      err instanceof SendFailed ? (status === null ? 'network' : `http_${status}`) : 'error';
+    const r = await this.deps.pool.query(
+      `INSERT INTO audit.alert (at, severity, code, detail)
+       SELECT $1, 1, 'otp_send_failing', $2::jsonb
+        WHERE NOT EXISTS (
+          SELECT 1 FROM audit.alert
+           WHERE code = 'otp_send_failing'
+             AND at > $1::timestamptz - make_interval(mins => $3))`,
+      [now, JSON.stringify({ reason, count: this.failsInRow }), OTP_ALERT_REPEAT_MINUTES],
+    );
+    if ((r.rowCount ?? 0) > 0)
+      this.deps.log.error({ reason, count: this.failsInRow }, 'login codes are not going out');
   }
 
   /** Runs until the queue is empty; concurrent wake-ups fold into one more pass. */
@@ -104,15 +145,20 @@ export class OtpDispatcher {
       this.again = true;
       return this.running;
     }
+    const watch = this.deps.watch ?? jobWatch;
+    if (this.jobState !== null) watch.started(this.jobState);
     this.running = (async () => {
+      let ok = true;
       try {
         do {
           this.again = false;
           while (!this.stopped && (await this.runOnce()) === BATCH);
         } while (this.again && !this.stopped);
       } catch (err) {
+        ok = false;
         this.deps.log.warn({ reason: reasonOf(err) }, 'otp dispatcher pass failed');
       } finally {
+        if (this.jobState !== null) watch.ended(this.jobState, ok);
         this.running = null;
       }
     })();
@@ -123,6 +169,11 @@ export class OtpDispatcher {
   async start(listener: pg.Client): Promise<void> {
     this.stopped = false;
     this.listener = listener;
+    // Ruling 549 (finding 12): each pass reports to the job watch (stalled, or failing).
+    this.jobState ??= (this.deps.watch ?? jobWatch).register(
+      'otp_dispatcher',
+      this.deps.pollMs ?? 2000,
+    );
     listener.on('notification', (n: { channel?: string }) => {
       if (n.channel === 'otp_warm') this.warm();
       else void this.wake();

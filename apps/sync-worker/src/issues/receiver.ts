@@ -8,8 +8,9 @@
  * answer must be signed the same way over its exact bytes and name the same issue id, or it does
  * not count. Errors and logs never carry a key, a signature or the partner's text.
  *
- * Only an answer that says the BODY is unacceptable (400, 413, 422) is final. Every other answer
- * is tried again (ruling 151): a 401/403 (a key not yet shared), a 404 (the endpoint not yet
+ * Only an answer that says the BODY is unacceptable (400, 413, 422), signed by Sales Connect and
+ * naming this request's event id (Ruling 549), is final. Every other answer is tried again
+ * (ruling 151): an unsigned refusal (a proxy or WAF page), a 401/403 (a key not yet shared), a 404 (the endpoint not yet
  * deployed), a 429 or a proxy's error page say nothing about the report, and must not lose it.
  */
 import { randomUUID } from 'node:crypto';
@@ -104,21 +105,26 @@ export class HttpIssueReceiver implements IssueReceiver {
     } catch (err) {
       return { kind: 'retry', reason: err instanceof Error ? err.name : 'network' };
     }
-    if (res.status !== 200 && res.status !== 409) {
+    // Ruling 549 (worker review finding 9): a refusal (400, 413, 422) is final only when Sales
+    // Connect signed it for THIS request (as orders, Ruling 274): a proxy's, a WAF's or a
+    // framework's own error page, or a replayed refusal, is tried again and never loses a report.
+    const refusal = FINAL_STATUSES.has(res.status);
+    if (res.status !== 200 && res.status !== 409 && !refusal) {
       await res.body?.cancel().catch(() => undefined);
-      return FINAL_STATUSES.has(res.status)
-        ? { kind: 'refused', status: res.status }
-        : { kind: 'retry', reason: `http_${res.status}` };
+      return { kind: 'retry', reason: `http_${res.status}` };
     }
+    const retry = (reason: string): PushAnswer => ({
+      kind: 'retry',
+      reason: refusal ? `http_${res.status}_${reason}` : reason,
+    });
     let bytes: Buffer;
     try {
       bytes = await readCapped(res, MAX_ANSWER_BYTES, () => new Error('too_large'));
     } catch (err) {
       // Over the cap, or the connection dropped mid-answer: not delivered, tried again.
-      return {
-        kind: 'retry',
-        reason: err instanceof Error && err.message === 'too_large' ? 'too_large' : 'answer_cut',
-      };
+      return retry(
+        err instanceof Error && err.message === 'too_large' ? 'too_large' : 'answer_cut',
+      );
     }
     const h = (n: string): string => res.headers.get(n) ?? '';
     const verdict = verifySignature(
@@ -132,7 +138,11 @@ export class HttpIssueReceiver implements IssueReceiver {
       this.o.keys,
       this.now(),
     );
-    if (!verdict.ok) return { kind: 'retry', reason: `answer_${verdict.reason}` };
+    if (!verdict.ok) return retry(`answer_${verdict.reason}`);
+    if (refusal) {
+      if (h('x-portal-event-id') !== eventId) return retry('answer_other_event');
+      return { kind: 'refused', status: res.status };
+    }
     let json: unknown;
     try {
       json = JSON.parse(bytes.toString('utf8'));

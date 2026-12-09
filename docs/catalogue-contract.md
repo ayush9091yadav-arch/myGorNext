@@ -117,7 +117,10 @@ All objects are strict: an unknown field anywhere makes the whole document inval
 - An item missing from a good feed is deleted on the portal, with its photos, on that run. A feed that would keep no
   item at all, or fewer than half of the last good run's items when that run had 20 or more, is rejected instead
   (reason `shrunk`, old catalogue kept, alert) unless the worker runs with `CATALOGUE_ALLOW_SHRINK=true` for a
-  deliberate clear-out.
+  deliberate clear-out. The same guard now covers the offers, letters, announcements, team and schemes feeds
+  (Ruling 549, `apps/sync-worker/src/feed-guard.ts`; see each contract).
+- Sales Connect unreachable: the run fails (the job watch counts it), and `catalogue_stale` is raised once the last good
+  run is over 6 hours old (Ruling 549; prices are withheld from stores at 24 hours).
 - `photoHost` must be one of the worker's `CATALOGUE_PHOTO_HOSTS` (fixture feeds: `local`), else the run is rejected
   (reason `photo_host`).
 - Photos: JPEG, PNG or WebP, at most 10 MB each. The portal fetches them from `photoHost` only, re-encodes them and

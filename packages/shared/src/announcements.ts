@@ -126,6 +126,8 @@ export const AnnouncementsFeed = z.strictObject({
   kind: z.literal('announcements'),
   generatedAt: z.iso.datetime({ offset: true }),
   announcements: z.array(FeedAnnouncement).max(ANNOUNCEMENTS_MAX),
+  /** Ruling 549: Sales Connect says an empty set is real, not a failed export. */
+  emptyConfirmed: z.literal(true).optional(),
 });
 export type AnnouncementsFeed = z.infer<typeof AnnouncementsFeed>;
 

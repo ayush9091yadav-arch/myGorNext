@@ -1,21 +1,18 @@
 {
- "v": 1,
- "generated_at": "2026-12-03T19:23:05Z",
- "broadcasts": [
-  {
-   "id": "MGN-2026-00001",
-   "title": "Diwali hours",
-   "text": "Our branches close at 2 PM on Friday. Thank you.",
-   "opens": {
-    "kind": "home",
-    "ref": null
-   },
-   "send_at": "2026-12-03T19:23:05Z",
-   "expires_at": "2026-12-04T19:23:05Z",
-   "card_codes": [
-    "C-DEV-0001",
-    "C-DEV-0002"
-   ]
-  }
- ]
+  "v": 1,
+  "generated_at": "2026-12-03T19:23:05Z",
+  "broadcasts": [
+    {
+      "id": "MGN-2026-00001",
+      "title": "Diwali hours",
+      "text": "Our branches close at 2 PM on Friday. Thank you.",
+      "opens": {
+        "kind": "home",
+        "ref": null
+      },
+      "send_at": "2026-12-03T19:23:05Z",
+      "expires_at": "2026-12-04T19:23:05Z",
+      "card_codes": ["C-DEV-0001", "C-DEV-0002"]
+    }
+  ]
 }

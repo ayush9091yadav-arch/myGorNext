@@ -172,6 +172,8 @@ export const SchemesFeed = z.strictObject({
   generated_at: IsoTime,
   schemes: z.array(FeedScheme).max(SCHEMES_MAX),
   progress: z.array(FeedSchemeProgress).max(SCHEME_PROGRESS_MAX),
+  /** Ruling 549: confirms an empty schemes list AND an empty progress list are real. */
+  emptyConfirmed: z.literal(true).optional(),
 });
 export type SchemesFeed = z.infer<typeof SchemesFeed>;
 

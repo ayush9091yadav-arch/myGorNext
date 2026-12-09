@@ -35,19 +35,19 @@ exist, requests wait in their outbox and the partner sees **Requested**.
 
 ## 2. The push (`account_deletion_request`)
 
-| Field | Meaning |
-| --- | --- |
-| `v` | `1` |
-| `kind` | `account_deletion_request` |
-| `id` | the request's uuid; Sales Connect dedupes on it (a repeat answers 409 with the same ack) |
-| `personRef` | the person's Partner User name (`PU-…`), as in `docs/provisioning-contract.md` |
-| `name` | the person's display name, 1-140 characters |
-| `mobileLast4` | the last 4 digits of the person's mobile (never the full number) |
-| `firms` | 1-10 objects `{ cardCode, role }` (`owner` / `accounts` / `purchaser` / `viewer`): the person's active memberships at request time |
-| `lastOwnerOf` | card codes of the firms where this person is the only active Owner login (so GroNext knows the firm loses its owner access) |
-| `source` | `app` or `web` |
-| `reason` | the partner's optional note, plain text 0-500 characters, or `null` |
-| `createdAt` | when the request was confirmed (UTC ISO) |
+| Field         | Meaning                                                                                                                            |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `v`           | `1`                                                                                                                                |
+| `kind`        | `account_deletion_request`                                                                                                         |
+| `id`          | the request's uuid; Sales Connect dedupes on it (a repeat answers 409 with the same ack)                                           |
+| `personRef`   | the person's Partner User name (`PU-…`), as in `docs/provisioning-contract.md`                                                     |
+| `name`        | the person's display name, 1-140 characters                                                                                        |
+| `mobileLast4` | the last 4 digits of the person's mobile (never the full number)                                                                   |
+| `firms`       | 1-10 objects `{ cardCode, role }` (`owner` / `accounts` / `purchaser` / `viewer`): the person's active memberships at request time |
+| `lastOwnerOf` | card codes of the firms where this person is the only active Owner login (so GroNext knows the firm loses its owner access)        |
+| `source`      | `app` or `web`                                                                                                                     |
+| `reason`      | the partner's optional note, plain text 0-500 characters, or `null`                                                                |
+| `createdAt`   | when the request was confirmed (UTC ISO)                                                                                           |
 
 At most 16 KB. Answer: signed `account_deletion_ack` `{ v, kind, id, name }` (`name` = the Sales Connect document)
 with 200, or 409 for a duplicate. A signed 400/413/422 is final (e.g. `unknown_person`); the partner then reads "Not
@@ -81,14 +81,14 @@ as received (the portal sends these exact bytes: keys in the order above, no spa
 Every 5 minutes the worker asks about up to 50 acknowledged, undecided requests:
 `{ v: 1, kind: "account_deletion_status_request", ids }`. The signed answer (at most 256 KB):
 
-| Field | Meaning |
-| --- | --- |
-| `v`, `kind` | `1`, `account_deletion_status` |
-| `generatedAt` | when the answer was made |
-| `requests` | one per known id: `id`, `personRef`, `status` (`requested` / `in_review` / `approved` / `rejected` / `cancelled`), `statusAt`, `reason` (only for `rejected`: plain text 1-500 characters written for the partner; else `null`) |
-| `unknown` | ids Sales Connect does not know |
+| Field         | Meaning                                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `v`, `kind`   | `1`, `account_deletion_status`                                                                                                                                                                                                  |
+| `generatedAt` | when the answer was made                                                                                                                                                                                                        |
+| `requests`    | one per known id: `id`, `personRef`, `status` (`requested` / `in_review` / `approved` / `rejected` / `cancelled`), `statusAt`, `reason` (only for `rejected`: plain text 1-500 characters written for the partner; else `null`) |
+| `unknown`     | ids Sales Connect does not know                                                                                                                                                                                                 |
 
-Strict shape: an extra field refuses the whole answer. An entry whose `personRef` differs from the request's is ignored
+Strict shape: an extra field in an entry leaves that entry out (named in `account_deletion_status_refused`, Ruling 549; the rest is applied); one outside the entries refuses the whole answer. An entry whose `personRef` differs from the request's is ignored
 and alerted.
 
 - `in_review`: the partner sees "Being reviewed".

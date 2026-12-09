@@ -9,8 +9,11 @@
  * old schemes stay, and a severity-2 `schemes_feed_rejected` alert (reason + key paths, never
  * values) is raised at most once in 24 hours. A network error just fails the run; when the last
  * good run is over 2 hours old a `schemes_stale` alert says so before the schemes are hidden at 24
- * hours (the API's rule). Shrink guard: an empty scheme list when the last run had 5 or more is
- * refused (`shrunk`) unless CATALOGUE_ALLOW_SHRINK.
+ * hours (the API's rule). Shrink guard (Ruling 549, feed-guard.ts): a run that would empty or
+ * halve the schemes on show, or SEPARATELY the progress rows (which drive the ledger), is held back
+ * whole (`schemes_feed_rejected`, reason `shrunk`, counts), unless the feed says `emptyConfirmed`
+ * (an empty set, nothing else) or CATALOGUE_ALLOW_SHRINK. A scheme refused for its text keeps its
+ * stored row, progress and ledger as they were (Ruling 549).
  *
  * A good feed: a scheme with a text that may not be shown (markup, link, contact, NLC) is dropped
  * on its own with one `schemes_text_refused` alert a day (codes only); a scheme ended more than 90
@@ -32,6 +35,7 @@ import {
   type FeedScheme,
   type FeedSchemeProgress,
   SCHEME_ENDING_DAYS,
+  NOTIFY_RECENT_DAYS,
   SCHEME_NOTICE_NAME_MAX,
   SCHEMES_ENDED_KEEP_DAYS,
   type SchemeFacts,
@@ -51,6 +55,7 @@ import type { Logger } from 'pino';
 import { createHash } from 'node:crypto';
 import { PhotoRejected, reencode } from '../catalogue/photos.js';
 import { FeedRejected } from '../catalogue/source.js';
+import { feedShrinks } from '../feed-guard.js';
 import { SchemePhotoRefused, type SchemesSource } from './source.js';
 
 const LOCK_KEY = 'schemes_sync';
@@ -59,8 +64,6 @@ const MAX_ALERT_PATHS = 10;
 const MAX_ALERT_CODES = 20;
 /** An unreachable feed this long after the last good run raises `schemes_stale`. */
 const STALE_ALERT_HOURS = 2;
-/** The shrink guard: an empty list is refused when the last run kept at least this many. */
-const SHRINK_MIN_SCHEMES = 5;
 const CHUNK = 2000;
 /** At most this many photos are fetched in one run; the rest follow on the next (15 minutes). */
 const PHOTOS_PER_RUN = 60;
@@ -75,7 +78,7 @@ export interface SchemesSyncDeps {
   source: SchemesSource;
   log: Logger;
   now?: () => Date;
-  /** CATALOGUE_ALLOW_SHRINK: let an empty feed through. */
+  /** CATALOGUE_ALLOW_SHRINK: the shrink guard is off (Ruling 549, feed-guard.ts). */
   allowShrink?: boolean;
 }
 
@@ -141,6 +144,9 @@ function cleanScheme(s: FeedScheme): FeedScheme | null {
     }),
   };
 }
+
+/** Amounts are written to numeric: cut the float noise of the feed to 2 decimals (Ruling 549). */
+const r2 = (n: number | null): number | null => (n === null ? null : Math.round(n * 100) / 100);
 
 const duplicate = (xs: string[]): boolean => new Set(xs).size !== xs.length;
 
@@ -215,16 +221,21 @@ export class SchemesSync {
       if (clean === null) refused.push(s.code);
       else schemes.push(clean);
     }
-    if (
-      this.deps.allowShrink !== true &&
-      schemes.length === 0 &&
-      (await this.lastCount(c)) >= SHRINK_MIN_SCHEMES
-    )
-      return this.reject(now, 'shrunk');
-
-    const out = await this.write(c, now, today, schemes, feed.progress);
+    const out = await this.write(c, now, today, oldest, schemes, feed.progress, refused, {
+      schemes: feed.emptyConfirmed === true && feed.schemes.length === 0,
+      progress: feed.emptyConfirmed === true && feed.progress.length === 0,
+    });
+    if (out.held !== undefined) {
+      const { part, before, kept } = out.held;
+      this.deps.log.warn(
+        { job: 'schemes_sync', outcome: 'held', reason: 'shrunk', part, before, kept },
+        'schemes feed held back',
+      );
+      await this.alert(now, 'schemes_feed_rejected', { reason: 'shrunk', part, before, kept });
+      return { outcome: 'rejected', reason: 'shrunk' };
+    }
     // The photos follow the committed run: a photo that cannot be had never blocks the schemes.
-    await this.syncPhotos(c, now, schemes);
+    await this.syncPhotos(c, now, schemes, out.stay);
     if (refused.length > 0)
       await this.alert(now, 'schemes_text_refused', { codes: refused.slice(0, MAX_ALERT_CODES) });
     this.deps.log.info(
@@ -255,7 +266,12 @@ export class SchemesSync {
    * refused or cannot be fetched is skipped (a `scheme_photo_refused` alert, codes only) and
    * retried by the next run; it never fails the schemes.
    */
-  private async syncPhotos(c: pg.PoolClient, now: Date, schemes: FeedScheme[]): Promise<void> {
+  private async syncPhotos(
+    c: pg.PoolClient,
+    now: Date,
+    schemes: FeedScheme[],
+    stay: string[],
+  ): Promise<void> {
     const held = await c.query<{ code: string; sha256: string }>(
       `SELECT s.code, p.sha256 FROM catalogue.scheme_photo p
          JOIN catalogue.scheme s ON s.id = p.scheme_id`,
@@ -310,9 +326,10 @@ export class SchemesSync {
     await c.query(
       `DELETE FROM catalogue.scheme_photo p USING catalogue.scheme s
         WHERE s.id = p.scheme_id
+          AND s.code <> ALL($3::text[])
           AND NOT EXISTS (SELECT 1 FROM unnest($1::text[], $2::text[]) AS v(code, sha)
                            WHERE v.code = s.code AND v.sha = p.sha256)`,
-      [pairs.map((x) => x.code), pairs.map((x) => x.sha)],
+      [pairs.map((x) => x.code), pairs.map((x) => x.sha), stay],
     );
     if (refused.size > 0)
       await this.alert(now, 'scheme_photo_refused', {
@@ -320,23 +337,32 @@ export class SchemesSync {
       });
   }
 
-  private async lastCount(c: pg.PoolClient): Promise<number> {
-    const r = await c.query<{ schemes: number }>(
-      'SELECT schemes FROM catalogue.scheme_sync_state WHERE id',
-    );
-    return r.rows[0]?.schemes ?? 0;
-  }
-
   private async write(
     c: pg.PoolClient,
     now: Date,
     today: string,
+    oldest: string,
     schemes: FeedScheme[],
     allProgress: FeedSchemeProgress[],
-  ): Promise<{ progress: number; notices: number }> {
+    refusedCodes: string[],
+    confirmed: { schemes: boolean; progress: boolean },
+  ): Promise<{
+    progress: number;
+    notices: number;
+    stay: string[];
+    held?: { part: 'schemes' | 'progress'; before: number; kept: number };
+  }> {
     const S = schemes;
     try {
       await c.query('BEGIN');
+      // Ruling 549: a scheme refused for its text keeps its stored row (the last good words) with
+      // its slabs, items, photos, progress and ledger; a refused one never stored is not added.
+      const stayRows = await c.query<{ code: string }>(
+        'SELECT code FROM catalogue.scheme WHERE code = ANY($1::text[])',
+        [refusedCodes],
+      );
+      const stay = stayRows.rows.map((x) => x.code);
+      const keepCodes = [...S.map((s) => s.code), ...stay];
       const hadState = (await c.query('SELECT 1 FROM catalogue.scheme_sync_state WHERE id'))
         .rowCount;
       // What the last run held, to see what changed (and to send each notice once).
@@ -351,6 +377,74 @@ export class SchemesSync {
            FROM dealer.scheme_progress p JOIN catalogue.scheme s ON s.id = p.scheme_id`,
       );
       const before = new Map(prev.rows.map((r) => [`${r.firm_id}\n${r.code}`, r]));
+
+      // Progress: only known, active firms, and only for schemes that have started.
+      const byCode = new Map(S.map((s) => [s.code, s]));
+      const firms = await c.query<{ id: string; card_code: string }>(
+        'SELECT id, card_code FROM core.firm WHERE active AND card_code = ANY($1::text[])',
+        [[...new Set(allProgress.map((p) => p.card_code))]],
+      );
+      const firmOf = new Map(firms.rows.map((r) => [r.card_code, r.id]));
+      const P = allProgress.flatMap((p) => {
+        const s = byCode.get(p.scheme_code);
+        const firmId = firmOf.get(p.card_code);
+        return s !== undefined && firmId !== undefined && s.valid_from <= today
+          ? [{ p, s, firmId }]
+          : [];
+      });
+      const schemesBefore = (
+        await c.query<{ n: number }>(
+          'SELECT count(*)::int AS n FROM catalogue.scheme WHERE valid_to >= $1::date',
+          [oldest],
+        )
+      ).rows[0]!.n;
+      // Progress that the new set would still keep: the scheme stays, the firm is active.
+      const progressBefore = (
+        await c.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM dealer.scheme_progress p
+             JOIN catalogue.scheme s ON s.id = p.scheme_id AND s.code = ANY($1::text[])
+             JOIN core.firm f ON f.id = p.firm_id AND f.active`,
+          [keepCodes],
+        )
+      ).rows[0]!.n;
+      const stayProgress = (
+        await c.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM dealer.scheme_progress p
+             JOIN catalogue.scheme s ON s.id = p.scheme_id AND s.code = ANY($1::text[])
+             JOIN core.firm f ON f.id = p.firm_id AND f.active`,
+          [stay],
+        )
+      ).rows[0]!.n;
+      const held = (part: 'schemes' | 'progress', before: number, kept: number) => ({
+        part,
+        before,
+        kept,
+      });
+      const schemesKept = S.length + stay.length;
+      const progressKept = P.length + stayProgress;
+      let trip: ReturnType<typeof held> | undefined;
+      if (
+        feedShrinks({
+          before: schemesBefore,
+          kept: schemesKept,
+          emptyConfirmed: confirmed.schemes,
+          allowShrink: this.deps.allowShrink,
+        })
+      )
+        trip = held('schemes', schemesBefore, schemesKept);
+      else if (
+        feedShrinks({
+          before: progressBefore,
+          kept: progressKept,
+          emptyConfirmed: confirmed.progress,
+          allowShrink: this.deps.allowShrink,
+        })
+      )
+        trip = held('progress', progressBefore, progressKept);
+      if (trip !== undefined) {
+        await c.query('ROLLBACK');
+        return { progress: 0, notices: 0, stay, held: trip };
+      }
 
       await c.query(
         `INSERT INTO catalogue.scheme (code, title, kind, status, brand, category, valid_from,
@@ -386,14 +480,17 @@ export class SchemesSync {
         ],
       );
       // Gone from the feed: the scheme goes with its slabs, items, progress and ledger.
-      await c.query('DELETE FROM catalogue.scheme WHERE code <> ALL($1::text[])', [
-        S.map((s) => s.code),
-      ]);
+      await c.query('DELETE FROM catalogue.scheme WHERE code <> ALL($1::text[])', [keepCodes]);
       await c.query('DELETE FROM dealer.scheme_seen WHERE scheme_code <> ALL($1::text[])', [
-        S.map((s) => s.code),
+        keepCodes,
       ]);
 
-      await c.query('DELETE FROM catalogue.scheme_slab');
+      // Replaced whole for the schemes of this run only (a refused scheme keeps its own).
+      await c.query(
+        `DELETE FROM catalogue.scheme_slab WHERE scheme_id IN
+           (SELECT id FROM catalogue.scheme WHERE code = ANY($1::text[]))`,
+        [S.map((s) => s.code)],
+      );
       const SL = S.flatMap((s) => s.slabs.map((x, ord) => ({ code: s.code, ord, x })));
       for (let i = 0; i < SL.length; i += CHUNK) {
         const L = SL.slice(i, i + CHUNK);
@@ -416,19 +513,23 @@ export class SchemesSync {
             L.map((r) => r.ord),
             L.map((r) => r.x.from_qty),
             L.map((r) => r.x.to_qty),
-            L.map((r) => r.x.from_value),
-            L.map((r) => r.x.support_per_unit),
+            L.map((r) => r2(r.x.from_value)),
+            L.map((r) => r2(r.x.support_per_unit)),
             L.map((r) => r.x.block_size),
             L.map((r) => r.x.free_qty),
             L.map((r) => r.x.free_item_code),
             L.map((r) => r.x.free_item_name),
             L.map((r) => JSON.stringify(r.x.reward_options)),
-            L.map((r) => r.x.cn_amount),
+            L.map((r) => r2(r.x.cn_amount)),
             L.map((r) => r.x.reward_text),
           ],
         );
       }
-      await c.query('DELETE FROM catalogue.scheme_item');
+      await c.query(
+        `DELETE FROM catalogue.scheme_item WHERE scheme_id IN
+           (SELECT id FROM catalogue.scheme WHERE code = ANY($1::text[]))`,
+        [S.map((s) => s.code)],
+      );
       const IT = S.flatMap((s) => [...new Set(s.items)].map((item) => ({ code: s.code, item })));
       for (let i = 0; i < IT.length; i += CHUNK * 5) {
         const L = IT.slice(i, i + CHUNK * 5);
@@ -440,20 +541,6 @@ export class SchemesSync {
         );
       }
 
-      // Progress: only known, active firms, and only for schemes that have started.
-      const byCode = new Map(S.map((s) => [s.code, s]));
-      const firms = await c.query<{ id: string; card_code: string }>(
-        'SELECT id, card_code FROM core.firm WHERE active AND card_code = ANY($1::text[])',
-        [[...new Set(allProgress.map((p) => p.card_code))]],
-      );
-      const firmOf = new Map(firms.rows.map((r) => [r.card_code, r.id]));
-      const P = allProgress.flatMap((p) => {
-        const s = byCode.get(p.scheme_code);
-        const firmId = firmOf.get(p.card_code);
-        return s !== undefined && firmId !== undefined && s.valid_from <= today
-          ? [{ p, s, firmId }]
-          : [];
-      });
       const ids = new Map<string, string>();
       for (let i = 0; i < P.length; i += CHUNK) {
         const L = P.slice(i, i + CHUNK);
@@ -482,15 +569,15 @@ export class SchemesSync {
             L.map((x) => x.firmId),
             L.map((x) => x.p.scheme_code),
             L.map((x) => x.p.units),
-            L.map((x) => x.p.value),
+            L.map((x) => r2(x.p.value)),
             L.map((x) => x.p.current_slab),
             L.map((x) => x.p.next_gap_units),
-            L.map((x) => x.p.next_gap_value),
+            L.map((x) => r2(x.p.next_gap_value)),
             L.map((x) => x.p.blocks_done),
             L.map((x) => x.p.blocks_waiting_choice),
-            L.map((x) => x.p.earned_amount),
-            L.map((x) => x.p.on_hold_amount),
-            L.map((x) => x.p.adjusted_amount),
+            L.map((x) => r2(x.p.earned_amount)),
+            L.map((x) => r2(x.p.on_hold_amount)),
+            L.map((x) => r2(x.p.adjusted_amount)),
             L.map((x) => x.p.reward_choice),
             L.map((x) => x.p.settled),
             L.map((x) => x.p.updated_at),
@@ -499,10 +586,15 @@ export class SchemesSync {
         for (const row of r.rows) ids.set(`${row.firm_id}\n${row.code}`, row.id);
       }
       // No longer eligible (or not started): the progress goes; the ledger goes with it.
-      await c.query(`DELETE FROM dealer.scheme_progress WHERE id <> ALL($1::uuid[])`, [
+      await c.query(
+        `DELETE FROM dealer.scheme_progress p USING catalogue.scheme s
+          WHERE s.id = p.scheme_id AND s.code <> ALL($2::text[]) AND p.id <> ALL($1::uuid[])`,
+        [[...ids.values()], stay],
+      );
+      // The ledger of this run's progress is replaced whole; a refused scheme's stays.
+      await c.query('DELETE FROM dealer.scheme_line WHERE progress_id = ANY($1::uuid[])', [
         [...ids.values()],
       ]);
-      await c.query('DELETE FROM dealer.scheme_line');
       const LN = P.flatMap(({ p, firmId }) =>
         p.lines.map((l, ord) => ({
           progress: ids.get(`${firmId}\n${p.scheme_code}`) ?? '',
@@ -526,7 +618,7 @@ export class SchemesSync {
             L.map((x) => x.l.doc),
             L.map((x) => x.l.units),
             L.map((x) => x.l.effect),
-            L.map((x) => x.l.amount),
+            L.map((x) => r2(x.l.amount)),
           ],
         );
       }
@@ -559,10 +651,10 @@ export class SchemesSync {
          VALUES (true, $1, $2, $3)
          ON CONFLICT (id) DO UPDATE SET synced_at = EXCLUDED.synced_at,
            schemes = EXCLUDED.schemes, progress = EXCLUDED.progress`,
-        [now, S.length, P.length],
+        [now, schemesKept, progressKept],
       );
       await c.query('COMMIT');
-      return { progress: P.length, notices: sent };
+      return { progress: P.length, notices: sent, stay };
     } catch (err) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw err;
@@ -580,14 +672,21 @@ export class SchemesSync {
     today: string,
   ): Notice[] {
     const out: Notice[] = [];
+    const recentFrom = istToday(
+      new Date(Date.parse(`${today}T00:00:00Z`) - NOTIFY_RECENT_DAYS * 86_400_000),
+    );
     for (const { p, s, firmId } of P) {
       const base = { firmId, code: s.code, title: s.title, category: s.category };
       const was = before.get(`${firmId}\n${s.code}`);
       const live = s.status === 'active' && s.valid_from <= today && s.valid_to >= today;
       const sc = camel(s);
       if (hadState && live) {
-        if (was === undefined) out.push({ ...base, event: 'new', key: `scheme:${s.code}:new` });
-        else {
+        if (was === undefined) {
+          // Ruling 549: "a new scheme for you" only while the scheme itself is new. A store
+          // activated late (first progress row of a scheme running for weeks) records silently.
+          if (s.valid_from >= recentFrom)
+            out.push({ ...base, event: 'new', key: `scheme:${s.code}:new` });
+        } else {
           const now = schemeMilestone(s.kind, {
             blocksDone: p.blocks_done,
             currentSlab: p.current_slab,

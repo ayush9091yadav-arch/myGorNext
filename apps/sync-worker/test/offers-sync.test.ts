@@ -443,8 +443,8 @@ describe('OffersSync', () => {
     expect(t.rows).toEqual([{ title: 'Card cashback, now bigger', n: 1 }]);
     const a = await admin.query('SELECT name FROM catalogue.bundle_add_on');
     expect(a.rows).toEqual([{ name: 'Mouse' }]);
-    // an empty feed is a valid answer: every offer has ended
-    s.source.value = feed([], []);
+    // Ruling 549: an empty feed is a valid answer only when Sales Connect confirms it
+    s.source.value = { ...feed([], []), emptyConfirmed: true };
     expect(await s.run()).toMatchObject({ outcome: 'ok', offers: 0, bundles: 0 });
     expect(await codes('offer')).toEqual([]);
   });
@@ -484,12 +484,12 @@ describe('OffersSync', () => {
     expect(await codes('bundle')).toEqual(['SB-1']);
   });
 
-  it('a stored offer whose text is later refused is removed', async () => {
+  it('a stored offer whose text is later refused keeps its last good row (Ruling 549)', async () => {
     const s = setup(feed([offer('BO-1'), offer('BO-2')]));
     await s.run();
     s.source.value = feed([offer('BO-1'), offer('BO-2', { partnerNote: 'WhatsApp us to book' })]);
     await s.run();
-    expect(await codes('offer')).toEqual(['BO-1']);
+    expect(await codes('offer')).toEqual(['BO-1', 'BO-2']);
   });
 
   it('a second run while one holds the lock is busy', async () => {

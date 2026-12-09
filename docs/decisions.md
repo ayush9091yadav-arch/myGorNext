@@ -4317,3 +4317,53 @@ JavaScript only. Undo: revert the commit; nothing is stored.
 
 Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
 (GroNext team), not a flat row with a hairline.
+
+## Ruling 549 (owner 09-12-2026, "solve all bugs"): the worker and integration review findings fixed
+
+The deep review of the sync worker and every integration (report: `reports/2026-12-09-deep-review-worker/`) found
+failures nobody was told about and feeds that could wipe data. Fixed (server only; no app update):
+
+- **Login codes:** `otp_send_failing` (severity 1, at most once an hour) when sends fail: at once on a 401/403 (token
+  revoked or expired) or 404 (template paused), else after 3 failed sends in a row. Detail: the HTTP status word and the
+  count only. The dispatcher's passes report to the job watch (`otp_dispatcher`).
+- **The job watch sees every failure:** the catalogue job runs each step (catalogue, bestseller rerank, offers, letters,
+  pickup) and then fails if any step failed; the status pulls fail their run when Sales Connect's answer could not be
+  read; `delivery_fresh` fails when the feed failed for every store asked (plus `delivery_feed_failing` once a day); the
+  daily jobs (purges, provisioning digest) report too (`worker_job_failing` after 2 failed days).
+- **Stale feeds:** `catalogue_stale`, `letters_stale`, `announcements_stale` (6 hours) and `pickup_stale` (24 hours),
+  job `feed_stale_watch` every 15 minutes, whatever the cause.
+- **Deliveries:** an answer with no entry at all is "no news" and clears nothing (one empty answer took every
+  "Delivered" off a store's screens).
+- **Shrink guard on every list feed** (`feed-guard.ts`, the catalogue's rule made common): offers, letters,
+  announcements, team cards, schemes, and scheme progress (with its ledger) on its own. A run that would leave nothing,
+  or under half of what is stored (when 4 or more), is held back with `<feed>_feed_rejected` reason `shrunk`. An empty
+  list goes through only when the document says `"emptyConfirmed": true` (new optional top-level field in those five
+  feeds); `CATALOGUE_ALLOW_SHRINK=true` now switches the guard off for every feed. No new variable.
+- **A refused text keeps the last good record** (scheme, offer, bundle, letter, announcement) and its progress, ledger,
+  lines, files and marks; only the update is skipped. Before, it deleted them all.
+- **Late-activated store:** the "new scheme" notice only for a scheme that started within the last 7 days.
+- **Letters:** a refused file waits (30 minutes, doubling, at most 24 hours; migration 101) instead of blocking every
+  file behind it.
+- **Alerts:** `message_send_failed` is one alert per notice kind and cause in 24 hours, with a count and up to 20
+  outbox ids (was one per row: 76 e-mails live). Order and channel alerts dedupe per order, issue or request id, not per
+  code alone, and the e-mail names the ids (`orders`, `ids`, `issues`, `requests`, `id`: uuids only). The alert sender
+  tries 8 times over about 4 hours (was 5 over 18 minutes).
+- **"Report a problem":** a 400/413/422 is final only when Sales Connect signed it for that request (event id echoed),
+  as orders (Ruling 274); a proxy or WAF page is retried. A refused or given-up request for help on an order raises
+  `order_issue_push_refused`.
+- **Status pulls** (orders, order help, account deletion): one bad entry is left out and alerted, the rest applied;
+  before, the whole batch failed and was asked again for ever.
+- **Health:** `/health` answers 503 `down` when neither the database nor Redis answers.
+- **Job pool:** 6 connections (was 4), and a job waits up to 15 s for one (was 2 s). With the urgent pool and the LISTEN
+  session the worker uses 9 of `portal_sync`'s 15.
+- **Deletion requests:** `account_deletion_waiting` (once a day, with the request ids) while a "Delete my account"
+  request is open more than 3 days, whether `ACCOUNT_DELETION` is on or off (live has one waiting since 04-12, so it
+  fires after the deploy).
+- **Small ones:** scheme amounts rounded to 2 decimals; alert `paths` cut to 10 of 200 characters in letters and pickup.
+
+Not changed: push and quiet hours (Ruling 544); no amount in any push or WhatsApp text; logs and alerts carry codes,
+counts and ids, never values or secrets. Not done (owner or later): installing the host worker watch timer on the R440
+(finding 5); switching `ACCOUNT_DELETION` on (finding 6; the waiting request now raises `account_deletion_waiting`, see below); re-sending the 76 failed notices (Low 19);
+the remaining Lows (17, 18, 20-23, 25-28) are listed in the review report.
+
+Undo: revert the branch `fix/worker-review-findings`; migration 101 is additive (two columns) and may stay.

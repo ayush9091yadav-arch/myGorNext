@@ -188,23 +188,35 @@ export const stallLimitMs = (intervalMs: number): number =>
 /** The process-wide watch the worker's jobs report to (main.ts reads it). */
 export const jobWatch = new JobWatch();
 
-/** Runs `job` every day at `hour:minute` IST. A failure is logged; the next day runs anyway. */
+/**
+ * Runs `job` every day at `hour:minute` IST. A failure is logged; the next day runs anyway.
+ * Ruling 549 (worker review finding 12): the job reports to the watch like an `every` job, with
+ * a one-day interval: a run that has not ended after 2 hours is stalled, and 2 failed days in a
+ * row raise `worker_job_failing` (WorkerWatch).
+ */
 export function dailyAtIst(
   name: string,
   hour: number,
   minute: number,
   job: () => Promise<unknown>,
   log: Logger,
+  watch: JobWatch = jobWatch,
 ): Stoppable {
   let timer: NodeJS.Timeout | undefined;
+  const state = watch.register(name, DAY_MS);
   const arm = () => {
     timer = setTimeout(
       () => {
+        watch.started(state);
         job()
-          .then(() => log.info({ job: name }, 'daily job done'))
-          .catch((err: unknown) =>
-            log.warn({ job: name, ...failureCause(err) }, 'daily job failed'),
-          )
+          .then(() => {
+            watch.ended(state, true);
+            log.info({ job: name }, 'daily job done');
+          })
+          .catch((err: unknown) => {
+            watch.ended(state, false);
+            log.warn({ job: name, ...failureCause(err) }, 'daily job failed');
+          })
           .finally(arm);
       },
       msUntilIst(hour, minute, Date.now()),
@@ -212,6 +224,38 @@ export function dailyAtIst(
   };
   arm();
   return { stop: () => clearTimeout(timer) };
+}
+
+/**
+ * Ruling 549 (worker review finding 2): one job made of several steps (the catalogue run, then
+ * the bestseller rerank, offers, letters and pickup). Every step runs whatever the others did;
+ * each failure is logged under the step's own name; then, if any step failed, the run fails
+ * (StepsFailed names the steps), so `every` counts it and the job watch can raise
+ * `worker_job_failing`. Resolves with the first step's result.
+ */
+export class StepsFailed extends Error {
+  constructor(readonly steps: string[]) {
+    super(`steps failed: ${steps.join(', ')}`);
+  }
+}
+
+export async function runSteps(
+  steps: readonly { name: string; run: () => Promise<unknown> }[],
+  log: Logger,
+): Promise<unknown> {
+  const failed: string[] = [];
+  let first: unknown = null;
+  for (const [i, s] of steps.entries()) {
+    try {
+      const out = await s.run();
+      if (i === 0) first = out;
+    } catch (err) {
+      failed.push(s.name);
+      log.warn({ job: s.name, ...failureCause(err) }, 'job failed');
+    }
+  }
+  if (failed.length > 0) throw new StepsFailed(failed);
+  return first;
 }
 
 /** Runs `job` every `ms`, never two at once. A failure is logged and the next tick runs. */

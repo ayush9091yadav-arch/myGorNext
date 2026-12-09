@@ -35,6 +35,7 @@ import {
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import { FeedRejected } from '../catalogue/source.js';
+import { feedShrinks } from '../feed-guard.js';
 import { LetterFileRefused, type LettersSource } from './source.js';
 
 const LOCK_KEY = 'letters_sync';
@@ -53,6 +54,8 @@ export interface LettersSyncDeps {
   source: LettersSource;
   log: Logger;
   now?: () => Date;
+  /** CATALOGUE_ALLOW_SHRINK=true: the shrink guard is off (Ruling 549). */
+  allowShrink?: boolean;
 }
 
 interface Kept {
@@ -162,7 +165,17 @@ export class LettersSync {
       });
     }
 
-    const notices = await this.write(c, now, kept);
+    const done = await this.write(c, now, kept, refused, feed.emptyConfirmed === true);
+    if (done.held !== undefined) {
+      const { before, kept: keptN } = done.held;
+      this.deps.log.warn(
+        { job: 'letters_sync', outcome: 'held', reason: 'shrunk', before, kept: keptN },
+        'letters feed held back',
+      );
+      await this.alert(now, 'letters_feed_rejected', { reason: 'shrunk', before, kept: keptN });
+      return { outcome: 'rejected', reason: 'shrunk' };
+    }
+    const notices = done.notices;
     if (refused.length > 0)
       await this.alert(now, 'letters_text_refused', { letters: refused.slice(0, MAX_ALERT_CODES) });
     const files = await this.fetchFiles(c, now);
@@ -180,10 +193,46 @@ export class LettersSync {
     return { outcome: 'ok', letters: kept.length, refused: refused.length, files, notices };
   }
 
-  /** One transaction; returns how many notices were added. */
-  private async write(c: pg.PoolClient, now: Date, K: Kept[]): Promise<number> {
+  /**
+   * One transaction; returns how many notices were added. Ruling 549: a letter refused for its
+   * text keeps its stored row, audience, files and read marks (the last good words); and a feed
+   * that would empty or halve the letters on show is held back (`held`, nothing written).
+   */
+  private async write(
+    c: pg.PoolClient,
+    now: Date,
+    K: Kept[],
+    refusedCodes: string[],
+    emptyConfirmed: boolean,
+  ): Promise<{ notices: number; held?: { before: number; kept: number } }> {
     try {
       await c.query('BEGIN');
+      const stay = (
+        await c.query<{ code: string }>(
+          'SELECT code FROM catalogue.letter WHERE code = ANY($1::text[])',
+          [refusedCodes],
+        )
+      ).rows.map((x) => x.code);
+      // Only letters the new set would still keep count: one past its 12 months leaves by itself.
+      const beforeN = (
+        await c.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM catalogue.letter
+            WHERE coalesce(valid_till, letter_date) >= ($1::timestamptz AT TIME ZONE 'Asia/Kolkata')::date - 360`,
+          [now],
+        )
+      ).rows[0]!.n;
+      const keptN = K.length + stay.length;
+      if (
+        feedShrinks({
+          before: beforeN,
+          kept: keptN,
+          emptyConfirmed,
+          allowShrink: this.deps.allowShrink,
+        })
+      ) {
+        await c.query('ROLLBACK');
+        return { notices: 0, held: { before: beforeN, kept: keptN } };
+      }
       const state = await c.query<{ notices_from: Date }>(
         'SELECT notices_from FROM catalogue.letter_sync_state WHERE id',
       );
@@ -191,7 +240,7 @@ export class LettersSync {
       const before = await c.query<{ code: string }>('SELECT code FROM catalogue.letter');
       const had = new Set(before.rows.map((r) => r.code));
       await c.query('DELETE FROM catalogue.letter WHERE code <> ALL($1::text[])', [
-        K.map((k) => k.l.code),
+        [...K.map((k) => k.l.code), ...stay],
       ]);
       const L = K.map((k) => k.l);
       const ids = await c.query<{ id: string; code: string }>(
@@ -293,10 +342,10 @@ export class LettersSync {
         `INSERT INTO catalogue.letter_sync_state (id, synced_at, letters, notices_from)
          VALUES (true, $1, $2, $1)
          ON CONFLICT (id) DO UPDATE SET synced_at = EXCLUDED.synced_at, letters = EXCLUDED.letters`,
-        [now, K.length],
+        [now, K.length + stay.length],
       );
       await c.query('COMMIT');
-      return notices;
+      return { notices };
     } catch (err) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw err;
@@ -314,8 +363,9 @@ export class LettersSync {
     }>(
       `SELECT f.id, l.code, f.sha256, f.type, f.bytes
          FROM catalogue.letter_file f JOIN catalogue.letter l ON l.id = f.letter_id
-        WHERE f.content IS NULL ORDER BY l.published_at DESC, f.ord LIMIT $1`,
-      [FILES_PER_RUN],
+        WHERE f.content IS NULL AND (f.next_try_at IS NULL OR f.next_try_at <= $2)
+        ORDER BY l.published_at DESC, f.ord LIMIT $1`,
+      [FILES_PER_RUN, now],
     );
     let stored = 0;
     const refused: string[] = [];
@@ -326,6 +376,7 @@ export class LettersSync {
       } catch (err) {
         if (err instanceof LetterFileRefused) {
           refused.push(w.code);
+          await this.backoff(c, w.id, now);
           continue;
         }
         throw err;
@@ -333,10 +384,11 @@ export class LettersSync {
       const sha = createHash('sha256').update(bytes).digest('hex');
       if (bytes.length !== w.bytes || sha !== w.sha256 || !letterMagicOk(w.type, bytes)) {
         refused.push(w.code);
+        await this.backoff(c, w.id, now);
         continue;
       }
       await c.query(
-        'UPDATE catalogue.letter_file SET content = $2, fetched_at = $3 WHERE id = $1',
+        'UPDATE catalogue.letter_file SET content = $2, fetched_at = $3, tries = 0, next_try_at = NULL WHERE id = $1',
         [w.id, bytes, now],
       );
       stored += 1;
@@ -353,9 +405,25 @@ export class LettersSync {
     return stored;
   }
 
+  /**
+   * Ruling 549 (finding 15): a refused file is not asked for again at once, so refused files at
+   * the head of the queue cannot starve the others. 30 minutes, doubling per try, at most 24 hours.
+   */
+  private async backoff(c: pg.PoolClient, id: string, now: Date): Promise<void> {
+    await c.query(
+      `UPDATE catalogue.letter_file
+          SET tries = tries + 1,
+              next_try_at = $2::timestamptz
+                + make_interval(mins => least(30 * power(2, least(tries, 10)), 1440)::int)
+        WHERE id = $1`,
+      [id, now],
+    );
+  }
+
   private async reject(now: Date, reason: string, paths: string[] = []): Promise<LettersRun> {
     const detail: Record<string, unknown> = { reason };
-    if (paths.length > 0) detail['paths'] = paths.slice(0, MAX_ALERT_PATHS);
+    if (paths.length > 0)
+      detail['paths'] = paths.slice(0, MAX_ALERT_PATHS).map((p) => p.slice(0, 200));
     this.deps.log.warn(
       { job: 'letters_sync', outcome: 'rejected', reason },
       'letters feed rejected',

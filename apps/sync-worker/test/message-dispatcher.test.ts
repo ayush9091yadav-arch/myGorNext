@@ -262,7 +262,11 @@ describe('MessageDispatcher', () => {
       'SELECT severity, code, detail FROM audit.alert',
     );
     expect(alerts.rows).toEqual([
-      { severity: 2, code: 'message_send_failed', detail: { outboxId: id, kind: 'login_alert' } },
+      {
+        severity: 2,
+        code: 'message_send_failed',
+        detail: { kind: 'login_alert', reason: 'http_503', count: 1, outboxIds: [id] },
+      },
     ]);
     const text = lines.join('\n');
     expect(text).not.toContain(p.mobile.slice(1));
@@ -574,7 +578,7 @@ describe('AlertDispatcher', () => {
     expect(wa.messages.map((m) => m.to)).toEqual(['+919000000001', '+919000000002']);
   });
 
-  it('a WhatsApp outage still sends the alert email; each recipient is capped at 5 tries', async () => {
+  it('a WhatsApp outage still sends the alert email; each recipient is capped at 8 tries (Ruling 549)', async () => {
     await admin.query(`INSERT INTO audit.alert (severity, code) VALUES (1, 'x_test')`);
     const wa = new FakeWhatsAppSender();
     wa.failWith(new SendFailed(503));
@@ -590,7 +594,7 @@ describe('AlertDispatcher', () => {
     });
     await d.runOnce();
     expect(mail.sent.map((m) => m.to)).toEqual([['a@example.com'], ['b@example.com']]);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 11; i++) {
       later();
       await d.runOnce();
     }
@@ -612,7 +616,7 @@ describe('AlertDispatcher', () => {
     expect(tries).toEqual([
       { channel: 'email', attempts: 1, delivered: true },
       { channel: 'email', attempts: 1, delivered: true },
-      { channel: 'whatsapp', attempts: 5, delivered: false },
+      { channel: 'whatsapp', attempts: 8, delivered: false },
     ]);
     // Recipients are kept as hashes, never as numbers or addresses.
     expect(JSON.stringify(state.rows)).not.toMatch(/9000000001|example\.com/);

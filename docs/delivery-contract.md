@@ -95,6 +95,11 @@ What the portal does with an answer: `out_for_delivery` and `delivered` are stor
 `pending`, `cancelled` and a missing row clear any state stored earlier for that invoice. The partner sees only past
 facts (Ruling 92).
 
+**An answer with no row at all is "no news"** (Ruling 549): it clears nothing, so one empty answer (a glitch, a
+half-restored database, a wrong filter) never takes "Delivered" off a store's screens. To clear a state, answer with at
+least one row for the store (the invoice as `pending` or `cancelled`). When the feed fails for every store the fast pass
+asks, the worker raises `delivery_feed_failing` once a day.
+
 ## Errors
 
 | Answer                          | Meaning                                              | Portal                                                       |

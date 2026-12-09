@@ -229,11 +229,36 @@ export class MessageDispatcher {
         new Date(now.getTime() + (BACKOFF_MIN[attempts - 1] ?? 60) * 60_000),
       ],
     );
-    if (attempts >= MAX_ATTEMPTS)
-      await this.deps.pool.query(
-        `INSERT INTO audit.alert (severity, code, detail) VALUES (2, 'message_send_failed', $1)`,
-        [{ outboxId: Number(row.id), kind: row.kind }],
-      );
+    if (attempts >= MAX_ATTEMPTS) await this.givenUpAlert(now, row, reason);
+  }
+
+  /**
+   * Ruling 549 (worker review finding 7): one `message_send_failed` alert per notice kind and
+   * cause in 24 hours, not one per row (76 e-mails live for one template 404). A later row with
+   * the same kind and cause adds to the open alert's `count` and `outboxIds` (at most 20 ids)
+   * instead of raising another.
+   */
+  private async givenUpAlert(now: Date, row: OutboxRow, reason: string): Promise<void> {
+    const cause = causeWord(reason);
+    const bumped = await this.deps.pool.query(
+      `UPDATE audit.alert
+          SET detail = jsonb_set(
+                jsonb_set(detail, '{count}', to_jsonb(COALESCE((detail->>'count')::int, 1) + 1)),
+                '{outboxIds}',
+                CASE WHEN jsonb_array_length(COALESCE(detail->'outboxIds', '[]')) < 20
+                     THEN COALESCE(detail->'outboxIds', '[]') || to_jsonb($4::bigint)
+                     ELSE detail->'outboxIds' END)
+        WHERE id = (SELECT id FROM audit.alert
+                     WHERE code = 'message_send_failed' AND detail->>'kind' = $2
+                       AND detail->>'reason' = $3 AND at > $1::timestamptz - interval '24 hours'
+                     ORDER BY at DESC LIMIT 1)`,
+      [now, row.kind, cause, Number(row.id)],
+    );
+    if ((bumped.rowCount ?? 0) > 0) return;
+    await this.deps.pool.query(
+      `INSERT INTO audit.alert (at, severity, code, detail) VALUES ($1, 2, 'message_send_failed', $2)`,
+      [now, { kind: row.kind, reason: cause, count: 1, outboxIds: [Number(row.id)] }],
+    );
   }
 
   private async person(id: string | null): Promise<(Recipient & { name: string }) | null> {
@@ -383,4 +408,11 @@ export class MessageDispatcher {
       }),
     };
   }
+}
+
+/** A failure reason as a fixed word for the alert: `http_404`, `network`, else `error`. */
+export function causeWord(reason: string): string {
+  const m = /HTTP (\d{3})/.exec(reason);
+  if (m) return `http_${m[1]}`;
+  return /network/.test(reason) ? 'network' : 'error';
 }

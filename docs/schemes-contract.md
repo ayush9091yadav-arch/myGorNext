@@ -130,11 +130,11 @@ Field rules (beyond the types):
    rejects the run.
 3. A rejected run keeps everything as it was and raises one `schemes_feed_rejected` alert a day (reason and key paths,
    never values). A network error just fails the run; `schemes_stale` is raised when the last good run is over 2 hours old.
-4. Shrink guard: an empty scheme list after a run that kept 5 or more is refused (`shrunk`) unless
-   `CATALOGUE_ALLOW_SHRINK=true`.
+4. Shrink guard (Ruling 549, below): an empty or halved scheme list, or progress list, is refused (`shrunk`) unless
+   `emptyConfirmed` (empty only) or `CATALOGUE_ALLOW_SHRINK=true`.
 5. Each scheme's texts (title, terms, free item name, reward text) must be plain (no markup, link, e-mail, phone number,
-   or the word NLC; the word "scheme" is fine). A scheme that fails is dropped on its own with one
-   `schemes_text_refused` alert a day naming its code.
+   or the word NLC; the word "scheme" is fine). A scheme that fails keeps its last good stored copy (Ruling 549; a
+   new one is not added), with one `schemes_text_refused` alert a day naming its code.
 6. A scheme ended more than 90 days ago is left out. A card code that is not an active firm is left out.
 7. One transaction: upsert schemes by code (ids stay), replace slabs and items, upsert progress by (firm, scheme),
    replace ledger lines, delete what the feed no longer lists, write the notices, then the sync state. Progress is kept
@@ -159,6 +159,23 @@ Field rules (beyond the types):
    - Storage: `catalogue.scheme_photo` (migration `087_scheme_photos.sql`): `scheme_id`, `ord`, `sha256`, `caption`,
      `width`, `height`, `full_webp`, `thumb_webp`, unique `(scheme_id, sha256)`. A row exists only once its bytes are held.
    - In development and test, `FixtureSchemesSource.photo` reads `<fixture dir>/scheme-photos/<sha256>`.
+
+## Shrink guard and `emptyConfirmed` (Ruling 549)
+
+The document may carry `"emptyConfirmed": true` at the top level (optional; leave it out normally).
+
+- A run that would leave **no** schemes where schemes are stored now, or **under half** of them when at least 4 are
+  stored, is held back: nothing is written, the last good copy stays on every screen, and `schemes_feed_rejected`
+  (reason `shrunk`, detail `before` and `kept`) is raised once a day. The next run tries again.
+- Only stored schemes the new list would still keep count as `before` (schemes still inside the 90-day keep window), so ordinary expiry never trips it.
+- An **empty** list is applied only when the document says `"emptyConfirmed": true` (Sales Connect really has nothing to
+  show). It never lets a shrunken, non-empty list through.
+- `CATALOGUE_ALLOW_SHRINK=true` on the worker switches the guard off for every feed, for one deliberate clear-out; set it
+  back after.
+- **Progress is guarded on its own** (`part: progress` in the alert): `progress: []` or a halved progress list while stored progress exists holds the **whole** run back, so the schemes, every store's progress and its ledger stay as they were. `emptyConfirmed` confirms an empty `schemes` list and an empty `progress` list.
+- A scheme refused for its text is **not deleted**: its last good stored copy (and every store's progress, ledger, photos and pop-up marks) stays, and only the update is skipped. One that was never stored is not added.
+- A store that first appears in a scheme's progress (activated late) gets the "new scheme" notice only while the scheme started within the last 7 days (`NOTIFY_RECENT_DAYS`); otherwise it is recorded silently, not a burst of pushes.
+- Amounts are rounded to 2 decimals before they are stored.
 
 ## Notices (in-app and push)
 

@@ -448,7 +448,7 @@ describe('status pull: only the right decision, for the right person, erases', (
     expect(await requestRow(id)).toMatchObject({ status: 'rejected' });
   });
 
-  it('an answer with an unknown status, an extra field or a huge list is refused whole', async () => {
+  it('an entry with an unknown status or an extra field is left out (Ruling 549); a huge list is refused whole', async () => {
     const s = await seedPerson();
     const ch = fake();
     const id = await sentRequest(s, ch);
@@ -461,7 +461,9 @@ describe('status pull: only the right decision, for the right person, erases', (
     for (const requests of bad) {
       ch.nextStatus.push(statusDoc(requests));
       const out = await statusJob(ch).runOnce();
-      expect(out.outcome, JSON.stringify(requests).slice(0, 80)).toBe('failed');
+      expect(out.outcome, JSON.stringify(requests).slice(0, 80)).toBe(
+        requests.length > 1 ? 'failed' : 'ok',
+      );
       expect(await person(s.personId)).toMatchObject({ status: 'active', erased_at: null });
     }
   });
@@ -525,9 +527,7 @@ describe('erase: what is left behind', () => {
   it("an erased person's WhatsApp STOP still holds for the number (kept as a keyed hash), and START lifts it", async () => {
     const s = await seedPerson();
     const other = await seedPerson();
-    await admin.query(`SELECT core.staff_set_wa_stop($1, true)`, [
-      s.mobile,
-    ]);
+    await admin.query(`SELECT core.staff_set_wa_stop($1, true)`, [s.mobile]);
     const ch = fake();
     const id = await sentRequest(s, ch);
     ch.decide(id, 'approved');

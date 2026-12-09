@@ -43,6 +43,7 @@ import {
 } from '@mygronext/shared';
 import type pg from 'pg';
 import type { Logger } from 'pino';
+import { staleAlert } from '../feed-stale.js';
 import { type EncodedPhoto, PhotoRejected, reencode } from './photos.js';
 import { type CatalogueSource, FeedRejected, PhotoRefused } from './source.js';
 
@@ -210,6 +211,15 @@ export class CatalogueSync {
       raw = await this.deps.source.feed();
     } catch (err) {
       if (err instanceof FeedRejected) return this.reject(now, err.reason);
+      // Ruling 549 (worker review finding 2): unreachable (a 5xx, the network) fails the run (the
+      // job watch counts it) and, once the prices on show are 6 hours old, raises
+      // `catalogue_stale` (the feed-stale watch raises it too, whatever the cause).
+      await staleAlert(c, now, 'catalogue').catch((e: unknown) =>
+        this.deps.log.warn(
+          { job: 'catalogue_sync', reason: e instanceof Error ? e.constructor.name : 'unknown' },
+          'catalogue stale check failed',
+        ),
+      );
       throw err;
     }
 

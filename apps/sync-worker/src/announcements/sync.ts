@@ -30,6 +30,7 @@ import {
 import type pg from 'pg';
 import type { Logger } from 'pino';
 import { FeedRejected } from '../catalogue/source.js';
+import { feedShrinks } from '../feed-guard.js';
 import type { AnnouncementsSource } from './source.js';
 
 const LOCK_KEY = 'announcements_sync';
@@ -47,6 +48,8 @@ export interface AnnouncementsSyncDeps {
   source: AnnouncementsSource;
   log: Logger;
   now?: () => Date;
+  /** CATALOGUE_ALLOW_SHRINK=true: the shrink guard is off (Ruling 549). */
+  allowShrink?: boolean;
 }
 
 export class AnnouncementsSync {
@@ -117,7 +120,17 @@ export class AnnouncementsSync {
       else keep.push({ ...a, text: cleanText(a.text) });
     }
 
-    const stored = await this.write(c, now, keep);
+    const done = await this.write(c, now, keep, refused, parsed.data.emptyConfirmed === true);
+    if (done.held !== undefined) {
+      const { before, kept } = done.held;
+      this.deps.log.warn(
+        { job: 'announcements_sync', outcome: 'held', reason: 'shrunk', before, kept },
+        'announcements feed held back',
+      );
+      await this.alert(now, 'announcements_feed_rejected', { reason: 'shrunk', before, kept });
+      return { outcome: 'rejected', reason: 'shrunk' };
+    }
+    const stored = done.count;
     if (refused.length > 0)
       await this.alert(now, 'announcements_text_refused', {
         codes: refused.slice(0, MAX_ALERT_CODES),
@@ -129,8 +142,18 @@ export class AnnouncementsSync {
     return { outcome: 'ok', announcements: stored, refused: refused.length };
   }
 
-  /** One transaction: upsert by code, replace the audiences, delete the rest; returns the count. */
-  private async write(c: pg.PoolClient, now: Date, items: FeedAnnouncement[]): Promise<number> {
+  /**
+   * One transaction: upsert by code, replace the audiences, delete the rest; returns the count.
+   * Ruling 549: an announcement refused for its text keeps its stored row (the last good words);
+   * and a feed that would empty or halve the announcements on show is held back (`held`).
+   */
+  private async write(
+    c: pg.PoolClient,
+    now: Date,
+    items: FeedAnnouncement[],
+    refusedCodes: string[],
+    emptyConfirmed: boolean,
+  ): Promise<{ count: number; held?: { before: number; kept: number } }> {
     try {
       await c.query('BEGIN');
       const codes = [
@@ -152,6 +175,30 @@ export class AnnouncementsSync {
         if (ids.length === 0) continue;
         audience.set(a.code, ids);
         A.push(a);
+      }
+      const stay = await c.query<{ code: string }>(
+        'SELECT code FROM catalogue.announcement WHERE code = ANY($1::text[])',
+        [refusedCodes],
+      );
+      const stayCodes = stay.rows.map((r) => r.code);
+      // Only announcements the new set would still keep count: an ended one leaves by itself.
+      const beforeN = (
+        await c.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM catalogue.announcement WHERE valid_till >= $1::date`,
+          [istToday(now)],
+        )
+      ).rows[0]!.n;
+      const keptN = A.length + stayCodes.length;
+      if (
+        feedShrinks({
+          before: beforeN,
+          kept: keptN,
+          emptyConfirmed,
+          allowShrink: this.deps.allowShrink,
+        })
+      ) {
+        await c.query('ROLLBACK');
+        return { count: 0, held: { before: beforeN, kept: keptN } };
       }
       await c.query(
         `INSERT INTO catalogue.announcement (code, text, priority, link_target, link_ref,
@@ -176,9 +223,14 @@ export class AnnouncementsSync {
       );
       // Withdrawn, expired, refused or without a firm: gone, with their audience and dismissals.
       await c.query('DELETE FROM catalogue.announcement WHERE code <> ALL($1::text[])', [
-        A.map((a) => a.code),
+        [...A.map((a) => a.code), ...stayCodes],
       ]);
-      await c.query('DELETE FROM dealer.announcement_firm');
+      // The audiences of the announcements in this run are replaced; a refused one keeps its own.
+      await c.query(
+        `DELETE FROM dealer.announcement_firm f USING catalogue.announcement a
+          WHERE a.id = f.announcement_id AND a.code <> ALL($1::text[])`,
+        [stayCodes],
+      );
       const F = [...audience.entries()].flatMap(([code, ids]) => ids.map((id) => ({ code, id })));
       if (F.length > 0)
         await c.query(
@@ -192,10 +244,10 @@ export class AnnouncementsSync {
          VALUES (true, $1, $2)
          ON CONFLICT (id) DO UPDATE SET synced_at = EXCLUDED.synced_at,
            announcements = EXCLUDED.announcements`,
-        [now, A.length],
+        [now, A.length + stayCodes.length],
       );
       await c.query('COMMIT');
-      return A.length;
+      return { count: A.length };
     } catch (err) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw err;
