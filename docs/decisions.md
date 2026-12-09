@@ -4246,6 +4246,10 @@ changes nothing. Limit: the code runs only once the phone has it, so a fresh ins
 starts with its built-in code; the 1.1.0 store build has it built in. (`security/start-update.ts`, used by
 `App.tsx`.)
 
+Amended again 09-12-2026 (deep review F6): "coming back" counts only after 5 minutes or more away, so a
+short trip out (share sheet, PDF viewer, dialer, Settings) never restarts the app; and never while the order review
+screen is open.
+
 ## Ruling 543 (owner 09-12-2026): a tapped push for another store, and switching store, must never fail or sign out
 
 Owner, on his iPhone with four stores: "I am in store A but notification comes for B: it just loads the current screen." The same afternoon the same phone was signed out right after switching store by hand. The fix of 08-12 (Ruling 326 amended) was correct but did not touch either cause; it had been proven by unit tests only. This time each fault was first reproduced in the running app. Findings and fixes:

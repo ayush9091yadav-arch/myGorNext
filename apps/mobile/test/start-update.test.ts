@@ -57,3 +57,31 @@ describe('updates without waiting (Ruling 542, amended 09-12-2026)', () => {
     expect(app).toMatch(/void fetchNewer\(\)/);
   });
 });
+
+describe('coming back only restarts after a real absence (deep review F6)', () => {
+  it('a short trip out (share sheet, PDF, dialer, Settings) never restarts; 5 minutes or more may', async () => {
+    const { returnMoment, AWAY_MIN_MS } = await import('../src/security/start-update');
+    expect(mayApplyNow(returnMoment(30_000, false))).toBe(false);
+    expect(mayApplyNow(returnMoment(AWAY_MIN_MS - 1, false))).toBe(false);
+    expect(mayApplyNow(returnMoment(AWAY_MIN_MS, false))).toBe(true);
+    expect(mayApplyNow(returnMoment(AWAY_MIN_MS * 10, true))).toBe(false);
+  });
+  it('the order review screen holds off a restart while it is open', async () => {
+    const { holdOrdering, orderingBusy } = await import('../src/ordering/busy');
+    expect(orderingBusy()).toBe(false);
+    const a = holdOrdering();
+    const b = holdOrdering();
+    a();
+    a();
+    expect(orderingBusy()).toBe(true);
+    b();
+    expect(orderingBusy()).toBe(false);
+    const app = readFileSync(join(__dirname, '..', 'src', 'App.tsx'), 'utf8');
+    expect(app).toMatch(/orderingBusy\(\) \? 'in_use'/);
+    const review = readFileSync(
+      join(__dirname, '..', 'src', 'ordering', 'ReviewScreen.tsx'),
+      'utf8',
+    );
+    expect(review).toMatch(/useEffect\(\(\) => holdOrdering\(\), \[\]\)/);
+  });
+});

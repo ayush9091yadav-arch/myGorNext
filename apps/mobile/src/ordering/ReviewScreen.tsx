@@ -1,3 +1,4 @@
+import { holdOrdering } from './busy';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
@@ -584,6 +585,8 @@ export function ReviewScreen({
   onSent: (o: OrderDetail) => void;
 }) {
   const readable = useReadable();
+  // F6: no update restart while the review is open (Ruling 542 amended)
+  useEffect(() => holdOrdering(), []);
   const [shipTos, setShipTos] = useState<ShipTo[]>([]);
   const [shipToId, setShipToId] = useState<string | null>(null);
   const [review, setReview] = useState<OrderReview | null>(null);
