@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ApiErrorBody, CSRF_HEADER, PREFETCH_HEADER } from '@mygronext/shared';
+import { ApiErrorBody, CSRF_HEADER, PREFETCH_HEADER, SESSION_ROTATED } from '@mygronext/shared';
 
 const BASE = '/v1';
 
@@ -69,8 +69,11 @@ async function request<T>(
   const payload: unknown = await res.json().catch(() => undefined);
 
   if (!res.ok) {
-    if (res.status === 401) onUnauthenticated?.();
     const env = ApiErrorBody.safeParse(payload);
+    // Ruling 543: `session_rotated` is a late answer to a request that left with the cookie a
+    // store switch has just replaced. The browser already holds the new cookie: not signed out.
+    if (res.status === 401 && !(env.success && env.data.error.code === SESSION_ROTATED))
+      onUnauthenticated?.();
     if (env.success) {
       const { code, message, requestId, details } = env.data.error;
       throw new ApiError(code, res.status, requestId, message, details);
@@ -119,8 +122,11 @@ export async function apiGetConditional<T>(
   if (res.status === 304) return { notModified: true };
   const payload: unknown = await res.json().catch(() => undefined);
   if (!res.ok) {
-    if (res.status === 401) onUnauthenticated?.();
     const env = ApiErrorBody.safeParse(payload);
+    // Ruling 543: `session_rotated` is a late answer to a request that left with the cookie a
+    // store switch has just replaced. The browser already holds the new cookie: not signed out.
+    if (res.status === 401 && !(env.success && env.data.error.code === SESSION_ROTATED))
+      onUnauthenticated?.();
     if (env.success) {
       const { code, message, requestId, details } = env.data.error;
       throw new ApiError(code, res.status, requestId, message, details);

@@ -1,4 +1,11 @@
-import { can, type Permission, PREFETCH_HEADER, SESSION_COOKIE } from '@mygronext/shared';
+import { createHash } from 'node:crypto';
+import {
+  can,
+  type Permission,
+  PREFETCH_HEADER,
+  SESSION_COOKIE,
+  SESSION_ROTATED,
+} from '@mygronext/shared';
 import {
   BadRequestException,
   type CanActivate,
@@ -22,6 +29,7 @@ import {
   PREFETCH_KEY,
   PUBLIC_KEY,
   RATE_BUCKET_KEY,
+  ROTATED_REPLAY_KEY,
 } from '../scope/permission.decorator.js';
 import { BRAND_VIEW_KEY } from '../scope/brand-view.js';
 import { AbroadUse } from './abroad-use.js';
@@ -34,6 +42,8 @@ import { type SessionData, SessionStore } from './session.store.js';
 declare module 'fastify' {
   interface FastifyRequest {
     session?: SessionData;
+    /** Ruling 543: the firm switch asked again with the sid it replaced; `session` is the successor. */
+    rotatedReplay?: boolean;
     /** Ruling 514: the edge's country when a trusted device is used outside India. */
     abroad?: string;
   }
@@ -52,6 +62,20 @@ const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
 
 const unauthenticated = () =>
   new UnauthorizedException({ code: 'unauthenticated', message: 'Authentication required' });
+
+/**
+ * Ruling 543: the sid was replaced by a firm switch moments ago and its successor is live. Not a
+ * sign-out: the session cookie is NOT cleared with it (a late answer to a request that left with
+ * the old cookie would otherwise delete the new cookie the switch has just set).
+ */
+export class SessionRotatedException extends UnauthorizedException {
+  constructor() {
+    super({ code: SESSION_ROTATED, message: 'Session replaced' });
+  }
+}
+
+const deviceTag = (deviceId: string): string =>
+  createHash('sha256').update(deviceId).digest('hex').slice(0, 8);
 
 type Credential = { sid: string; transport: Transport } | 'none' | 'malformed';
 
@@ -89,9 +113,17 @@ export class SessionGuard implements CanActivate {
         ? 'prefetch'
         : (this.reflector.getAllAndOverride<RateBucketName | undefined>(RATE_BUCKET_KEY, targets) ??
           'default');
-      req.session = await this.authenticate(req, bucket);
+      const replay = this.reflector.get<boolean | undefined>(ROTATED_REPLAY_KEY, ctx.getHandler());
+      req.session = await this.authenticate(req, bucket, replay === true);
+      // Bug hunt 09-12-2026 (L3): the request log lines could not be told apart by phone, so an
+      // incident could not be traced. `dev` is the first 8 hex of sha256(trusted device id):
+      // not a secret, never a session id or a token, and the same on every request of a device.
+      // (the reply holds its own logger: the "request completed" line is written with it)
+      const tagged = req.log.child({ dev: deviceTag(req.session.deviceId) });
+      req.log = tagged;
+      http.getResponse<FastifyReply>().log = tagged;
     } catch (err) {
-      if (err instanceof UnauthorizedException)
+      if (err instanceof UnauthorizedException && !(err instanceof SessionRotatedException))
         void http.getResponse<FastifyReply>().header('set-cookie', CLEAR_SESSION_COOKIE);
       throw err;
     }
@@ -124,12 +156,15 @@ export class SessionGuard implements CanActivate {
     return true;
   }
 
-  private async authenticate(req: FastifyRequest, bucket: RateBucketName): Promise<SessionData> {
+  private async authenticate(
+    req: FastifyRequest,
+    bucket: RateBucketName,
+    replayable: boolean,
+  ): Promise<SessionData> {
     const cred = credentialOf(req);
     if (cred === 'none' || cred === 'malformed') throw unauthenticated();
     const { sid, transport } = cred;
-    const s = await this.sessions.get(sid);
-    if (s === null) throw unauthenticated();
+    const s = (await this.sessions.get(sid)) ?? (await this.replaced(req, sid, replayable));
     // Ruling 525: a store reviewer's session ends as soon as the switch is off (or the feed is
     // stale); while it is on, the country is not checked (the reviewer is outside India).
     const review = s.review === true;
@@ -180,6 +215,24 @@ export class SessionGuard implements CanActivate {
       req.abroad = abroad;
     }
     return s;
+  }
+
+  /**
+   * Ruling 543: a sid with no session. Replaced by a firm switch moments ago (live successor):
+   * 401 `session_rotated`, which is not a sign-out; on the switch route itself the request goes
+   * on as the successor, so a switch whose answer was lost can be answered again. Every check
+   * below (binding, rate, access) then runs on the successor. Anything else: 401 as always.
+   */
+  private async replaced(
+    req: FastifyRequest,
+    sid: string,
+    replayable: boolean,
+  ): Promise<SessionData> {
+    const live = await this.sessions.rotatedTo(sid);
+    if (live === null) throw unauthenticated();
+    if (!replayable) throw new SessionRotatedException();
+    req.rotatedReplay = true;
+    return live.session;
   }
 
   /**

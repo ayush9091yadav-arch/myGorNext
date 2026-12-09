@@ -32,3 +32,13 @@ export const INDIA_ONLY_KEY = 'mygronext:india-only';
  * device. Login itself is India-only in LoginService.
  */
 export const IndiaOnly = (): MethodDecorator & ClassDecorator => SetMetadata(INDIA_ONLY_KEY, true);
+
+export const ROTATED_REPLAY_KEY = 'mygronext:rotated-replay';
+
+/**
+ * Ruling 543: the one route (the firm switch) that may be asked again with a sid the switch itself
+ * just replaced, when its answer never reached the client. The guard then runs the request as the
+ * live successor session and marks it `rotatedReplay`; the handler must answer only the switch
+ * that already happened.
+ */
+export const RotatedReplay = (): MethodDecorator => SetMetadata(ROTATED_REPLAY_KEY, true);

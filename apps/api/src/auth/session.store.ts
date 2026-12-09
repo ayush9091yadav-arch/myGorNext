@@ -41,15 +41,21 @@ declare module 'ioredis' {
   interface RedisCommander<Context> {
     /** Deletes every session listed in the set KEYS[1], their other index entries, and the set. */
     destroySessionSet(setKey: string): Result<number, Context>;
-    /** Replaces session KEYS[1] by KEYS[2] (data ARGV[1], PX ARGV[2]); 0 if KEYS[1] is gone. */
+    /**
+     * Replaces session KEYS[1] by KEYS[2] (data ARGV[1], PX ARGV[2]) and leaves the tombstone
+     * KEYS[5] = ARGV[4] for ARGV[5] ms; 0 if KEYS[1] is gone.
+     */
     rotateSession(
       oldKey: string,
       newKey: string,
       personSet: string,
       deviceSet: string,
+      tombstone: string,
       data: string,
       px: number,
       setPx: number,
+      successor: string,
+      tombstonePx: number,
     ): Result<number, Context>;
   }
 }
@@ -87,14 +93,33 @@ redis.call('SADD', KEYS[3], KEYS[2])
 redis.call('PEXPIRE', KEYS[3], ARGV[3])
 redis.call('SADD', KEYS[4], KEYS[2])
 redis.call('PEXPIRE', KEYS[4], ARGV[3])
+redis.call('SET', KEYS[5], ARGV[4], 'PX', ARGV[5])
 return 1
 `;
+
+/**
+ * Ruling 543: how long a replaced sid is remembered as "replaced" (not "ended"). In this window a
+ * late request with it is answered `session_rotated` (the guard), and the switch that replaced it
+ * can be asked again when its answer was lost (`rotateSuccessor`). The tombstone holds hashes
+ * only, never a sid, and gives the old sid no access to any data.
+ */
+export const ROTATED_TOMBSTONE_MS = 120_000;
+/** A replaced sid may itself have been replaced again: how far the chain is followed. */
+const ROTATED_HOPS = 8;
+
+/** `rotate` found its session already gone (replaced by another switch, logged out, expired). */
+export class SessionGoneError extends Error {
+  constructor() {
+    super('session to rotate is gone');
+    this.name = 'SessionGoneError';
+  }
+}
 
 function defineScripts(redis: Redis): void {
   if (typeof (redis as Partial<Redis>).destroySessionSet !== 'function')
     redis.defineCommand('destroySessionSet', { numberOfKeys: 1, lua: DESTROY_SESSION_SET });
   if (typeof (redis as Partial<Redis>).rotateSession !== 'function')
-    redis.defineCommand('rotateSession', { numberOfKeys: 4, lua: ROTATE_SESSION });
+    redis.defineCommand('rotateSession', { numberOfKeys: 5, lua: ROTATE_SESSION });
 }
 
 const H = 3_600_000;
@@ -144,6 +169,9 @@ const hashOf = (sid: string) => createHash('sha256').update(sid).digest('hex');
 const keyOf = (sid: string) => `sess:${hashOf(sid)}`;
 const personKey = (personId: string) => `person-sess:${personId}`;
 const deviceKey = (deviceId: string) => `device-sess:${deviceId}`;
+/** The tombstone of a replaced session, by the hash in its key (`sess:<hash>`). */
+const tombstoneOf = (hash: string) => `rotated:${hash}`;
+const HASH = /^[0-9a-f]{64}$/;
 
 /**
  * Sessions in Redis. Only sha256(sid) is ever stored; the raw sid lives in the cookie alone.
@@ -188,27 +216,80 @@ export class SessionStore {
   /**
    * Replaces the sid (login, firm switch): the old one stops working in the same atomic step
    * the new one starts. createdAt is kept, so rotation never extends the absolute lifetime.
-   * Throws if the old session is gone.
+   * Throws SessionGoneError if the old session is gone. Ruling 543: the same step leaves a
+   * short tombstone for the old sid (ROTATED_TOMBSTONE_MS).
    */
   async rotate(sid: string, patch: Partial<Pick<SessionData, 'firmId' | 'role'>>): Promise<string> {
     const s = await this.get(sid);
-    if (s === null) throw new Error('session to rotate is gone');
+    if (s === null) throw new SessionGoneError();
+    return this.rotateKey(keyOf(sid), s, patch);
+  }
+
+  private async rotateKey(
+    oldKey: string,
+    s: SessionData,
+    patch: Partial<Pick<SessionData, 'firmId' | 'role'>>,
+  ): Promise<string> {
     const next = randomBytes(32).toString('base64url');
     const now = this.clock.now();
     const data: SessionData = { ...s, ...patch, lastSeenAt: now };
     const life = SESSION_LIFETIME[s.kind];
     const ttl = Math.min(life.idle, s.createdAt + life.absolute - now);
     const done = await this.redis().rotateSession(
-      keyOf(sid),
+      oldKey,
       keyOf(next),
       personKey(s.personId),
       deviceKey(s.deviceId),
+      tombstoneOf(oldKey.slice('sess:'.length)),
       JSON.stringify(data),
       Math.max(ttl, 1),
       LONGEST_ABSOLUTE,
+      hashOf(next),
+      ROTATED_TOMBSTONE_MS,
     );
-    if (done !== 1) throw new Error('session to rotate is gone');
+    if (done !== 1) throw new SessionGoneError();
     return next;
+  }
+
+  /**
+   * Ruling 543: the live session that replaced `sid` in the last ROTATED_TOMBSTONE_MS, or null
+   * (never replaced, the window is over, or its successor has ended: logged out, expired,
+   * revoked). Reads only; the successor is not touched and the old sid gets nothing from it.
+   */
+  async rotatedTo(sid: string): Promise<{ key: string; session: SessionData } | null> {
+    if (!SessionStore.isWellFormed(sid)) return null;
+    let hash = hashOf(sid);
+    for (let hop = 0; hop < ROTATED_HOPS; hop++) {
+      const next = await this.redis().get(tombstoneOf(hash));
+      if (next === null || !HASH.test(next)) return null;
+      const key = `sess:${next}`;
+      const parsed = Stored.safeParse(safeJson(await this.redis().get(key)));
+      if (parsed.success) {
+        const s = parsed.data;
+        const life = SESSION_LIFETIME[s.kind];
+        const now = this.clock.now();
+        if (now - s.lastSeenAt >= life.idle || s.createdAt + life.absolute - now <= 0) return null;
+        return { key, session: s };
+      }
+      hash = next; // replaced again: follow on
+    }
+    return null;
+  }
+
+  /** True while `sid` names a live session, or was replaced moments ago by one that is live. */
+  async alive(sid: string): Promise<boolean> {
+    return (await this.peek(sid)) !== null || (await this.rotatedTo(sid)) !== null;
+  }
+
+  /**
+   * Ruling 543: the firm switch asked again with the sid it replaced (its answer was lost on the
+   * way to the phone). The live successor is replaced once more and that new sid returned, so the
+   * raw successor never has to be stored. Throws SessionGoneError when there is none.
+   */
+  async rotateSuccessor(sid: string): Promise<string> {
+    const live = await this.rotatedTo(sid);
+    if (live === null) throw new SessionGoneError();
+    return this.rotateKey(live.key, live.session, {});
   }
 
   /**
