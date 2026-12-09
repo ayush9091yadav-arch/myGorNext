@@ -7,7 +7,8 @@ import * as Updates from 'expo-updates';
  * - still on the start-up screen (nothing shown yet);
  * - right after a sign-in (the new session is saved; the first Home is then the new code, so a
  *   fresh install gets the notification ask and every fix on its first sign-in);
- * - when the person comes back to the app after leaving it, while signed in.
+ * - when the person comes back to the app after 5 minutes or more away, while signed in and
+ *   not in the middle of an order (cart, review, sending).
  * Never in the middle of signing in (the code they were sent would be lost). A failed check
  * changes nothing; the normal background download still applies it on the next open.
  *
@@ -34,6 +35,18 @@ export async function fetchNewer(api: UpdatesApi = real): Promise<boolean> {
 }
 
 export type UpdateMoment = 'booting' | 'just_signed_in' | 'came_back' | 'in_use' | 'signing_in';
+
+/**
+ * Deep review 09-12-2026 (F6): coming back only counts after this long away. A short trip out
+ * (the share sheet, a PDF viewer, the dialer, Settings from the push ask) never restarts the app.
+ */
+export const AWAY_MIN_MS = 5 * 60_000;
+
+/** The moment for an app that became active again after `awayMs` away, signed in or not. */
+export function returnMoment(awayMs: number, signedOut: boolean): UpdateMoment {
+  if (signedOut) return 'signing_in';
+  return awayMs >= AWAY_MIN_MS ? 'came_back' : 'in_use';
+}
 
 /** Whether a waiting update may be applied now (see above). */
 export function mayApplyNow(moment: UpdateMoment): boolean {

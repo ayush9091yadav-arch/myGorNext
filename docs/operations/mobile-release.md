@@ -227,8 +227,8 @@ The channel (`staging` or `production`) is inside the signed bytes, so a staging
 ### When a phone uses an update (Ruling 542)
 
 The app never waits for an update at start-up. It downloads a newer one in the background and restarts into it when
-nothing is lost: on the start-up screen, right after a sign-in, or when the person comes back to the app while signed
-in (never during a sign-in). A fresh install still starts with the code built into the store binary until that
+nothing is lost: on the start-up screen, right after a sign-in, or when the person comes back to the app after 5 minutes or
+more away while signed in (never during a sign-in, never while the order review screen is open). A fresh install still starts with the code built into the store binary until that
 binary carries this (1.1.0 and later).
 
 ## Related

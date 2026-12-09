@@ -17,7 +17,14 @@ import { UpgradeScreen } from './security/UpgradeScreen';
 import { BusyScreen } from './security/BusyScreen';
 import { BootScreen } from './security/BootScreen';
 import { releaseSplash } from './security/splash';
-import { applyUpdate, fetchNewer, mayApplyNow, type UpdateMoment } from './security/start-update';
+import {
+  applyUpdate,
+  fetchNewer,
+  mayApplyNow,
+  returnMoment,
+  type UpdateMoment,
+} from './security/start-update';
+import { orderingBusy } from './ordering/busy';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { CONNECT_TO_CONTINUE } from './offline/freshness';
@@ -61,12 +68,14 @@ function Root() {
       updateReady.current = ok;
       if (status.current === 'loading') tryApply('booting');
     });
-    let away = false;
+    let awaySince: number | null = null;
     const sub = AppState.addEventListener('change', (st) => {
-      if (st === 'background') away = true;
-      else if (st === 'active' && away) {
-        away = false;
-        tryApply(status.current === 'signed_out' ? 'signing_in' : 'came_back');
+      if (st === 'background') awaySince ??= Date.now();
+      else if (st === 'active' && awaySince !== null) {
+        const awayMs = Date.now() - awaySince;
+        awaySince = null;
+        const m = returnMoment(awayMs, status.current === 'signed_out');
+        tryApply(m === 'came_back' && orderingBusy() ? 'in_use' : m);
       }
     });
     return () => sub.remove();
