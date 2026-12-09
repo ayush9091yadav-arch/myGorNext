@@ -42,10 +42,10 @@ Raise it only when push or a fix must reach everyone. A stuck store sees a hard 
 
 Until every store has updated from the store, there are phones on two native builds:
 
-| Phones                                    | Runtime | Updates come from                                                                                                                                                          |
-| ----------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phones                                    | Runtime | Updates come from                                                                                                                                                                                                      |
+| ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Store build 1.0.1 (with the 1.0.2 update) | `1.0.1` | Branch `fix/push-tap-switch-1.0.1` (it replaces the bare tag `mobile-1.0.1-last` as the base; publish from a checkout of that branch). Its JavaScript does not use the new native modules. Never merge it into `main`. |
-| Store build 1.1.0                         | `1.1.0` | `main`                                                                                                                                                                     |
+| Store build 1.1.0                         | `1.1.0` | `main`                                                                                                                                                                                                                 |
 
 - `pnpm ota:production` on `main` now publishes for runtime `1.1.0` only. It reaches **no** 1.0.1 phone. Do not publish an update to 1.0.1 phones from `main`.
 - A fix that both need is published twice: once from the `fix/push-tap-switch-1.0.1` checkout, once from `main`.
@@ -223,6 +223,13 @@ rsync -rt --include '*/' --include current.json --exclude '*' "$OTA_OUT_DIR"/upd
 Check without a phone: `curl -si -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H 'expo-runtime-version: <x.y.z>' -H 'expo-channel-name: staging' -H 'accept: multipart/mixed' https://my.gronext.in/v1/public/app-updates/manifest | head`. Publish to staging first and watch a test phone take it. The folder is not backed up on the server; `OTA_OUT_DIR` on the PC is the primary copy.
 
 The channel (`staging` or `production`) is inside the signed bytes, so a staging update copied under production is never served. The server holds no key: if someone replaced the folder, phones would reject anything not signed by our key.
+
+### When a phone uses an update (Ruling 542)
+
+The app checks for an update while its start-up screen shows. An update that downloads within 4 seconds is used at
+once (the app restarts before anything is on screen); otherwise the phone carries on and uses it on the next open.
+A fresh install still starts with the code built into the store binary until that binary carries this check
+(1.1.0 and later).
 
 ## Related
 

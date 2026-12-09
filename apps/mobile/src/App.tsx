@@ -17,6 +17,7 @@ import { UpgradeScreen } from './security/UpgradeScreen';
 import { BusyScreen } from './security/BusyScreen';
 import { BootScreen } from './security/BootScreen';
 import { releaseSplash } from './security/splash';
+import { startUpdate } from './security/start-update';
 import { queryCache } from './offline/cache';
 import { diskVault } from './offline/disk';
 import { CONNECT_TO_CONTINUE } from './offline/freshness';
@@ -49,6 +50,17 @@ function Root() {
       setPendingNotice,
     );
   }, []);
+  // Ruling 542: a newer update is used on this open when it arrives within a few seconds.
+  const [updateChecked, setUpdateChecked] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void startUpdate().then((r) => {
+      if (live && r === 'go') setUpdateChecked(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const [fontsLoaded] = useFonts({
     [fontFamily.regular]: Inter_400Regular,
     [fontFamily.medium]: Inter_500Medium,
@@ -57,11 +69,11 @@ function Root() {
   });
   // The native start-up screen comes down once there is a real screen to show (or after
   // SPLASH_MAX_MS on its own; the BootScreen below then looks the same and adds a spinner).
-  const ready = fontsLoaded && state.status !== 'loading';
+  const ready = fontsLoaded && updateChecked && state.status !== 'loading';
   useEffect(() => {
     if (ready) releaseSplash();
   }, [ready]);
-  if (!fontsLoaded || state.status === 'loading') return <BootScreen />;
+  if (!fontsLoaded || !updateChecked || state.status === 'loading') return <BootScreen />;
   if (state.status === 'busy')
     return <BusyScreen seconds={state.retryAfter} onRetry={() => void reload()} />;
   if (state.status === 'unreachable')

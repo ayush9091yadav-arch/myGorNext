@@ -4202,3 +4202,14 @@ phones that already allow notifications, so after a log out, "Log out everywhere
 12 and older, or back from Settings, push stayed off for good (push review 09-12-2026: 4 of 22 app phones
 registered). There is no in-app off switch any more, so this overrides no choice. App change (`push.ts` `syncPush`):
 reaches phones with the next OTA update.
+
+## Ruling 542 (owner 09-12-2026): the app uses a newer update on the open that finds it
+
+While the start-up screen shows, the app asks the update server once and, when a newer update downloads within 4
+seconds (`START_UPDATE_WAIT_MS`), restarts into it at once; nothing is on screen yet, so nothing is lost. A slow or
+failed check carries on with the running version and the background download applies it on the next open, as
+before. Why: a new sign-in must either switch notifications on (phone already allows them, Ruling 540) or show the
+"Turn on notifications" screen, and before this the newest code only ran one open later. Limit: the code itself
+runs only once the phone has it, so a fresh install of the 1.0.1 store build still starts with its built-in code
+on the very first open; the 1.1.0 store build has it (and the ask) built in. (`security/start-update.ts`, used by
+`App.tsx`.)
