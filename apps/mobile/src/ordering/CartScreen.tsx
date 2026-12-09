@@ -454,7 +454,17 @@ export function cartBlocks({
               />
             </View>
             {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
-            {!offline && pending > 0 && <Text style={o.sub}>Saving your cart changes…</Text>}
+            {/* Ruling 553 (Emil Kowalski, layout shift): the line keeps its room, so a units tap
+                never pushes the lines down; it is only seen and read while saving */}
+            {!offline && (
+              <Text
+                style={[o.sub, pending > 0 ? null : c.quiet]}
+                accessibilityElementsHidden={pending === 0}
+                importantForAccessibility={pending > 0 ? 'auto' : 'no-hide-descendants'}
+              >
+                Saving your cart changes…
+              </Text>
+            )}
             {waitingAdds > 0 && (
               <Text style={o.sub}>
                 {unitsText(waitingAdds)} added on this phone will show here once you’re online.
@@ -798,6 +808,8 @@ export function CartScreen({
 }
 
 const c = StyleSheet.create({
+  /** Kept in place, unseen (Ruling 553). */
+  quiet: { opacity: 0 },
   split: { flexDirection: 'row' },
   mainPane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   sidePane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', backgroundColor: t.floor },

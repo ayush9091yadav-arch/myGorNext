@@ -125,7 +125,9 @@ function Gallery({ p }: { p: Product }) {
       <EdgeScroll
         horizontal
         pagingEnabled
-        style={centred ? [{ width: w }, p_.centred] : undefined}
+        // the strip is one photo wide at every width: unsized, it grew to all its photos side by
+        // side on a wide window and squeezed the facts column to a letter a line (v3 audit)
+        style={centred ? [{ width: w }, p_.centred] : { width: w }}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScroll}
         accessibilityLabel="Photos"

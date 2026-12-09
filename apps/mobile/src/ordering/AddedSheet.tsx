@@ -388,7 +388,9 @@ function Shown({
     const tm = setTimeout(closeAdded, TOAST_MS);
     return () => clearTimeout(tm);
   }, [isToast]);
-  if (!decided) return null;
+  // Ruling 553 (Emil Kowalski: feedback at once, never a silent wait): while the suggestions are
+  // read (up to 2.5 s) the "Added to cart" toast shows; the sheet takes its place if there are any
+  if (!decided) return <AddedToast />;
   // decided once: what "+ Add" puts in the cart stays in the sheet, marked Added
   if (shown.current === null) shown.current = { groups: recs.groups, title: recs.title };
   if (shown.current.groups.length === 0) return <AddedToast />;

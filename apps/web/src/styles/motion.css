@@ -1,0 +1,138 @@
+/*
+ * Ruling 553: the web's motion, on Emil Kowalski's rules (the same as the phone app's).
+ * Strong ease-out for things that enter, leave or are pressed; ease-in-out for something moving
+ * across the page; the iOS / Vaul drawer curve for sheets. Nothing waits for a motion: every
+ * one is a transition or a short entrance on what is already usable. Reduced motion: base.css
+ * cuts every duration to nothing, and the view transitions below are not started at all.
+ * CSS only (no library): about 2 KB.
+ */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 160ms;
+  --dur-sheet: 320ms;
+  --dur-fade: 220ms;
+  --dur-toast: 300ms;
+}
+
+/* ---- press: a button sinks to 0.97, a card or row link to 0.985; it acts on release as before */
+button:not(:disabled),
+a.store-card,
+a.sc-card,
+a.hh-card,
+.dense-row,
+a[href^='#product/'] {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+a.store-card:active,
+a.sc-card:active,
+a.hh-card:active,
+.dense-row:active,
+a[href^='#product/']:active {
+  transform: scale(0.985);
+}
+/* text links stay still (a transform on inline text reads as a jump) */
+a.link:active,
+.link:active {
+  transform: none;
+}
+
+/* ---- sheets and dialogs: the dim fades, the sheet rises on the drawer curve */
+.fs-scrim,
+.xp-back,
+.sch-pop-back {
+  animation: mg-fade var(--dur-fade) var(--ease-out) both;
+}
+.fs-sheet,
+.fsheet,
+.sch-pop {
+  animation: mg-rise var(--dur-sheet) var(--ease-drawer) both;
+}
+.ad-scrim {
+  animation-timing-function: var(--ease-out);
+}
+.ad-sheet {
+  animation-duration: var(--dur-sheet);
+  animation-timing-function: var(--ease-drawer);
+}
+/* a centred dialog on a computer grows from 0.96, never from nothing */
+@media (min-width: 768px) {
+  .fs-sheet,
+  .sch-pop {
+    animation-name: mg-pop;
+    animation-duration: 240ms;
+    animation-timing-function: var(--ease-out);
+  }
+}
+[role='alertdialog'] {
+  animation: mg-pop 200ms var(--ease-out) both;
+}
+
+/* ---- toasts rise 16 px and fade, as Sonner's */
+.fs-toast {
+  animation: mg-toast var(--dur-toast) var(--ease-out) both;
+}
+
+@keyframes mg-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mg-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes mg-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes mg-toast {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ---- opening a product: its photo grows into the product page's photo (View Transitions, where
+   the browser has them; a plain page change elsewhere). The rest of the page cross-fades fast. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-group(mg-photo) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-drawer);
+}
+::view-transition-old(mg-photo),
+::view-transition-new(mg-photo) {
+  animation-duration: 260ms;
+  height: 100%;
+  object-fit: contain;
+}
+.gal {
+  view-transition-name: mg-photo;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active,
+  a.store-card:active,
+  a.sc-card:active,
+  a.hh-card:active,
+  .dense-row:active,
+  a[href^='#product/']:active {
+    transform: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

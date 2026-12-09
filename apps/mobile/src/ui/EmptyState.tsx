@@ -1,4 +1,5 @@
 import { PressScale } from './PressScale';
+import { Enter } from './Enter';
 import { StyleSheet, Text, View } from 'react-native';
 import { EMPTY_STATE, ERROR_STATE, errorReason } from '@mygronext/shared';
 import { Icon } from '../account/icons';
@@ -23,21 +24,30 @@ export function EmptyState({
   const head = title ?? ('title' in e ? e.title : '');
   return (
     <View style={s.box}>
-      <View style={s.circle} importantForAccessibility="no-hide-descendants">
-        <Icon name={e.icon} size={40} color={t.ink900} />
-      </View>
-      <Text style={s.title} accessibilityRole="header">
-        {head}
-      </Text>
-      <Text style={s.line}>{e.line}</Text>
+      {/* Ruling 553: an empty list is seen now and then, so it arrives in order, quickly */}
+      <Enter>
+        <View style={s.circle} importantForAccessibility="no-hide-descendants">
+          <Icon name={e.icon} size={40} color={t.ink900} />
+        </View>
+      </Enter>
+      <Enter index={1}>
+        <Text style={s.title} accessibilityRole="header">
+          {head}
+        </Text>
+      </Enter>
+      <Enter index={2}>
+        <Text style={s.line}>{e.line}</Text>
+      </Enter>
       {onGo && (
-        <PressScale
-          accessibilityRole="button"
-          onPress={onGo}
-          style={({ pressed }) => [s.go, pressed && s.goOn]}
-        >
-          <Text style={s.goText}>{e.action}</Text>
-        </PressScale>
+        <Enter index={3}>
+          <PressScale
+            accessibilityRole="button"
+            onPress={onGo}
+            style={({ pressed }) => [s.go, pressed && s.goOn]}
+          >
+            <Text style={s.goText}>{e.action}</Text>
+          </PressScale>
+        </Enter>
       )}
     </View>
   );
