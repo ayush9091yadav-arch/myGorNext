@@ -961,6 +961,36 @@ describe('review and submit (Rulings 248-252)', () => {
 });
 
 describe('order detail and requests (Rulings 254-257)', () => {
+  it('owner 09-12-2026: a decided order totals at the approved units and prices', async () => {
+    const a = await who('owner');
+    const id = await place(a, [
+      ['LAP-1', 1],
+      ['TV-2', 1],
+    ]);
+    const before = OrderResponse.parse((await call('GET', `/v1/orders/${id}`, a.cred)).json()).data;
+    const s = seed.sync;
+    await s.query(
+      `UPDATE dealer.order_line SET outcome = 'changed', approved_units = 2, approved_unit_price = 1234.50
+        WHERE order_id = $1 AND line_no = 1`,
+      [id],
+    );
+    await s.query(
+      `UPDATE dealer.order_line SET outcome = 'declined', approved_units = 0
+        WHERE order_id = $1 AND line_no = 2`,
+      [id],
+    );
+    const d = OrderResponse.parse((await call('GET', `/v1/orders/${id}`, a.cred)).json()).data;
+    // the partner's own price stays on the line; the totals are the approved ones
+    expect(d.lines.map((l) => l.unitPriceInclGst)).toEqual(
+      before.lines.map((l) => l.unitPriceInclGst),
+    );
+    expect(d.lines.map((l) => l.lineTotalInclGst)).toEqual(['2469.00', '0.00']);
+    expect(d.totalInclGst).toBe('2469.00');
+    expect(d.units).toBe(2);
+    const list = OrdersResponse.parse((await call('GET', '/v1/orders', a.cred)).json()).data.items;
+    expect(list.find((o) => o.id === id)?.totalInclGst).toBe('2469.00');
+  });
+
   it('states, outcomes and invoices come from the worker; a refused push reads not_sent', async () => {
     const a = await who('owner');
     const id = await place(a, [
