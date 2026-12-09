@@ -4176,3 +4176,11 @@ store's sync failed every 15 minutes with `TypeError` (alert `sync_failed`) and 
   number is still refused (the store fails and alerts), because that points at a query or data fault worth seeing.
 - **GST % is unchanged** (strict). No migration, no app change. Undo: revert `buildDocumentLines` / `discountPct` in
   `account/build.ts`.
+
+## Ruling 538 (owner 09-12-2026): the WhatsApp sign-in alert goes only to the person who signed in
+
+The approved WhatsApp template reads "Your myGroNext account was just signed in on a new device" and names nobody.
+It went to the person and to every Owner of the person's stores, so an Owner (often GroNext staff set as Owners) got
+"your account" alerts for other people's sign-ins and thought their own account was used. Now the WhatsApp goes only
+to the person who signed in; the store's other Owners keep the e-mail, which names the person. Undo: drop the
+`!r.self` skip in `notify/message-dispatcher.ts`.
