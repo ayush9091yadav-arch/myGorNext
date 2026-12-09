@@ -77,10 +77,10 @@ or `LayoutAnimation` for folds. No native module, so the motion ships as an over
 | Tab bar marker sliding to the new tab (bar and rail)                                                                     | 200 ms                            |
 | Fold height (`foldNext()`, LayoutAnimation) and its chevron turning (`Turn`)                                             | 200 ms                            |
 | Cart count badge pop (only when its number changes; never a money figure)                                                | to 1.2 in 110 ms, back in 170 ms  |
-| Cart Undo bar rise (16 pt + fade) / how long it stays                                                                    | 180 ms / 5 s                      |
+| Cart Undo row: fold                                                                                                      | 200 ms, no timer                  |
 
 Pressed colours stay as they were; the scale is added on top. With Reduce Motion (iOS) or Remove animations (Android)
-on, nothing scales, slides, pops or animates its height; the Undo bar still shows, without its rise. Folds animate
+on, nothing scales, slides, pops or animates its height; the Undo row still shows and goes, without its fold. Folds animate
 their height on phones only (`LayoutAnimation` does nothing on the web build; the chevron still turns there). No
 number that is money or an amount is ever animated or rolled.
 

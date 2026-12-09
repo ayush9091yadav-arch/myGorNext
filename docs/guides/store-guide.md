@@ -134,7 +134,15 @@ product is not added. If GroNext cannot take a waiting change when it is sent (f
 product is no longer offered), the cart says how many changes could not be added and why. A change sent twice on a
 weak line is counted once.
 
-**Removed a product by mistake?** When you tap **Delete** (or the bin on the units), a dark bar shows at the bottom of the cart for about 5 seconds: "Removed" and the product's name, with **Undo**. Tap **Undo** and the product comes back with the same number of units. It also works without internet: the change waits on your phone and goes to your cart when you are online. Only the last product you removed can be brought back, and the bar goes away when you leave the cart.
+Each product in the cart has two buttons under its units: **Delete** and **Save for later**. Saved products are listed
+under the cart, one per row, with **Move to cart** and **Delete**. A saved product no longer offered, or on price
+request, shows why and offers **Delete** only. To share a product, open it and tap **Share** there.
+
+**Removed a product by mistake?** When you tap **Delete** (or the bin on the units), the product's place in the cart
+says "<product name> was removed from your cart." with **Undo**. Tap **Undo** and the product comes back with the same
+number of units. It also works without internet: the change waits on your phone and goes to your cart when you are
+online. Only the last product you removed can be brought back. The message stays until you add, remove, save or move
+another product, or leave the cart; changing units on another product keeps it.
 
 You send a request. GroNext checks it and confirms. Open **You, Your Orders** to follow it. The steps are: Received, Being approved (some of GroNext's approvals are done), Approved, Order confirmed, On hold, Billed in part, Billed, Dispatched, Delivered, Ready for pickup, Collected, Cancelled, Declined by GroNext, or Not received by GroNext. A change can take up to 5 minutes to show. Nothing is paid in the app. **Buy again** on an order in the list shows
 once the order is billed, cancelled, declined or not received; an order still being approved or on hold has none. If GroNext changes a line (other quantity or price) or declines it, the order shows your asked price on the line and the approved quantity and price next to it; the line total and the order total are then the approved ones.
