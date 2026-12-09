@@ -223,9 +223,11 @@ function Devices({
               accessibilityRole="button"
               disabled={busy !== null}
               onPress={() => void logOutAll()}
-              style={({ pressed }) => [a.act, a.primary, pressed && pressedFx]}
+              // v3 audit (taste-skill, ui-ux-pro-max): a step that cannot be undone is red, never the
+              // yellow main button
+              style={({ pressed }) => [a.act, a.dangerFill, pressed && pressedFx]}
             >
-              <Text style={a.actText}>Log out everywhere</Text>
+              <Text style={[a.actText, a.dangerText]}>Log out everywhere</Text>
             </Pressable>
           </View>
         </View>
@@ -745,6 +747,8 @@ const a = StyleSheet.create({
   },
   actText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   danger: { borderColor: t.red700 },
+  dangerFill: { backgroundColor: t.red700, borderColor: t.red700 },
+  dangerText: { color: '#FFFFFF' },
   primary: { backgroundColor: t.btnPrimary, borderColor: t.btnPrimary },
   confirm: {
     gap: 6,
