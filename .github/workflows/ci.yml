@@ -200,6 +200,8 @@ jobs:
           docker build -f apps/web/Dockerfile --build-arg WEB_BUILD=check --build-arg MYGRONEXT_TAG="$MYGRONEXT_TAG" -t "mygronext-web:$MYGRONEXT_TAG" .
       - name: Compose checks
         run: infra/test/compose.test.sh
+      - name: Host worker watch (fake docker, no mail)
+        run: infra/test/worker-watch.sh
       - name: Per-IP request limits (nginx)
         run: infra/test/nginx-limits.sh
       - name: Backup and restore round trip

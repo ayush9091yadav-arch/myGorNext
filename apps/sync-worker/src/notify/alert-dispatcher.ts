@@ -53,6 +53,25 @@ const ALERT_BACKOFF_MIN = [1, 2, 5, 10];
 const ID_KEY = /(Id|Ids|Ref|_id|_ids)$/;
 /** Fixed reason codes that may appear too (they are codes, never personal data). */
 const REASON_CODES = new Set<string>(ALERT_REASON_CODES);
+/**
+ * Push review 09-12 (finding 11): detail keys whose value is a fixed word (the push `channel`, a
+ * push failure `reason` such as `credentials` or `http_500`, a `job` name, a queue `stage`, a
+ * notice `kind`). Only lower-case letters and `_`, with at most a 3-digit status at the end: no
+ * number, name or address fits.
+ */
+const WORD_KEYS = new Set(['channel', 'reason', 'job', 'stage', 'kind']);
+const FIXED_WORD = /^[a-z][a-z_]{0,39}(_\d{3})?$/;
+/** Detail keys that are small counts (minutes late, rows waiting). */
+const COUNT_KEYS = new Set(['count', 'minutes']);
+
+/** True when this detail entry may leave the database in an alert e-mail. */
+export function mailableDetail(k: string, v: unknown): boolean {
+  if (ID_KEY.test(k)) return true;
+  if (k === 'reason' && REASON_CODES.has(String(v))) return true;
+  if (WORD_KEYS.has(k)) return typeof v === 'string' && FIXED_WORD.test(v);
+  if (COUNT_KEYS.has(k)) return Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e7;
+  return false;
+}
 
 /** A recipient is stored as a hash, never as the number or address. */
 const keyOf = (channel: 'whatsapp' | 'email', to: string): string =>
@@ -143,7 +162,7 @@ export class AlertDispatcher {
 
   private async email(a: AlertRow, when: string, to: string): Promise<void> {
     const ids = Object.entries(a.detail ?? {})
-      .filter(([k, v]) => ID_KEY.test(k) || (k === 'reason' && REASON_CODES.has(String(v))))
+      .filter(([k, v]) => mailableDetail(k, v))
       .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`);
     await this.deps.mailer.send(
       [to],

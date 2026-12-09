@@ -566,7 +566,7 @@ describe('pop-up ids and words', () => {
 });
 
 describe('scheme notices', () => {
-  it('one fixed title per event and the scheme title as the body, no amount of its own', () => {
+  it('one fixed title per event and the scheme title as the body (the push only without a figure), no amount of its own', () => {
     for (const [event, title] of [
       ['new', 'New scheme for you'],
       ['reward', 'Reward reached'],
@@ -579,7 +579,12 @@ describe('scheme notices', () => {
         name: ' LED TV: buy 6, get 1 free ',
       };
       expect(notificationText(f)).toEqual({ title, body: 'LED TV: buy 6, get 1 free' });
-      expect(pushText(f)).toEqual({ title, body: 'LED TV: buy 6, get 1 free' });
+      // push review 09-12 (finding 4): the title holds figures, so the push shows a fixed text
+      expect(pushText(f)).toEqual({ title, body: 'A scheme update for your store.' });
+      expect(pushText({ ...f, name: 'LED TV festive scheme' })).toEqual({
+        title,
+        body: 'LED TV festive scheme',
+      });
       expect(pushTextProblem(f)).toBeNull();
     }
     expect(pushTextProblem({ kind: 'scheme', schemeEvent: null, name: 'x' })).toBe('event');

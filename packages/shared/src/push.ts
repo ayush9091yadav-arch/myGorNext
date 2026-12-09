@@ -5,6 +5,7 @@ import { type Permission, type Role, can } from './roles.js';
 import { SCHEME_NOTICE_EVENTS } from './schemes.js';
 import {
   ORDER_NOTICE_STATES,
+  amountFree,
   type NotificationKind,
   type NotifyCategory,
   messageParams,
@@ -115,6 +116,8 @@ export const PUSH_DAILY_CAP = 20;
 /** Ruling 318. */
 export const PUSH_TITLE_MAX = 80;
 export const PUSH_BODY_MAX = 120;
+/** Push review 09-12 (finding 4): a scheme push whose title quotes a figure shows this. */
+export const SCHEME_PUSH_GENERIC_BODY = 'A scheme update for your store.';
 /** Ruling 312. */
 export const PUSH_DEVICE_IDLE_DAYS = 90;
 /** Ruling 314. */
@@ -139,6 +142,14 @@ export function pushText(f: NotificationFields): { title: string; body: string }
       return notificationText({ ...f, name: null });
     case 'launch':
       return { title: `New launch from ${f.brand ?? ''}`, body: `Open ${BRAND.name} to see it.` };
+    case 'scheme': {
+      // Push review 09-12 (finding 4): a scheme's partner title is GroNext's own words and may
+      // quote a figure ("Buy 10, get Rs 5,000 credit"). A push shows on a locked screen, so the
+      // title goes there only when it holds no figure, as for a letter (amountFree); otherwise a
+      // fixed text, and the scheme page (which the push opens) shows the rest.
+      const t = notificationText(f);
+      return { title: t.title, body: amountFree(t.body) ? t.body : SCHEME_PUSH_GENERIC_BODY };
+    }
     default: {
       const t = notificationText(f);
       // Ruling 457: the amount first, only when the worker found one for a person who may see it.

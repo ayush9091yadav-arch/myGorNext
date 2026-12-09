@@ -140,6 +140,14 @@ sed -i "s/^MYGRONEXT_TAG=.*/MYGRONEXT_TAG=<previous tag>/" /srv/mygronext/config
 
 The smaller switches (pause login codes, log everyone out, block a person or a store, switch a feed off) are in the [infra README](../../infra/README.md#admin-cli-core-vm) and in the old [rollback runbook](../deploy/rollback-runbook.md#1-stop-new-harm-first-seconds).
 
+## One-time steps carried by a release (push review 09-12-2026)
+
+The release that first carries the push review server fixes (branch `fix/push-review-server`) also needs, once, with the owner's OK:
+
+1. **Logs that outlive a deploy.** In `compose.r440.yml` give the `api` and `sync-worker` services the same block as `infra/compose/*.yml`: `logging: { driver: journald, options: { tag: mygronext-api } }` (and `tag: mygronext-sync-worker`). It takes effect when the containers are recreated in step 4. Check: `journalctl -t mygronext-sync-worker -n 3 -o cat` shows the worker's start line ([logs](logs-and-audit.md#container-logs)).
+2. **Migration 100** (e-mail change without a sign-out) runs in step 4 with the others.
+3. **Worker watch.** Install `infra/monitor/` as the [infra README](../../infra/README.md#worker-watch-host) says; it e-mails when the worker is down. Optional but recommended: a second address in `ALERT_EMAILS`.
+
 ## Housekeeping
 
 - Keep the previous release's images until the new one has run cleanly for a week. Never run `docker image prune -a` on deploy day.

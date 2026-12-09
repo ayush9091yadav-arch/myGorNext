@@ -1,7 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PUSH_DAILY_CAP, canSeePushAmount, type Role } from '@mygronext/shared';
+import {
+  PUSH_DAILY_CAP,
+  SCHEME_PUSH_GENERIC_BODY,
+  canSeePushAmount,
+  type Role,
+} from '@mygronext/shared';
 import { createLogger } from '../src/logger.js';
 import { FakeMailer } from '../src/notify/mailer.js';
 import { NotificationMessages } from '../src/notify/messages.js';
@@ -203,6 +208,26 @@ const alerts = async () =>
     )
   ).rows;
 
+const setSettings = (
+  types: Record<string, { push: boolean; in_app?: boolean; show_amounts?: boolean }>,
+  quiet: [number, number] | null = null,
+) =>
+  admin.query(
+    `INSERT INTO catalogue.notify_settings (id, synced_at, types, quiet_from, quiet_to)
+     VALUES (true, now(), $1::jsonb, $2, $3)
+     ON CONFLICT (id) DO UPDATE SET types = EXCLUDED.types, quiet_from = EXCLUDED.quiet_from,
+       quiet_to = EXCLUDED.quiet_to`,
+    [
+      JSON.stringify(
+        Object.fromEntries(
+          Object.entries(types).map(([k, v]) => [k, { in_app: true, show_amounts: false, ...v }]),
+        ),
+      ),
+      quiet?.[0] ?? null,
+      quiet?.[1] ?? null,
+    ],
+  );
+
 describe('push fan-out (Rulings 316, 317, 321)', () => {
   it('push: a notice becomes one push row for a person with a subscription and none for a person without', async () => {
     const t = await team();
@@ -286,11 +311,12 @@ describe('push fan-out (Rulings 316, 317, 321)', () => {
     await admin.query('DELETE FROM dealer.order_request WHERE id = $1', [order]);
   });
 
-  it('push: offers and launches push only after the person turned the group on, and at most 2 a week', async () => {
+  it('push (Ruling 544): offers and launches go to every registered phone whatever a saved choice says, at most 2 a week; WhatsApp still needs the group on', async () => {
     const t = await team();
     await sub(t.owner.id);
     await sub(t.viewer.id);
-    // push defaults to every group now, so the owner opts out of these two to compare
+    await sub(t.accounts.id); // no saved settings at all
+    // an older app saved these: the owner without offers, the viewer with them
     await admin.query(
       `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{documents}')`,
       [t.firm, t.owner.id],
@@ -299,13 +325,32 @@ describe('push fan-out (Rulings 316, 317, 321)', () => {
       `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled) VALUES ($1, $2, '{offers,launches}')`,
       [t.firm, t.viewer.id],
     );
-    const { m, app } = setup();
+    const { m, app, wa } = setup({ wa: true });
     for (let i = 0; i < 3; i++) await note(t.firm, { kind: 'offer', brand: 'HP' });
     await m.runOnce();
-    expect(app.pushes).toHaveLength(2);
+    // three people with a phone, two pushes each (the third is the weekly cap)
+    expect(app.pushes).toHaveLength(6);
     const r = await pushRows();
-    expect(r.every((x) => x.person_id === t.viewer.id)).toBe(true);
-    expect(r.filter((x) => x.reason === 'weekly_cap')).toHaveLength(1);
+    for (const p of [t.owner, t.viewer, t.accounts]) {
+      const mine = r.filter((x) => x.person_id === p.id);
+      expect(mine.filter((x) => x.state === 'sent')).toHaveLength(2);
+      expect(mine.filter((x) => x.reason === 'weekly_cap')).toHaveLength(1);
+    }
+    // WhatsApp keeps the opt-in of Ruling 192: only the viewer, who turned offers on
+    const waRows = (await rows()).filter((x) => x.channel === 'whatsapp');
+    expect(new Set(waRows.map((x) => x.person_id))).toEqual(new Set([t.viewer.id]));
+    expect(wa.messages.length).toBeGreaterThan(0);
+  });
+
+  it("push (Ruling 544): GroNext's per-type switch alone stops offer and launch pushes", async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await setSettings({ offer: { push: false } });
+    const { m, app } = setup();
+    await note(t.firm, { kind: 'offer', brand: 'HP' });
+    await note(t.firm, { kind: 'launch', brand: 'HP' });
+    await m.runOnce();
+    expect(app.pushes.map((p) => p.title)).toEqual(['New launch from HP']);
   });
 
   it('push: a group turned off stops the push; the default has Order updates on', async () => {
@@ -452,8 +497,10 @@ describe('push send (Rulings 318, 321, 330)', () => {
     expect(r).toMatchObject({ state: 'failed', tries: 5 });
     const al = (await alerts()).filter((x) => x.code === 'notify_send_failed');
     expect(al).toHaveLength(1);
-    expect(Object.keys(al[0]?.detail ?? {}).sort()).toEqual(['channel', 'message_id']);
+    expect(Object.keys(al[0]?.detail ?? {}).sort()).toEqual(['channel', 'message_id', 'reason']);
     expect(al[0]?.detail['channel']).toBe('push');
+    // push review 09-12 (finding 11): the last failure reason, a fixed word
+    expect(al[0]?.detail['reason']).toBe('http_500');
     expect(JSON.stringify(al)).not.toContain(n);
   });
 
@@ -880,7 +927,9 @@ describe('scheme notices push (the Schemes group)', () => {
     expect(app.pushes).toHaveLength(2);
     expect(app.pushes[0]).toMatchObject({
       title: 'Reward reached',
-      body: TITLE,
+      // push review 09-12 (finding 4): "buy 6, get 1 free" holds figures, so the lock screen
+      // gets the fixed text, never the title
+      body: SCHEME_PUSH_GENERIC_BODY,
       channel: 'schemes',
       data: { n, firm: t.firm },
     });
@@ -993,25 +1042,6 @@ describe('scheme notices push (the Schemes group)', () => {
 // docs/notify-settings-contract.md: GroNext's settings (the settings feed's last good copy) gate
 // the push on top of the person's own settings; broadcasts push to every role of the firm.
 describe("GroNext's notification settings and broadcasts (push)", () => {
-  const setSettings = (
-    types: Record<string, { push: boolean; in_app?: boolean; show_amounts?: boolean }>,
-    quiet: [number, number] | null = null,
-  ) =>
-    admin.query(
-      `INSERT INTO catalogue.notify_settings (id, synced_at, types, quiet_from, quiet_to)
-       VALUES (true, now(), $1::jsonb, $2, $3)
-       ON CONFLICT (id) DO UPDATE SET types = EXCLUDED.types, quiet_from = EXCLUDED.quiet_from,
-         quiet_to = EXCLUDED.quiet_to`,
-      [
-        JSON.stringify(
-          Object.fromEntries(
-            Object.entries(types).map(([k, v]) => [k, { in_app: true, show_amounts: false, ...v }]),
-          ),
-        ),
-        quiet?.[0] ?? null,
-        quiet?.[1] ?? null,
-      ],
-    );
   const bcast = async (
     firm: string,
     type: 'broadcast' | 'announcement' | 'letter' = 'broadcast',
@@ -1166,5 +1196,97 @@ describe("GroNext's notification settings and broadcasts (push)", () => {
     await m.runOnce();
     expect(app.pushes[0]?.body).toHaveLength(120);
     expect(app.pushes[0]?.body.endsWith('…')).toBe(true);
+  });
+});
+
+describe('push review 09-12: quiet hours, send order and a bad row', () => {
+  it('Ruling 544: push quiet hours are 21:00-09:00 for everyone, also for a saved row without quiet hours', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    await admin.query(
+      `INSERT INTO dealer.notify_pref (firm_id, person_id, enabled, quiet_from, quiet_to)
+       VALUES ($1, $2, '{documents}', NULL, NULL)`,
+      [t.firm, t.owner.id],
+    );
+    const night = new Date('2026-11-22T16:00:00.000Z'); // 21:30 IST
+    const { m, app, setNow } = setup();
+    setNow(night);
+    await note(t.firm, { createdAt: night });
+    await m.runOnce();
+    expect(app.pushes).toEqual([]);
+    expect((await pushRows())[0]?.next_at.toISOString()).toBe('2026-11-23T03:30:00.000Z');
+    setNow(new Date('2026-11-23T03:31:00.000Z'));
+    await m.runOnce();
+    expect(app.pushes).toHaveLength(1);
+  });
+
+  it('finding 9: an order update and an invoice go before an older broadcast and an older offer', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    const { m, app } = setup();
+    await note(t.firm, { kind: 'offer', brand: 'HP' });
+    await setSettings({}); // every type on
+    await admin.query(
+      `INSERT INTO dealer.notification (firm_id, kind, event_key, name, body, opens, broadcast_type, created_at)
+       VALUES ($1, 'broadcast', 'broadcast:b-1', 'Cut-off today', 'Orders after 6 PM go next day', 'home', 'broadcast', $2)`,
+      [t.firm, NOW],
+    );
+    const { order } = await orderNote(t.firm, t.owner.id);
+    await note(t.firm); // an invoice
+    await m.fanOut();
+    // the offer and the broadcast have waited longest
+    await admin.query(
+      `UPDATE core.notify_message q SET next_at = $1::timestamptz - interval '10 minutes'
+         FROM dealer.notification n WHERE n.id = q.notification_id AND n.kind IN ('offer', 'broadcast')`,
+      [NOW],
+    );
+    await m.sendDue();
+    const titles = app.pushes.map((p) => p.title);
+    // the two transactional ones first (same due time: either order), then broadcast, then offer
+    expect(titles.slice(0, 2).sort()).toEqual([
+      'Invoice IN 12345 raised',
+      expect.stringMatching(/^Order MG-[0-9A-F]{8} approved$/),
+    ]);
+    expect(titles.slice(2)).toEqual(['Cut-off today', 'New customer offer from HP']);
+    await admin.query('DELETE FROM dealer.order_request WHERE id = $1', [order]);
+  });
+
+  it('finding 7: a row whose handling throws ends failed row_error and the rest of the queue is sent', async () => {
+    const t = await team();
+    await sub(t.owner.id);
+    const { m, app } = setup();
+    const bad = await note(t.firm);
+    await note(t.firm);
+    await note(t.firm);
+    await m.fanOut();
+    const proto = NotificationMessages.prototype as unknown as {
+      one: (r: { notification_id: string }, ...rest: unknown[]) => Promise<boolean>;
+    };
+    const orig = proto.one;
+    proto.one = async function (this: unknown, r, ...rest) {
+      if (r.notification_id === bad) throw new Error('unexpected shape for "+919876543210"');
+      return orig.call(this, r, ...rest);
+    };
+    try {
+      await m.sendDue();
+    } finally {
+      proto.one = orig;
+    }
+    expect(app.pushes).toHaveLength(2);
+    const r = await pushRows();
+    expect(r.filter((x) => x.state === 'sent')).toHaveLength(2);
+    expect(r.filter((x) => x.state === 'failed')).toEqual([
+      expect.objectContaining({ reason: 'row_error' }),
+    ]);
+    // the next run does not pick it up again
+    await m.sendDue();
+    expect(app.pushes).toHaveLength(2);
+    const al = (await alerts()).filter((x) => x.code === 'notify_send_failed');
+    expect(al).toHaveLength(1);
+    expect(al[0]?.detail).toMatchObject({ channel: 'push', reason: 'row_error' });
+    const line = lines.find((l) => l.includes('message row failed'));
+    expect(line).toBeDefined();
+    expect(line).not.toContain('9876543210');
+    expect(JSON.parse(line ?? '{}')).toMatchObject({ reason: 'Error', channel: 'push' });
   });
 });

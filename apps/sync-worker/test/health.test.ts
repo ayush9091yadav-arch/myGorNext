@@ -40,6 +40,25 @@ describe('GET /health', () => {
   });
 });
 
+describe('GET /health with the job watch (push review 09-12, finding 6)', () => {
+  it('answers 200 with jobs true while every loop runs, 503 stalled when one has stopped', async () => {
+    let ok = true;
+    const app = buildHealthServer({
+      checkRedis: async () => true,
+      checkDb: async () => false,
+      checkJobs: () => ok,
+    });
+    const a = await app.inject({ method: 'GET', url: '/health' });
+    expect(a.statusCode).toBe(200);
+    expect(a.json()).toEqual({ status: 'ok', redis: true, db: false, jobs: true });
+    ok = false;
+    const b = await app.inject({ method: 'GET', url: '/health' });
+    expect(b.statusCode).toBe(503);
+    expect(b.json()).toEqual({ status: 'stalled', redis: true, db: false, jobs: false });
+    await app.close();
+  });
+});
+
 // Security review 30-11: DNS rebinding. A page on another name that resolves to 127.0.0.1 sends
 // its own name as Host; only 127.0.0.1:<port> and localhost:<port> are answered.
 describe('Host check', () => {

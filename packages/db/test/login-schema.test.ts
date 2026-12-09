@@ -122,6 +122,30 @@ describe('auth.person', () => {
     ).rejects.toThrow(/version must increase/);
   });
 
+  it('an e-mail change needs no version bump; with the mobile it still does (migration 100)', async () => {
+    const before = await seed.sync.query<{ version: number }>(
+      'SELECT version FROM auth.person WHERE id = $1',
+      [personId],
+    );
+    await seed.sync.query(`UPDATE auth.person SET email = 'changed@example.test' WHERE id = $1`, [
+      personId,
+    ]);
+    const after = await seed.sync.query<{ version: number; email: string }>(
+      'SELECT version, email FROM auth.person WHERE id = $1',
+      [personId],
+    );
+    expect(after.rows[0]).toEqual({
+      version: before.rows[0]?.version,
+      email: 'changed@example.test',
+    });
+    await expect(
+      seed.sync.query(`UPDATE auth.person SET email = NULL, mobile = $2 WHERE id = $1`, [
+        personId,
+        seed.mobile(),
+      ]),
+    ).rejects.toThrow(/version must increase/);
+  });
+
   it('person change without version bump fails', async () => {
     await expect(
       seed.sync.query(`UPDATE auth.person SET mobile = $2 WHERE id = $1`, [

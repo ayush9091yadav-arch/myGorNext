@@ -14,6 +14,7 @@ import {
   PushStateResponse,
   PushSubscriptionBody,
   PushSyncBody,
+  SCHEME_PUSH_GENERIC_BODY,
   channelOf,
   pushText,
   pushTextProblem,
@@ -399,5 +400,47 @@ describe('Ruling 459: Android channels per group', () => {
     ] as const)
       expect(PUSH_CHANNELS.some((c) => c.id === CATEGORY_OF[k])).toBe(true);
     // a broadcast has no group: it pushes on an existing channel (notify-settings.test.ts)
+  });
+});
+
+describe('push review 09-12 (finding 4): a scheme title on the lock screen', () => {
+  const scheme = (name: string): NotificationFields => ({
+    kind: 'scheme',
+    schemeEvent: 'new',
+    name,
+  });
+
+  it('a title with no figure is shown as it is', () => {
+    expect(pushText(scheme('Festive bonanza for HP laptops'))).toEqual({
+      title: 'New scheme for you',
+      body: 'Festive bonanza for HP laptops',
+    });
+    expect(pushTextProblem(scheme('Festive bonanza for HP laptops'))).toBeNull();
+  });
+
+  it.each([
+    'Buy 10, get Rs 5,000 credit',
+    'Up to ₹2,000 back',
+    '5% extra on Lenovo',
+    'Earn 1 lakh in rewards',
+    'Target 25 units',
+  ])('a title with a figure (%s) is replaced by the fixed text', (name) => {
+    const t = pushText(scheme(name));
+    expect(t).toEqual({ title: 'New scheme for you', body: SCHEME_PUSH_GENERIC_BODY });
+    expect(t.body).toBe('A scheme update for your store.');
+    expect(`${t.title} ${t.body}`).not.toMatch(/\d|₹|%|\brs\b|lakh/i);
+    expect(pushTextProblem(scheme(name))).toBeNull();
+  });
+
+  it('every scheme event keeps its own fixed title', () => {
+    for (const [ev, title] of [
+      ['reward', 'Reward reached'],
+      ['confirmed', 'Reward confirmed by GroNext'],
+      ['ending', 'Scheme ending soon'],
+    ] as const)
+      expect(pushText({ kind: 'scheme', schemeEvent: ev, name: 'Rs 500 on 5 units' })).toEqual({
+        title,
+        body: SCHEME_PUSH_GENERIC_BODY,
+      });
   });
 });

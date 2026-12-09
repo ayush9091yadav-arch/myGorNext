@@ -10,6 +10,18 @@ x-logging: &logging
     max-size: 10m
     max-file: '5'
 
+# Push review 09-12-2026 (finding 5): the json-file log of a container is deleted with the
+# container, and every release makes new ones, so the api log of the last days was lost at each
+# deploy. The api logs to the host journal instead: it outlives the container, `docker logs`
+# and `dc.sh logs` still work, and `journalctl -t mygronext-api` reads every copy since the
+# journal began. Size: the host journal's own cap (journald SystemMaxUse, default 10 % of the
+# disk, at most 4 GB) with its rotation; the journal must be persistent (/var/log/journal).
+# docs/operations/logs-and-audit.md.
+x-logging-journal: &logging-journal
+  driver: journald
+  options:
+    tag: mygronext-api
+
 x-hardening: &hardening
   restart: unless-stopped
   logging: *logging
@@ -45,6 +57,7 @@ services:
   api:
     <<: *hardening
     image: mygronext-api:${MYGRONEXT_TAG:?set MYGRONEXT_TAG}
+    logging: *logging-journal
     # Per replica (4 replicas: 3 GB in total). Resource caps (audit L4).
     mem_limit: 768m
     pids_limit: 256
