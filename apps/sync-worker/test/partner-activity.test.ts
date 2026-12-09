@@ -208,6 +208,52 @@ describe('partner activity read', () => {
     expect(j.person?.privacyAcceptedAt).not.toBeNull();
   });
 
+  it('names app phones from their device report and keeps browser labels (owner 09-12-2026)', async () => {
+    const add = async (n: number, ua: string, label: string): Promise<string> =>
+      (
+        await admin.query<{ id: string }>(
+          `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family, city, last_used_at) VALUES ($1, $2, $3, $4, NULL, now() - make_interval(mins => $5)) RETURNING id`,
+          [pid, Buffer.alloc(32, 20 + n), label, ua, n],
+        )
+      ).rows[0]!.id;
+    const info = (
+      id: string,
+      os: string,
+      osv: string,
+      maker: string | null,
+      model: string | null,
+    ) =>
+      admin.query(
+        `INSERT INTO auth.device_info (device_id, app_version, os, os_version, push_capable, push_permission, maker, model) VALUES ($1, '1.0.2', $2, $3, true, 'granted', $4, $5)`,
+        [id, os, osv, maker, model],
+      );
+    await add(0, 'Chrome', 'Chrome on Android');
+    await info(await add(1, 'app', 'Unknown device'), 'ios', '18.2', 'Apple', 'iPhone');
+    await info(await add(2, 'app', 'Unknown device'), 'android', '34', 'OnePlus', 'KB2001');
+    await info(await add(3, 'app', 'Unknown device'), 'android', '35', null, null);
+    await add(4, 'app', 'Unknown device');
+    const j = (await ask()).json<ActivityResponse>();
+    expect(j.devices.map((d) => d.label)).toEqual([
+      'Chrome on Android',
+      'iPhone · iOS 18.2 · app 1.0.2',
+      'OnePlus KB2001 · Android 14 · app 1.0.2',
+      'Android phone · Android 15 · app 1.0.2',
+      'Phone app (details after next app open)',
+    ]);
+    expect(j.devices[2]).toMatchObject({
+      client: 'app',
+      os: 'android',
+      osVersion: '34',
+      appVersion: '1.0.2',
+      model: 'KB2001',
+    });
+    expect(j.devices[0]).not.toHaveProperty('appVersion');
+    expect(j.devices[4]).toMatchObject({
+      client: 'app',
+      label: 'Phone app (details after next app open)',
+    });
+  });
+
   it('shows Active now within five minutes of the last event', async () => {
     await ev('session_resume', 1);
     expect((await ask()).json<ActivityResponse>().person?.activeNow).toBe(true);
@@ -311,7 +357,7 @@ describe('partner activity read', () => {
 
   it('login history merges sign-ins, code requests, wrong codes and locks (max 30)', async () => {
     const dev = await admin.query<{ id: string }>(
-      `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family, city) VALUES ($1, $2, 'p', 'Android app', 'Pune') RETURNING id`,
+      `INSERT INTO auth.trusted_device (person_id, token_hash, label, ua_family, city) VALUES ($1, $2, 'Chrome on Android', 'Chrome', 'Pune') RETURNING id`,
       [pid, Buffer.alloc(32, 6)],
     );
     await admin.query(
@@ -341,7 +387,7 @@ describe('partner activity read', () => {
       'wrong_code',
       'locked',
     ]);
-    expect(j.loginHistory[0]).toMatchObject({ device: 'Android app', city: 'Pune' });
+    expect(j.loginHistory[0]).toMatchObject({ device: 'Chrome on Android', city: 'Pune' });
     for (let i = 0; i < 40; i++)
       await admin.query(
         `INSERT INTO otp.fail_log (at, mobile, trusted) VALUES (now() - make_interval(mins => $2), $1, false)`,

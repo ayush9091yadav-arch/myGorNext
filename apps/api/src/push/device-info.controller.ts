@@ -33,21 +33,24 @@ export class DeviceInfoController {
     await this.infra.authPool.query(
       `INSERT INTO auth.device_info
          (device_id, app_version, build, update_id, runtime_version, os, os_version,
-          push_capable, push_permission)
-       SELECT d.id, $3, $4, $5, $6, $7, $8, $9, $10
+          push_capable, push_permission, maker, model)
+       SELECT d.id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
          FROM auth.trusted_device d WHERE d.id = $1 AND d.person_id = $2
        ON CONFLICT (device_id) DO UPDATE SET
          app_version = EXCLUDED.app_version, build = EXCLUDED.build,
          update_id = EXCLUDED.update_id, runtime_version = EXCLUDED.runtime_version,
          os = EXCLUDED.os, os_version = EXCLUDED.os_version,
          push_capable = EXCLUDED.push_capable, push_permission = EXCLUDED.push_permission,
+         maker = EXCLUDED.maker, model = EXCLUDED.model,
          reported_at = now()
        WHERE (auth.device_info.app_version, auth.device_info.build, auth.device_info.update_id,
               auth.device_info.runtime_version, auth.device_info.os, auth.device_info.os_version,
-              auth.device_info.push_capable, auth.device_info.push_permission)
+              auth.device_info.push_capable, auth.device_info.push_permission,
+              auth.device_info.maker, auth.device_info.model)
              IS DISTINCT FROM
              (EXCLUDED.app_version, EXCLUDED.build, EXCLUDED.update_id, EXCLUDED.runtime_version,
-              EXCLUDED.os, EXCLUDED.os_version, EXCLUDED.push_capable, EXCLUDED.push_permission)
+              EXCLUDED.os, EXCLUDED.os_version, EXCLUDED.push_capable, EXCLUDED.push_permission,
+              EXCLUDED.maker, EXCLUDED.model)
           OR auth.device_info.reported_at < now() - interval '${REWRITE_AFTER}'`,
       [
         s.deviceId,
@@ -60,6 +63,8 @@ export class DeviceInfoController {
         b.osVersion,
         b.pushCapable,
         b.pushPermission,
+        b.maker ?? null,
+        b.model ?? null,
       ],
     );
   }

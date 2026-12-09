@@ -29,6 +29,21 @@ export const DeviceInfoBody = z.strictObject({
     .string()
     .regex(/^[A-Za-z0-9._ -]{1,30}$/)
     .nullable(),
+  /**
+   * The phone's maker and model as JavaScript can read them (Android: Platform.constants
+   * Manufacturer and Model; iOS: "Apple" and "iPhone" or "iPad", the exact model needs a native
+   * module). Optional: apps before 1.0.2 do not send them. For the staff device name only.
+   */
+  maker: z
+    .string()
+    .regex(/^[A-Za-z0-9._ +()/-]{1,30}$/)
+    .nullable()
+    .optional(),
+  model: z
+    .string()
+    .regex(/^[A-Za-z0-9._ +()/-]{1,40}$/)
+    .nullable()
+    .optional(),
   /** This build can do push at all (extra.push). */
   pushCapable: z.boolean(),
   /** The system's notification permission as the phone reports it; unknown when it cannot say. */

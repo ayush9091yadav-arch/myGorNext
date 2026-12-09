@@ -26,6 +26,26 @@ export const DEVICE_INFO_EVERY_MS = 30 * 60_000;
 const clean = (v: unknown, re: RegExp): string | null =>
   typeof v === 'string' && re.test(v) ? v : null;
 
+/**
+ * The phone's maker and model from what JavaScript can read without a native module. Android:
+ * Platform.constants Manufacturer and Model (Brand when the maker is missing). iOS: "Apple" and
+ * "iPhone" or "iPad" (interfaceIdiom); the exact model (iPhone 15) needs a native module.
+ */
+export function phoneModel(os: 'ios' | 'android'): { maker: string | null; model: string | null } {
+  const c = (Platform as { constants?: Record<string, unknown> }).constants ?? {};
+  const re = /^[A-Za-z0-9._ +()/-]{1,40}$/;
+  if (os === 'ios') {
+    const idiom = c['interfaceIdiom'];
+    return {
+      maker: 'Apple',
+      model: idiom === 'pad' ? 'iPad' : idiom === 'phone' ? 'iPhone' : null,
+    };
+  }
+  const maker = clean(c['Manufacturer'] ?? c['Brand'], re)?.slice(0, 30) ?? null;
+  const model = clean(c['Model'], re);
+  return { maker: maker && /^[A-Za-z0-9._ +()/-]{1,30}$/.test(maker) ? maker : null, model };
+}
+
 /** The report as the phone knows it now. Pure but for the reads; `permission` is passed in. */
 export function buildDeviceInfo(permission: DevicePushPermission): DeviceInfoBody | null {
   const os = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : null;
@@ -45,6 +65,7 @@ export function buildDeviceInfo(permission: DevicePushPermission): DeviceInfoBod
     runtimeVersion: clean(Updates.runtimeVersion, /^[A-Za-z0-9._-]{1,40}$/),
     os,
     osVersion: clean(String(Platform.Version), /^[A-Za-z0-9._ -]{1,30}$/),
+    ...phoneModel(os),
     pushCapable: pushCapable(),
     pushPermission: permission,
   };
