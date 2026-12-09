@@ -26,6 +26,10 @@ vi.mock('expo-secure-store', () => ({
 vi.mock('../src/session', () => ({ useSession: () => ({ logout: async () => true }) }));
 vi.mock('../src/shop/ShopTab', () => ({ ShopTab: 'ShopTab' }));
 vi.mock('../src/shop/BrandLogo', () => ({ BrandLogo: 'BrandLogo' }));
+vi.mock('../src/shop/ShopScreens', () => ({ ShopSearch: 'ShopSearch' }));
+vi.mock('../src/shop/ui', () => ({ PhotoAuth: { Provider: 'PhotoAuth' } }));
+vi.mock('../src/offline/OfflineBar', () => ({ OfflineBar: 'OfflineBar' }));
+vi.mock('../src/brand/BrandHomePage', () => ({ BrandHomePage: 'BrandHomePage' }));
 
 /* Owner 08-12-2026: brand logins in the app. Synthetic brands and names. */
 
@@ -120,6 +124,23 @@ describe('brand view: the reduced app', () => {
       query: { q: 'inverter ac' },
     });
     expect(bh.searchRoute('   ')).toBeNull();
+  });
+
+  it('the brand app reuses the store screens: the store search, photo bearer and ShopTab; no own search UI', () => {
+    const home = readFileSync(join(__dirname, '../src/brand/BrandHome.tsx'), 'utf8');
+    expect(home).toContain('<ShopSearch');
+    expect(home).toContain('PhotoAuth.Provider');
+    expect(home).toContain('<ShopTab');
+    expect(home).not.toContain('TextInput');
+    const page = readFileSync(join(__dirname, '../src/brand/BrandHomePage.tsx'), 'utf8');
+    for (const part of [
+      'BannerCarousel',
+      'ShortcutRowView',
+      'BrandSheet',
+      'CategoryTiles',
+      'RailRead',
+    ])
+      expect(page).toContain(part);
   });
 
   it('the app opens BrandHome for a brand login, never the store Home', () => {

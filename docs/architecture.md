@@ -224,6 +224,11 @@ code in the **app only** and sees the products and brand pages of their allowed 
   store is 404; list, search and facets never count it). The dealer key is empty, so no per-store row and no
   store-targeted offer line is ever visible. No GST rate, "bought before", recent views, search history or price-view
   log. Prices: the catalogue NLC (one for every store) unless `BRAND_VIEW_PRICES=false`.
+- App screens: only the Home is a brand screen (`apps/mobile/src/brand/BrandHome.tsx` and `BrandHomePage.tsx`, built from
+  the store Home's own parts: shortcut row, banner slider, brand tiles, category tiles, product rails). The search bar,
+  search, results, product page, brand store and offers are the store app's own screens (`ShopSearch`, `ShopTab`) in
+  `BrandViewContext`, with the photo bearer (`PhotoAuth`) given as the store Home gives it. The Home reads only allowed
+  routes (`/catalogue/brands/:slug`, `/catalogue/products`), so the server's scope decides every row.
 - Revocation: the session cache checks kind, last day (IST, the app clock), status, version and the brand list on every
   request; a change in Sales Connect ends the sessions.
 - Usage: `analytics.event` rows with `audience = 'brand'` and `firm_id` null; the sign-in is audited as

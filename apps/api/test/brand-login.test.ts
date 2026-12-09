@@ -327,6 +327,63 @@ describe('brand login: what it sees', () => {
     expect((await get(cred, `/v1/catalogue/offers/${offerId['LUM_ONE']}`)).statusCode).toBe(404);
   });
 
+  it('two brands: home reads, brand pages, search, photos and offers cover both and never a third', async () => {
+    const two = await brandSession(await brandPerson(['LUM', 'VEX']), ['LUM', 'VEX']);
+    // the home's reads: the list, its facets, new / best / with-offer rails, both brand stores
+    const all = data(await get(two, '/v1/catalogue/products'));
+    expect(((all['facets'] as Json)['brands'] as Json[]).map((b) => b['slug']).sort()).toEqual([
+      'lumen',
+      'vexa',
+    ]);
+    expect(codesOf(await get(two, '/v1/catalogue/products?has=offer'))).toEqual(['L1', 'L2', 'V1']);
+    expect(codesOf(await get(two, '/v1/catalogue/products?new=1'))).not.toContain('O1');
+    expect(codesOf(await get(two, '/v1/catalogue/products?best=1'))).not.toContain('O1');
+    for (const slug of ['lumen', 'vexa']) {
+      const b = data(await get(two, `/v1/catalogue/brands/${slug}`));
+      expect((b['brand'] as Json)['slug']).toBe(slug);
+      expect(JSON.stringify(b)).not.toMatch(/orbo/i);
+    }
+    expect((await get(two, '/v1/catalogue/brands/orbo')).statusCode).toBe(404);
+    // search: both brands' words and model codes, a third brand's none (short words too)
+    expect(codesOf(await get(two, '/v1/catalogue/products?q=laptop'))).toEqual(['L1', 'L2', 'V1']);
+    expect(codesOf(await get(two, '/v1/catalogue/products?q=v1'))).toEqual(['V1']);
+    expect(codesOf(await get(two, '/v1/catalogue/products?q=o1'))).toEqual([]);
+    expect(codesOf(await get(two, '/v1/catalogue/products?q=orbo'))).toEqual([]);
+    const byName = await get(two, '/v1/catalogue/products?q=vexa');
+    expect(((data(byName)['store'] as Json | null) ?? {})['slug']).toBe('vexa');
+    expect(data(await get(two, '/v1/catalogue/products?q=orbo'))['store'] ?? null).toBeNull();
+    // photos: both brands' products, never the third
+    expect((await get(two, `/v1/catalogue/photos/${photo['L1']}`)).statusCode).toBe(200);
+    expect((await get(two, `/v1/catalogue/photos/${photo['V1']}`)).statusCode).toBe(200);
+    expect((await get(two, `/v1/catalogue/photos/${photo['O1']}`)).statusCode).toBe(404);
+    expect((await get(two, `/v1/catalogue/products/${ids.get('O1')}`)).statusCode).toBe(404);
+    // offers: both brands, counted from what this login can see
+    const list = data(await get(two, '/v1/catalogue/offers'));
+    expect((list['offers'] as Json[]).map((o) => o['title']).sort()).toEqual([
+      'Lumen cashback',
+      'Vexa cashback',
+    ]);
+    expect(list['brands']).toEqual([
+      { slug: 'lumen', name: 'Lumen', count: 1 },
+      { slug: 'vexa', name: 'Vexa', count: 1 },
+    ]);
+  });
+
+  it('the offer count on a card, the product page and the Offers page agree, store-targeted offers left out', async () => {
+    const cred = await brandSession(await brandPerson(['LUM']), ['LUM']);
+    const card = ((data(await get(cred, '/v1/catalogue/products?q=l1'))['items'] as Json[]) ??
+      [])[0]!;
+    const page = data(await get(cred, `/v1/catalogue/products/${ids.get('L1')}`));
+    // OL (one line for every store, one for a selected store) counts once; OL1 (a selected
+    // store only) is not seen by a brand login at all
+    expect(card['offerCount']).toBe(1);
+    expect((page['offers'] as Json[]).length).toBe(1);
+    expect(page['offerCount']).toBe(1);
+    const list = data(await get(cred, '/v1/catalogue/offers'));
+    expect((list['offers'] as Json[]).length).toBe(1);
+    expect((list['brands'] as Json[])[0]!['count']).toBe(1);
+  });
+
   it('BRAND_VIEW_PRICES=false: no price on any card or page, no price sort', async () => {
     const quiet = await makeApp({ BRAND_VIEW_PRICES: 'false' }, undefined, {
       clock: { now: () => NOW },

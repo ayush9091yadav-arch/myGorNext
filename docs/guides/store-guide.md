@@ -183,9 +183,17 @@ The saved copies open for **48 hours** after the last time the app reached myGro
 ## For brand staff
 
 If GroNext opened a brand login for you (you work for a brand, not a store), sign in in the **myGroNext app** with
-your mobile number and the WhatsApp code. You see only your brands: their store pages, products, photos, specifications
-and offers, and a search over them. There is no cart, orders, invoices or account pages. To log out, tap **Log out** on
-the first page. The website does not sign brand staff in.
+your mobile number and the WhatsApp code. You see only your brands (one or several, for example Toshiba and Midea).
+
+- **Home** is the one page that is yours: the search bar, a round row with your brands' logos, a slide for each brand
+  (its best live offer), **Shop by brand** when you have two or more brands, **Shop by category**, and rows of
+  products: **New arrivals**, **Bestsellers**, **With customer offers** and **More from** each brand.
+- **Everything else is the same as the store app:** the same search bar and full-screen search, the same results list,
+  product page (with the photos, specifications and offers), brand store and Offers page. What you can open is decided
+  by GroNext's server: a product, photo or offer of a brand that is not yours is never sent to you, and "not found" is
+  what you see if you try.
+- There is no cart, orders, invoices, schemes or account pages. To log out, tap **Log out** next to the search bar.
+  The website does not sign brand staff in.
 
 ## Related
 
