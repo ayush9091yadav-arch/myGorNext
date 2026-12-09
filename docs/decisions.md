@@ -4243,3 +4243,6 @@ that is a store's, or that looked unfinished:
 
 Not changed: the server allow-list (`@BrandView`), the API, the database, the sign-in screens and every store screen.
 JavaScript only. Undo: revert the commit; nothing is stored.
+
+Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
+(GroNext team), not a flat row with a hairline.

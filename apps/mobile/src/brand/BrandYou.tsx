@@ -6,7 +6,7 @@ import { Icon } from '../account/icons';
 import { HelpCard, SectionHeader, Sheet } from '../account/ui';
 import type { ShopRoute } from '../shop/model';
 import { BrandLogo, hasLogoFile } from '../shop/BrandLogo';
-import { cardGap, fontFamily, t } from '../theme';
+import { cardGap, fontFamily, r, t, TARGET } from '../theme';
 import { loginNote } from './brandHomeModel';
 import type { BrandView } from './brandView';
 
@@ -52,10 +52,10 @@ export function BrandYou({
       {view.brands.length > 0 && (
         <Sheet label="Your brands" dense>
           <SectionHeader quiet title={view.brands.length === 1 ? 'Your brand' : 'Your brands'} />
-          {/* rows as the list below (Ruling 452: words and a chevron, a hairline between), so a
-              long brand name reads whole and twenty brands stay a plain list */}
-          <View accessibilityLabel="Your brands">
-            {yourBrandRows(view.brands).map((b, i) => (
+          {/* owner 09-12-2026: each brand is a rounded, bordered card like the store's tappable
+              cards (GroNext team); words and a chevron, so a long name reads whole */}
+          <View accessibilityLabel="Your brands" style={s.cards}>
+            {yourBrandRows(view.brands).map((b) => (
               <Pressable
                 key={b.slug}
                 accessibilityRole="link"
@@ -63,7 +63,6 @@ export function BrandYou({
                 onPress={() => open({ name: 'brand', slug: b.slug, title: b.name })}
                 style={({ pressed }) => [s.row, pressed && s.pressed]}
               >
-                {i > 0 && <View style={s.hair} />}
                 {hasLogoFile(b.slug) && (
                   <View style={s.rowLogo}>
                     <BrandLogo slug={b.slug} box={{ w: 64, h: 26 }} fill={0.55} />
@@ -133,17 +132,21 @@ const s = StyleSheet.create({
     lineHeight: 21,
     color: t.ink700,
   },
-  // the You list's row (AccountScreen `link`): 50 pt or more, a hairline between rows
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
-  pressed: { backgroundColor: t.btnSecondaryPressed },
-  hair: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: t.line300,
+  // a tappable card as the store You page's (AccountScreen `due`/team cards)
+  cards: { gap: 8, paddingBottom: 4 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: Math.max(56, TARGET),
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: t.line300,
+    borderRadius: r.card,
+    backgroundColor: t.surface,
   },
+  pressed: { backgroundColor: t.btnSecondaryPressed },
   rowLogo: { width: 64, alignItems: 'flex-start', justifyContent: 'center' },
   rowWords: { flex: 1, gap: 2 },
   rowName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
