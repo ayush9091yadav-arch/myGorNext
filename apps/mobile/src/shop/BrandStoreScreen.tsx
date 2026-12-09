@@ -1361,7 +1361,15 @@ const b = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.45)',
     textShadowRadius: 8,
   },
-  heroInk: { color: '#0F1111', textAlign: 'left', textShadowRadius: 0 },
+  // v3 audit: dark words on the plain band carry no shadow at all (the shadow colour had stayed
+  // and drew a grey halo on the web)
+  heroInk: {
+    color: '#0F1111',
+    textAlign: 'left',
+    textShadowRadius: 0,
+    textShadowColor: 'transparent',
+    textShadowOffset: { width: 0, height: 0 },
+  },
   // owner 27-11: a calm white promo card (Amazon's), never a dark band
   scheme: {
     flexDirection: 'row',

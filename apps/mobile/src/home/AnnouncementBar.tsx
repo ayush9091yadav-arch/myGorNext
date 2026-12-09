@@ -56,7 +56,10 @@ export function AnnouncementBarView({
   const said = `${urgent ? 'Urgent: ' : ''}${item.text}`;
   const text = (
     <>
-      <Icon name="bell" size={16} color={urgent ? t.red700 : t.ink600} />
+      {/* v3 audit: the bell kept its 16 pt; in the row it was squeezed to a sliver by long text */}
+      <View style={s.bell}>
+        <Icon name="bell" size={16} color={urgent ? t.red700 : t.ink600} />
+      </View>
       <Text style={[s.text, urgent && s.textUrgent]} numberOfLines={2}>
         {item.text}
       </Text>
@@ -262,6 +265,7 @@ const s = StyleSheet.create({
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: TARGET },
   text: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink900 },
   textUrgent: { fontFamily: fontFamily.medium },
+  bell: { flexShrink: 0 },
   close: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   go: { width: 32, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },

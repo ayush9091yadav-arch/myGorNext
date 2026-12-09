@@ -289,6 +289,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900 },
+  badgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900, fontVariant: ['tabular-nums'] },
   labelOn: { fontFamily: fontFamily.semibold, color: az.link },
 });

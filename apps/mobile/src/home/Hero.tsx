@@ -167,8 +167,10 @@ export function ShortcutRowView({
             {hasLogoFile(b.slug) ? (
               <BrandLogo slug={b.slug} box={{ w: 42, h: 22 }} />
             ) : (
-              <Text style={s.brandInitial} numberOfLines={2} adjustsFontSizeToFit>
-                {b.name}
+              // v3 audit (four reviews): a long name broke mid-word in the circle ("Elmst / rad");
+              // the circle shows initials, the label under it the full name
+              <Text style={s.brandInitial} numberOfLines={1}>
+                {brandInitials(b.name)}
               </Text>
             )}
           </View>
@@ -902,7 +904,8 @@ export const s = StyleSheet.create({
   brandInitial: {
     paddingHorizontal: 6,
     fontFamily: fontFamily.bold,
-    fontSize: 11,
+    fontSize: 15,
+    letterSpacing: 0.5,
     color: t.ink900,
     textAlign: 'center',
   },
@@ -994,3 +997,10 @@ export const s = StyleSheet.create({
   figNoteSmall: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
   red: { color: t.red700 },
 });
+
+/** Two letters for a brand circle without a logo file: "Elmstrad" → "EL", "Blue Star" → "BS". */
+export function brandInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const two = words.length > 1 ? `${words[0]![0]}${words[1]![0]}` : (words[0] ?? '').slice(0, 2);
+  return two.toUpperCase();
+}

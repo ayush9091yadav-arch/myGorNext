@@ -357,7 +357,7 @@ export function DeleteAccountScreen({ onBack }: { onBack: () => void }) {
       contentContainerStyle={readable(q.body)}
       keyboardShouldPersistTaps="handled"
     >
-      <BackRow join label="Account" onPress={onBack} />
+      <BackRow join label="You" onPress={onBack} />
       <Band style={q.top}>
         <Text style={q.title} accessibilityRole="header">
           {ACCOUNT_DELETION_TITLE}

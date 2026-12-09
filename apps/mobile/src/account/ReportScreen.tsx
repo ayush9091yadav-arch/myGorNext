@@ -108,7 +108,7 @@ export function TypePicker({
 export function ReportScreen({
   onBack,
   initialText = '',
-  backLabel = 'Account',
+  backLabel = 'You',
 }: {
   onBack: () => void;
   /** Ruling 351: opened from a document, the text starts with its type and number. */
