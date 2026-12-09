@@ -89,6 +89,22 @@ number that is money or an amount is ever animated or rolled.
 `t.amber500` / `--amber-500` (`#F8A90D`) and `t.gold400` / `--gold-400` (`#FFCC00`) are for the logo's
 "my", the active tab marker, badges, dots and accent bars. Links use `t.amber800` / `--amber-800`.
 
+## App start-up screen (owner 09-12-2026)
+
+The app opens on the **full myGroNext logo** (option A: amber "my" + the GroNext wordmark) on white
+`#FFFFFF`, never the "my" mark alone (on Android it read as a garbled shape).
+
+| Value                                                                               | Where                          | Why                                                                                                  |
+| ----------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Art: `apps/mobile/assets/brand/splash-icon.png`, 1152 px transparent square         | native splash and `BootScreen` | 1152 px = the 288 dp Android 12 splash canvas at xxxhdpi (4 px a dp)                                 |
+| Logo inside the art: 168 dp wide, about 30 dp tall, centred                         | both                           | its corners stay about 10 dp inside the 192 dp circle that Android 12 and later show; nothing is cut |
+| `SPLASH.imageWidth` 288 (`app.config.ts`) = `BOOT_MARK_SIZE` 288 (`BootScreen.tsx`) | both                           | the same art at the same size and place, so the native screen and the BootScreen read as one         |
+| Spinner 40 pt under the middle, absolutely placed                                   | `BootScreen`                   | appears after 700 ms on a slow start without moving the logo                                         |
+
+The art is made from `docs/brand/mygronext-logo-A/mygronext-A-lockup-light.svg` (rendered at 672 px wide,
+centred on the 1152 px square). If the logo changes, make the art again the same way; the config test checks
+the size and that the logo stays inside the circle.
+
 ## Older names
 
 Kept so existing screens keep working; they hold the new values. New code uses the names above.

@@ -11,7 +11,7 @@ describe('start-up screen (owner 07-12-2026: the first loading screen on an old 
     expect(app).toMatch(/!fontsLoaded \|\| state\.status === 'loading'\) return <BootScreen \/>/);
     expect(app).not.toContain('ActivityIndicator');
   });
-  it('BootScreen: the mark centred on white, no text (fonts not loaded), spinner only when slow', () => {
+  it('BootScreen: the myGroNext logo centred on white, no text (fonts not loaded), spinner only when slow', () => {
     const boot = src('security/BootScreen.tsx');
     expect(boot).toContain('assets/brand/splash-icon.png');
     expect(boot).toContain('backgroundColor: ink.white');
@@ -31,6 +31,8 @@ describe('native start-up screen -> BootScreen -> app reads as one (1.1.0)', () 
     expect(SPLASH.backgroundColor).toBe('#FFFFFF');
     // out of the layout: the mark stays in the middle when the spinner appears
     expect(boot).toMatch(/spinner: \{\s*position: 'absolute'/);
+    // owner 09-12-2026: the full logo (lockup art), at the native screen's 288
+    expect(SPLASH.imageWidth).toBe(288);
     expect(boot).not.toMatch(/padding: 24/);
   });
 

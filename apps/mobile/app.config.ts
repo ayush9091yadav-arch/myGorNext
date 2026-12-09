@@ -36,15 +36,21 @@ export function appReleaseProblem(
 export const NATIVE_RUNTIME_VERSION = '1.1.0';
 
 /**
- * The native start-up screen (expo-splash-screen): the "my" mark on white, the same in dark
- * mode (the app has no dark mode). 200 is the mark art's width in points; src/security/
- * BootScreen.tsx shows the same art at the same size, so the two read as one screen. Android 12
- * and later draw this image as the system splash icon (inside a 288 dp canvas); the mark's own
- * margin keeps it clear of the round mask.
+ * The native start-up screen (expo-splash-screen): the full myGroNext logo (option A, amber "my"
+ * + the GroNext wordmark) on white, the same in dark mode (the app has no dark mode). Owner
+ * 09-12-2026: the "my" mark alone read as a garbled shape on Android, so the whole lockup shows.
+ *
+ * The art is a 1152 px transparent square: the 288 dp Android 12 splash canvas at xxxhdpi
+ * (4 px a dp). imageWidth 288 makes the art the whole canvas, and Android 12 and later show only
+ * the 192 dp circle in its middle; the lockup is 168 dp wide (about 30 dp tall), so its corners
+ * stay about 10 dp inside that circle. Older Android and iPhone show the same square uncut, at 288
+ * dp/pt, in the middle of a white screen. src/security/BootScreen.tsx shows the same art at the
+ * same size, so the two read as one screen. A native setting: only a new store build changes it,
+ * never an over-the-air update.
  */
 export const SPLASH = {
   image: './assets/brand/splash-icon.png',
-  imageWidth: 200,
+  imageWidth: 288,
   backgroundColor: '#FFFFFF',
 } as const;
 
@@ -380,7 +386,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // tokens are never in a cloud backup; no Face ID text, because the app does not use biometrics.
       plugins: [
         ['expo-secure-store', { faceIDPermission: false, configureAndroidBackup: true }],
-        // The native start-up screen: white with the mark, light and dark alike (no dark mode).
+        // The native start-up screen: white with the myGroNext logo, light and dark alike (no dark mode).
         [
           'expo-splash-screen',
           {
