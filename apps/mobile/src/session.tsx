@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
-import { Me, SESSION_ROTATED, busyWait, deliveryDraft } from '@mygronext/shared';
+import { Me, SESSION_ROTATED, busyWait, createEarlyRead, deliveryDraft } from '@mygronext/shared';
 import {
   ApiError,
   apiGet,
@@ -58,6 +58,14 @@ interface Session {
 
 const Ctx = createContext<Session | null>(null);
 
+/**
+ * Sign-in speed (09-12-2026): `/me` for the new session, asked as soon as the sign-in is done
+ * (LoginScreen), while "You are signed in" shows; the reload after it uses this answer instead
+ * of asking again. Same call, same bearer: only earlier.
+ */
+const earlyMe = createEarlyRead(() => apiGet('/me', Me));
+export const prefetchMe = (): void => earlyMe.start();
+
 /** Who is signed in, as saved for this session (the app opens offline on it). */
 const ME_KEY = '/me';
 function savedMe(): Me | null {
@@ -98,6 +106,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const firmIds = useRef<string[]>([]);
 
   const signedOut = useCallback(() => {
+    earlyMe.clear();
     // Ruling 135: no PDF of this session stays in the phone's cache.
     clearPdfs();
     // Ruling 396: nor any saved copy (memory, the encrypted file and its key); Ruling 398: nor
@@ -127,7 +136,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      const me = await apiGet('/me', Me);
+      const me = await (earlyMe.take() ?? apiGet('/me', Me));
       // The store was switched, or a newer read started, while this one was out: not ours.
       if (mine !== seq.current) return;
       // Ruling 455: the admin asked every partner's cache to be cleared (once a session): drop
@@ -207,6 +216,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   /** The old firm's tree and everything it held go, at once (a switch, or a switch recovered). */
   const drop = useCallback(() => {
+    earlyMe.clear();
     // Ruling 396: the old firm's saved copies go with its tree (Ruling 398: and its events).
     usage.wipe();
     void wipeOffline();

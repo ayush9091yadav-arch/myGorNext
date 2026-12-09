@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { fontFamily, ink } from '../theme';
+import { SIGNED_IN_HOLD_MS } from '@mygronext/shared';
 import { easeOutExpo } from './motion';
 import { t, Title } from './ui';
 
@@ -13,7 +14,8 @@ const TICK = 24;
  * "You are signed in": the yellow mark pops in (native driver) and the tick draws itself
  * (react-native-svg strokeDashoffset, 0.3 s after 0.35 s, as on the web). strokeDashoffset is
  * an SVG prop the native driver cannot animate, so the tick alone runs on the JS driver. With
- * reduced motion both are simply there. The portal opens after 1.5 s.
+ * reduced motion both are simply there. The app opens after SIGNED_IN_HOLD_MS (0.7 s; it was
+ * 1.5 s); `/me` is already on its way (LoginScreen asks it when this step appears).
  */
 export function DoneStep({
   firm,
@@ -44,7 +46,7 @@ export function DoneStep({
         useNativeDriver: false,
       }).start();
     }
-    const id = setTimeout(onDone, 1500);
+    const id = setTimeout(onDone, SIGNED_IN_HOLD_MS);
     return () => clearTimeout(id);
   }, [firm, offset, onDone, pop, reduced]);
 

@@ -154,6 +154,8 @@ Alerts go to the security team by WhatsApp (template `security_alert`) and email
 
 **Number locked.** See section 1. Staff **Unlock myGroNext login**, IT `number:unlock`.
 
+**Sign-in feels slow.** Where the time goes and what is normal: [Login speed](../operations/login-speed.md#second-pass-9-december-2026). IT: the API line `otp.request timing` (`turnstileMs` over 1 s for many requests means the line to Cloudflare is slow), the worker line `otp sent` (`providerMs`: WhatsApp accepting the message), and `sent_at - created_at` on `otp.challenge`. A code that reaches WhatsApp late after `otp sent` is WhatsApp's delivery to the phone, which we do not control.
+
 **No code received.** Check: right number; the Partner User is approved and active; WhatsApp installed on that number; ask again after 60 seconds; at most 10 codes a day. IT: WhatsApp account or templates (see below); the worker log `otp sent`. A failed send leaves the code live; the store simply asks again.
 
 **SAP is down.** Account data stops refreshing. After 24 hours stores see "being refreshed". Catalogue, offers and sign-in still work. A new store's first approved login cannot activate: the receiver answers 500 and Sales Connect retries by itself.

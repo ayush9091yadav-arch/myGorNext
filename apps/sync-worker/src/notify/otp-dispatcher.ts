@@ -18,7 +18,17 @@ export interface OtpDispatcherDeps {
   log: Logger;
   /** Poll fallback when a notification is missed (default 2 s). */
   pollMs?: number;
+  /** At most one provider warm-up in this long (default OTP_WARM_GAP_MS). */
+  warmGapMs?: number;
+  now?: () => number;
 }
+
+/**
+ * Sign-in speed (09-12-2026): the API notifies `otp_warm` when a code request arrives, before its
+ * Turnstile check; the worker then opens its connection to WhatsApp, so the send that follows
+ * does not wait for a handshake. At most once in this long, whatever the API is sent.
+ */
+export const OTP_WARM_GAP_MS = 3_000;
 
 /**
  * Sends the partner portal login codes. The API (portal_auth) marks a challenge `pending` and
@@ -32,8 +42,19 @@ export class OtpDispatcher {
   private timer: NodeJS.Timeout | undefined;
   private listener: pg.Client | null = null;
   private stopped = false;
+  private lastWarm = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly deps: OtpDispatcherDeps) {}
+
+  /** A code request has arrived at the API: open the provider connection (throttled). */
+  warm(): void {
+    const sender = this.deps.sender;
+    if (this.stopped || sender.warm === undefined) return;
+    const now = (this.deps.now ?? Date.now)();
+    if (now - this.lastWarm < (this.deps.warmGapMs ?? OTP_WARM_GAP_MS)) return;
+    this.lastWarm = now;
+    void sender.warm().catch(() => undefined);
+  }
 
   /** Claims up to 20 pending login sends and sends them; returns how many were claimed. */
   async runOnce(): Promise<number> {
@@ -54,7 +75,10 @@ export class OtpDispatcher {
       );
       // Expired or cancelled since the claim: nothing to send.
       if (set.rows[0]?.ok !== true) return;
+      const t0 = performance.now();
       await this.deps.sender.sendAuthCode(mobile, code);
+      // Sign-in speed: how long WhatsApp took to accept the message (milliseconds only).
+      const providerMs = Math.round(performance.now() - t0);
       // Handed to the provider: the time the login speed review lacked. A failure here must not
       // turn a sent code into a failed one, so it is only logged.
       await this.deps.pool
@@ -62,7 +86,7 @@ export class OtpDispatcher {
         .catch((e: unknown) =>
           this.deps.log.warn({ challengeId, reason: reasonOf(e) }, 'otp mark_otp_sent failed'),
         );
-      this.deps.log.info({ challengeId, mobile }, 'otp sent');
+      this.deps.log.info({ challengeId, mobile, providerMs }, 'otp sent');
     } catch (err) {
       await this.deps.pool
         .query('SELECT auth.fail_otp_send($1)', [challengeId])
@@ -99,12 +123,16 @@ export class OtpDispatcher {
   async start(listener: pg.Client): Promise<void> {
     this.stopped = false;
     this.listener = listener;
-    listener.on('notification', () => void this.wake());
+    listener.on('notification', (n: { channel?: string }) => {
+      if (n.channel === 'otp_warm') this.warm();
+      else void this.wake();
+    });
     listener.on('error', (err) =>
       this.deps.log.warn({ reason: reasonOf(err) }, 'otp listener error; polling continues'),
     );
     await listener.connect();
     await listener.query('LISTEN otp_send');
+    await listener.query('LISTEN otp_warm');
     this.timer = setInterval(() => void this.wake(), this.deps.pollMs ?? 2000);
     void this.wake();
   }

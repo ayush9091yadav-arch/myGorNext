@@ -8,6 +8,11 @@ export type TemplateKind = 'login_alert' | 'provisioning_notice' | 'security_ale
 export interface WhatsAppSender {
   sendAuthCode(toE164: string, code: string): Promise<void>;
   sendTemplate(toE164: string, template: TemplateKind, params: string[]): Promise<void>;
+  /**
+   * Sign-in speed (09-12-2026): open the connection to the provider ahead of a send (a code is
+   * probably about to be asked for). No credential, no message. Never throws.
+   */
+  warm?(): Promise<void>;
 }
 
 /**
@@ -32,6 +37,7 @@ export interface MetaCloudOptions {
 }
 
 const TIMEOUT_MS = 10_000;
+const WARM_TIMEOUT_MS = 5_000;
 
 /** Meta refuses an empty text parameter: an empty value goes out as a dash. */
 export const text = (t: string) => ({ type: 'text', text: t === '' ? '-' : t });
@@ -56,6 +62,24 @@ export class MetaCloudWhatsAppSender implements WhatsAppSender {
     await this.post(toE164, this.opts.templates[template], [
       { type: 'body', parameters: params.map(text) },
     ]);
+  }
+
+  /**
+   * GET https://graph.facebook.com/ with no token: Meta answers at once (an error page), and the
+   * TLS connection stays in Node's pool for the send that follows within seconds. The access
+   * token is never sent here.
+   */
+  async warm(): Promise<void> {
+    try {
+      const res = await this.fetch('https://graph.facebook.com/', {
+        method: 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(WARM_TIMEOUT_MS),
+      });
+      await res.arrayBuffer().catch(() => undefined);
+    } catch {
+      // the send opens its own connection, as before
+    }
   }
 
   private post(toE164: string, name: string, components: unknown[]): Promise<void> {

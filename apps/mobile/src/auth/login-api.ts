@@ -41,8 +41,11 @@ async function loginHeaders(withFlow: boolean): Promise<Record<string, string>> 
 
 async function settle(step: LoginStep): Promise<ScreenStep> {
   if (step.next !== 'done') return step;
-  if (step.token) await tokenStore.setSession(step.token);
-  if (step.deviceToken) await tokenStore.setDevice(step.deviceToken);
+  // Sign-in speed (09-12-2026): the two secure-store writes together, not one after the other.
+  await Promise.all([
+    step.token ? tokenStore.setSession(step.token) : undefined,
+    step.deviceToken ? tokenStore.setDevice(step.deviceToken) : undefined,
+  ]);
   flowToken = null;
   return { next: 'done', firm: step.firm };
 }

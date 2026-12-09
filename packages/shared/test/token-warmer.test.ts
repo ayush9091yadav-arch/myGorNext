@@ -3,6 +3,7 @@ import {
   SECURITY_CHECK_RETRY_AFTER_MS,
   TokenWarmer,
   WARM_MAX_IDLE_REFRESHES,
+  WARM_RETRY_DELAY_MS,
   WARM_TOKEN_FRESH_MS,
   type WarmRun,
 } from '../src/token-warmer.js';
@@ -99,14 +100,57 @@ describe('TokenWarmer', () => {
     await expect(q).resolves.toBe('t2');
   });
 
-  it('a background check that fails is quiet and is not retried on its own', async () => {
+  it('a background check that fails is quiet, tried once more after 3 s, then left alone', async () => {
     const c = checks();
     const w = new TokenWarmer({ run: c.run });
     w.warm();
     c.runs[0]?.reject(new Error('turnstile'));
+    await vi.advanceTimersByTimeAsync(WARM_RETRY_DELAY_MS - 1);
+    expect(c.runs).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(c.runs).toHaveLength(2); // sign-in speed 09-12-2026: one quiet retry
+    c.runs[1]?.reject(new Error('turnstile'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(c.runs).toHaveLength(2);
+    expect(w.running).toBe(false);
+  });
+
+  it('the quiet retry gives the tap a token', async () => {
+    const c = checks();
+    const w = new TokenWarmer({ run: c.run });
+    w.warm();
+    c.runs[0]?.reject(new Error('turnstile'));
+    await vi.advanceTimersByTimeAsync(WARM_RETRY_DELAY_MS);
+    c.runs[1]?.resolve('tok-2');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(w.ready).toBe(true);
+    await expect(w.take()).resolves.toBe('tok-2');
+  });
+
+  it('a check a tap was waiting for fails: the tap gets the error and nothing retries quietly', async () => {
+    const c = checks();
+    const w = new TokenWarmer({ run: c.run });
+    const p = w.take();
+    c.runs[0]?.reject(new Error('turnstile'));
+    await expect(p).rejects.toThrow('turnstile');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(c.runs).toHaveLength(1);
-    expect(w.running).toBe(false);
+  });
+
+  it('stop() cancels a pending quiet retry; backgroundRetries 0 turns it off', async () => {
+    const c = checks();
+    const w = new TokenWarmer({ run: c.run });
+    w.warm();
+    c.runs[0]?.reject(new Error('turnstile'));
+    w.stop();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(c.runs).toHaveLength(1);
+    const c2 = checks();
+    const w2 = new TokenWarmer({ run: c2.run, backgroundRetries: 0 });
+    w2.warm();
+    c2.runs[0]?.reject(new Error('turnstile'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(c2.runs).toHaveLength(1);
   });
 
   it('retry() drops the check in progress; the waiting take() gets the new check token', async () => {

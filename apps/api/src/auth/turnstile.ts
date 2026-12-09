@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
 import { z } from 'zod';
+import { keepAliveFetch, type KeepAliveFetch } from '../net/keep-alive-fetch.js';
 
 /** Turnstile action the login widget must carry (global constraints). */
 export const TURNSTILE_ACTION = 'otp_request';
@@ -13,8 +14,14 @@ export interface TurnstileVerifier {
 }
 export const TURNSTILE = Symbol('TURNSTILE');
 
-const SITEVERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const CLOUDFLARE = 'https://challenges.cloudflare.com';
+const SITEVERIFY = `${CLOUDFLARE}/turnstile/v0/siteverify`;
 const DEFAULT_TIMEOUT_MS = 5_000;
+/**
+ * Sign-in speed (09-12-2026): how often the open connection to Cloudflare is used while no code
+ * is asked for. Measured from the R440, Cloudflare kept an idle connection for 120 s and more.
+ */
+export const TURNSTILE_WARM_EVERY_MS = 100_000;
 
 const SiteverifyReply = z.object({
   success: z.literal(true),
@@ -30,6 +37,9 @@ const ErrorCodes = z.object({ 'error-codes': z.array(z.string().max(64)).max(10)
  */
 export class CloudflareTurnstileVerifier implements TurnstileVerifier {
   private readonly secret: string;
+  /** The kept-open connection, when no fetch was injected (production). */
+  private readonly keepAlive: KeepAliveFetch | null;
+  private warmTimer: NodeJS.Timeout | undefined;
   private readonly hostnames: ReadonlySet<string>;
   private readonly fetch: typeof fetch;
   private readonly timeoutMs: number;
@@ -46,9 +56,33 @@ export class CloudflareTurnstileVerifier implements TurnstileVerifier {
     if (opts.hostnames.length === 0) throw new Error('Turnstile hostnames are required');
     this.secret = opts.secret;
     this.hostnames = new Set(opts.hostnames.map((h) => h.toLowerCase()));
-    this.fetch = opts.fetch ?? globalThis.fetch;
+    // The warm-up is a GET of siteverify: Cloudflare answers 405 with a length, nothing is checked.
+    this.keepAlive =
+      opts.fetch === undefined
+        ? keepAliveFetch(CLOUDFLARE, { warmPath: '/turnstile/v0/siteverify' })
+        : null;
+    this.fetch = opts.fetch ?? (this.keepAlive as KeepAliveFetch).fetch;
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.log = opts.log;
+  }
+
+  /**
+   * Sign-in speed (09-12-2026): keep the connection to Cloudflare open, so a code request does
+   * not wait for a new TCP and TLS handshake (0.26 to 0.74 s measured from the R440). The first
+   * use is after one interval (never at start-up, so a test app touches no network).
+   */
+  keepWarm(everyMs = TURNSTILE_WARM_EVERY_MS): void {
+    if (this.keepAlive === null || this.warmTimer !== undefined) return;
+    const ka = this.keepAlive;
+    this.warmTimer = setInterval(() => void ka.warm(), everyMs);
+    this.warmTimer.unref();
+  }
+
+  /** Nest shutdown: the timer and the connection go. */
+  onModuleDestroy(): void {
+    clearInterval(this.warmTimer);
+    this.warmTimer = undefined;
+    this.keepAlive?.close();
   }
 
   async verify(token: string, remoteIp: string): Promise<boolean> {
