@@ -86,7 +86,10 @@ describe('point 30: "Ask the price" on the phone', () => {
     const ask = src('shop/AskPrice.tsx');
     expect(ask).toMatch(/Linking\.openURL\(callUrl\)/);
     expect(ask).toMatch(/useCallUrl\(\)/);
-    expect(ask).toMatch(/if \(!callUrl\) return null;/);
+    // M3 (UX review 09-12-2026): no number set says to ask the salesperson (never a dead end)
+    expect(ask).toMatch(
+      /if \(!callUrl\) return <Text style=\{a\.plain\}>\{ASK_SALESPERSON_TEXT\}<\/Text>;/,
+    );
     const ui = src('shop/ui.tsx');
     expect(ui.match(/onRequest\(p\) && /g)).toHaveLength(2);
     expect(src('shop/Results.tsx')).toMatch(/onRequest\(p\) && <AskPrice/);

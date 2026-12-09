@@ -225,8 +225,8 @@ describe('the offline bar (Ruling 396)', () => {
     const at = new Date(2026, 10, 23, 14, 5).getTime();
     const el = view({ offline: true, savedAt: at });
     expect(el?.props).toMatchObject({ accessibilityRole: 'alert' });
-    expect(text(el)).toBe('You’re offline · showing saved info from 23-11 14:05');
-    expect(text(view({ offline: true, savedAt: null }))).toBe('You’re offline');
+    expect(text(el)).toBe('Can’t reach myGroNext · showing saved info from 23-11 14:05');
+    expect(text(view({ offline: true, savedAt: null }))).toBe('Can’t reach myGroNext');
   });
 
   it('Home shows it in the top band', () => {

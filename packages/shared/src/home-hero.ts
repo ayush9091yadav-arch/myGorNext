@@ -345,6 +345,8 @@ export { slideAutoAdvance as bannerAutoAdvance, nextSlide as nextBanner } from '
 
 /** What the card row is built from; each part is null when the role may not read it or it has not loaded. */
 export interface HeroCardInput {
+  /** M5: the person may order; false titles the card "Bought before". Absent: as true. */
+  mayOrder?: boolean;
   /** IN rows of the last 30 days (with their delivery state while deliveries are on). */
   invoices:
     | readonly {
@@ -377,6 +379,14 @@ export interface HeroCardInput {
 
 export type HeroCardKey = 'buyAgain' | 'due' | 'orders' | 'deliveries' | 'wish';
 
+/**
+ * UX review 09-12-2026 (M5, L2): one name for the products the store bought before. A person who
+ * may order sees "Buy again" everywhere (Home, Shop, Cart, Orders); one who may not (Viewer,
+ * Accounts) sees "Bought before" (no button there buys anything).
+ */
+export const boughtName = (mayOrder: boolean): 'Buy again' | 'Bought before' =>
+  mayOrder ? 'Buy again' : 'Bought before';
+
 /** The plain line of an empty card (never an order call-to-action, a promise or a day to come). */
 export const HERO_EMPTY_NOTE: Record<HeroCardKey, string> = {
   buyAgain: 'Models you buy show here',
@@ -404,7 +414,7 @@ export type HeroCard =
     }
   | {
       key: 'buyAgain';
-      title: 'Buy again';
+      title: 'Buy again' | 'Bought before';
       product: ProductCard;
       /** Ruling 433 (point 76): the last four billed models with a photo, for a 2 x 2 grid. */
       grid: ProductCard[] | null;
@@ -454,7 +464,12 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
   const out: HeroCard[] = [];
   const empty = (of: HeroCardKey): void => {
     if (d.showEmpty === true)
-      out.push({ key: 'empty', of, title: HERO_TITLE[of], note: HERO_EMPTY_NOTE[of] });
+      out.push({
+        key: 'empty',
+        of,
+        title: of === 'buyAgain' ? boughtName(d.mayOrder !== false) : HERO_TITLE[of],
+        note: HERO_EMPTY_NOTE[of],
+      });
   };
   const again = d.boughtBefore?.find((p) => p.photo !== null) ?? d.boughtBefore?.[0];
   // Ruling 433 (point 76): four real photos, else the one product as before
@@ -463,7 +478,7 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
   if (again)
     out.push({
       key: 'buyAgain',
-      title: 'Buy again',
+      title: boughtName(d.mayOrder !== false),
       product: again,
       grid: four.length === 4 ? four : null,
     });
@@ -546,9 +561,11 @@ export function shortcutsFor(may: {
   outstanding: boolean;
   letters: boolean;
   bundles?: boolean;
+  /** M5: may order (orders.place, ordering on); false: "Bought before". Absent: as true. */
+  order?: boolean;
 }): Shortcut[] {
   const out: Shortcut[] = [];
-  if (may.catalogue) out.push({ key: 'bought', label: 'Buy again' });
+  if (may.catalogue) out.push({ key: 'bought', label: boughtName(may.order !== false) });
   if (may.orders) out.push({ key: 'orders', label: 'Orders' });
   if (may.outstanding) out.push({ key: 'outstanding', label: 'Outstanding' });
   if (may.letters) out.push({ key: 'letters', label: 'Letters' });

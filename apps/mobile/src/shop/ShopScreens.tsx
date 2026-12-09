@@ -48,6 +48,7 @@ import {
   type Role,
   hasBrandLogo,
   storeLabel,
+  boughtName,
 } from '@mygronext/shared';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, apiGet } from '../api/client';
@@ -55,7 +56,7 @@ import { Icon, type IconName } from '../account/icons';
 import { HelpCard, Sheet } from '../account/ui';
 import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
 import { isBrandView, useBrandShopHome } from '../brand/brandView';
-import { OrderingContext } from '../ordering/context';
+import { OrderingContext, useMayBuy } from '../ordering/context';
 import { ORDERS_ROUTE } from '../ordering/model';
 import { cardGap, fontFamily, r, t, TARGET } from '../theme';
 import {
@@ -308,6 +309,7 @@ export function ShopMenuView({
   extra?: MenuExtra;
 }) {
   const win = useWindow();
+  const mayBuy = useMayBuy();
   const entries = menuEntries(d, {
     all: extra.all?.items,
     brands: extra.all?.brands.length ?? 0,
@@ -318,7 +320,7 @@ export function ShopMenuView({
   const pane = paneWidth(useContentWidth());
   const blocks: MenuBlock[] =
     sel === 'top'
-      ? topPicks(d)
+      ? topPicks(d, mayBuy)
       : sel === 'brands' && extra.all
         ? [
             {
@@ -1143,12 +1145,12 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
       <BackRow label={nav.backLabel} onPress={nav.back} />
       <Band style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
-          Bought before
+          {boughtName(ordering !== null)}
         </Text>
       </Band>
       <CatalogueNotice q={q} loading={<SkeletonProductGrid cards={6} />} />
       {q.state === 'ok' && (
-        <Sheet label="Bought before">
+        <Sheet label={boughtName(ordering !== null)}>
           {!mayPrice(role) && <Note>{NO_PRICE_ROLE}</Note>}
           {items.length === 0 ? (
             <Text style={m_.empty}>

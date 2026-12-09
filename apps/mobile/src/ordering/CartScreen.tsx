@@ -38,9 +38,9 @@ import { queryCache } from '../offline/cache';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
 import { errorText, orderingApi } from './api';
-import { changeCart, keepCart, undoRemove, useCart } from './cart-store';
+import { changeCart, clearRefused, keepCart, undoRemove, useCart, useRefused } from './cart-store';
 import { UndoBar, useUndoSlot } from './UndoBar';
-import { OFFLINE_FULL_TEXT } from './offline-cart';
+import { OFFLINE_FULL_TEXT, refusedText, type DroppedOp } from './offline-cart';
 import { hasRail } from '../ui/layout';
 import { warning } from '../haptics';
 import type { CartOp } from './offline-cart';
@@ -293,6 +293,9 @@ export interface CartViewProps {
   pending?: number;
   /** Units added offline of products not in the cart yet. */
   waitingAdds?: number;
+  /** Deep review F3: waiting changes the server refused when they were sent (absent: none). */
+  refused?: readonly DroppedOp[];
+  onDismissRefused?: () => void;
   /** Review P1 point 39: the total's taxable value and GST (null: a line's rate is unknown). */
   gst?: GstSplit | null;
   /** Owner 25-11: a line's photo and name open the product page (absent: not links). */
@@ -326,6 +329,8 @@ export function cartBlocks({
   offline = false,
   pending = 0,
   waitingAdds = 0,
+  refused = [],
+  onDismissRefused,
   onShop,
   gst = null,
   onProduct,
@@ -343,6 +348,19 @@ export function cartBlocks({
     </Band>,
   ];
   let sticky: number | null = null;
+  if (refused.length > 0)
+    blocks.push(
+      <Block key="refused">
+        <Text style={o.error} accessibilityRole="alert">
+          {refusedText(refused)}
+        </Text>
+        {onDismissRefused && (
+          <Pressable accessibilityRole="button" onPress={onDismissRefused} hitSlop={12}>
+            <Text style={o.link}>OK</Text>
+          </Pressable>
+        )}
+      </Block>,
+    );
   if (empty)
     blocks.push(
       // owner 27-11: Amazon's empty cart (the rails follow on the screen)
@@ -502,6 +520,7 @@ export function CartScreen({
   onScheme?: (code: string) => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
+  const refused = useRefused();
   const contentW = useContentWidth();
   // owner 27-11: the line's item group, read from its product page (cached by the API)
   const seeMore = async (productId: string) => {
@@ -608,6 +627,8 @@ export function CartScreen({
           offline,
           pending,
           waitingAdds,
+          refused,
+          onDismissRefused: clearRefused,
           onReview,
           onOrders,
           onShop,

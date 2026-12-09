@@ -439,7 +439,7 @@ describe('cart (Rulings 242-246)', () => {
     expect((await oapi.orderingApi.add(ID, 2)).units).toBe(5);
     expect(vi.mocked(client.apiPost).mock.calls.at(-1)?.slice(0, 2)).toEqual([
       '/cart/lines',
-      { productId: ID, units: 2 },
+      { productId: ID, units: 2, opId: expect.any(String) },
     ]);
     vi.mocked(client.apiPatch).mockResolvedValueOnce(fresh);
     expect((await oapi.orderingApi.setUnits(line().id, 5)).units).toBe(5);
@@ -724,7 +724,7 @@ describe('orders (Rulings 254-258)', () => {
       ).toEqual([...steps]);
       const said = textOf(tree);
       if (state === 'part_approved') {
-        expect(said).toContain('Partially approved');
+        expect(said).toContain('Being approved');
         expect(said).toContain("Some approvals are done. We'll update you soon.");
       }
       if (state === 'declined') expect(said).toContain('GroNext team will call you');

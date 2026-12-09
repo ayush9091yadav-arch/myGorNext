@@ -168,7 +168,7 @@ describe('ordering contract (plan 13)', () => {
         declined: 'red',
         cancelled: 'grey',
       });
-      expect(ORDER_STATE_LABELS.part_approved).toBe('Partially approved');
+      expect(ORDER_STATE_LABELS.part_approved).toBe('Being approved');
       expect(ORDER_STATE_LABELS.confirmed).toBe('Order confirmed');
       expect(ORDER_STATE_NOTES.part_approved).toBe(
         "Some approvals are done. We'll update you soon.",
@@ -205,7 +205,7 @@ describe('ordering contract (plan 13)', () => {
         ]),
       ).toEqual([
         'Received:done@01',
-        'Partially approved:part@05',
+        'Being approved:part@05',
         'Order confirmed:todo',
         'Billed:todo',
       ]);

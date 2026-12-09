@@ -376,7 +376,7 @@ SAP invoices of the SOA (Delivery Orders whose `u_xid` is the SOA). The first ro
 | `confirmed`     | **v2**: `docstatus = 1` (`order_status = Punched`, a SAP Sales Order made) and no SAP invoice yet. A v1 answer says `approved`.                                                                                                                      | Order confirmed, dated |
 | `on_hold`       | **New in SC-7**: `on_hold = 1` (the approver puts the SOA on hold for a credit or a price question)                                                                                                                                                  | On hold                |
 | `approved`      | `order_status = Approved` (every category and credit approved), not yet punched                                                                                                                                                                      | Approved               |
-| `part_approved` | **v2**: `order_status = Pending`, the salesperson entered the terms (`portal_terms_pending = 0`), and of the approvals needed (credit and every category not `N/A`) at least one is `Approved` and one still `Pending`. A v1 answer says `received`. | Partially approved     |
+| `part_approved` | **v2**: `order_status = Pending`, the salesperson entered the terms (`portal_terms_pending = 0`), and of the approvals needed (credit and every category not `N/A`) at least one is `Approved` and one still `Pending`. A v1 answer says `received`. | Being approved         |
 | `received`      | `order_status = Pending` otherwise (no approval done yet, or the terms still to enter)                                                                                                                                                               | Received               |
 
 The portal shows each state with one fixed sentence and **never a reason**: an on-hold or declined order reads "Your
@@ -385,7 +385,7 @@ Dispatched and Delivered are not part of this contract: while deliveries are on,
 delivery state of the order's invoices (`docNum`).
 
 The order page shows the steps Received → Approved → Order confirmed → Billed → Delivered (Delivered only while
-deliveries are on), the done ones dated by `stateAt`; "Partially approved" and "On hold" are the label of the
+deliveries are on), the done ones dated by `stateAt`; "Being approved" (Ruling 548; was "Partially approved") and "On hold" are the label of the
 Approved step and "Billed in part" of the Billed step, with nothing under them. An order billed under v1 (approved,
 then billed) shows Order confirmed as passed, without a time.
 

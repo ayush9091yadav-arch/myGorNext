@@ -61,12 +61,18 @@ New devices: when you sign in on a new phone or computer, your other devices sho
 Home shows, from the top:
 
 - The store you are working for ("Ordering for" or "Showing"). Tap it to switch store if you have more than one.
-- The announcement bar: one short line from GroNext, such as a cut-off time. You can close it.
+- The announcement bar: one short line from GroNext, such as a cut-off time. A long notice is cut after two lines: tap
+  its words to read the whole notice (with a button to its page, if it has one). The arrow at the end opens the page at
+  once. You can close it.
 - Banners, categories and product rows, such as new products and bestsellers.
 - Your outstanding, and what is overdue.
 - Your GroNext team: who to call for IT, CE and SDA.
 
-At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You**.
+At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You**. The number on **Cart** is the number of
+units in your cart, the same as "Subtotal (N items)" in the cart.
+
+**Buy again** (Home, Shop, Cart, Your Orders) lists the products your store bought before. A login that cannot order
+(Accounts, Viewer) sees the same list as **Bought before**.
 
 ## 5. Search
 
@@ -91,15 +97,18 @@ For many HP products the page also shows what HP says about the item, below GroN
 HP's text never replaces GroNext's price, stock or warranty on the page. The warranty shown is always GroNext's own. If the product has nothing from HP, the page looks as it always did.
 
 - Prices include GST. They are shown only to Owners and Purchasers.
-- **Price on request**: GroNext has no price set for this product. Tap **Ask the price** to call GroNext. You cannot add it to a cart.
+- **Price on request**: GroNext has no price set for this product. Tap **Ask the price** to call GroNext (if GroNext's
+  number is not set yet, the page says "Ask your GroNext salesperson for the price"). You cannot add it to a cart, so no
+  scheme line under it asks you to add more.
+- **Price since dd-mm-yyyy** is the day this price started.
 - **Prices are being updated**: GroNext's prices have not refreshed for over a day. Try again in a while.
 - A picture labelled "Similar product photo" is not this exact product.
 - Tap Share to make a card you can send to your customer.
 
 ## 7. Offers and schemes
 
-- **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear. An EMI offer from a finance company (for example Bajaj Finance or TVS Credit) shows as "EMI" with the months and the finance company's logo; a company without a logo shows its name. Pine Labs, Paytm and Scapia have a simple text logo. A finance EMI line can also show "Your cost: x%", what the EMI costs your store; it is for you only and never appears on the card you share with a customer. The same logos appear on the shared offer card. Some offer lines are only for selected stores; they are marked "For selected stores", and you see them only if your store is one of them.
-- **Schemes** (Owners and Purchasers): GroNext's schemes for your store. Home shows "Schemes for you"; You, Schemes lists them (Active and Ended); the ones you can still earn more on come first, closest to the next reward first. A scheme page shows the poster photo when GroNext attached one (swipe for more, tap to zoom), what to buy, the rewards, how much you have counted so far, what is earned or on hold, and the terms. A product that is in a scheme shows a line under its price (two at most, biggest reward first; "+N more schemes" opens the list), and the cart shows what your order would earn. When you complete a block of a Buy X get Y scheme, it says the reward is earned (or settled) and, if the scheme repeats, how many more for the next one. A pop-up tells you about a new scheme, a reward reached or a scheme ending soon, once per time you open the app; on a scheme's last day, "Scheme ends today" comes first. Figures count invoices net of returns and may be a few minutes behind.
+- **Customer offers** are the brands' own cashback, card, EMI and exchange offers for your customers. They show on the products they cover and under Shop. Each offer carries the brand's own terms and dates. Expired offers disappear. An EMI offer from a finance company (for example Bajaj Finance or TVS Credit) shows as "EMI" with the months and the finance company's logo; a company without a logo shows its name. Pine Labs, Paytm and Scapia have a simple text logo. A finance EMI line can also show "Your cost: x%", what the EMI costs your store; it is for you only and never appears on the card you share with a customer. The same logos appear on the shared offer card. An offer line meant for you (the store) rather than your customer is marked **For stores**, and its note **Note for stores**. Some offer lines are only for selected stores; they are marked "For selected stores", and you see them only if your store is one of them.
+- **Schemes** (Owners and Purchasers): GroNext's schemes for your store. Home shows "Schemes for you"; You, Schemes lists them (Active and Ended); the ones you can still earn more on come first, closest to the next reward first. A scheme page shows the poster photo when GroNext attached one (swipe for more, tap to zoom), what to buy, the rewards, how much you have counted so far, what is earned or on hold, and the terms. Until GroNext confirms a reward, its amount shows as **Estimated ₹… (to be confirmed by GroNext team)**, never as earned money; once GroNext confirms it, it shows as **Earned**. A product that is in a scheme shows a line under its price (two at most, biggest reward first; "+N more schemes" opens the list), and the cart shows what your order would earn. When you complete a block of a Buy X get Y scheme, it says the reward is earned (or settled) and, if the scheme repeats, how many more for the next one. A pop-up tells you about a new scheme, a reward reached or a scheme ending soon, once per time you open the app; on a scheme's last day, "Scheme ends today" comes first. Figures count invoices net of returns and may be a few minutes behind.
 - **Letters** (You, Letters) are GroNext's own scheme letters, price changes, launches and policies, and the brands' letters. Only Owners and Purchasers see them. You can open and download the files. Letters that ended stay under "Older" for 12 months.
 
 ## 8. Cart and order requests
@@ -110,11 +119,23 @@ This feature can be off. If you do not see a **Cart** tab, it is off for your st
 2. Open **Cart**. Check lines and prices. Tap **Proceed to order**.
 3. Choose **Delivery to my shop** (and an address), or pick up from a branch (choose branch, day, time and who collects).
 4. Add remarks (up to 300 characters) and your own reference, for example your PO number.
-5. Tap **Send order request**.
+5. Tap **Send order request**. The review page reminds you that the prices shown are today's: the approved order or
+   the invoice price can differ, and the invoice price is final.
+
+**If the app could not confirm your order** (the connection dropped while it was sent, or myGroNext did not answer),
+it says "We could not confirm your order. Check Your orders: it may have gone through." Open **You, Your Orders**
+first. Tapping **Send order request** again with nothing changed is safe: it never makes a second order.
+
+**Without internet** you can still add products and change units: the app says "Saved on this phone. It goes to your
+cart when you're online." At most 50 changes can wait; past that it says "Too many changes while offline" and the
+product is not added. If GroNext cannot take a waiting change when it is sent (for example the cart is full or the
+product is no longer offered), the cart says how many changes could not be added and why. A change sent twice on a
+weak line is counted once.
 
 **Removed a product by mistake?** When you tap **Delete** (or the bin on the units), a dark bar shows at the bottom of the cart for about 5 seconds: "Removed" and the product's name, with **Undo**. Tap **Undo** and the product comes back with the same number of units. It also works without internet: the change waits on your phone and goes to your cart when you are online. Only the last product you removed can be brought back, and the bar goes away when you leave the cart.
 
-You send a request. GroNext checks it and confirms. Open **You, Your Orders** to follow it. The steps are: Received, Partially approved, Approved, Order confirmed, On hold, Billed in part, Billed, Dispatched, Delivered, Ready for pickup, Collected, Cancelled, Declined by GroNext, or Not received by GroNext. A change can take up to 5 minutes to show. Nothing is paid in the app. If GroNext changes a line (other quantity or price) or declines it, the order shows your asked price on the line and the approved quantity and price next to it; the line total and the order total are then the approved ones.
+You send a request. GroNext checks it and confirms. Open **You, Your Orders** to follow it. The steps are: Received, Being approved (some of GroNext's approvals are done), Approved, Order confirmed, On hold, Billed in part, Billed, Dispatched, Delivered, Ready for pickup, Collected, Cancelled, Declined by GroNext, or Not received by GroNext. A change can take up to 5 minutes to show. Nothing is paid in the app. **Buy again** on an order in the list shows
+once the order is billed, cancelled, declined or not received; an order still being approved or on hold has none. If GroNext changes a line (other quantity or price) or declines it, the order shows your asked price on the line and the approved quantity and price next to it; the line total and the order total are then the approved ones.
 
 Limits: 20 orders a person a day. One order and one day's total also have a rupee limit. If you reach a limit, the app says so and asks you to contact GroNext.
 
@@ -179,9 +200,12 @@ The app updates through the store. Small updates can arrive by themselves. If it
 
 ## 17. If the phone is offline
 
-The app shows saved copies of your catalogue, cart, outstanding and documents with "You're offline". You cannot send orders until you reconnect.
+When the app cannot reach myGroNext (your internet is off, or myGroNext is not answering), it shows saved copies of
+your catalogue, cart, outstanding and documents with "Can't reach myGroNext". A page that cannot load says
+"myGroNext can't be reached right now. Check your internet, or try again in a minute." You cannot send orders until
+the app reaches myGroNext again.
 
-The saved copies open for **48 hours** after the last time the app reached myGroNext. After that the app asks you to **Connect to the internet to continue**, and shows nothing until you do. When you come back to the app after more than 5 minutes it also checks that your access is still valid, so a person whose access was removed is signed out as soon as the phone is online.
+The saved copies open for **48 hours** after the last time the app reached myGroNext. After that the app says **myGroNext can't be reached right now** and shows nothing until it reaches myGroNext again. When you come back to the app after more than 5 minutes it also checks that your access is still valid, so a person whose access was removed is signed out as soon as the phone is online.
 
 ## For brand staff
 
@@ -205,7 +229,7 @@ your mobile number and the WhatsApp code. You see only your brands (one or sever
   offer reads **For customers**.
 - **You** shows your name and the phone the code goes to, your brands (tap one: **Visit the store**), what a brand
   login shows, **Call GroNext** (when GroNext has set its number) and **Log out**.
-- **Search** opens with your brands under **Popular stores** and your categories under **Shop by category**. As you
+- **Search** opens with your brands under **Popular brands** and your categories under **Shop by category**. As you
   type, it suggests your own brands and product types (for example "laptops", "kelvix laptops"). No search history is
   kept for a brand login.
 - **If your brand has no products on myGroNext yet**, Home and Shop say **No brand is open for this login yet**. Your

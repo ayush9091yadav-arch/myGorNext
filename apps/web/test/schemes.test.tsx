@@ -273,7 +273,7 @@ describe('a scheme', () => {
     expect(screen.getByText('2 rewards earned')).toBeVisible();
     expect(screen.getByText(/Limit per store: up to 3/)).toBeVisible();
     // the figures
-    const stats = screen.getByText('Rewards earned').closest('dl')!;
+    const stats = screen.getByText('Rewards reached').closest('dl')!; // not confirmed yet: an estimate (Ruling 548)
     expect(within(stats).getByText('₹12,000')).toBeVisible();
     // the reward: GroNext confirms, the store never chooses
     const rw = screen.getByRole('region', { name: 'Your reward' });

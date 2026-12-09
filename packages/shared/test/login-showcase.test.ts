@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  LOGIN_HEADLINE,
-  LOGIN_SCENE_ALT,
-  LOGIN_SCENE_SIZE,
-  LOGIN_VALUES,
-} from '../src/index.js';
+import { LOGIN_HEADLINE, LOGIN_SCENE_ALT, LOGIN_SCENE_SIZE, LOGIN_VALUES } from '../src/index.js';
 
 describe('Ruling 434: the sign-in showcase', () => {
   it('owner 25-11: no brands list on the sign-in', async () => {

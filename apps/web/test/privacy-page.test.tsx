@@ -213,7 +213,12 @@ describe('privacy policy page', () => {
   it('has every period filled in (no owner placeholder left) and highlights a placeholder when one is used', () => {
     const page = render(<PrivacyPolicyPage />);
     expect(page.container.querySelectorAll('mark.pp-fill')).toHaveLength(0);
-    for (const period of ['1 year', '3 years', 'at most 90 days', 'up to 1 year in secure storage elsewhere'])
+    for (const period of [
+      '1 year',
+      '3 years',
+      'at most 90 days',
+      'up to 1 year in secure storage elsewhere',
+    ])
       expect(page.container.textContent).toContain(period);
     page.unmount();
     const { container } = render(<p>{inline('Name: [[a name]] and **bold**')}</p>);

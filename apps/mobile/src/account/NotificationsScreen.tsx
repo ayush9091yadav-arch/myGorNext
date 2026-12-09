@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { setAppBadge } from '../push/push';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
-import { EdgeScroll, Band } from '../ui/Bleed';
+import { EdgeList, Band } from '../ui/Bleed';
 import {
   NotificationCountResponse,
   NotificationsResponse,
@@ -16,7 +16,7 @@ import { apiGet, apiPost } from '../api/client';
 import { BackRow } from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
 import { Icon, type IconName } from './icons';
-import { HelpCard, Sheet, istParts } from './ui';
+import { HelpCard, Sheet, SheetPart, istParts } from './ui';
 import { PushReminder } from '../push/PushReminder';
 import { useAccountQuery } from './useAccountQuery';
 import { queryCache } from '../offline/cache';
@@ -74,6 +74,8 @@ export function BellButton({ count, onPress }: { count: number; onPress: () => v
         count > 0 ? `Notifications, ${count > 9 ? 'more than 9' : count} unread` : 'Notifications'
       }
       onPress={onPress}
+      // L4 (UX review 09-12-2026): the 40 pt bell reaches 48 pt to the finger
+      hitSlop={4}
       style={n.bell}
     >
       <Icon name="bell" size={22} />
@@ -127,25 +129,39 @@ export function NotificationList({
   return (
     <View>
       {items.map((i, k) => (
-        <Pressable
-          key={i.id}
-          accessibilityRole="link"
-          accessibilityLabel={`${i.read ? '' : 'Unread: '}${i.title}. ${i.body}`}
-          onPress={() => onOpen(i)}
-          style={[n.row, k > 0 && n.rowSep]}
-        >
-          <View style={[n.ic, !i.read && n.icUnread]}>
-            <Icon name={GLYPH[i.kind]} size={20} color={i.read ? t.ink700 : t.ink900} />
-          </View>
-          <View style={n.grow}>
-            <Text style={[n.title, !i.read && n.titleUnread]}>{i.title}</Text>
-            <Text style={n.body}>{i.body}</Text>
-            <Text style={n.meta}>{when(i.at)}</Text>
-          </View>
-          {!i.read && <View style={n.dot} />}
-        </Pressable>
+        <NotificationRow key={i.id} i={i} sep={k > 0} onOpen={onOpen} />
       ))}
     </View>
+  );
+}
+
+/** One notice of the list (F9: also a row of the screen's virtualised list). */
+export function NotificationRow({
+  i,
+  sep,
+  onOpen,
+}: {
+  i: Notification;
+  sep: boolean;
+  onOpen: (i: Notification) => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${i.read ? '' : 'Unread: '}${i.title}. ${i.body}`}
+      onPress={() => onOpen(i)}
+      style={[n.row, sep && n.rowSep]}
+    >
+      <View style={[n.ic, !i.read && n.icUnread]}>
+        <Icon name={GLYPH[i.kind]} size={20} color={i.read ? t.ink700 : t.ink900} />
+      </View>
+      <View style={n.grow}>
+        <Text style={[n.title, !i.read && n.titleUnread]}>{i.title}</Text>
+        <Text style={n.body}>{i.body}</Text>
+        <Text style={n.meta}>{when(i.at)}</Text>
+      </View>
+      {!i.read && <View style={n.dot} />}
+    </Pressable>
   );
 }
 
@@ -232,46 +248,71 @@ export function NotificationsScreen({
     }
   };
 
+  // Deep review F9: the notices as a virtualised list (FlatList); one white sheet around them.
+  const rows = q.state === 'ok' ? items : [];
   return (
-    <EdgeScroll style={n.scroll} contentContainerStyle={readable(n.content)}>
-      <BackRow label="Home" onPress={onBack} />
-      <Band style={n.head}>
-        <Text style={n.h1} accessibilityRole="header">
-          Notifications
-        </Text>
-        {unread > 0 && (
-          <Pressable accessibilityRole="button" onPress={() => void markAll()} style={n.all}>
-            <Text style={n.allText}>Mark all as read</Text>
-          </Pressable>
-        )}
-      </Band>
-      {error !== '' && (
-        <Text style={[n.bad, n.pad]} accessibilityRole="alert">
-          {error}
-        </Text>
+    <EdgeList
+      style={n.scroll}
+      contentContainerStyle={readable(n.content)}
+      data={rows}
+      keyExtractor={(i) => i.id}
+      initialNumToRender={12}
+      renderItem={({ item, index }) => (
+        <SheetPart roomy first={index === 0}>
+          <NotificationRow i={item} sep={index > 0} onOpen={open} />
+        </SheetPart>
       )}
-      {/* owner 08-12-2026: the gentle reminder, while this phone is not registered for push */}
-      {push && me !== undefined && (
-        <PushReminder surface="notifications" me={me} features={PUSH_ON} />
-      )}
-      <Sheet label="Your notifications">
-        {q.state === 'ok' ? (
-          <NotificationList items={items} onOpen={open} firmName={firmName} />
-        ) : q.state === 'loading' ? (
-          <SkeletonListRows rows={4} thumb={false} figure={false} />
-        ) : (
-          <View style={n.settings}>
-            <Text style={n.meta}>Notifications did not load.</Text>
-            <Pressable accessibilityRole="button" onPress={q.retry} style={n.all}>
-              <Text style={n.allText}>Try again</Text>
-            </Pressable>
+      ListHeaderComponent={
+        <View style={[n.stack, rows.length > 0 && n.stackGap]}>
+          <BackRow label="Home" onPress={onBack} />
+          <Band style={n.head}>
+            <Text style={n.h1} accessibilityRole="header">
+              Notifications
+            </Text>
+            {unread > 0 && (
+              <Pressable accessibilityRole="button" onPress={() => void markAll()} style={n.all}>
+                <Text style={n.allText}>Mark all as read</Text>
+              </Pressable>
+            )}
+          </Band>
+          {error !== '' && (
+            <Text style={[n.bad, n.pad]} accessibilityRole="alert">
+              {error}
+            </Text>
+          )}
+          {/* owner 08-12-2026: the gentle reminder, while this phone is not registered for push */}
+          {push && me !== undefined && (
+            <PushReminder surface="notifications" me={me} features={PUSH_ON} />
+          )}
+          {rows.length === 0 && (
+            <Sheet label="Your notifications">
+              {q.state === 'ok' ? (
+                <NotificationList items={items} onOpen={open} firmName={firmName} />
+              ) : q.state === 'loading' ? (
+                <SkeletonListRows rows={4} thumb={false} figure={false} />
+              ) : (
+                <View style={n.settings}>
+                  <Text style={n.meta}>Notifications did not load.</Text>
+                  <Pressable accessibilityRole="button" onPress={q.retry} style={n.all}>
+                    <Text style={n.allText}>Try again</Text>
+                  </Pressable>
+                </View>
+              )}
+            </Sheet>
+          )}
+        </View>
+      }
+      ListFooterComponent={
+        <>
+          {rows.length > 0 && <SheetPart roomy last />}
+          <View style={[n.stack, n.foot]}>
+            <View style={n.pad}>
+              <HelpCard />
+            </View>
           </View>
-        )}
-      </Sheet>
-      <View style={n.pad}>
-        <HelpCard />
-      </View>
-    </EdgeScroll>
+        </>
+      }
+    />
   );
 }
 
@@ -294,7 +335,11 @@ const n = StyleSheet.create({
   },
   badgeText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.ink900 },
   scroll: { flex: 1, backgroundColor: t.floor },
-  content: { gap: 8, paddingBottom: 24 },
+  content: { paddingBottom: 24 },
+  // F9: the list's cells cannot share a gap; the head and the foot keep the page's 8
+  stack: { gap: 8 },
+  stackGap: { paddingBottom: 8 },
+  foot: { paddingTop: 8 },
   head: {
     flexDirection: 'row',
     alignItems: 'center',

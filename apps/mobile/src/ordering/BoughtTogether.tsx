@@ -10,7 +10,7 @@ import {
 } from '@mygronext/shared';
 import { Sheet } from '../account/ui';
 import { Icon } from '../account/icons';
-import { OrderingContext } from './context';
+import { OrderingContext, keptOnPhone } from './context';
 import { Btn } from './ui';
 import { fontFamily, t } from '../theme';
 import { mayPrice } from '../shop/model';
@@ -42,7 +42,8 @@ export async function addEach(
   let added = 0;
   for (const id of ids) {
     const problem = await add(id, 1);
-    if (problem !== null) return { added, problem };
+    // Kept on the phone (offline) counts as added: it goes to the cart once online.
+    if (problem !== null && !keptOnPhone(problem)) return { added, problem };
     added++;
   }
   return { added, problem: null };

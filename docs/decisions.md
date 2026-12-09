@@ -228,7 +228,7 @@ Plan 4 was finished after plans 5a-9 (branch `feat/account-hardening` from `e987
 
 101. **Scope.** In: SC-2 contract + fixture source + HTTP client (unused until SC-2 exists), catalogue tables, photo re-encode and storage in Postgres (S3 in plan 5a), bought-before from SAP invoice lines, API catalogue routes with the price budget, web Shop tab / list / product page / band search / Home rails. Out: SC-2 itself (Sales Connect companion plan, own process), the Expo app (plan 3b/11), offers and bundles (plan 7), schemes (none exist; owner 22-11), any cart, ordering or "add" button (P3), S3. Roadmap defaults B1-B4, B14, B15 are in force. Why: finishable locally. Undo: nil.
 
-102. **Price (B1).** One figure: the item's current `partner_nlc` as "₹x incl. GST", with "Indicative · invoice price is final" and "Price from dd-mm-yyyy" (the NLC History effective date). `partner_nlc` is taken as GST-inclusive (decision 7 treats it so); confirmed by the owner 21-11-2026 (114). NLC 0 shows "Price on request". Only roles with the new permission `catalogue.price` (Owner, Purchaser) receive a price; Accounts and Viewer get products without any price field and one quiet line "Prices are shown to Owner and Purchaser logins". No price list, download, print view, CSV or export. Why: roadmap B1 + security role matrix. Undo: the permission map.
+102. **Price (B1).** One figure: the item's current `partner_nlc` as "₹x incl. GST", with "Indicative · invoice price is final" and "Price from dd-mm-yyyy" (the NLC History effective date). `partner_nlc` is taken as GST-inclusive (decision 7 treats it so); confirmed by the owner 21-11-2026 (114). NLC 0 shows "Price on request". Only roles with the new permission `catalogue.price` (Owner, Purchaser) receive a price; Accounts and Viewer get products without any price field and one quiet line "Prices are shown to Owner and Purchaser logins". No price list, download, print view, CSV or export. Why: roadmap B1 + security role matrix. Undo: the permission map. **Amended 09-12-2026 (Ruling 548):** the "Indicative" line left the product page on 23-11; the phone's review page now says "Prices shown are today's. The approved order or invoice price can differ; the invoice price is final.", and "Price from" reads "Price since".
 
 103. **Price budget.** _(Superseded by 114: no price-view limit, owner 21-11-2026.)_ Per firm, distinct items whose price was served: at most **150 per IST day, 500 per 7 days, 1,000 per 30 days** (decision 14 default). Lists serve at most 25 items per page. Each served price is recorded in `dealer.price_view (firm_id, item_id, viewed_on)` under RLS; an item already priced for the firm that day costs nothing. When an item would break a budget, it is served without a price and with `priceWithheld: 'limit'` ("Daily price limit reached"); a severity-2 `price_budget` alert is raised at most once a day per firm. Why: price scraping by a valid login. Undo: the three constants.
 
@@ -4353,3 +4353,59 @@ wait. Values in [design-tokens.md](design-tokens.md#motion-ruling-547).
 JS only (React Native `Animated` with the native driver, `LayoutAnimation`); no native module, so it ships as an OTA to
 1.1.0. Brand-login and store screens look the same as before apart from the motion. Proof:
 `reports/2026-12-09-app-motion/` (outside the repo). Undo: revert the commit; nothing is stored.
+
+## Ruling 548 (owner 09-12-2026): fix every finding of the two app deep reviews
+
+Owner 09-12-2026 on the two deep reviews of the phone app (logic and UX, `reports/2026-12-09-deep-review-logic/` and
+`reports/2026-12-09-deep-review-ux/`, outside the repo): "solve all bugs", "do what you feel is right". Fixed in one
+branch on top of Rulings 546 and 547 and of Ruling 542's amendment (logic F6, the update restart, was already fixed
+there).
+
+**Cart and orders (logic F1-F5, F7-F9):**
+
+- Offline cart changes are never sent twice: a change made while the waiting ones are being sent goes after what is
+  still waiting, not after a stale copy (F1). Each add carries an `opId` from its first try; `POST /v1/cart/lines`
+  applies an `opId` once per person and store for 48 hours (Redis `cart:op:*`), and an add it refuses releases its id
+  (F4). An older app sends none and works as before. The API must be deployed before the app update that sends `opId`
+  (an older API refuses the field).
+- An add that only waits on the phone says "Saved on this phone. It goes to your cart when you're online."; with 50
+  changes waiting it says "Too many changes while offline" and nothing is added (F2). A waiting change the server
+  refuses is shown on the cart with its reason (F3).
+- A send with no readable answer (network, 5xx, unreadable answer) says "We could not confirm your order. Check Your
+  orders: it may have gone through.", re-reads Your orders, and a second tap with nothing changed resends the same
+  `payloadHash` (the API answers the stored order). Never "Your cart is empty" after such a send (F5).
+- "Clear cache" waits for a save already writing (one queue), so cleared copies cannot come back (F7). A typed "2.5"
+  is 2 units (F8). Documents, Outstanding and Notifications are virtualised lists (F9). Home's "today" moves at IST
+  midnight and on return to the app; `firm_switched` and `rate_limited` have their own words; the announcement poll
+  stops while the app is in the background.
+
+**Screens and words (UX):**
+
+- **H1:** a long notice in the announcement bar opens a sheet with the whole text when its words are tapped; the
+  arrow still opens its link.
+- **H2:** no answer from myGroNext blames neither side. The app has no reliable cheap way to tell the phone's internet
+  from a myGroNext outage (no network-state module; a probe of a public site would itself fail on a bad line), so the
+  words are neutral: "myGroNext can't be reached right now. Check your internet, or try again in a minute." and the
+  offline bar "Can't reach myGroNext · showing saved info from …".
+- **H3:** a scheme amount GroNext has not confirmed reads "Estimated ₹… (to be confirmed by GroNext team)" (scheme page:
+  "Estimated credit note", "Rewards reached"); "Earned" only once GroNext confirms (a reward choice is set). The
+  December rules stand (NLC-X on the invoice, no CD): no new figure was added.
+- **H4:** `part_approved` reads "Being approved" (push: "Order … is being approved"); the internal state is unchanged.
+- **H5:** "Buy again" on an orders-list row only when the order is billed (and on), cancelled, declined or not
+  received.
+- **H6:** the Home outstanding card's screen-reader label says the two figures it shows, worked out in paise.
+- **M1-M3, M5, M6, M9-M11:** offer titles keep their own hyphens; the opening cheques line has no "No."; the review
+  page says "Prices shown are today's. The approved order or invoice price can differ; the invoice price is final."
+  (decision 102's line, restored in these words); price on request with no GroNext number says "Ask your GroNext
+  salesperson for the price", and such a product shows no scheme "Add n more" line; one name, **Buy again**, for a
+  person who may order and **Bought before** for one who may not (Viewer, Accounts); "For stores" / "Note for stores";
+  Search's brand logos are "Popular brands"; one push-state read at a time; Shop tiles show the model code; no "SAP" on
+  store screens ("Your registered address with GroNext", "GroNext cancelled this document"); the item-group filter is
+  "Product type" (the words Shop already uses; "Category" is the IT / CE / SDA filter above it).
+- **M8:** the iPad side rail (web build) shows all four tabs again (they were 0 px high).
+- **Lows:** the Cart tab counts units, as the cart does; the bell's tap area is 48 pt; "Added to cart" closes when the
+  Cart tab opens; "Nothing dispatched yet" instead of a dash; "Price since" instead of "Price from".
+
+Not changed, for the owner: the store switcher's "Business Partner" / "Switch Business Partner" (Ruling 450) while
+sign-in says "Choose a store". Not done: a corner-radius refactor (only obviously wrong values would be fixed).
+JavaScript and one small API change (no migration). Undo: revert the commit; the Redis keys expire by themselves.

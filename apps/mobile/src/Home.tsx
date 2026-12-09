@@ -1,3 +1,5 @@
+import { closeAdded } from './ordering/added-store';
+import { useIstToday } from './ui/useToday';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   setBottomInset,
@@ -15,7 +17,6 @@ import {
   SWITCH_FAILED,
   can,
   firmLineLabel,
-  istToday,
   noticeDestination,
   switchedText,
   type AnnouncementLink,
@@ -118,7 +119,7 @@ export function Home({ me }: { me: Me }) {
   const [page, setPage] = useState<YouPage | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const today = istToday(new Date());
+  const today = useIstToday();
   const [stack, setStack] = useState<ShopRoute[]>([SHOP_ROOT]);
   // Where the Shop stack was opened from: Shop, Home (and the You pages) or the cart (owner 25-11).
   const [from, setFrom] = useState<'home' | 'shop' | 'cart'>('shop');
@@ -220,6 +221,8 @@ export function Home({ me }: { me: Me }) {
       // A tab (the You tab too) opens at its top: no account page over it.
       setPage(null);
       const to = x as Tab; // not an account page (youPageOf is null)
+      // L7 (UX review 09-12-2026): the "Added to cart" sheet does not stay over the cart itself
+      if (to === 'cart') closeAdded();
       setTab(tabs.includes(to) ? to : 'home');
     },
     [tab, tabs, page, pages],
@@ -966,7 +969,7 @@ export function Home({ me }: { me: Me }) {
         right={insets.right}
         bottom={rail > 0 ? insets.bottom + 24 : undefined}
       />
-      <TabBar tabs={tabs} current={tab} onPick={go} cartLines={ordering?.lines ?? 0} />
+      <TabBar tabs={tabs} current={tab} onPick={go} cartUnits={ordering?.units ?? 0} />
     </View>
   );
 }

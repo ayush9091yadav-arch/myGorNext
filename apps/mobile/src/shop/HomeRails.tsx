@@ -1,3 +1,4 @@
+import { useMayBuy } from '../ordering/context';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   ProductsResponse,
@@ -182,6 +183,7 @@ export function HomeRailsLoading({ cardWidth }: { cardWidth: number }) {
  * failed or the catalogue is not set up (an empty rail never shows a placeholder).
  */
 export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
+  const mayBuy = useMayBuy();
   const q = useCatalogueHome();
   const width = useContentWidth();
   const cardWidth = railCardWidth(width, railVisible(width));
@@ -196,7 +198,7 @@ export function CatalogueRails({ open }: { open: (r: ShopRoute) => void }) {
       </Sheet>
     );
   if (q.state !== 'ok' || !q.data) return null;
-  return <HomeRailsView rails={homeRails(q.data)} open={open} width={width} />;
+  return <HomeRailsView rails={homeRails(q.data, mayBuy)} open={open} width={width} />;
 }
 
 /**
@@ -239,6 +241,7 @@ export function YouBuyAgain({ open }: { open: (r: ShopRoute) => void }) {
   const q = useCatalogueHome();
   const width = useContentWidth();
   if (q.state !== 'ok' || !q.data) return null;
-  const rails = homeRails(q.data).filter((r) => r.id === 'buy-again');
+  const mayBuy = useMayBuy();
+  const rails = homeRails(q.data, mayBuy).filter((r) => r.id === 'buy-again');
   return <HomeRailsView rails={rails} open={open} width={width} />;
 }

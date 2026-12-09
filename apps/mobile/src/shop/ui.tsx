@@ -810,6 +810,11 @@ export function TileGrid({
           <Text style={u.tileName} numberOfLines={2}>
             {x.label}
           </Text>
+          {x.model !== undefined && (
+            <Text style={u.tileModel} numberOfLines={1}>
+              {x.model}
+            </Text>
+          )}
         </Pressable>
       ))}
     </View>
@@ -1253,6 +1258,13 @@ export const u = StyleSheet.create({
     textAlign: 'center',
   },
   ocLogo: { minHeight: 24, justifyContent: 'center', alignItems: 'flex-start' },
+  tileModel: {
+    marginTop: 2,
+    textAlign: 'center',
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    color: t.ink900,
+  },
   tileName: {
     marginTop: 6,
     textAlign: 'center',

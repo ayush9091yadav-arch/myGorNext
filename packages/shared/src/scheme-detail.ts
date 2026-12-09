@@ -1,9 +1,11 @@
 import { CATEGORY_NAMES } from './catalogue.js';
 import { formatDmy } from './money.js';
 import {
+  SCHEME_TO_CONFIRM,
   SCHEME_WORDS,
   daysLeftText,
   ledgerLineView,
+  schemeRewardConfirmed,
   schemeUrgent,
   type LedgerLineView,
 } from './scheme-ui.js';
@@ -348,10 +350,12 @@ export function schemeStats(d: Pick<Detail, 'kind' | 'slabs' | 'progress'>): Sch
       tone: 'plain',
     });
   }
+  // H3 (UX review 09-12-2026): nothing reads "earned" until GroNext confirms the reward.
+  const confirmed = schemeRewardConfirmed(p);
   if (d.kind === 'buy_x_get_y')
     out.push({
       key: 'rewards',
-      label: 'Rewards earned',
+      label: confirmed ? 'Rewards earned' : 'Rewards reached',
       value: String(Math.max(0, p.blocksDone)),
       sub: null,
       tone: 'plain',
@@ -368,9 +372,15 @@ export function schemeStats(d: Pick<Detail, 'kind' | 'slabs' | 'progress'>): Sch
   if (p.earnedAmount > 0)
     out.push({
       key: 'earned',
-      label: 'Credit note earned',
+      label: confirmed ? 'Credit note earned' : 'Estimated credit note',
       value: schemeRupees(p.earnedAmount),
-      sub: adjusted > 0 ? `Net ${schemeRupees(Math.max(0, p.earnedAmount - adjusted))}` : null,
+      sub:
+        [
+          adjusted > 0 ? `Net ${schemeRupees(Math.max(0, p.earnedAmount - adjusted))}` : null,
+          confirmed ? null : SCHEME_TO_CONFIRM,
+        ]
+          .filter((x): x is string => x !== null)
+          .join(' ') || null,
       tone: 'plus',
     });
   if (p.onHoldAmount > 0)

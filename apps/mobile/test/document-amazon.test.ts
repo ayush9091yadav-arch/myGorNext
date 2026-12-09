@@ -203,7 +203,8 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
       /!doc\.cancelled && delivery && <DeliveryTrack date=\{doc\.date\} delivery=\{delivery\} \/>/,
     );
     expect(s).toMatch(/documentHeading\(doc\.code\)/);
-    expect(s).toMatch(/<RailSheet title="Buy it again"/);
+    // L2 (UX review 09-12-2026): one name, "Buy again" ("Bought before" without ordering)
+    expect(s).toMatch(/<RailSheet\s+title=\{boughtName\(ordering !== null\)\}/);
     expect(s).toMatch(/Related to items in this \$\{title\.toLowerCase\(\)\}/);
     expect(s).toMatch(/<RailSheet title="New launches"/);
     expect(s).toMatch(/callUrl=\{callUrl\}/);

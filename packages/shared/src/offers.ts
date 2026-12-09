@@ -39,7 +39,7 @@ export const OFFER_TYPE_LABEL: Readonly<Record<OfferType, string>> = {
 
 export const AUDIENCE_LABEL: Readonly<Record<OfferAudience, string>> = {
   customers: 'For your customers',
-  partners: 'For partners',
+  partners: 'For stores', // M6 (UX review 09-12-2026): the store word
 };
 
 export const EMI_LABEL: Readonly<Record<EmiType, string>> = {

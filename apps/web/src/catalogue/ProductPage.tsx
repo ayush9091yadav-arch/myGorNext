@@ -341,7 +341,7 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
             known rate only "incl. GST" */}
         {p.gstPct ? <p className="pp-taxable">{gstLine(p.price.amountInclGst, p.gstPct)}</p> : null}
-        {p.price.from && <p className="pp-from">Price from {formatDmy(p.price.from)}</p>}
+        {p.price.from && <p className="pp-from">Price since {formatDmy(p.price.from)}</p>}
       </>
     );
   } else if (p.price) {

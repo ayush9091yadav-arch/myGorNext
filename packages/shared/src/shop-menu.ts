@@ -2,6 +2,8 @@ import type { CatalogueHome, CategoryCode, ProductCard } from './catalogue.js';
 import type { ListQuery } from './catalogue-view.js';
 import { brandLogo } from './brand-kit.js';
 import { tileName } from './home-look.js';
+import { boughtName } from './home-hero.js';
+import { modelText } from './product-page.js';
 
 /**
  * Ruling 394 (owner 23-11-2026: "what about 3 in a row for items? Ours is 2 and looks big"):
@@ -40,6 +42,8 @@ export interface MenuTile {
   a11y?: string;
   /** Ruling 423: a brand tile's logo (its kit's key) in place of a product photo. */
   logo?: string;
+  /** M10 (UX review 09-12-2026): a product tile's model code, under its name. */
+  model?: string;
 }
 
 export interface MenuBlock {
@@ -116,19 +120,24 @@ export function pickSection(
   return entries.find((e) => e.id === asked)?.id ?? entries[0]?.id;
 }
 
-const productTile = (p: ProductCard): MenuTile => ({
-  key: `p-${p.id}`,
-  label: p.name,
-  photo: p.photo?.id ?? null,
-  open: { product: p.id },
-});
+const productTile = (p: ProductCard): MenuTile => {
+  // M10: dealers order by model; the code tells apart tiles whose names read the same
+  const model = modelText(p.model);
+  return {
+    key: `p-${p.id}`,
+    label: p.name,
+    photo: p.photo?.id ?? null,
+    open: { product: p.id },
+    ...(model !== null && { model, a11y: `model ${model}` }),
+  };
+};
 
 /**
  * Top picks from what the data holds (there is no order count in the catalogue): the biggest
  * item groups across the categories ("Popular types"), the newest launches, the firm's own
  * "Bought before" (from its invoices) and bundles. A block with nothing is left out.
  */
-export function topPicks(home: HomeData): MenuBlock[] {
+export function topPicks(home: HomeData, mayOrder = true): MenuBlock[] {
   // owner 02-12-2026: a type whose products sit in two categories (Cooler: CE and SDA) is one
   // tile, not two of the same name; its count is the sum, its photo the bigger part's, and it
   // opens the whole type. The SAP GST-rate suffix is dropped ("LED TV Smart (18%)", Ruling 428).
@@ -171,7 +180,8 @@ export function topPicks(home: HomeData): MenuBlock[] {
     },
     {
       id: 'bought',
-      title: 'Bought before',
+      // M5, L2 (UX review 09-12-2026): "Buy again" for a person who may order
+      title: boughtName(mayOrder),
       tiles: home.boughtBefore.slice(0, TOP_PRODUCTS).map(productTile),
       more: { bought: true },
     },

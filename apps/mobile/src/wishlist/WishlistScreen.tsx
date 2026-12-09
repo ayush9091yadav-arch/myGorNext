@@ -10,12 +10,13 @@ import {
   wishlistErrorText,
   type WishItem,
   type Wishlist,
+  CANT_REACH_TEXT,
 } from '@mygronext/shared';
 import { ApiError, apiPost, request } from '../api/client';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { queryCache } from '../offline/cache';
-import { OrderingContext } from '../ordering/context';
+import { OrderingContext, keptOnPhone } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
 import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
@@ -31,7 +32,8 @@ import { SkeletonListRows } from '../ui/Skeleton';
  */
 const PATH = '/wishlist';
 
-export const OFFLINE_TEXT = 'No connection. Check your internet and try again.';
+/** H2 (UX review 09-12-2026): no answer from myGroNext, the neutral words. */
+export const OFFLINE_TEXT = CANT_REACH_TEXT;
 
 export const wishErrorText = (err: unknown): string =>
   err instanceof ApiError && err.code === 'network'
@@ -305,8 +307,8 @@ export function WishlistScreen({
               if (!ordering || i.product.id === null) return null;
               // The cart's own add: offline it waits on the phone with the other cart changes.
               const bad = await ordering.add(i.product.id, 1);
-              if (bad === null) setAddedId(i.id);
-              return bad;
+              if (bad === null || keptOnPhone(bad)) setAddedId(i.id);
+              return keptOnPhone(bad) ? null : bad;
             })
           }
           onRemove={(i) =>

@@ -150,7 +150,7 @@ describe("owner 27-11: the app's Orders as Amazon's Your Orders", () => {
       onProduct,
     });
     const said = textOf(tree);
-    expect(said).toContain('Buy it again');
+    expect(said).toContain('Buy again'); // L2: one name
     expect(said).toContain('Related to items you viewed');
     expect(said).not.toContain('Recommended for you');
     expect(said).toContain('New launches');

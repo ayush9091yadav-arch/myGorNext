@@ -4,7 +4,7 @@ import { PaneWidthContext } from '../ui/PaneWidth';
 import { listDetailSplit, listDetailWidths, paneTotal } from '../ui/panes';
 import { EdgeInsetContext, useWindow } from '../ui/useLayout';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { EdgeScroll, Band } from '../ui/Bleed';
+import { EdgeList, EdgeScroll, Band } from '../ui/Bleed';
 import {
   DocumentsResponse,
   DocumentsSummaryResponse,
@@ -39,7 +39,8 @@ import {
   HelpCard,
   Notice,
   PageHead,
-  Sheet,
+  SheetPart,
+  listPage,
   StatusBadge,
   TypeChip,
 } from './ui';
@@ -50,6 +51,29 @@ import { StackView } from '../nav/StackView';
 import { DeliveryChip, DocumentDetailScreen } from './DocumentDetail';
 import { SkeletonListRows } from '../ui/Skeleton';
 import { Photo } from '../shop/ui';
+
+/** One item of the virtualised Documents list (F9): a month's head or a document. */
+export type DocListItem =
+  | { kind: 'head'; key: string; name: string; meta: string }
+  | { kind: 'row'; key: string; x: DocumentRow };
+
+/** The documents by month, flat: each month's head, then its rows (pure, for tests). */
+export function docListItems(items: readonly DocumentRow[]): DocListItem[] {
+  const out: DocListItem[] = [];
+  for (const g of groupByMonth([...items], (x) => x.date)) {
+    const inv = g.rows.filter((x) => x.code === 'IN' && !x.cancelled);
+    out.push({
+      kind: 'head',
+      key: `m-${g.key}`,
+      name: g.label,
+      meta: `${g.rows.length} ${g.rows.length === 1 ? 'document' : 'documents'}${
+        inv.length ? `, invoices ${amount(sumMoney(inv.map((x) => x.total)))}` : ''
+      }`,
+    });
+    for (const x of g.rows) out.push({ kind: 'row', key: x.id, x });
+  }
+  return out;
+}
 
 /** The words under the search field when the term cannot be sent (Ruling 213). */
 export const DOC_TERM_PROBLEM = 'Use letters, numbers, / or - only.';
@@ -308,106 +332,114 @@ export function DocumentsScreen({
     />
   );
 
+  // Deep review F9: the months and their rows as one virtualised list (FlatList); only the rows
+  // near the screen are drawn, however many pages "Load more" has added.
+  const rows: DocListItem[] = first && items.length > 0 ? docListItems(items) : [];
   const list = (
-    <EdgeScroll
+    <EdgeList
       style={h.scroll}
-      contentContainerStyle={readable(h.body)}
+      contentContainerStyle={readable(listPage.body)}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
-    >
-      <PageHead title="Documents" sub="Totals include GST" onBack={onBack} />
-      {initialNote !== '' && (
-        <Text style={d.note} accessibilityRole="alert">
-          {initialNote}
-        </Text>
-      )}
-      <Band style={d.filters}>
-        <DocSearch text={text} onText={setText} />
-        <PeriodPicker value={range} onChange={setRange} today={today} until="today" />
-        <EdgeScroll
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={o_.chips}
-        >
-          {DOC_TYPES.map((x) => (
-            <Chip
-              key={x.label}
-              label={x.label}
-              count={typeCount(sum, x.value)}
-              on={type === x.value}
-              onPress={() => setType(x.value)}
+      data={rows}
+      keyExtractor={(i) => i.key}
+      initialNumToRender={24}
+      windowSize={9}
+      renderItem={({ item, index }) => (
+        <SheetPart first={index === 0}>
+          {item.kind === 'head' ? (
+            <GroupHead name={item.name} meta={item.meta} />
+          ) : (
+            <DocRow
+              x={item.x}
+              today={today}
+              mayPdf={mayPdf}
+              onOpen={setOpened}
+              selected={split ? paneDoc?.id === item.x.id : undefined}
             />
-          ))}
-        </EdgeScroll>
-        {statusChipsShown(type) && (
-          <EdgeScroll
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[o_.chips, d.statusRow]}
-          >
-            {STATUS_CHIPS.map((x) => (
-              <Chip
-                key={x.label}
-                label={x.label}
-                count={statusCount(sum, x.value)}
-                on={status === x.value}
-                onPress={() => setStatus(x.value)}
-              />
-            ))}
-          </EdgeScroll>
-        )}
-      </Band>
-      <Notice q={q} loading={<SkeletonListRows rows={6} thumb={false} />} />
-      {first && items.length === 0 && <Text style={o_.emptyBig}>No documents found</Text>}
-      {first && narrowed && items.length > 0 && (
-        <Text style={[h.sub, d.count]} accessibilityLiveRegion="polite">
-          {countLine}
-        </Text>
+          )}
+        </SheetPart>
       )}
-      {first && items.length > 0 && (
-        <Sheet label="Documents" dense>
-          {groupByMonth(items, (x) => x.date).map((g) => {
-            const inv = g.rows.filter((x) => x.code === 'IN' && !x.cancelled);
-            return (
-              <View key={g.key}>
-                <GroupHead
-                  name={g.label}
-                  meta={`${g.rows.length} ${g.rows.length === 1 ? 'document' : 'documents'}${
-                    inv.length ? `, invoices ${amount(sumMoney(inv.map((x) => x.total)))}` : ''
-                  }`}
+      ListHeaderComponent={
+        <View style={[listPage.head, rows.length > 0 && listPage.headGap]}>
+          <PageHead title="Documents" sub="Totals include GST" onBack={onBack} />
+          {initialNote !== '' && (
+            <Text style={d.note} accessibilityRole="alert">
+              {initialNote}
+            </Text>
+          )}
+          <Band style={d.filters}>
+            <DocSearch text={text} onText={setText} />
+            <PeriodPicker value={range} onChange={setRange} today={today} until="today" />
+            <EdgeScroll
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={o_.chips}
+            >
+              {DOC_TYPES.map((x) => (
+                <Chip
+                  key={x.label}
+                  label={x.label}
+                  count={typeCount(sum, x.value)}
+                  on={type === x.value}
+                  onPress={() => setType(x.value)}
                 />
-                {g.rows.map((x) => (
-                  <DocRow
-                    key={x.id}
-                    x={x}
-                    today={today}
-                    mayPdf={mayPdf}
-                    onOpen={setOpened}
-                    selected={split ? paneDoc?.id === x.id : undefined}
+              ))}
+            </EdgeScroll>
+            {statusChipsShown(type) && (
+              <EdgeScroll
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={[o_.chips, d.statusRow]}
+              >
+                {STATUS_CHIPS.map((x) => (
+                  <Chip
+                    key={x.label}
+                    label={x.label}
+                    count={statusCount(sum, x.value)}
+                    on={status === x.value}
+                    onPress={() => setStatus(x.value)}
                   />
                 ))}
-              </View>
-            );
-          })}
-          {next && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ busy }}
-              disabled={busy}
-              onPress={() => void loadMore()}
-              style={d.more}
-            >
-              <Text style={d.moreText}>{busy ? 'Loading…' : 'Load more'}</Text>
-            </Pressable>
+              </EdgeScroll>
+            )}
+          </Band>
+          <Notice q={q} loading={<SkeletonListRows rows={6} thumb={false} />} />
+          {first && items.length === 0 && <Text style={o_.emptyBig}>No documents found</Text>}
+          {first && narrowed && items.length > 0 && (
+            <Text style={[h.sub, d.count]} accessibilityLiveRegion="polite">
+              {countLine}
+            </Text>
           )}
-          {error !== '' && <Text style={[h.sub, h.red]}>{error}</Text>}
-        </Sheet>
-      )}
-      {first && q.asOf && <AsOf asOf={q.asOf} />}
-      <View style={o_.pad}>
-        <HelpCard />
-      </View>
-    </EdgeScroll>
+        </View>
+      }
+      ListFooterComponent={
+        <>
+          {rows.length > 0 && (
+            <SheetPart last>
+              {next && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ busy }}
+                  disabled={busy}
+                  onPress={() => void loadMore()}
+                  style={d.more}
+                >
+                  <Text style={d.moreText}>{busy ? 'Loading…' : 'Load more'}</Text>
+                </Pressable>
+              )}
+              {error !== '' && <Text style={[h.sub, h.red]}>{error}</Text>}
+            </SheetPart>
+          )}
+          <View style={listPage.foot}>
+            {first && q.asOf && <AsOf asOf={q.asOf} />}
+            <View style={o_.pad}>
+              <HelpCard />
+            </View>
+          </View>
+        </>
+      }
+    />
   );
 
   // Ruling 388: the list stays mounted under a document opened from it (its scroll and "Load

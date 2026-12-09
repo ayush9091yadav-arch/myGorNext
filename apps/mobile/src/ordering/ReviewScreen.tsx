@@ -1,5 +1,5 @@
 import { holdOrdering } from './busy';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Keyboard,
@@ -43,7 +43,7 @@ import { queryCache } from '../offline/cache';
 import { DeliveryChoiceView, PickupBlockText, RadioMark, optStyles } from './Delivery';
 import { useOfflineStatus } from '../offline/useOffline';
 import { success, warning } from '../haptics';
-import { errorCode, errorText, orderingApi } from './api';
+import { ORDER_MAYBE_SENT, errorCode, errorText, orderingApi, outcomeUnknown } from './api';
 import { unitsText } from './model';
 import { Block, Btn, o } from './ui';
 import { useReadable } from '../ui/Readable';
@@ -151,6 +151,14 @@ function bookedView(dr: DeliveryDraft, opts: PickupOptions): PickupView | null {
 
 /** Review P1 point 48: said above "Send order request" (web and phone). */
 export const NEXT_STEP_TEXT = 'GroNext team confirms the order. You will see each step in Orders.';
+
+/**
+ * M3 (UX review 09-12-2026; decision 102): the prices here are today's app prices; the approved
+ * order and the invoice may differ, and the invoice price is final. One quiet line, never a
+ * promise.
+ */
+export const FINAL_PRICE_TEXT =
+  'Prices shown are today’s. The approved order or invoice price can differ; the invoice price is final.';
 
 /**
  * Review P1 (P0 point 46's leftover): the phone's checkout marker. Its real steps are the cart
@@ -484,6 +492,7 @@ export function ReviewView({
             <Text style={o.sub}>Incl. GST.</Text>
             {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
             {gst && <GstRows split={gst} />}
+            <Text style={o.sub}>{FINAL_PRICE_TEXT}</Text>
             {/* review P1 point 48: what happens next, before the dealer sends */}
             <Text style={v.next}>{NEXT_STEP_TEXT}</Text>
           </Block>
@@ -595,6 +604,8 @@ export function ReviewScreen({
   const [partnerRef, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** F5: the last send whose answer never came (its details and hash), or null. */
+  const unsure = useRef<{ key: string; hash: string } | null>(null);
   const { offline } = useOfflineStatus();
   const [barHeight, setBarHeight] = useState(96);
   const [stage, setStage] = useState<'delivery' | 'review'>('delivery');
@@ -702,12 +713,23 @@ export function ReviewScreen({
   const submit = async (b: OrderReviewBody, hash: string) => {
     try {
       const sent = await orderingApi.submit({ ...b, payloadHash: hash });
+      unsure.current = null;
       // Ruling 396: the cart is empty now; the orders, notifications and home re-read.
       queryCache.invalidate(...INVALIDATES.orderPlaced);
       deliveryDraft.clear(firmId);
       success();
       onSent(sent);
     } catch (err) {
+      if (outcomeUnknown(err)) {
+        // Deep review F5: the order may be placed (the answer was lost, or could not be read).
+        // Keep its hash: Send again with the same details is the same order for the API, which
+        // answers the stored order instead of a second one. Re-read Your orders and the cart.
+        unsure.current = { key: JSON.stringify(b), hash };
+        queryCache.invalidate(...INVALIDATES.orderPlaced);
+        warning();
+        setError(ORDER_MAYBE_SENT);
+        return;
+      }
       if (errorCode(err) === 'cart_changed') {
         // The cart or a price changed: read the review again and start from it.
         try {
@@ -733,12 +755,24 @@ export function ReviewScreen({
     setBusy(true);
     setError('');
     try {
+      // F5: a send whose answer never came goes again with the same hash (no new review: the
+      // server's cart may be empty because the order went through).
+      const last = unsure.current;
+      if (last !== null && last.key === JSON.stringify(b)) {
+        await submit(b, last.hash);
+        return;
+      }
       const fresh = await orderingApi.review(b);
       setReview(fresh);
       await submit(b, fresh.payloadHash);
     } catch (err) {
       warning();
-      setError(errorText(err));
+      // After an unconfirmed send an empty cart means the order most likely went through.
+      setError(
+        unsure.current !== null && errorCode(err) === 'cart_empty'
+          ? ORDER_MAYBE_SENT
+          : errorText(err),
+      );
     } finally {
       setBusy(false);
     }

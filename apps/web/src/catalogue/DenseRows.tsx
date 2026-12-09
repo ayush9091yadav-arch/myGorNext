@@ -61,9 +61,7 @@ export function DenseRows({ items, label }: { items: readonly Card[]; label: str
                 name={p.name}
                 priced={!p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
               />
-              {onRequest(p.price, p.priceWithheld) && (
-                <AskPrice name={p.name} />
-              )}
+              {onRequest(p.price, p.priceWithheld) && <AskPrice name={p.name} />}
             </div>
           </li>
         );

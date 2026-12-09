@@ -57,14 +57,15 @@ describe('haptics (Ruling 406, phone only, no new dependency)', () => {
     expect(ui.match(/tap\(\);\s*onUnits\([^;]*clampUnits\(units [-+] 1\)\)/g)).toHaveLength(2);
     // Add to cart (product page), the one-unit add and a card's stepper (review P1 point 9): a
     // warning on a problem
-    expect(ui.match(/if \(problem !== null\) warning\(\);/g)).toHaveLength(3);
+    // (deep review F2: an add kept on the phone is not a problem, so no warning for it)
+    expect(ui.match(/if \(problem !== null(?: && !kept)?\) warning\(\);/g)).toHaveLength(3);
     const review = src('ordering/ReviewScreen.tsx');
     expect(review).toMatch(/INVALIDATES\.orderPlaced\);[^;]*;?\s*success\(\);\s*onSent\(sent\)/);
     expect(review.match(/warning\(\);\s*setError\(/g)?.length).toBeGreaterThanOrEqual(3);
     expect(src('ordering/CartScreen.tsx')).toMatch(/warning\(\);\s*setError\(errorText\(err\)\)/);
     expect(src('ordering/BuyAgain.tsx')).toMatch(/tap\(\);[\s\S]*warning\(\);/);
     expect(src('account/DocumentDetail.tsx')).toMatch(
-      /tap\(\);[\s\S]*if \(problem !== null\) warning\(\);/,
+      /tap\(\);[\s\S]*if \(problem !== null(?: && !kept)?\) warning\(\);/,
     );
   });
 

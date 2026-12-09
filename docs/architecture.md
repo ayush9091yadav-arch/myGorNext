@@ -350,6 +350,7 @@ Keys, all from code in `apps/api/src`:
 | `searchmiss:<person>:<day>`                                    | New zero-result queries one person may add: 50 a day                                                     | 2 days                                                                | `catalogue/catalogue.controller.ts`            |
 | `acctdel-flow:<person>`                                        | The pending "delete my account" code flow                                                                | 600 s                                                                 | `account-deletion/account-deletion.service.ts` |
 | `push-unknown-host`                                            | At most one alert a day for an unknown push endpoint host                                                | 24 h                                                                  | `push/push.controller.ts`                      |
+| `cart:op:<person>:<store>:<opId>`                              | A cart add already applied (deep review F4, Ruling 548): the same add sent again is not applied twice    | 48 h                                                                  | `orders/cart.controller.ts`                    |
 
 Only a hash of the session id or flow secret is ever a key; the raw value stays in the cookie or the app. The session store is single-node Redis only (its Lua scripts touch keys not passed in `KEYS`). If Redis is down, `/v1/ready` fails and requests that need a session fail closed.
 

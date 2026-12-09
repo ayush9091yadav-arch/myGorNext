@@ -37,17 +37,26 @@ export const ERROR_STATE = {
   action: 'Try again',
 } as const;
 
+/**
+ * UX review 09-12-2026, H2: no answer from myGroNext. The app cannot tell the phone's own
+ * internet from a myGroNext outage, so the words blame neither: they say what happened and the
+ * two things to do.
+ */
+export const CANT_REACH_TEXT =
+  'myGroNext can’t be reached right now. Check your internet, or try again in a minute.';
+
 /** Point 64: the web's offline bar, as the phone app has one. */
 export const OFFLINE_TEXT = 'You are offline. Pages load again once online.';
 
 /**
  * Point 64: the error block's one reason line. Busy (429) says busy (never "check your
- * connection": the connection is fine, Ruling 431(m)); no connection says offline; anything
- * else names what did not load.
+ * connection": the connection is fine, Ruling 431(m)); no answer says myGroNext cannot be
+ * reached (H2: it may be the store's internet or myGroNext); anything else names what did not
+ * load.
  */
 export function errorReason(code: string | undefined, what: string): string {
   if (code === 'rate_limited') return BUSY_TEXT;
-  if (code === 'network') return 'You are offline. Connect to the internet and try again.';
+  if (code === 'network') return CANT_REACH_TEXT;
   return `${what} could not be loaded.`;
 }
 

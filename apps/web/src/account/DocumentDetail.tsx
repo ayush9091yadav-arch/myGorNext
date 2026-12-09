@@ -677,7 +677,7 @@ export function DocumentDetail({
                   ))}
                 </address>
                 {d.shipTo.source === 'default' && (
-                  <p className="dd-note">Your default address in SAP.</p>
+                  <p className="dd-note">Your registered address with GroNext.</p>
                 )}
               </BoxSection>
             )}
@@ -725,7 +725,7 @@ export function DocumentDetail({
                 <h2 id="dd-ship-h" className="dd-ship-h is-waiting">
                   Cancelled
                 </h2>
-                <p className="dd-ship-note">This document was cancelled in SAP. It is not due.</p>
+                <p className="dd-ship-note">GroNext cancelled this document. It is not due.</p>
               </>
             ) : head ? (
               <>

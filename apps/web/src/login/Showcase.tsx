@@ -1,9 +1,4 @@
-import {
-  LOGIN_HEADLINE,
-  LOGIN_SCENE_ALT,
-  LOGIN_SCENE_SIZE,
-  LOGIN_VALUES,
-} from '@mygronext/shared';
+import { LOGIN_HEADLINE, LOGIN_SCENE_ALT, LOGIN_SCENE_SIZE, LOGIN_VALUES } from '@mygronext/shared';
 import scene from '../assets/login/scene.webp';
 
 /**

@@ -1,3 +1,4 @@
+import { useMayBuy } from '../ordering/context';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useContentWidth, useHeroWidth, useRightInset } from '../ui/useLayout';
@@ -121,6 +122,8 @@ export function HomeHero({
       : [];
   const [list, setList] = useState<OrderSummary[] | null>(null);
   const mayOrders = orders !== undefined;
+  // M5 (UX review 09-12-2026): "Buy again" only for a person who may order (ordering on)
+  const mayBuy = useMayBuy();
   useEffect(() => {
     if (!mayOrders) return;
     let live = true;
@@ -148,6 +151,7 @@ export function HomeHero({
   const cards = brand
     ? []
     : heroCards({
+        mayOrder: mayBuy,
         invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
         showEmpty: true,
         boughtBefore: d?.boughtBefore ?? null,
@@ -179,6 +183,7 @@ export function HomeHero({
     outstanding: mayCredit,
     letters: can(role, 'letters.view'),
     bundles: me.features.bundles === true,
+    order: mayBuy,
   })
     .filter(
       (s) => !brand || (s.key !== 'bought' && s.key !== 'wishlist' && s.key !== 'outstanding'),

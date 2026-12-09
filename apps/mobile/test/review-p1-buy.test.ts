@@ -373,7 +373,7 @@ describe('Ruling 435: the phone search box suggests words, stores and trending, 
     expect(heads).toEqual([
       'Your recent searches',
       'Trending',
-      'Popular stores',
+      'Popular brands',
       'Shop by category',
     ]);
     expect(labels(tree).slice(-4)).toEqual(['NOVA Store', 'ORBIT Store', 'Laptop', 'AIO']);

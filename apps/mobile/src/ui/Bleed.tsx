@@ -1,6 +1,10 @@
 import type { Ref } from 'react';
 import {
+  FlatList,
   ScrollView,
+  type FlatListProps,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   StyleSheet,
   View,
   type ScrollViewInstance,
@@ -54,13 +58,26 @@ export function Band({ style, ...rest }: ViewProps) {
  * A ScrollView whose frame reaches the screen edge: the page background and a rail's cards run
  * under the safe area, and its content is padded so nothing rests there at rest.
  */
-export function EdgeScroll({
+export function EdgeScroll(props: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
+  return <ScrollView {...useEdgeScrollProps(props)} />;
+}
+
+/**
+ * Deep review F9: `EdgeScroll` as a virtualised list (FlatList), for the long lists (Documents,
+ * Outstanding, Notifications): only the rows near the screen are drawn. The same edge rules.
+ */
+export function EdgeList<T>(props: FlatListProps<T>) {
+  return <FlatList {...useEdgeScrollProps(props)} />;
+}
+
+/** The edge rules of a page scroller (EdgeScroll, EdgeList) applied to its props. */
+function useEdgeScrollProps<P extends ScrollViewProps>({
   style,
   contentContainerStyle,
   onScroll,
   scrollEventThrottle,
   ...rest
-}: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
+}: P): P {
   // Ruling 496: on the folded Duo a page scroller reports whether it is scrolled (the shell then
   // caps the strip beside the status column, and clears the flag when the page changes)
   const column = useStatusCorner();
@@ -81,27 +98,22 @@ export function EdgeScroll({
             Number(flat?.paddingBottom ?? flat?.paddingVertical ?? flat?.padding ?? 0) + bottom,
         }
       : null;
-  return (
-    <ScrollView
-      {...rest}
-      onScroll={
-        watch
-          ? (e) => {
-              setPageScrolled(
-                e.nativeEvent.contentOffset.y > 4,
-                (e.nativeEvent as { target?: unknown }).target ?? e.currentTarget,
-              );
-              onScroll?.(e);
-            }
-          : onScroll
-      }
-      scrollEventThrottle={watch ? (scrollEventThrottle ?? 32) : scrollEventThrottle}
-      style={inset > 0 ? [style, { marginRight: -inset }] : style}
-      contentContainerStyle={
-        pad === null && foot === null
-          ? contentContainerStyle
-          : [contentContainerStyle, pad === null ? null : { paddingRight: pad }, foot]
-      }
-    />
-  );
+  return {
+    ...rest,
+    onScroll: watch
+      ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+          setPageScrolled(
+            e.nativeEvent.contentOffset.y > 4,
+            (e.nativeEvent as { target?: unknown }).target ?? e.currentTarget,
+          );
+          onScroll?.(e);
+        }
+      : onScroll,
+    scrollEventThrottle: watch ? (scrollEventThrottle ?? 32) : scrollEventThrottle,
+    style: inset > 0 ? [style, { marginRight: -inset }] : style,
+    contentContainerStyle:
+      pad === null && foot === null
+        ? contentContainerStyle
+        : [contentContainerStyle, pad === null ? null : { paddingRight: pad }, foot],
+  } as P;
 }

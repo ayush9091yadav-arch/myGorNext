@@ -2,6 +2,7 @@ import { formatDmy } from './money.js';
 import { can, type Role } from './roles.js';
 import type { NotificationLink } from './notifications.js';
 import {
+  REWARD_PENDING_TEXT,
   schemeRupees,
   type SchemeCard,
   type SchemeCartHint,
@@ -70,14 +71,29 @@ export function daysLeftText(daysLeft: number | null, status: SchemeCard['status
 export const schemeUrgent = (c: Pick<SchemeCard, 'daysLeft' | 'status'>): boolean =>
   c.status === 'active' && c.daysLeft !== null && c.daysLeft <= 3;
 
-/** The net credit note earned: earned less what a later return took back; null when none. */
+/** H3 (UX review 09-12-2026): said after an amount GroNext has not confirmed yet. */
+export const SCHEME_TO_CONFIRM = '(to be confirmed by GroNext team)';
+
+/** True once GroNext has confirmed the reward (a reward choice is set on the progress). */
+export const schemeRewardConfirmed = (p: { rewardChoice?: string | null }): boolean =>
+  p.rewardChoice !== null && p.rewardChoice !== undefined;
+
+/**
+ * The net credit note: earned less what a later return took back; null when none. H3: until
+ * GroNext confirms the reward it is "Estimated ₹… (to be confirmed by GroNext team)", never
+ * "Earned" (a store reads "Earned" as money already due).
+ */
 export function schemeEarnedText(p: {
   earnedAmount: number;
   adjustedAmount: number;
   onHoldAmount: number;
+  rewardChoice?: string | null;
 }): string | null {
   const net = p.earnedAmount - p.adjustedAmount;
-  if (net > 0) return `Earned ${schemeRupees(net)}`;
+  if (net > 0)
+    return schemeRewardConfirmed(p)
+      ? `Earned ${schemeRupees(net)}`
+      : `Estimated ${schemeRupees(net)} ${SCHEME_TO_CONFIRM}`;
   if (p.onHoldAmount > 0) return `${schemeRupees(p.onHoldAmount)} on hold`;
   return null;
 }
@@ -123,7 +139,13 @@ export function schemeCardView(c: SchemeCard): SchemeCardView {
     bar: paused || ended ? null : c.progress.fraction,
     gap,
     earned: schemeEarnedText(c.progress),
-    reward: c.progress.rewardText,
+    // H3: an estimate already says "to be confirmed"; the reward line would say it twice
+    reward:
+      c.progress.earnedAmount - c.progress.adjustedAmount > 0 &&
+      !schemeRewardConfirmed(c.progress) &&
+      c.progress.rewardText === REWARD_PENDING_TEXT
+        ? null
+        : c.progress.rewardText,
   };
   const label = [view.title, view.headline, view.pill, gap, view.earned, view.reward, daysLeft]
     .filter((x): x is string => x !== null && x !== '')

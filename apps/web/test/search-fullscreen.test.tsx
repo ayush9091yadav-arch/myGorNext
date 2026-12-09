@@ -85,7 +85,7 @@ describe('Ruling 439: full-screen search on a phone width (web)', () => {
     expect(box()).toHaveFocus();
     const p = await panel();
     expect(within(p).getByText('Your recent searches')).toBeInTheDocument();
-    expect(within(p).getByText('Popular stores')).toBeInTheDocument();
+    expect(within(p).getByText('Popular brands')).toBeInTheDocument();
     expect(within(p).getByText('Shop by category')).toBeInTheDocument();
     // typing: the Ruling 438 suggestions in the same screen
     await user.type(box(), 'nim');

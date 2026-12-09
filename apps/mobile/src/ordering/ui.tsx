@@ -6,7 +6,7 @@ import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { tap, warning } from '../haptics';
-import { OrderingContext } from './context';
+import { OrderingContext, keptOnPhone } from './context';
 import { cartBadge, clampUnits, stateTone, typedUnits } from './model';
 import { actionMaxNow } from '../ui/useLayout';
 
@@ -198,9 +198,11 @@ export function AddToCart({ productId }: { productId: string }) {
     setBusy(true);
     setNote(null);
     const problem = await ordering.add(productId, units);
-    if (problem !== null) warning();
+    const kept = keptOnPhone(problem);
+    if (problem !== null && !kept) warning();
     setBusy(false);
-    setNote(problem === null ? { ok: true, text: 'Added to cart' } : { ok: false, text: problem });
+    // Deep review F2: "Added to cart" only when the cart has it; kept on the phone says so.
+    setNote(problem === null ? { ok: true, text: 'Added to cart' } : { ok: kept, text: problem });
   };
   return (
     <AddToCartView
@@ -226,7 +228,7 @@ export function QuickAdd({
   big?: boolean;
 }) {
   const ordering = useContext(OrderingContext);
-  const [state, setState] = useState<'idle' | 'busy' | 'added' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'added' | 'kept' | 'failed'>('idle');
   const [lineBusy, setLineBusy] = useState(false);
   const [lineNote, setLineNote] = useState<string | null>(null);
   if (!ordering) return null;
@@ -259,8 +261,9 @@ export function QuickAdd({
     tap();
     setState('busy');
     const problem = await ordering.add(productId, 1);
-    if (problem !== null) warning();
-    setState(problem === null ? 'added' : 'failed');
+    const kept = keptOnPhone(problem);
+    if (problem !== null && !kept) warning();
+    setState(problem === null ? 'added' : kept ? 'kept' : 'failed');
   };
   return (
     <PressScale
@@ -273,7 +276,7 @@ export function QuickAdd({
         o.quick,
         big && o.quickBig,
         pressed && o.quickOn,
-        state === 'added' && o.quickDone,
+        (state === 'added' || state === 'kept') && o.quickDone,
       ]}
     >
       <Text style={[o.quickText, big && o.quickBigText]}>
@@ -281,9 +284,11 @@ export function QuickAdd({
           ? 'Adding…'
           : state === 'added'
             ? 'Added ✓'
-            : state === 'failed'
-              ? 'Try again'
-              : 'Add to cart'}
+            : state === 'kept'
+              ? 'Saved ✓'
+              : state === 'failed'
+                ? 'Try again'
+                : 'Add to cart'}
       </Text>
     </PressScale>
   );
@@ -351,7 +356,7 @@ const TONE = {
   red: { bg: t.red50, fg: t.red700 },
 } as const;
 
-/** The state of an order as a chip ("Partially approved", "Declined by GroNext"). */
+/** The state of an order as a chip ("Being approved", "Declined by GroNext"). */
 export function StateBadge({ state }: { state: OrderState }) {
   const tone = stateTone(state);
   const c = TONE[tone];

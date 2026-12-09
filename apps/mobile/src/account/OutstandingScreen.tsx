@@ -3,7 +3,7 @@ import { useReadable } from '../ui/Readable';
 import { HowToPay, HowToPayGeneral } from './HowToPay';
 import { RecentInvoices } from './RecentInvoices';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Band, EdgeScroll } from '../ui/Bleed';
+import { Band, EdgeList, EdgeScroll } from '../ui/Bleed';
 import {
   OutstandingResponse,
   ageingOf,
@@ -47,6 +47,8 @@ import {
   Notice,
   PageHead,
   Sheet,
+  SheetPart,
+  listPage,
   StatusBadge,
   TypeChip,
 } from './ui';
@@ -56,6 +58,26 @@ import { useWindow } from '../ui/useLayout';
 
 /** "₹1,000.00" when owed, "₹1,000.00 Cr" in the partner's favour. */
 export const amount = (m: string) => (toPaise(m) < 0n ? formatDrCr(m) : formatInr(m));
+
+/** One item of the virtualised open-items list (F9): a group's head or an open item. */
+export type OpenListItem =
+  | { kind: 'head'; key: string; name: string; meta: string }
+  | { kind: 'row'; key: string; i: OpenItem; group: OpenGroup };
+
+/** The groups shown, flat: each group's head, then its items (pure, for tests). */
+export function openListItems(groups: ReturnType<typeof openGroups>): OpenListItem[] {
+  const out: OpenListItem[] = [];
+  for (const g of groups) {
+    out.push({
+      kind: 'head',
+      key: `g-${g.key}`,
+      name: g.label,
+      meta: `${g.rows.length} ${g.rows.length === 1 ? 'item' : 'items'}, ${amount(sumMoney(g.rows.map((r) => r.open)))}`,
+    });
+    for (const i of g.rows) out.push({ kind: 'row', key: `${g.key}-${i.id}`, i, group: g.key });
+  }
+  return out;
+}
 
 function badgeOf(i: OpenItem, g: OpenGroup, today: string): Badge {
   if (g === 'cheque') return { tone: 'neutral', text: 'In hand' };
@@ -178,6 +200,7 @@ export function OutstandingScreen({
   const groups = o ? openGroups(o.items, today) : [];
   const split = o ? openSplit(o.items, today) : null;
   const visible = show === 'all' ? groups : groups.filter((g) => g.key === show);
+  const rows = o && o.items.length > 0 ? openListItems(visible) : [];
   // Ruling 385: the document a row opened, the row being looked up, and a row's note.
   const [doc, setDoc] = useState<DocumentRow | null>(null);
   const [finding, setFinding] = useState<string | null>(null);
@@ -201,158 +224,179 @@ export function OutstandingScreen({
           key: 'list',
           node: (
             <View style={o_.fill}>
-              <EdgeScroll style={h.scroll} contentContainerStyle={readable(h.body)}>
-                <PageHead title="Outstanding" onBack={onBack} />
-                <Notice q={q} loading={<SkeletonOutstanding />} />
-                {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing outstanding</Text>}
-                {o && o.items.length > 0 && (
-                  <>
-                    <Band style={o_.band}>
-                      <View style={o_.money} accessibilityLabel="Total outstanding">
-                        <Text style={h.moneyLabel}>
-                          Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-                        </Text>
-                        <BigAmount value={o.total} />
-                        {/* review P0 point 51: the sum once, in full, when a credit is netted */}
-                        {split && toPaise(split.credits) < 0n && (
-                          <Text style={o_.split}>
-                            Bills {formatInr(sumMoney([o.total, split.credits.slice(1)]))}, less
-                            credits to adjust {formatInr(split.credits)}
-                          </Text>
-                        )}
-                        <Text style={h.sub}>Amounts include GST</Text>
-                        <AgeingBar ageing={ageingOf(o.items, today)} />
-                      </View>
-                      <EdgeScroll
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={glanceFill ? [h.rail, { flexGrow: 1 }] : h.rail}
-                        accessibilityLabel="At a glance"
-                      >
-                        {glanceCards(o, today).map((c) => (
-                          <Pressable
-                            key={c.title}
-                            accessibilityRole="link"
-                            onPress={() => go(c.to)}
-                            style={glanceFill ? [h.card, { flexGrow: 1, flexBasis: 0 }] : h.card}
-                          >
-                            <Text style={h.cardTitle}>{c.title}</Text>
-                            {/* review P1 point 53: a full-rupee figure never clips its card */}
-                            <Text
-                              style={[h.cardValue, c.bad && h.red]}
-                              numberOfLines={1}
-                              adjustsFontSizeToFit
-                              minimumFontScale={0.7}
-                            >
-                              {c.value === null
-                                ? '—'
-                                : 'money' in c.value
-                                  ? wholeInr(c.value.money)
-                                  : String(c.value.count)}
-                            </Text>
-                            <Text style={h.cardNote}>{c.note}</Text>
-                          </Pressable>
-                        ))}
-                      </EdgeScroll>
-                    </Band>
-
-                    <EdgeScroll
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      style={o_.chipsWrap}
-                      contentContainerStyle={o_.chips}
-                    >
-                      <Chip
-                        label="All"
-                        count={o.items.length}
-                        on={show === 'all'}
-                        onPress={() => setShow('all')}
+              {/* Deep review F9: the open items as one virtualised list (FlatList) */}
+              <EdgeList
+                style={h.scroll}
+                contentContainerStyle={readable(listPage.body)}
+                data={rows}
+                keyExtractor={(i) => i.key}
+                initialNumToRender={24}
+                windowSize={9}
+                renderItem={({ item, index }) => (
+                  <SheetPart first={index === 0}>
+                    {item.kind === 'head' ? (
+                      <GroupHead name={item.name} meta={item.meta} />
+                    ) : (
+                      <OpenItemRow
+                        item={item.i}
+                        badge={badgeOf(item.i, item.group, today)}
+                        today={today}
+                        onOpen={
+                          openItemOpens(item.i, mayDetail) ? () => void openItem(item.i) : undefined
+                        }
+                        busy={finding === item.i.id}
+                        note={note?.at === item.i.id ? note.text : undefined}
                       />
-                      {groups.map((g) => (
-                        <Chip
-                          key={g.key}
-                          label={g.label}
-                          count={g.rows.length}
-                          on={show === g.key}
-                          onPress={() => setShow(g.key)}
-                        />
-                      ))}
-                    </EdgeScroll>
+                    )}
+                  </SheetPart>
+                )}
+                ListHeaderComponent={
+                  <View style={[listPage.head, rows.length > 0 && listPage.headGap]}>
+                    <PageHead title="Outstanding" onBack={onBack} />
+                    <Notice q={q} loading={<SkeletonOutstanding />} />
+                    {o && o.items.length === 0 && (
+                      <Text style={o_.emptyBig}>Nothing outstanding</Text>
+                    )}
+                    {o && o.items.length > 0 && (
+                      <>
+                        <Band style={o_.band}>
+                          <View style={o_.money} accessibilityLabel="Total outstanding">
+                            <Text style={h.moneyLabel}>
+                              Total outstanding{' '}
+                              <Text style={h.figSub}>(incl. cheques in hand)</Text>
+                            </Text>
+                            <BigAmount value={o.total} />
+                            {/* review P0 point 51: the sum once, in full, when a credit is netted */}
+                            {split && toPaise(split.credits) < 0n && (
+                              <Text style={o_.split}>
+                                Bills {formatInr(sumMoney([o.total, split.credits.slice(1)]))}, less
+                                credits to adjust {formatInr(split.credits)}
+                              </Text>
+                            )}
+                            <Text style={h.sub}>Amounts include GST</Text>
+                            <AgeingBar ageing={ageingOf(o.items, today)} />
+                          </View>
+                          <EdgeScroll
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={glanceFill ? [h.rail, { flexGrow: 1 }] : h.rail}
+                            accessibilityLabel="At a glance"
+                          >
+                            {glanceCards(o, today).map((c) => (
+                              <Pressable
+                                key={c.title}
+                                accessibilityRole="link"
+                                onPress={() => go(c.to)}
+                                style={
+                                  glanceFill ? [h.card, { flexGrow: 1, flexBasis: 0 }] : h.card
+                                }
+                              >
+                                <Text style={h.cardTitle}>{c.title}</Text>
+                                {/* review P1 point 53: a full-rupee figure never clips its card */}
+                                <Text
+                                  style={[h.cardValue, c.bad && h.red]}
+                                  numberOfLines={1}
+                                  adjustsFontSizeToFit
+                                  minimumFontScale={0.7}
+                                >
+                                  {c.value === null
+                                    ? '—'
+                                    : 'money' in c.value
+                                      ? wholeInr(c.value.money)
+                                      : String(c.value.count)}
+                                </Text>
+                                <Text style={h.cardNote}>{c.note}</Text>
+                              </Pressable>
+                            ))}
+                          </EdgeScroll>
+                        </Band>
 
-                    <Sheet label="Open items" dense>
-                      {visible.map((g) => (
-                        <View key={g.key}>
-                          <GroupHead
-                            name={g.label}
-                            meta={`${g.rows.length} ${g.rows.length === 1 ? 'item' : 'items'}, ${amount(sumMoney(g.rows.map((r) => r.open)))}`}
+                        <EdgeScroll
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          style={o_.chipsWrap}
+                          contentContainerStyle={o_.chips}
+                        >
+                          <Chip
+                            label="All"
+                            count={o.items.length}
+                            on={show === 'all'}
+                            onPress={() => setShow('all')}
                           />
-                          {g.rows.map((i) => (
-                            <OpenItemRow
-                              key={i.id}
-                              item={i}
-                              badge={badgeOf(i, g.key, today)}
-                              today={today}
-                              onOpen={
-                                openItemOpens(i, mayDetail) ? () => void openItem(i) : undefined
-                              }
-                              busy={finding === i.id}
-                              note={note?.at === i.id ? note.text : undefined}
+                          {groups.map((g) => (
+                            <Chip
+                              key={g.key}
+                              label={g.label}
+                              count={g.rows.length}
+                              on={show === g.key}
+                              onPress={() => setShow(g.key)}
                             />
                           ))}
-                        </View>
-                      ))}
-                    </Sheet>
-
-                    <Sheet label="Outstanding by due date" dense>
-                      <Text style={o_.cardTitle} accessibilityRole="header">
-                        By due date
-                      </Text>
-                      {(
-                        [
-                          ['Overdue', split!.overdue],
-                          ['Due in 7 days', split!.week],
-                          ['Due later', split!.later],
-                          ...(toPaise(split!.credits) < 0n
-                            ? ([['Credits to adjust', split!.credits]] as const)
-                            : []),
-                          ['Cheques in hand', o.chequesInHand],
-                        ] as const
-                      ).map(([label, v]) => (
-                        <View key={label} style={o_.bucket}>
-                          <Text style={o_.bucketLabel}>{label}</Text>
-                          <Text
-                            style={[
-                              o_.bucketFig,
-                              label === 'Overdue' && toPaise(v) > 0n && h.red,
-                              label === 'Credits to adjust' && o_.credit,
-                            ]}
-                          >
-                            {label === 'Credits to adjust' ? `−${formatInr(v)}` : amount(v)}
-                          </Text>
-                        </View>
-                      ))}
-                      <View style={[o_.bucket, o_.total]}>
-                        <Text style={[o_.bucketLabel, o_.strong]}>
-                          Total outstanding <Text style={h.figSub}>(incl. cheques in hand)</Text>
-                        </Text>
-                        <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
-                      </View>
-                    </Sheet>
-                    {/* Ruling 433 (review point 55): only with the firm's account or UPI ID */}
-                    <HowToPay payTo={o.payTo} />
-                    <HowToPayGeneral payTo={o.payTo} />
-                    <RecentInvoices
-                      today={today}
-                      onOpen={mayDetail ? setDoc : undefined}
-                      onAll={() => go('documents')}
-                    />
-                    <View style={o_.pad}>
-                      <HelpCard />
+                        </EdgeScroll>
+                      </>
+                    )}
+                  </View>
+                }
+                ListFooterComponent={
+                  <>
+                    {rows.length > 0 && <SheetPart last />}
+                    <View style={listPage.foot}>
+                      {o && o.items.length > 0 && (
+                        <>
+                          <Sheet label="Outstanding by due date" dense>
+                            <Text style={o_.cardTitle} accessibilityRole="header">
+                              By due date
+                            </Text>
+                            {(
+                              [
+                                ['Overdue', split!.overdue],
+                                ['Due in 7 days', split!.week],
+                                ['Due later', split!.later],
+                                ...(toPaise(split!.credits) < 0n
+                                  ? ([['Credits to adjust', split!.credits]] as const)
+                                  : []),
+                                ['Cheques in hand', o.chequesInHand],
+                              ] as const
+                            ).map(([label, v]) => (
+                              <View key={label} style={o_.bucket}>
+                                <Text style={o_.bucketLabel}>{label}</Text>
+                                <Text
+                                  style={[
+                                    o_.bucketFig,
+                                    label === 'Overdue' && toPaise(v) > 0n && h.red,
+                                    label === 'Credits to adjust' && o_.credit,
+                                  ]}
+                                >
+                                  {label === 'Credits to adjust' ? `−${formatInr(v)}` : amount(v)}
+                                </Text>
+                              </View>
+                            ))}
+                            <View style={[o_.bucket, o_.total]}>
+                              <Text style={[o_.bucketLabel, o_.strong]}>
+                                Total outstanding{' '}
+                                <Text style={h.figSub}>(incl. cheques in hand)</Text>
+                              </Text>
+                              <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>
+                            </View>
+                          </Sheet>
+                          {/* Ruling 433 (review point 55): only with the firm's account or UPI ID */}
+                          <HowToPay payTo={o.payTo} />
+                          <HowToPayGeneral payTo={o.payTo} />
+                          <RecentInvoices
+                            today={today}
+                            onOpen={mayDetail ? setDoc : undefined}
+                            onAll={() => go('documents')}
+                          />
+                          <View style={o_.pad}>
+                            <HelpCard />
+                          </View>
+                        </>
+                      )}
+                      {o && q.asOf && <AsOf asOf={q.asOf} />}
                     </View>
                   </>
-                )}
-                {o && q.asOf && <AsOf asOf={q.asOf} />}
-              </EdgeScroll>
+                }
+              />
             </View>
           ),
         },

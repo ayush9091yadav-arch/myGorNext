@@ -97,7 +97,12 @@ export function addedRecs(
   const picked = firstAll.slice(0, max);
   return [
     ...picked,
-    ...mergePicks([similar ?? []], [...exclude, ...picked.map((p) => p.id)], max - picked.length, false),
+    ...mergePicks(
+      [similar ?? []],
+      [...exclude, ...picked.map((p) => p.id)],
+      max - picked.length,
+      false,
+    ),
   ];
 }
 

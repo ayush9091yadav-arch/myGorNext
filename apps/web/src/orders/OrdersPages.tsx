@@ -97,7 +97,7 @@ const STEP_SAID: Readonly<Record<OrderTrackerStep['status'], string>> = {
 /**
  * The order's progress, Amazon-like (Ruling 397): Received → Approved → Order confirmed →
  * Billed → Delivered, done steps dated, the step it is on in amber with its part-way word
- * ("Partially approved", "On hold", "Billed in part"), nothing under any step: which approval is
+ * ("Being approved", "On hold", "Billed in part"), nothing under any step: which approval is
  * pending is never shown. Vertical on a phone, across on a wide screen.
  */
 export function OrderTracker({ steps }: { steps: readonly OrderTrackerStep[] }) {

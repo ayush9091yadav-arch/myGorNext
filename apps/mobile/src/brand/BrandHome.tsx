@@ -1,7 +1,8 @@
+import { useIstToday } from '../ui/useToday';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { istToday, type Me } from '@mygronext/shared';
+import { type Me } from '@mygronext/shared';
 import { useSession } from '../session';
 import { ShopTab } from '../shop/ShopTab';
 import { PhotoAuth } from '../shop/ui';
@@ -112,7 +113,7 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const today = istToday(new Date());
+  const today = useIstToday();
 
   // The shell's side space is for the signed-in screens only (as the store shell).
   useEffect(

@@ -314,7 +314,8 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
           >
             <span className="btn-label">
               <PasteIcon />
-              Paste <span className="nw">{`${offer.slice(0, OTP_LENGTH / 2)} ${offer.slice(OTP_LENGTH / 2)}`}</span>
+              Paste{' '}
+              <span className="nw">{`${offer.slice(0, OTP_LENGTH / 2)} ${offer.slice(OTP_LENGTH / 2)}`}</span>
             </span>
           </button>
         ) : (
@@ -362,7 +363,8 @@ export function CodeStep({ mobile, onBack, onStep, onLocked }: Props) {
               <div>
                 <strong>No code yet?</strong>
                 <span>
-                  This number may not be registered with GroNext. Contact GroNext team to get access.
+                  This number may not be registered with GroNext. Contact GroNext team to get
+                  access.
                 </span>
               </div>
             </div>

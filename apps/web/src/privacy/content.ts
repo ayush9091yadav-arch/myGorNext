@@ -289,10 +289,7 @@ export const POLICY: LegalDoc = {
             ],
             ['Records of setting up and changing logins', '3 years'],
             ['Security and audit log', '3 years'],
-            [
-              'Server logs',
-              'Replaced automatically as they fill up; at most 90 days',
-            ],
+            ['Server logs', 'Replaced automatically as they fill up; at most 90 days'],
             ['Your WhatsApp STOP request', 'Kept, so that we keep respecting it'],
             ['Backups', '30 days on our server; up to 1 year in secure storage elsewhere'],
           ],

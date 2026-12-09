@@ -21,6 +21,7 @@ import {
   type ProductSort,
   type Role,
   uniqueGroups,
+  boughtName,
 } from '@mygronext/shared';
 
 export type ShopRoute =
@@ -121,12 +122,13 @@ export type HomeRail =
  * Home (after the recent rows). Brand offers are not on Home (owner 23-11: they are on each
  * product page). A rail with nothing to show is left out, never a placeholder.
  */
-export function homeRails(d: HomeData): HomeRail[] {
+export function homeRails(d: HomeData, mayOrder = true): HomeRail[] {
   const rails: HomeRail[] = [
     {
       id: 'buy-again',
       kind: 'products',
-      title: 'Buy again',
+      // M5 (UX review 09-12-2026): "Bought before" for a person who may not order
+      title: boughtName(mayOrder),
       items: d.boughtBefore,
       more: { name: 'bought' },
     },

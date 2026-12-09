@@ -87,7 +87,8 @@ export function loginHint(code: string, retryAfterSeconds?: number): string {
     case 'brand_app_only':
       return 'This number signs in through the myGroNext app. Open the app to continue.';
     case 'network':
-      return 'No internet connection. Nothing was sent. Check your connection and try again.';
+      // H2 (UX review 09-12-2026): neither the phone's internet nor myGroNext is blamed.
+      return 'myGroNext can’t be reached right now. Nothing was sent. Check your internet, or try again in a minute.';
     default:
       return 'Something went wrong on our side. Try again.';
   }

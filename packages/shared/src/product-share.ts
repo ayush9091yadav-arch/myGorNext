@@ -14,7 +14,6 @@ import { aboutItem, modelText, productTitle, specValue } from './product-page.js
 /** Kept for the offer share's link (offer-slabs.ts); a product share carries no link. */
 export const SHARE_ORIGIN = 'https://my.gronext.in';
 
-
 /** The most spec bullets a share carries. */
 export const SHARE_MAX_SPECS = 6;
 

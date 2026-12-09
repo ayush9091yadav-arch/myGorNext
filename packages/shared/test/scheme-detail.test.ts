@@ -336,11 +336,21 @@ describe('stat tiles', () => {
     );
     expect(stats.map((s) => [s.label, s.value, s.sub, s.tone])).toEqual([
       ['Counted', '14 units', null, 'plain'],
-      ['Rewards earned', '2', null, 'plain'],
-      ['Credit note earned', '₹12,000', 'Net ₹8,000', 'plus'],
+      // H3 (UX review 09-12-2026): not confirmed by GroNext yet, so nothing reads "earned"
+      ['Rewards reached', '2', null, 'plain'],
+      ['Estimated credit note', '₹12,000', 'Net ₹8,000 (to be confirmed by GroNext team)', 'plus'],
       ['On hold', '₹2,000', null, 'plain'],
       ['Adjusted for returns', '−₹4,000', null, 'minus'],
     ]);
+    const confirmed = schemeStats(
+      detail({ progress: progress({ rewardChoice: 'cn', adjustedAmount: 4000 }) }),
+    );
+    expect(confirmed.map((s) => [s.label, s.sub])).toEqual(
+      expect.arrayContaining([
+        ['Rewards earned', null],
+        ['Credit note earned', 'Net ₹8,000'],
+      ]),
+    );
   });
 
   it('a value target counts rupees with the units under', () => {

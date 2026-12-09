@@ -8,13 +8,17 @@ import { fontFamily, r, t, TARGET } from '../theme';
 export const onRequest = (p: { price?: ProductPrice; priceWithheld?: PriceWithheld }) =>
   !p.priceWithheld && p.price !== undefined && p.price.amountInclGst === null;
 
+/** M3 (UX review 09-12-2026): said when GroNext's number is not set (never a dead end). */
+export const ASK_SALESPERSON_TEXT = 'Ask your GroNext salesperson for the price';
+
 /**
  * Ruling 433 (review point 30), as on the web: a white "Ask the price" button under "Price on
- * request" that calls GroNext's one number (owner 03-12-2026). No number known, no button.
+ * request" that calls GroNext's one number (owner 03-12-2026). No number known: one plain line,
+ * "Ask your GroNext salesperson for the price" (M3).
  */
 export function AskPrice({ name }: { name: string }) {
   const callUrl = useCallUrl();
-  if (!callUrl) return null;
+  if (!callUrl) return <Text style={a.plain}>{ASK_SALESPERSON_TEXT}</Text>;
   return (
     <Pressable
       accessibilityRole="link"
@@ -45,4 +49,5 @@ const a = StyleSheet.create({
   },
   pressed: { backgroundColor: t.btnSecondaryPressed },
   text: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.btnText },
+  plain: { marginTop: 6, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
 });

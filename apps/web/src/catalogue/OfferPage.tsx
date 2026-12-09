@@ -231,7 +231,7 @@ export function OfferPage({ id }: { id: string }) {
         )}
         {o.note && (
           <div className="op-note">
-            <p className="op-note-label">Note for partners</p>
+            <p className="op-note-label">Note for stores</p>
             <p>{o.note}</p>
           </div>
         )}

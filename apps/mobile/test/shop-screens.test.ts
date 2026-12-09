@@ -186,7 +186,7 @@ describe('prices (decision 102, Ruling 114)', () => {
     expect(owner).toContain('Bundle price');
     expect(owner).toContain('₹54,99000 incl. GST');
     expect(owner).not.toContain('Indicative');
-    expect(owner).toContain('Price from 01-11-2026');
+    expect(owner).toContain('Price since 01-11-2026');
     expect(owner).toContain('Sold as a bundle');
     expect(owner).toContain('2 × Mouse');
     const viewer = textOf(
@@ -267,7 +267,7 @@ describe('offers (decisions 120, 124, Ruling 128)', () => {
     expect(text).toContain('₹2,000 cashback on HDFC credit cards');
     expect(text).toContain('On bills of ₹40,000 or more');
     expect(text).toContain('Applies to Nova Laptops');
-    expect(text).toContain('Note for partners');
+    expect(text).toContain('Note for stores');
     expect(text).toContain("Nova's offer. Nova's terms and dates apply.");
     expect(text).toContain('Products in this offer');
     expect(text).toContain('See all 3');
@@ -453,7 +453,11 @@ describe('shop menu (decisions 106, 124)', () => {
     expect(text).toContain('Popular types');
     expect(text).toContain('New arrivals');
     expect(text).not.toMatch(/stock|qty|warehouse|cost|₹/i);
-    const p = all(tree).find((e) => e.props['accessibilityLabel'] === card().name);
+    // M10 (UX review 09-12-2026): a product tile says (and shows) its model code too
+    const p = all(tree).find((e) =>
+      String(e.props['accessibilityLabel']).startsWith(`${card().name}, model `),
+    );
+    expect(text).toContain(String(card().model).split('@')[0]);
     (p?.props['onPress'] as () => void)();
     expect(open).toHaveBeenCalledWith({ name: 'product', id: card().id });
     const seeAll = all(tree).filter((e) => textOf(e) === 'See all' && e.props['onPress']);
@@ -728,7 +732,7 @@ describe('list filters (Ruling 342)', () => {
       'Sort by',
       'Category',
       'Consumer electronics',
-      'Item group',
+      'Product type',
       'Laptops',
       'Brand',
       'Zeta',

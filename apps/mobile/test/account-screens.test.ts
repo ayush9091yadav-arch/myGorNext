@@ -93,7 +93,7 @@ describe('tab bar', () => {
       tabs: m.tabsFor('owner', true),
       current: 'home',
       onPick: vi.fn(),
-      cartLines: 3,
+      cartUnits: 3,
     });
     const els = walk(tree);
     const badges = els.filter((e) => e.props['testID'] === 'tab-badge');
@@ -105,7 +105,7 @@ describe('tab bar', () => {
       tabs: m.tabsFor('owner', true),
       current: 'cart',
       onPick: vi.fn(),
-      cartLines: 0,
+      cartUnits: 0,
     });
     expect(walk(none).filter((e) => e.props['testID'] === 'tab-badge')).toHaveLength(0);
   });

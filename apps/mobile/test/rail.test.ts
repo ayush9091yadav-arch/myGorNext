@@ -86,7 +86,7 @@ const bar = (current: 'home' | 'cart' = 'home') =>
     tabs: ['home', 'shop', 'cart', 'account'],
     current,
     onPick: vi.fn(),
-    cartLines: 2,
+    cartUnits: 2,
   });
 /** The element types of a tree, depth first: its shape without styles. */
 const shape = (tree: unknown): string[] =>

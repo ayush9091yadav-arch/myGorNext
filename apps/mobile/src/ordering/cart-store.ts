@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useSyncExternalStore } from 'react';
 import { CartResponse, INVALIDATES, type Cart } from '@mygronext/shared';
 import { ApiError } from '../api/client';
 import { queryCache } from '../offline/cache';
@@ -11,8 +11,11 @@ import {
   PENDING_KEY,
   applyOps,
   enqueue,
+  newOpId,
   sendOps,
+  withOpIds,
   type CartOp,
+  type DroppedOp,
 } from './offline-cart';
 import { undoPlan, type Removed } from './cart-undo';
 
@@ -49,12 +52,18 @@ export function keepCart(cart: Cart, epoch?: number): void {
  * One cart change. Resolves to the cart to show and the words to say (null: done). Never an
  * order: only add / set units / remove.
  */
-export async function changeCart(op: CartOp): Promise<{ cart: Cart | null; note: string | null }> {
+export async function changeCart(
+  change: CartOp,
+): Promise<{ cart: Cart | null; note: string | null }> {
+  let op = change;
   const epoch = queryCache.epoch();
   const waiting = pendingOps();
   const keep = () => {
-    if (waiting.length >= MAX_PENDING) return { cart: null, note: OFFLINE_FULL_TEXT };
-    setPending(enqueue(waiting, op), epoch);
+    // Deep review F1: the list as it is NOW. A sync that ran meanwhile has already taken off
+    // what it sent; the copy read before it would put those changes back (units doubled).
+    const now = pendingOps();
+    if (now.length >= MAX_PENDING) return { cart: null, note: OFFLINE_FULL_TEXT };
+    setPending(enqueue(now, op), epoch);
     return { cart: null, note: OFFLINE_SAVED_TEXT };
   };
   if (waiting.length > 0 || queryCache.getStatus().offline) {
@@ -64,10 +73,13 @@ export async function changeCart(op: CartOp): Promise<{ cart: Cart | null; note:
       if (!sent) return keep();
     } else return keep();
   }
+  // F4: the add carries its id from its first try, so a try whose answer was lost and the
+  // later send of the kept change are one add for the API.
+  if (op.kind === 'add' && !op.opId) op = { ...op, opId: newOpId() };
   try {
     const cart =
       op.kind === 'add'
-        ? await orderingApi.add(op.productId, op.units)
+        ? await orderingApi.add(op.productId, op.units, op.opId)
         : op.kind === 'set'
           ? await orderingApi.setUnits(op.lineId, op.units)
           : await orderingApi.remove(op.lineId);
@@ -85,15 +97,48 @@ export async function changeCart(op: CartOp): Promise<{ cart: Cart | null; note:
 
 let syncing: Promise<boolean> | null = null;
 
+/**
+ * Deep review F3: the waiting changes the server refused at the last syncs (in memory; shown on
+ * the cart until the person closes the note, or the store changes).
+ */
+const NONE: DroppedOp[] = [];
+let refused: DroppedOp[] = NONE;
+/** The saved copies' epoch the refusals belong to: another store's (or login's) never show. */
+let refusedEpoch = -1;
+const refusedSubs = new Set<() => void>();
+function setRefused(next: DroppedOp[], epoch = queryCache.epoch()): void {
+  refused = next.length === 0 ? NONE : next;
+  refusedEpoch = epoch;
+  for (const fn of refusedSubs) fn();
+}
+export const peekRefused = (): DroppedOp[] =>
+  refusedEpoch === queryCache.epoch() ? refused : NONE;
+export const clearRefused = (): void => {
+  if (refused.length > 0) setRefused([]);
+};
+export function useRefused(): DroppedOp[] {
+  return useSyncExternalStore(
+    (fn) => {
+      refusedSubs.add(fn);
+      return () => refusedSubs.delete(fn);
+    },
+    peekRefused,
+    peekRefused,
+  );
+}
+
 /** Send the waiting changes; true when none is left. One run at a time. */
 export function syncPendingCart(): Promise<boolean> {
   if (syncing) return syncing;
   syncing = (async () => {
     const epoch = queryCache.epoch();
     const stale = () => queryCache.epoch() !== epoch;
-    const ops = pendingOps();
+    const stamped = withOpIds(pendingOps());
+    const ops = stamped.ops;
     if (ops.length === 0) return true;
-    const { left, cart } = await sendOps(ops, orderingApi, isNetwork, stale);
+    // Each add has its id saved before it goes out: a later try sends the same id (F4).
+    if (stamped.changed) setPending(ops, epoch);
+    const { left, cart, dropped } = await sendOps(ops, orderingApi, isNetwork, stale);
     // The store was switched (or the person logged out) meanwhile: these changes were the old
     // store's. Nothing more is sent and nothing is written into the new store's copies.
     if (stale()) return false;
@@ -101,6 +146,7 @@ export function syncPendingCart(): Promise<boolean> {
     const now = pendingOps();
     setPending([...left, ...now.slice(ops.length)], epoch);
     if (cart) keepCart(cart, epoch);
+    if (dropped.length > 0) setRefused([...peekRefused(), ...dropped], epoch);
     queryCache.invalidate(...INVALIDATES.cart);
     return left.length === 0 && now.length === ops.length;
   })().finally(() => {

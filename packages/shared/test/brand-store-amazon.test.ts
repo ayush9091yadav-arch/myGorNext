@@ -87,7 +87,11 @@ const letter = (n: number, over: Partial<LetterCard> = {}): LetterCard => ({
 
 describe('brand store v3 (owner 27-11, "like amazon")', () => {
   it("the hero's words: the Shop slide's own, else Shop <Brand> and the count line", () => {
-    const shop = slide('shop', { headline: 'Shop HP', sub: '34 products', target: { type: 'all' } });
+    const shop = slide('shop', {
+      headline: 'Shop HP',
+      sub: '34 products',
+      target: { type: 'all' },
+    });
     expect(storeHeroText(store({ slides: [slide('a'), shop] }))).toEqual({
       headline: 'Shop HP',
       sub: '34 products',
@@ -133,10 +137,13 @@ describe('brand store v3 (owner 27-11, "like amazon")', () => {
     expect(storeTabMenu(d, 'nope')).toEqual([]);
   });
 
-  it('the mosaic: the art slides only, the hero\'s left out, at most 4', () => {
+  it("the mosaic: the art slides only, the hero's left out, at most 4", () => {
     const many = Array.from({ length: 5 }, (_, i) => slide(`s${i}`));
     expect(storeMosaic(store({ slides: many })).map((t) => t.key)).toHaveLength(STORE_MOSAIC_MAX);
-    const m = storeMosaic(store({ slides: [slide('a'), slide('b', { image: null }), slide('c')] }), 'a');
+    const m = storeMosaic(
+      store({ slides: [slide('a'), slide('b', { image: null }), slide('c')] }),
+      'a',
+    );
     expect(m.map((t) => t.key)).toEqual(['c']);
     expect(m[0]?.query).toEqual({ brand: 'hp', group: 'laptop' });
   });

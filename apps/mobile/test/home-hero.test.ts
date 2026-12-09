@@ -281,7 +281,8 @@ describe('rich Home on the phone (Ruling 419)', () => {
     const tree = render(hero.HeroCardsView, { cards, onOpen });
     expect(links(tree).map((x) => x.props['accessibilityLabel'])).toEqual([
       'Deliveries: 3 awaiting delivery',
-      'Outstanding due: ₹2,000.00 due this week',
+      // H6 (UX review 09-12-2026): the figures the card shows
+      'Outstanding due: ₹1,200 overdue, ₹800 due in 7 days',
       'Wish List: 2 products',
     ]);
     const text = textOf(tree);

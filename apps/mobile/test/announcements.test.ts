@@ -6,12 +6,15 @@ import { persistableOffline, type Announcement } from '@mygronext/shared';
 import { t } from '@mygronext/ui';
 import { rnMock } from './rn-shim';
 
-vi.mock('react-native', () => ({ ...rnMock() }));
+vi.mock('react-native', () => ({ ...rnMock(), Modal: 'Modal', ScrollView: 'ScrollView' }));
 vi.mock('react-native-svg', () => ({
   default: 'Svg',
   Path: 'Path',
   Rect: 'Rect',
   Circle: 'Circle',
+}));
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'W',
@@ -113,6 +116,34 @@ describe('announcement bar (Ruling 411, phone)', () => {
     expect(buttons(noHandler).map((b) => b.props['accessibilityLabel'])).toEqual([
       'Close announcement',
     ]);
+  });
+
+  it('H1 (UX review 09-12-2026): the text opens the full notice; a link stays a link', () => {
+    const onOpen = vi.fn();
+    const onMore = vi.fn();
+    const link = { target: 'orders' as const };
+    const long = item({
+      link,
+      text: 'Ahmedabad warehouse closed on Sunday 13 December. Orders after 6 PM go out next working day.',
+    });
+    const tree = render({ item: long, onOpen, onClose: vi.fn(), onMore });
+    const more = buttons(tree).find((b) =>
+      /Read the full notice$/.test(String(b.props['accessibilityLabel'])),
+    );
+    (more?.props['onPress'] as () => void)();
+    expect(onMore).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+    const go = buttons(tree).find((b) => /\. Open$/.test(String(b.props['accessibilityLabel'])));
+    (go?.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenCalledWith(link);
+    // the sheet: the whole text, the link as a button that also closes the sheet
+    const onClose = vi.fn();
+    const sheet = expand(
+      createElement(bar.AnnouncementSheetView as never, { item: long, onOpen, onClose } as never),
+    );
+    expect(textOf(sheet)).toContain('go out next working day.');
+    expect(textOf(sheet)).toContain('Go to Your orders');
+    expect(bar.linkLabel({ target: 'letter', ref: 'L1' } as never)).toBe('Read the letter');
   });
 
   it('the × closes it', () => {

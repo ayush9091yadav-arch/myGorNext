@@ -145,7 +145,7 @@ describe('Ruling 435: search suggestions, no products (web)', () => {
     expect(within(p).getByRole('button', { name: 'tv 43' })).toBeInTheDocument();
     expect(within(p).getByText('Trending')).toBeInTheDocument();
     expect(within(p).getByRole('button', { name: 'air cooler' })).toBeInTheDocument();
-    const stores = within(p).getByRole('list', { name: 'Popular stores' });
+    const stores = within(p).getByRole('list', { name: 'Popular brands' });
     expect(
       within(stores)
         .getAllByRole('button')

@@ -37,9 +37,10 @@ import {
   type Role,
   type ShipmentHead,
   modelText,
+  boughtName,
 } from '@mygronext/shared';
 import { useCallUrl } from '../contact';
-import { OrderingContext } from '../ordering/context';
+import { OrderingContext, keptOnPhone } from '../ordering/context';
 import { BuyAgainButton } from '../ordering/BuyAgain';
 import { RailSheet } from '../ordering/OrdersExtras';
 import { tap, warning } from '../haptics';
@@ -208,7 +209,7 @@ export function LineRow({
               style={x.buyBtn}
             >
               <Icon name="cart" size={16} color={t.ink900} />
-              <Text style={x.buyText}>{buying ? 'Adding…' : 'Buy it again'}</Text>
+              <Text style={x.buyText}>{buying ? 'Adding…' : 'Buy again'}</Text>
             </Pressable>
             {buyMsg ? (
               <Text
@@ -305,7 +306,9 @@ export function ShipToBox({
           {l}
         </Text>
       ))}
-      {shipTo.source === 'default' && <Text style={x.note}>Your default address in SAP.</Text>}
+      {shipTo.source === 'default' && (
+        <Text style={x.note}>Your registered address with GroNext.</Text>
+      )}
     </FoldRow>
   );
 }
@@ -576,6 +579,7 @@ function DocRails({
 }) {
   const home = useCatalogueHome();
   const hd = home.state === 'ok' ? home.data : undefined;
+  const ordering = useContext(OrderingContext);
   const ids = [...new Set(lines.map((l) => l.productId).filter((v): v is string => !!v))];
   const sim = (id: string | undefined) => (id ? `/catalogue/products/${id}/similar` : null);
   const s1 = useAccountQuery(sim(ids[0]), SimilarResponse);
@@ -587,7 +591,11 @@ function DocRails({
   );
   return (
     <>
-      <RailSheet title="Buy it again" items={hd?.boughtBefore ?? []} onProduct={onProduct} />
+      <RailSheet
+        title={boughtName(ordering !== null)}
+        items={hd?.boughtBefore ?? []}
+        onProduct={onProduct}
+      />
       <RailSheet
         title={`Related to items in this ${title.toLowerCase()}`}
         items={related}
@@ -652,11 +660,12 @@ function DocumentPage({
     tap();
     setBuy({ i, busy: true, ok: true, text: '' });
     const problem = await ordering.add(line.productId, units);
-    if (problem !== null) warning();
+    const kept = keptOnPhone(problem);
+    if (problem !== null && !kept) warning();
     setBuy({
       i,
       busy: false,
-      ok: problem === null,
+      ok: problem === null || kept,
       text: problem ?? `${units} added to your cart`,
     });
   };
@@ -733,7 +742,7 @@ function DocumentPage({
             <ShipmentHeader
               head={{
                 title: 'Cancelled',
-                note: 'This document was cancelled in SAP. It is not due.',
+                note: 'GroNext cancelled this document. It is not due.',
                 tone: 'waiting',
               }}
             />

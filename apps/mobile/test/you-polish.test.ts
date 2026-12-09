@@ -147,7 +147,7 @@ describe('Ruling 452: You on the phone', () => {
   it('the Your Orders rail shows the state as a dot and words', () => {
     const tree = render(rail.OrdersRailView, { items: [order()], onOpen: vi.fn(), onAll: vi.fn() });
     expect(all(tree).some((e) => e.props['testID'] === 'chip-amber')).toBe(true);
-    expect(textOf(tree)).toContain('Partially approved');
+    expect(textOf(tree)).toContain('Being approved');
   });
 });
 
@@ -159,7 +159,7 @@ describe('Ruling 452: Orders on the phone', () => {
     });
     const said = textOf(tree);
     expect(said).toContain('MG-0A1B2C3D₹5,19,565');
-    expect(said).toContain('Partially approved19-11-2026');
+    expect(said).toContain('Being approved19-11-2026');
     expect(said).toContain('By Asha · 3 products · 5 units');
     const amount = all(tree).find((e) => e.type === 'Text' && textOf(e) === '₹5,19,565');
     expect(flatten(amount?.props['style'] as never)['fontVariant']).toEqual(['tabular-nums']);

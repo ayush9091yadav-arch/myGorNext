@@ -48,7 +48,10 @@ describe('block gaps: 48-hour offline limit (08-12-2026)', () => {
   });
 
   it('offline with no usable copy shows the connect screen, with no data', () => {
-    expect(CONNECT_TO_CONTINUE).toBe('Connect to the internet to continue');
+    // H2 (UX review 09-12-2026): the neutral words
+    expect(CONNECT_TO_CONTINUE).toBe(
+      'myGroNext can’t be reached right now. Check your internet, or try again in a minute.',
+    );
     const s = src('session.tsx');
     expect(s).toMatch(/status: 'needs_online'/);
     const app = src('App.tsx');

@@ -325,7 +325,7 @@ export function OfferView({
         })}
         {o.note && (
           <View style={o_.note}>
-            <Text style={o_.noteLabel}>Note for partners</Text>
+            <Text style={o_.noteLabel}>Note for stores</Text>
             <Text style={o_.row}>{o.note}</Text>
           </View>
         )}

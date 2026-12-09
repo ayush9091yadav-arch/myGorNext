@@ -122,7 +122,16 @@ export const CartResponse = withAsOf(Cart);
 export type CartResponse = z.infer<typeof CartResponse>;
 
 /** `POST /v1/cart/lines`: adds the product, or raises its line by `units` (capped). */
-export const CartAdd = z.strictObject({ productId: z.uuid(), units: Units.default(1) });
+/**
+ * `opId` (deep review 09-12-2026, F4): the app's own id for this add. The API applies an add
+ * with an id it has already applied (same person, within 48 hours) once only, so an add sent
+ * again after its answer was lost does not double the units. Optional: older apps send none.
+ */
+export const CartAdd = z.strictObject({
+  productId: z.uuid(),
+  units: Units.default(1),
+  opId: z.uuid().optional(),
+});
 export type CartAdd = z.infer<typeof CartAdd>;
 /** `PATCH /v1/cart/lines/:id`. */
 export const CartSetUnits = z.strictObject({ units: Units });
@@ -245,7 +254,9 @@ export type OrderState = z.infer<typeof OrderState>;
 
 export const ORDER_STATE_LABELS: Readonly<Record<OrderState, string>> = {
   received: 'Received',
-  part_approved: 'Partially approved',
+  // UX review 09-12-2026, H4: "Partially approved" read as "some items approved"; the state is
+  // the approval chain part-way (internal name part_approved is kept).
+  part_approved: 'Being approved',
   approved: 'Approved',
   confirmed: 'Order confirmed',
   on_hold: 'On hold',
@@ -296,6 +307,15 @@ export const BILLED_ORDER_STATES: readonly OrderState[] = [
   'collected',
 ];
 export const orderBilled = (s: OrderState): boolean => BILLED_ORDER_STATES.includes(s);
+
+/**
+ * UX review 09-12-2026, H5: "Buy again" on an orders-list row only once the order is done with:
+ * billed (and on: dispatched, delivered, ready, collected), cancelled, declined or never received.
+ * An order still being approved, on hold or billed in part shows none (a second order of the same
+ * goods is easy to place by mistake there).
+ */
+export const buyAgainOnRow = (s: OrderState): boolean =>
+  orderBilled(s) || s === 'cancelled' || s === 'declined' || s === 'not_sent';
 
 /** How often the worker asks Sales Connect where open orders stand (Rulings 256, 302). */
 export const ORDER_STATUS_PULL_MINUTES = 5;
@@ -369,7 +389,7 @@ const STATE_STEP: Readonly<
   Partial<Record<OrderState, { i: number; done: boolean; label?: string }>>
 > = {
   received: { i: 0, done: true },
-  part_approved: { i: 1, done: false, label: 'Partially approved' },
+  part_approved: { i: 1, done: false, label: 'Being approved' },
   on_hold: { i: 1, done: false, label: 'On hold' },
   approved: { i: 1, done: true },
   confirmed: { i: 2, done: true },
@@ -640,6 +660,11 @@ export function orderErrorText(code: string | undefined): string {
       return 'This order is billed. Please contact GroNext team.';
     case 'request_text':
       return 'Please say what to change (10 to 300 characters).';
+    // Deep review 09-12-2026 (notes): their own words, not "That did not go through".
+    case 'rate_limited':
+      return 'Too many tries in a short time. Please wait a minute and try again.';
+    case 'firm_switched':
+      return 'You switched to another store. Open this again to see that store.';
     default:
       return 'That did not go through. Try again.';
   }

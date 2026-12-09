@@ -284,7 +284,7 @@ export function SearchHistoryPanel({
         <View style={h.section}>
           <View style={h.head}>
             <Text style={h.title} accessibilityRole="header">
-              Popular stores
+              Popular brands
             </Text>
           </View>
           <View style={[h.tiles, wideTiles && h.tilesWide]}>

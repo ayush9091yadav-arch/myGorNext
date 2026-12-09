@@ -77,12 +77,15 @@ export function registerSecurityHooks(fastify: FastifyInstance, origins: readonl
     const route = req.routeOptions.url;
     if (route === undefined || PUBLIC_BODY_ROUTES.has(route)) return;
     // Same answer as the session guard's 401 (it clears the session cookie too).
-    await reply.code(401).header('set-cookie', CLEAR_SESSION_COOKIE).send({
-      error: {
-        code: 'unauthenticated',
-        message: 'Authentication required',
-        requestId: String(req.id),
-      },
-    });
+    await reply
+      .code(401)
+      .header('set-cookie', CLEAR_SESSION_COOKIE)
+      .send({
+        error: {
+          code: 'unauthenticated',
+          message: 'Authentication required',
+          requestId: String(req.id),
+        },
+      });
   });
 }

@@ -176,7 +176,7 @@ export function FilterPanel({
         </fieldset>
       )}
       <Values
-        title="Item group"
+        title="Product type"
         name="group"
         rows={facets.groups}
         picked={listValues(query.group)}

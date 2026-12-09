@@ -577,7 +577,7 @@ describe('Buy again (Ruling 406)', () => {
     api.apiPost.mockRejectedValue(new client.ApiError('network', 0));
     expect(await ba.runBuyAgain({ orderId: ID }, { setCart })).toEqual({
       ok: false,
-      text: 'No connection. Check your internet and try again.',
+      text: 'myGroNext can’t be reached right now. Check your internet, or try again in a minute.',
     });
   });
 

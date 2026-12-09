@@ -341,7 +341,8 @@ export function codeAction(
   digits: number,
   busy: boolean,
 ): { label: string; disabled: boolean; action: 'verify' | 'resend' | 'none' } {
-  if (mode === 'code') return { label: 'Sign in', disabled: digits < OTP_LENGTH || busy, action: 'verify' };
+  if (mode === 'code')
+    return { label: 'Sign in', disabled: digits < OTP_LENGTH || busy, action: 'verify' };
   if (resendLeft > 0) {
     const s = Math.max(0, Math.floor(resendLeft));
     return {

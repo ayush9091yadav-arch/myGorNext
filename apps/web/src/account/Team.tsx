@@ -1,9 +1,4 @@
-import {
-  TeamResponse,
-  teamCardLabel,
-  type TeamCard,
-  type TeamCategory,
-} from '@mygronext/shared';
+import { TeamResponse, teamCardLabel, type TeamCard, type TeamCategory } from '@mygronext/shared';
 import { Icon } from './icons';
 import { useCallHref } from '../contact';
 import { HelpCard, SectionHeader } from './ui';
@@ -41,7 +36,11 @@ function TeamRow({ card }: { card: TeamCard }) {
         <b>{card.name}</b>
       </span>
       {callHref && (
-        <a className="team-call" href={callHref} aria-label={`Call GroNext about ${teamCardLabel(card)}`}>
+        <a
+          className="team-call"
+          href={callHref}
+          aria-label={`Call GroNext about ${teamCardLabel(card)}`}
+        >
           <Icon name="phone" size={18} />
           <span>Call GroNext</span>
         </a>

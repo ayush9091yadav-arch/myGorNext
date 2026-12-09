@@ -127,7 +127,10 @@ describe('Ruling 441: "Shop by range", the showcase without any brand art', () =
 
   it('puts products not in a rail first, topping up to 2 from the rail ones (owner 27-11); drops a range with no product and no photo', () => {
     const r = storeRanges(d, undefined, new Set([id(103)]));
-    expect(r.find((x) => x.key === 'hp-victus')?.products.map((p) => p.id)).toEqual([id(104), id(103)]);
+    expect(r.find((x) => x.key === 'hp-victus')?.products.map((p) => p.id)).toEqual([
+      id(104),
+      id(103),
+    ]);
     const bare = store({
       showcase: {
         ...EMPTY_SHOWCASE,
@@ -147,7 +150,13 @@ describe('Ruling 441: "Shop by range", the showcase without any brand art', () =
   it('Amazon-v2: every store gets its banners, small or large; a rail product may repeat', () => {
     const b = storeBanners(d);
     // a one-model line (HP OMEN) gets its banner too
-    expect(b.map((x) => x.key)).toEqual(['gaming', 'hp-omen', 'hp-victus', 'cat-laptop', 'cat-aio']);
+    expect(b.map((x) => x.key)).toEqual([
+      'gaming',
+      'hp-omen',
+      'hp-victus',
+      'cat-laptop',
+      'cat-aio',
+    ]);
     expect(storeBanners(d, undefined).find((x) => x.key === 'hp-victus')?.products).toHaveLength(
       Math.min(3, d.showcase.sections.find((s) => s.key === 'hp-victus')!.products.length),
     );

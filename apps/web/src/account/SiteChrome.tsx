@@ -23,9 +23,11 @@ const STRIP_BRANDS = 6;
 /** The catalogue's brands by product count, from the one cached list read Home also makes. */
 function useTopBrands(max: number) {
   const all = useCatalogueQuery(productsPath({}), ProductsResponse);
-  return all.state === 'ok' && all.data ? allBrands(all.data.facets.brands)
+  return all.state === 'ok' && all.data
+    ? allBrands(all.data.facets.brands)
         .sort((a, b) => b.count - a.count)
-        .slice(0, max) : [];
+        .slice(0, max)
+    : [];
 }
 
 /**

@@ -14,7 +14,7 @@ import {
   type AgeingKey,
   type Badge,
 } from '@mygronext/shared';
-import { fontFamily, home, r, t, TARGET } from '../theme';
+import { cardGap, fontFamily, home, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
@@ -59,6 +59,51 @@ export function Sheet({
     </Band>
   );
 }
+
+/**
+ * Deep review F9: one slice of a dense `Sheet` for a virtualised list, where the sheet cannot
+ * wrap its rows: every slice has the sheet's white and sides; the first adds its top, the last
+ * its foot and hairline. Together they look like one `Sheet dense`.
+ */
+export function SheetPart({
+  children,
+  first = false,
+  last = false,
+  roomy = false,
+}: {
+  children?: ReactNode;
+  first?: boolean;
+  last?: boolean;
+  /** A plain (not dense) Sheet's top and foot. */
+  roomy?: boolean;
+}) {
+  const pad = useSheetPad();
+  return (
+    <Band
+      style={[
+        s.sheetPart,
+        first && s.sheetPartFirst,
+        last && s.sheetPartLast,
+        roomy && first && s.sheetPartRoomyFirst,
+        roomy && last && s.sheetPartRoomyLast,
+        pad > 0 && { paddingHorizontal: 16 + pad },
+      ]}
+    >
+      {children}
+    </Band>
+  );
+}
+
+/**
+ * F9: the spacing of a page drawn as a virtualised list. The list's cells cannot share the page's
+ * `gap` (it would part every row of a sheet), so the head and the foot carry it themselves.
+ */
+export const listPage = StyleSheet.create({
+  body: { paddingBottom: 16 },
+  head: { gap: cardGap },
+  headGap: { paddingBottom: cardGap },
+  foot: { gap: cardGap, paddingTop: cardGap },
+});
 
 /**
  * An account page's head (Ruling 348): the back arrow to the You page (a 44pt target) and the
@@ -386,6 +431,11 @@ export const s = StyleSheet.create({
     borderBottomColor: t.line300,
   },
   sheetDense: { paddingTop: 8, paddingBottom: 8 },
+  sheetPart: { backgroundColor: t.cardBg, paddingHorizontal: 16 },
+  sheetPartFirst: { paddingTop: 8 },
+  sheetPartLast: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: t.line300 },
+  sheetPartRoomyFirst: { paddingTop: 16 },
+  sheetPartRoomyLast: { paddingBottom: 14 },
   pageHead: { backgroundColor: t.surface, paddingHorizontal: 8, paddingBottom: 6 },
   pageRow: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET, paddingLeft: 8 },
   pageBack: {

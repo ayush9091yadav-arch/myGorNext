@@ -285,7 +285,19 @@ export class QueryCache {
     this.status = { offline: false, savedAt: null };
     for (const k of keys) this.notify(k);
     for (const fn of [...this.statusListeners]) fn();
-    await this.opts.storage?.wipe().catch(() => undefined);
+    const storage = this.opts.storage;
+    if (!storage) return;
+    // Deep review F7: after any save already writing (one queue), so a save that started
+    // before the clear cannot write the old copies back after the wipe.
+    await this.queueIo(() => storage.wipe());
+  }
+
+  /** Saves and wipes run one after another, in the order they were asked for (F7). */
+  private io: Promise<void> = Promise.resolve();
+  private queueIo(fn: () => Promise<void>): Promise<void> {
+    const next = this.io.then(fn).catch(() => undefined);
+    this.io = next;
+    return next;
   }
 
   /**
@@ -414,7 +426,10 @@ export class QueryCache {
     for (const [k, e] of keep) snapshot[k] = e;
     if (this.contactAt !== null) snapshot[CONTACT_KEY] = { data: true, fetchedAt: this.contactAt };
     if (gen !== this.generation) return;
-    await storage.save(snapshot).catch(() => undefined);
+    // F7: queued behind any wipe or save in progress, and skipped if a clear came meanwhile.
+    await this.queueIo(async () => {
+      if (gen === this.generation) await storage.save(snapshot);
+    });
   }
 }
 
@@ -434,11 +449,14 @@ export function savedAtText(ms: number): string {
   return `${p(d.getDate())}-${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** The offline bar's words (phone). */
+/**
+ * The offline bar's words (phone). H2 (UX review 09-12-2026): "can't reach myGroNext", not
+ * "you're offline": the phone's internet may be fine while myGroNext is down.
+ */
 export const offlineBarText = (savedAt: number | null): string =>
   savedAt === null
-    ? 'You’re offline'
-    : `You’re offline · showing saved info from ${savedAtText(savedAt)}`;
+    ? 'Can’t reach myGroNext'
+    : `Can’t reach myGroNext · showing saved info from ${savedAtText(savedAt)}`;
 
 /** Shown in place of Place order while offline; orders are never queued or sent later. */
 export const PLACE_ORDER_OFFLINE = 'Connect to the internet to place the order';

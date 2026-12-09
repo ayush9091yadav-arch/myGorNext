@@ -376,7 +376,7 @@ export function SearchHistory({
         <div className="sh-sec">
           <div className="sh-head">
             <p className="sh-title" id="sh-stores">
-              Popular stores
+              Popular brands
             </p>
           </div>
           <ul className="sh-tiles" aria-labelledby="sh-stores">

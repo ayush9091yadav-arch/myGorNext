@@ -875,7 +875,7 @@ describe('#orders and #order/<id>', () => {
 
   it.each([
     ['received', 'Received', 'neutral', ['done', 'todo', 'todo', 'todo']],
-    ['part_approved', 'Partially approved', 'soon', ['done', 'part', 'todo', 'todo']],
+    ['part_approved', 'Being approved', 'soon', ['done', 'part', 'todo', 'todo']],
     ['approved', 'Approved', 'paid', ['done', 'done', 'todo', 'todo']],
     ['confirmed', 'Order confirmed', 'paid', ['done', 'done', 'done', 'todo']],
     ['on_hold', 'On hold', 'soon', ['done', 'part', 'todo', 'todo']],

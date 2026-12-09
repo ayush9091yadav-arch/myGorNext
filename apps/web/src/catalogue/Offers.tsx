@@ -128,9 +128,7 @@ export function Offers({ qs }: { qs: string }) {
             ))}
         </ul>
       )}
-      {d && d.offers.length > 0 && (
-        <HelpCard lead="Questions on an offer?" text="Call GroNext" />
-      )}
+      {d && d.offers.length > 0 && <HelpCard lead="Questions on an offer?" text="Call GroNext" />}
       <OffersAsOf asOf={q.asOf} />
     </section>
   );

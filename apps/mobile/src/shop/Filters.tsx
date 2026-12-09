@@ -246,7 +246,7 @@ export function FilterSheetView({
           </Section>
         )}
         {(facets.groups.length > 1 || groups.length > 0) && (
-          <Section title="Item group">
+          <Section title="Product type">
             {[
               ...groupRows,
               ...extraGroups.map((slug) => ({ slug, name: fromSlug(slug), count: 0 })),

@@ -161,7 +161,7 @@ describe('the cart count badge and the tab bar (no renderer: the plain tree)', (
         tabs: ['home', 'shop', 'cart', 'account'],
         current: 'cart',
         onPick: vi.fn(),
-        cartLines: 3,
+        cartUnits: 3,
       }),
     );
     expect(els.filter((e) => e.props['testID'] === 'tab-badge')).toHaveLength(1);
@@ -236,7 +236,8 @@ describe('cart Undo (Ruling 547)', () => {
   it('online: the product goes back with the same units through the cart API', async () => {
     api.add.mockResolvedValue(cartWith(7));
     const r = await store.undoRemove(R);
-    expect(api.add).toHaveBeenCalledWith('P1', 7);
+    // F4: the add carries its own id (opId)
+    expect(api.add).toHaveBeenCalledWith('P1', 7, expect.any(String));
     expect(r.note).toBeNull();
   });
 

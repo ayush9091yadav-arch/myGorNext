@@ -22,7 +22,8 @@ import {
   BANNER_ASPECT,
   BANNER_AUTO_MS,
   dayMonth,
-  formatInr,
+  fromPaise,
+  toPaise,
   HERO_STAGES,
   heroArtSrc,
   heroCardKey,
@@ -736,6 +737,23 @@ export function HeroCardsView({
   );
 }
 
+/**
+ * UX review 09-12-2026, H6: the due card's two figures, in paise (never floats): the overdue part
+ * and what falls due within 7 days on top of it; null when there is none.
+ */
+export function dueFigures(c: { dueThisWeek: string; overdue: string }): {
+  overdue: string | null;
+  soon: string | null;
+} {
+  const od = toPaise(c.overdue);
+  const soon = toPaise(c.dueThisWeek) - od;
+  return { overdue: od !== 0n ? c.overdue : null, soon: soon > 0n ? fromPaise(soon) : null };
+}
+
+/** A short figure as a screen reader should say it: "₹9.8 lakh", "₹1.25 crore", "₹8,500". */
+const spokenInr = (m: string): string =>
+  compactInr(m).replace(/ L$/, ' lakh').replace(/ Cr$/, ' crore');
+
 /** The words a screen reader says for a card. */
 export function cardLabel(c: HeroCard): string {
   switch (c.key) {
@@ -745,8 +763,15 @@ export function cardLabel(c: HeroCard): string {
       return `${c.title}: ${c.product.name}`;
     case 'deliveries':
       return `${c.title}: ${c.awaiting} awaiting delivery${c.out > 0 ? `, ${c.out} out for delivery` : ''}`;
-    case 'due':
-      return `${c.title}: ${formatInr(c.dueThisWeek)} due this week`;
+    case 'due': {
+      // H6: the figures the card shows, in the card's own words
+      const f = dueFigures(c);
+      const parts = [
+        f.overdue !== null ? `${spokenInr(f.overdue)} overdue` : null,
+        f.soon !== null ? `${spokenInr(f.soon)} due in 7 days` : null,
+      ].filter((x): x is string => x !== null);
+      return `${c.title}: ${parts.join(', ')}`;
+    }
     case 'orders':
       return `${c.title}: ${c.waiting} awaiting approval`;
     case 'wish':
@@ -789,25 +814,27 @@ function HeroCardBody({ c }: { c: HeroCard }) {
       return (
         <View style={s.figs}>
           <Fig big={String(c.awaiting)} note="Awaiting delivery" />
-          <Fig
-            second
-            big={c.out > 0 ? String(c.out) : c.lastDispatched ? dayMonth(c.lastDispatched) : '–'}
-            note={c.out > 0 ? 'Out for delivery' : 'Last dispatched'}
-          />
+          {/* L8 (UX review 09-12-2026): nothing dispatched yet says so, not a bare dash */}
+          {c.out > 0 || c.lastDispatched ? (
+            <Fig
+              second
+              big={c.out > 0 ? String(c.out) : dayMonth(c.lastDispatched ?? '')}
+              note={c.out > 0 ? 'Out for delivery' : 'Last dispatched'}
+            />
+          ) : (
+            <Fig second big="0" note="Nothing dispatched yet" />
+          )}
         </View>
       );
     case 'due': {
       // the overdue part, then what falls due within 7 days on top of it (each only when any)
-      const soon = Number(c.dueThisWeek) - Number(c.overdue);
+      // H6: paise maths (shared with the screen reader's words)
+      const f = dueFigures(c);
       return (
         <View style={s.figs}>
-          {c.overdue !== '0.00' && <Fig bad big={compactInr(c.overdue)} note="Overdue" />}
-          {soon > 0.004 && (
-            <Fig
-              second={c.overdue !== '0.00'}
-              big={compactInr(soon.toFixed(2))}
-              note="Due in 7 days"
-            />
+          {f.overdue !== null && <Fig bad big={compactInr(f.overdue)} note="Overdue" />}
+          {f.soon !== null && (
+            <Fig second={f.overdue !== null} big={compactInr(f.soon)} note="Due in 7 days" />
           )}
         </View>
       );

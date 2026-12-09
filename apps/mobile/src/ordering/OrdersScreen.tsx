@@ -12,6 +12,7 @@ import {
   ORDER_STATE_LABELS,
   ORDER_STATUS_DELAY_NOTE,
   orderStillMoving,
+  buyAgainOnRow,
   orderBilled,
   orderTracker,
   REMARKS_MAX,
@@ -178,7 +179,7 @@ export function OrdersView({
                   </View>
                   <Icon name="chevron" size={16} color={t.ink500} />
                 </Pressable>
-                {buyAgain && (
+                {buyAgain && buyAgainOnRow(x.state) && (
                   <View style={[l.rowBuy, photo !== undefined && l.rowBuyIn]}>{buyAgain(x)}</View>
                 )}
               </Band>
@@ -200,7 +201,7 @@ const STEP_SAID: Readonly<Record<OrderTrackerStep['status'], string>> = {
 /**
  * The order's progress, top to bottom (Ruling 397): Received → Approved → Order confirmed →
  * Billed → Delivered. Done steps green with a check and their time, the step it is on amber with
- * its part-way word ("Partially approved", "On hold", "Billed in part"), the ones to come grey;
+ * its part-way word ("Being approved", "On hold", "Billed in part"), the ones to come grey;
  * a declined order ends red. Nothing under a step: which approval is pending is never shown.
  */
 export function TrackerView({ steps }: { steps: readonly OrderTrackerStep[] }) {

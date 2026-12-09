@@ -159,7 +159,9 @@ export function LettersScreen({
                 style={l.chipBand}
               >
                 {chip('all', 'All', f.kind === undefined && f.brand === undefined, {})}
-                {d.kinds.map((k) => chip(`k-${k}`, LETTER_KIND_LABEL[k], f.kind === k, { kind: k }))}
+                {d.kinds.map((k) =>
+                  chip(`k-${k}`, LETTER_KIND_LABEL[k], f.kind === k, { kind: k }),
+                )}
                 {d.brands.map((b) =>
                   chip(`b-${b.code}`, b.name, f.brand === b.code, { brand: b.code }),
                 )}

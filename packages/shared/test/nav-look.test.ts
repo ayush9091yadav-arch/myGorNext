@@ -57,7 +57,9 @@ describe('review P1 points 58 and 64: words', () => {
 
   it('one reason line: busy says busy, offline says offline, else what did not load', () => {
     expect(errorReason('rate_limited', 'Your orders')).toBe(BUSY_TEXT);
-    expect(errorReason('network', 'Your orders')).toMatch(/^You are offline\./);
+    expect(errorReason('network', 'Your orders')).toMatch(/^myGroNext can’t be reached right now/);
+    // H2: never blames the store's own internet alone
+    expect(errorReason('network', 'Your orders')).not.toMatch(/^You are offline\./);
     expect(errorReason('internal', 'Your orders')).toBe('Your orders could not be loaded.');
     expect(errorReason(undefined, 'The catalogue')).toBe('The catalogue could not be loaded.');
     expect(errorReason('rate_limited', 'x')).not.toMatch(/connection/i);

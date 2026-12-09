@@ -37,6 +37,10 @@ import { catalogueState, type PricedCart, pricedCart } from './cart.repo.js';
 import { audit, badRequest, OrderError, requireOrdering } from './ordering.js';
 
 const Id = z.uuid();
+
+/** F4: how long an add's `opId` is remembered (an offline change waits at most 48 h). */
+export const CART_OP_TTL_S = 48 * 3600;
+const opKey = (s: SessionData, opId: string) => `cart:op:${s.personId}:${s.firmId}:${opId}`;
 const notFound = () => new NotFoundException({ code: 'not_found', message: 'Not found' });
 
 /**
@@ -141,39 +145,67 @@ export class CartController {
     if (!body.success) throw badRequest();
     await this.noDemo(s);
     const now = this.clock.now();
-    const out = await this.db.run(s, async (tx) => {
-      const st = await catalogueState(tx, now, this.cfg.features.bundles);
-      const item = await tx.query<{ code: string; nlc: string }>(
-        'SELECT code, nlc_incl_gst::text AS nlc FROM catalogue.item WHERE id = $1',
-        [body.data.productId],
+    // Deep review F4: an add sent again (its first answer was lost) is applied once. The id is
+    // claimed before the work and released if the work fails, so a refused add can be retried.
+    const opId = body.data.opId;
+    const claimed = opId === undefined ? null : await this.claimOp(s, opId);
+    if (claimed === 'seen')
+      return this.answer(
+        await this.db.run(s, (tx) => pricedCart(tx, s.personId, now, this.cfg.features.bundles)),
       );
-      const it = item.rows[0];
-      if (it === undefined) throw notFound();
-      // Ruling 244: a price-on-request product is asked for by phone, not added.
-      if (toPaise(it.nlc) === 0n) throw new OrderError('price_on_request');
-      const cartId = await touchCart(tx, s);
-      const r = await addLine(
-        tx,
-        s,
-        cartId,
-        it.code,
-        body.data.units,
-        st.pricesStale ? null : it.nlc,
-      );
-      if (r === 'full') throw new OrderError('cart_full');
-      return pricedCart(tx, s.personId, now, this.cfg.features.bundles);
-    });
-    await audit(
-      this.infra,
-      s,
-      'cart.add',
-      { productId: body.data.productId, units: body.data.units },
-      req,
-    );
+    const release = async () => {
+      if (claimed === 'claimed' && opId !== undefined)
+        await this.infra.redis.del(opKey(s, opId)).catch(() => undefined);
+    };
+    return this.addNow(s, body.data, now, req, release);
+  }
+
+  /**
+   * F4: 'claimed' when this add's id is new (now remembered for 48 h), 'seen' when it was
+   * already applied, null when Redis cannot say (the add then goes ahead, as for an older app).
+   */
+  private async claimOp(s: SessionData, opId: string): Promise<'claimed' | 'seen' | null> {
+    try {
+      const r = await this.infra.redis.set(opKey(s, opId), '1', 'EX', CART_OP_TTL_S, 'NX');
+      return r === 'OK' ? 'claimed' : 'seen';
+    } catch {
+      return null;
+    }
+  }
+
+  private async addNow(
+    s: SessionData,
+    body: CartAdd,
+    now: number,
+    req: FastifyRequest,
+    /** F4: the add was not applied (refused or failed): its id may be sent again. */
+    release: () => Promise<void>,
+  ): Promise<CartResponse> {
+    const out = await this.db
+      .run(s, async (tx) => {
+        const st = await catalogueState(tx, now, this.cfg.features.bundles);
+        const item = await tx.query<{ code: string; nlc: string }>(
+          'SELECT code, nlc_incl_gst::text AS nlc FROM catalogue.item WHERE id = $1',
+          [body.productId],
+        );
+        const it = item.rows[0];
+        if (it === undefined) throw notFound();
+        // Ruling 244: a price-on-request product is asked for by phone, not added.
+        if (toPaise(it.nlc) === 0n) throw new OrderError('price_on_request');
+        const cartId = await touchCart(tx, s);
+        const r = await addLine(tx, s, cartId, it.code, body.units, st.pricesStale ? null : it.nlc);
+        if (r === 'full') throw new OrderError('cart_full');
+        return pricedCart(tx, s.personId, now, this.cfg.features.bundles);
+      })
+      .catch(async (err: unknown) => {
+        await release();
+        throw err;
+      });
+    await audit(this.infra, s, 'cart.add', { productId: body.productId, units: body.units }, req);
     this.usage.record(s, String(req.id), {
       kind: 'cart_add',
-      subject: { type: 'product', id: body.data.productId },
-      props: { units: body.data.units },
+      subject: { type: 'product', id: body.productId },
+      props: { units: body.units },
     });
     return this.answer(out);
   }

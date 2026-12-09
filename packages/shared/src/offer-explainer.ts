@@ -644,7 +644,9 @@ export function wrapWords(text: string, max: number): string[] {
 export function offerTitleShown(title: string, brand: string): string {
   const t = title
     .replace(/_+/g, ' ')
-    .replace(/\s*-\s*/g, ' - ')
+    // M1 (UX review 09-12-2026): only a hyphen already spaced on one side (a file name's
+    // "_-_"); "No-cost EMI" and model codes such as "CQ-LA965B" keep theirs
+    .replace(/\s+-\s*|\s*-\s+/g, ' - ')
     .replace(/\s+/g, ' ')
     .trim();
   return t === '' || INTERNAL_TITLE.test(t) ? `${brand} customer offer` : t;

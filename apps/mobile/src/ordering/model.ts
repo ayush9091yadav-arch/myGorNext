@@ -98,10 +98,11 @@ export const clampUnits = (n: number): number =>
 /**
  * Review P1 point 9: a number typed into the stepper. Empty keeps the units; with `min` 0 (a
  * card's line already in the cart) a typed 0 is 0, which the caller takes as "remove the line";
- * else it is held to 1..50 as the buttons are.
+ * else it is held to 1..50 as the buttons are. Only the leading whole number counts.
  */
 export function typedUnits(raw: string, current: number, min: 0 | 1 = 1): number {
-  const digits = raw.replace(/\D/g, '');
+  // Deep review F8: the whole units before any "." or ","; "2.5" is 2, never 25.
+  const digits = /^\s*(\d*)/.exec(raw)?.[1] ?? '';
   if (digits === '') return current;
   const n = Number(digits);
   return min === 0 && n === 0 ? 0 : clampUnits(n);

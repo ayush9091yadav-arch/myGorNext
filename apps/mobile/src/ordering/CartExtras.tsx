@@ -95,7 +95,7 @@ export function CartExtras({
         </Sheet>
       )}
       <RailSheet title="Products related to items in your cart" items={related} onProduct={open} />
-      <RailSheet title="Buy it again" items={h?.boughtBefore ?? []} onProduct={open} />
+      <RailSheet title="Buy again" items={h?.boughtBefore ?? []} onProduct={open} />
       <RailSheet title="Your recently viewed items" items={viewed} onProduct={open} />
       <RailSheet
         title="New launches"

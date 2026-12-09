@@ -85,7 +85,7 @@ describe('product list filters (Ruling 342)', () => {
     });
     const user = await open('#products?category=IT&group=laptops');
     const p = await panel();
-    for (const t of ['Category', 'Item group', 'Brand', 'Price (incl. GST)', 'Show only'])
+    for (const t of ['Category', 'Product type', 'Brand', 'Price (incl. GST)', 'Show only'])
       expect(p.getByText(t)).toBeInTheDocument();
     expect(p.getByRole('checkbox', { name: /Laptops/ })).toBeChecked();
     expect(p.getByRole('checkbox', { name: /Consumer electronics/ })).not.toBeChecked();
@@ -136,7 +136,7 @@ describe('product list filters (Ruling 342)', () => {
     for (const legend of document.querySelectorAll('.fp-sec legend'))
       expect(getComputedStyle(legend).float).not.toBe('left');
     expect(
-      within(p.getByRole('group', { name: 'Item group' })).getByRole('checkbox', { name: /Aio/ }),
+      within(p.getByRole('group', { name: 'Product type' })).getByRole('checkbox', { name: /Aio/ }),
     ).toBeChecked();
     // Ruling 373: under the five, more of IT and its customer offers, without the five again
     const more = within(await screen.findByRole('list', { name: 'More in IT' }));
@@ -286,7 +286,9 @@ describe('product page offers (Ruling 344)', () => {
     ] as const) {
       f.api({ [`GET /catalogue/products/${PID}`]: [product(priced)] });
       await open(`#product/${PID}`, role === 'owner' ? as('owner') : as(role));
-      const region = within(await screen.findByRole('region', { name: 'Offers for your customer' }));
+      const region = within(
+        await screen.findByRole('region', { name: 'Offers for your customer' }),
+      );
       const text = region.getByRole('list').textContent ?? '';
       expect(text).toContain('5% cashback');
       expect(text).toContain('ICICI Bank Credit Card');

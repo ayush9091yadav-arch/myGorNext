@@ -172,7 +172,7 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         {p.gstPct && p.price?.amountInclGst ? (
           <Text style={p_.taxable}>{gstLine(p.price.amountInclGst, p.gstPct)}</Text>
         ) : null}
-        {p.price?.from && <Text style={p_.from}>Price from {formatDmy(p.price.from)}</Text>}
+        {p.price?.from && <Text style={p_.from}>Price since {formatDmy(p.price.from)}</Text>}
       </>
     );
   else if (v?.kind === 'ask')
@@ -436,7 +436,11 @@ export function ProductView({
       <View style={p_.buyCard}>
         <PriceBlock p={p} priced={mayPrice(role)} />
         {add !== undefined && priceView(p)?.kind === 'price' && add}
-        {onScheme && <ProductSchemes id={p.id} role={role} onOpen={onScheme} />}
+        {/* M3 (UX review 09-12-2026): no "Add n more" nudge on a product that cannot be added
+            (price on request, or no price shown) */}
+        {onScheme && priceView(p)?.kind === 'price' && (
+          <ProductSchemes id={p.id} role={role} onOpen={onScheme} />
+        )}
         {deskLine}
       </View>
       {/* owner 27-11 (Amazon, phone order): the family's buttons, then Top highlights */}

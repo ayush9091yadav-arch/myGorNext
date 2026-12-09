@@ -21,6 +21,7 @@ import {
   ACCOUNT_DELETION_TITLE,
   AccountDeletionState,
   deletionRowNote,
+  OPENING_CHEQUES_LABEL,
 } from '@mygronext/shared';
 import { ApiError, apiDelete, apiGet, apiPost } from '../api/client';
 import { fontFamily, r, t, TARGET } from '../theme';
@@ -549,7 +550,10 @@ export function AccountScreen({
                 <View>
                   <Text style={a.name}>{amount(c.open)}</Text>
                   <Text style={h.sub}>
-                    No. {c.cheque?.number ?? c.number}
+                    {/* M2 (UX review 09-12-2026): the opening line's label as it is (the web's rule) */}
+                    {c.number === OPENING_CHEQUES_LABEL
+                      ? c.number
+                      : `No. ${c.cheque?.number ?? c.number}`}
                     {c.cheque?.date ? `, ${formatDmy(c.cheque.date)}` : ''}
                   </Text>
                 </View>

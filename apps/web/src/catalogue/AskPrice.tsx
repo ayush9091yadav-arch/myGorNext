@@ -11,13 +11,7 @@ export const onRequest = (price: ProductPrice | undefined, withheld?: PriceWithh
  * Ruling 433 (review point 30): a white "Ask the price" button under "Price on request" that
  * calls GroNext's one number (owner 03-12-2026). No number known, no button.
  */
-export function AskPrice({
-  name,
-  className,
-}: {
-  name: string;
-  className?: string;
-}) {
+export function AskPrice({ name, className }: { name: string; className?: string }) {
   const href = useCallHref();
   if (!href) return null;
   return (

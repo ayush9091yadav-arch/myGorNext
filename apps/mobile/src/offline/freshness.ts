@@ -1,4 +1,4 @@
-import { OFFLINE_MAX_AGE_MS } from '@mygronext/shared';
+import { CANT_REACH_TEXT, OFFLINE_MAX_AGE_MS } from '@mygronext/shared';
 
 /**
  * Block-gaps ruling (08-12-2026). Two rules on the phone's last successful signed-in contact with
@@ -21,4 +21,5 @@ export function offlineExpired(lastContactAt: number | null, now: number): boole
   return lastContactAt === null || now - lastContactAt > OFFLINE_LIMIT_MS;
 }
 
-export const CONNECT_TO_CONTINUE = 'Connect to the internet to continue';
+// H2 (UX review 09-12-2026): the same neutral words as every other "no answer".
+export const CONNECT_TO_CONTINUE = CANT_REACH_TEXT;

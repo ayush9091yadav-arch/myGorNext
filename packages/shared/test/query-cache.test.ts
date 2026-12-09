@@ -269,8 +269,8 @@ describe('QueryCache (Ruling 396)', () => {
   it('words: the offline bar and the disabled Place order', () => {
     const ms = new Date(2026, 10, 23, 9, 5).getTime();
     expect(savedAtText(ms)).toBe('23-11 09:05');
-    expect(offlineBarText(ms)).toBe('You’re offline · showing saved info from 23-11 09:05');
-    expect(offlineBarText(null)).toBe('You’re offline');
+    expect(offlineBarText(ms)).toBe('Can’t reach myGroNext · showing saved info from 23-11 09:05');
+    expect(offlineBarText(null)).toBe('Can’t reach myGroNext');
     expect(PLACE_ORDER_OFFLINE).toBe('Connect to the internet to place the order');
   });
 });

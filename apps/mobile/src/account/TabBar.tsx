@@ -97,12 +97,15 @@ const TAB_ICON: Record<Tab, IconName> = {
   account: 'account',
 };
 
-/** The Cart tab's count: lines in the cart, "99+" past 99; null when empty. */
+/**
+ * The Cart tab's count: units in the cart (L1, UX review 09-12-2026: the same count as the cart's
+ * "Subtotal (N items)"), "99+" past 99; null when empty.
+ */
 export const tabBadge = (n: number): string | null => (n <= 0 ? null : n > 99 ? '99+' : String(n));
 
 /**
  * Ruling 348: Home · Shop · Cart · You (the Amazon India pattern); the Cart tab carries a small
- * amber count of its lines.
+ * amber count of its units (L1, UX review 09-12-2026; was its lines).
  *
  * The bottom tab bar (owner 27-11-2026, Amazon's own): white, 54 pt plus the bottom inset, a
  * hairline on top, 24 pt outline icons and 11 pt labels in black; the open tab in Amazon's teal
@@ -116,13 +119,13 @@ export function TabBar({
   tabs,
   current,
   onPick,
-  cartLines = 0,
+  cartUnits = 0,
 }: {
   tabs: readonly Tab[];
   current: Tab;
   onPick: (tab: Tab) => void;
-  /** Lines in the cart, for the Cart tab's badge. */
-  cartLines?: number;
+  /** Units in the cart (L1), for the Cart tab's badge. */
+  cartUnits?: number;
 }) {
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
@@ -131,17 +134,17 @@ export function TabBar({
   const barRight = statusColumn(win.width, win.height, insets.right) ? 0 : insets.right;
   const step = rail ? RAIL_STEP : (win.width - insets.left - barRight) / Math.max(1, tabs.length);
   const slide = useTabSlide(tabs.indexOf(current), step);
-  const pop = useBadgePop(tabs.includes('cart') ? tabBadge(cartLines) : null);
+  const pop = useBadgePop(tabs.includes('cart') ? tabBadge(cartUnits) : null);
   const items = tabs.map((tab) => {
     const on = tab === current;
-    const badge = tab === 'cart' ? tabBadge(cartLines) : null;
+    const badge = tab === 'cart' ? tabBadge(cartUnits) : null;
     return (
       <Pressable
         key={tab}
         accessibilityRole="tab"
         accessibilityLabel={
           badge
-            ? `${TAB_LABEL[tab]}, ${cartLines} ${cartLines === 1 ? 'item' : 'items'}`
+            ? `${TAB_LABEL[tab]}, ${cartUnits} ${cartUnits === 1 ? 'item' : 'items'}`
             : TAB_LABEL[tab]
         }
         accessibilityState={{ selected: on }}
@@ -240,7 +243,8 @@ const s = StyleSheet.create({
     borderRightColor: t.line300,
     backgroundColor: t.surface,
   },
-  tabRail: { flex: 0, height: 64 },
+  // flex: 0 is 'flex: 0 1 0%' on the web: a 0% basis beat the height and every rail tab was 0 px high (UX review M8)
+  tabRail: { flexGrow: 0, flexShrink: 0, flexBasis: 64, height: 64 },
   tab: {
     flex: 1,
     height: 54,

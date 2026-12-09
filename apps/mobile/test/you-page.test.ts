@@ -455,7 +455,9 @@ describe('Outstanding rows open their document (Ruling 385)', () => {
     const tree = render(os.OpenItemRow, { item: cheque, badge });
     expect(all(tree).some((e) => e.props['accessibilityRole'] === 'button')).toBe(false);
     // the screen hands the row a press only through openItemOpens(i, mayDetail)
-    expect(src('account/OutstandingScreen.tsx')).toMatch(/openItemOpens\(i, mayDetail\)/);
+    expect(src('account/OutstandingScreen.tsx')).toMatch(
+      /openItemOpens\((?:item\.)?i, mayDetail\)/,
+    );
     expect(src('account/HomeScreen.tsx')).toMatch(/openItemOpens\(i, mayDetail\)/);
     expect(src('Home.tsx')).toMatch(
       /<OutstandingScreen[\s\S]*?mayDetail=\{can\(me\.role, 'documents\.pdf'\)\}/,

@@ -21,6 +21,21 @@ export function setRealProvider(p: AppPushProvider | null): void {
   real = p ?? realProvider;
 }
 
+/**
+ * UX review 09-12-2026, M9: one GET of the push state at a time. A cold Home asked twice at once
+ * (the switch's load and the sign-in sync); a read already on its way is shared, never cached
+ * past its answer, so a later read still sees a change.
+ */
+let reading: Promise<PushStateResponse['data']> | null = null;
+export function readPushState(): Promise<PushStateResponse['data']> {
+  reading ??= apiGet(PATH, PushStateResponse)
+    .then((r) => r.data)
+    .finally(() => {
+      reading = null;
+    });
+  return reading;
+}
+
 const providerFor = (mode: 'live' | 'fake'): AppPushProvider => (mode === 'fake' ? fake : real);
 const platform = (): Exclude<PushPlatform, 'web'> => (Platform.OS === 'ios' ? 'ios' : 'android');
 
@@ -30,7 +45,7 @@ export async function loadPush(features: {
   if (!features.push) return { state: 'hidden', mode: 'live' };
   let s: PushStateResponse['data'];
   try {
-    s = (await apiGet(PATH, PushStateResponse)).data;
+    s = await readPushState();
   } catch {
     return { state: 'hidden', mode: 'live' };
   }
@@ -42,7 +57,7 @@ export async function loadPush(features: {
 
 export async function turnOn(): Promise<'on' | 'blocked' | 'failed'> {
   try {
-    const s = (await apiGet(PATH, PushStateResponse)).data;
+    const s = await readPushState();
     const p = providerFor(s.mode);
     if (!p.capable()) return 'failed';
     if ((await p.request()) !== 'granted') return 'blocked';
@@ -69,7 +84,7 @@ export async function turnOff(): Promise<boolean> {
  */
 export async function syncPush(): Promise<void> {
   try {
-    const s = (await apiGet(PATH, PushStateResponse)).data;
+    const s = await readPushState();
     const p = providerFor(s.mode);
     if (!p.capable()) return;
     if ((await p.permission()) !== 'granted') {
@@ -102,7 +117,7 @@ export async function pushAskDue(
   if (!features.push || !sessionOk || !real.capable()) return false;
   try {
     if (!askScheduleDue(await loadAskState(), now)) return false;
-    const s = (await apiGet(PATH, PushStateResponse)).data;
+    const s = await readPushState();
     if (s.on) return false;
     const p = providerFor(s.mode);
     return p.capable() && (await p.permission()) !== 'granted';

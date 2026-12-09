@@ -301,7 +301,7 @@ export const ORDER_NOTICE_STATES: readonly OrderNoticeState[] = [
 const ORDER_NOTICE: Readonly<Record<OrderNoticeState, { title: string; body: string }>> = {
   received: { title: 'received by GroNext', body: 'GroNext team will confirm it.' },
   part_approved: {
-    title: 'partially approved',
+    title: 'is being approved', // H4 (UX review 09-12-2026)
     body: "Some approvals are done. We'll update you soon.",
   },
   approved: { title: 'approved', body: 'GroNext approved your order request.' },

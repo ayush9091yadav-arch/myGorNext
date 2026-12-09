@@ -205,7 +205,7 @@ export function OrderRailsView({
 }) {
   return (
     <>
-      <RailSheet title="Buy it again" items={again} onProduct={onProduct} />
+      <RailSheet title="Buy again" items={again} onProduct={onProduct} />
       <RailSheet title="Related to items you viewed" items={related} onProduct={onProduct} />
       <RailSheet title="Recommended for you" items={recommended} onProduct={onProduct} />
       <RailSheet
@@ -290,7 +290,7 @@ export function BuyAgainTab({ onProduct }: { onProduct: (id: string) => void }) 
     );
   return (
     <Sheet label="Buy again">
-      <SectionHeader title="Bought before" quiet />
+      <SectionHeader title="Buy again" quiet />
       <ProductRail items={again} onOpen={onProduct} />
     </Sheet>
   );

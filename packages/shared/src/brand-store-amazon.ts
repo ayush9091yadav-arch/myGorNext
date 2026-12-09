@@ -134,7 +134,9 @@ export function storeSchemes(
   return (letters ?? [])
     .filter(
       (l) =>
-        l.kind === 'gronext_scheme' && !l.older && (l.brandCode === null || l.brandCode === brandCode),
+        l.kind === 'gronext_scheme' &&
+        !l.older &&
+        (l.brandCode === null || l.brandCode === brandCode),
     )
     .sort((a, b) => b.letterDate.localeCompare(a.letterDate));
 }

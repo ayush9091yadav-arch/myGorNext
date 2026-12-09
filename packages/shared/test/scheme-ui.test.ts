@@ -78,10 +78,15 @@ describe('Schemes screens: the words around the server words (owner 04-12-2026)'
       daysLeft: '15 days left',
       bar: 0.3333,
       gap: 'Add 4 more for 1 free',
-      earned: 'Earned ₹12,000',
-      reward: 'Reward: to be confirmed by GroNext team',
+      // H3: an estimate until GroNext confirms; the reward line is not repeated under it
+      earned: 'Estimated ₹12,000 (to be confirmed by GroNext team)',
+      reward: null,
       pill: null,
     });
+    const confirmed = schemeCardView(
+      card({ progress: { ...progress, rewardChoice: 'cn', rewardText: 'Reward: Credit note' } }),
+    );
+    expect(confirmed).toMatchObject({ earned: 'Earned ₹12,000', reward: 'Reward: Credit note' });
     expect(v.label).toContain('Add 4 more for 1 free');
   });
 
@@ -113,8 +118,16 @@ describe('Schemes screens: the words around the server words (owner 04-12-2026)'
 
   it('earned is the credit note net of returns taken back; on hold when only that', () => {
     expect(schemeEarnedText({ earnedAmount: 12000, adjustedAmount: 4000, onHoldAmount: 0 })).toBe(
-      'Earned ₹8,000',
+      'Estimated ₹8,000 (to be confirmed by GroNext team)',
     );
+    expect(
+      schemeEarnedText({
+        earnedAmount: 12000,
+        adjustedAmount: 4000,
+        onHoldAmount: 0,
+        rewardChoice: 'cn',
+      }),
+    ).toBe('Earned ₹8,000');
     expect(schemeEarnedText({ earnedAmount: 0, adjustedAmount: 0, onHoldAmount: 500 })).toBe(
       '₹500 on hold',
     );

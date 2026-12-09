@@ -153,8 +153,8 @@ describe('a scheme card', () => {
       'LED TV: buy 6, get 1 free',
       'Buy 6, get 1 free',
       'Add 4 more for 1 free',
-      'Earned ₹12,000',
-      'Reward: to be confirmed by GroNext team',
+      // H3 (UX review 09-12-2026): an estimate until GroNext confirms it
+      'Estimated ₹12,000 (to be confirmed by GroNext team)',
       'Valid till 19-12-2026',
       '15 days left',
     ])

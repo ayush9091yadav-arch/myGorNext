@@ -471,7 +471,7 @@ describe('catalogue: product page', () => {
     expect(price).toHaveTextContent('₹54,990');
     expect(price).toHaveTextContent('incl. GST');
     expect(price).not.toHaveTextContent(/Indicative|invoice price/);
-    expect(price).toHaveTextContent('Price from 01-11-2026');
+    expect(price).toHaveTextContent('Price since 01-11-2026');
 
     const specs = within(screen.getByRole('table', { name: 'Specifications' }));
     const row = (h: string) => specs.getByRole('rowheader', { name: h }).closest('tr');
@@ -569,7 +569,7 @@ describe('catalogue: product page', () => {
     f.api({ [`GET /catalogue/products/${PID(1)}`]: [ok({ data, asOf: body.asOf })] });
     await open(`#product/${PID(1)}`, as('viewer'));
     expect(await screen.findByText('Prices are not shown on this login')).toBeInTheDocument();
-    expect(visible()).not.toMatch(/₹|Indicative|Price from/);
+    expect(visible()).not.toMatch(/₹|Indicative|Price (from|since)/);
   });
 
   it('an unknown product: the standard empty state with Go to Shop (review P1 point 41)', async () => {

@@ -142,9 +142,7 @@ export const smallStore = (d: Pick<BrandStore, 'total' | 'groups'>): boolean =>
 export function brandTabs(d: Pick<BrandStore, 'groups' | 'offers' | 'total'>): BrandTab[] {
   // v3 (owner 27-11, "like amazon"): every store with 2+ groups has its group tabs
   const groups: BrandTab[] =
-    d.groups.length < 2
-      ? []
-      : d.groups.map((g) => ({ key: g.slug, label: g.name, group: g.slug }));
+    d.groups.length < 2 ? [] : d.groups.map((g) => ({ key: g.slug, label: g.name, group: g.slug }));
   const offers: BrandTab[] =
     d.offers.length > 0 ? [{ key: 'offers', label: BRAND_STORE_TITLE.offers }] : [];
   return [{ key: 'all', label: 'Home' }, ...groups, ...offers];
@@ -233,7 +231,10 @@ export function rangeProducts<T extends { id: string }>(
   const out =
     fresh.length >= STORE_RANGE_MIN
       ? fresh
-      : [...fresh, ...products.filter((p) => shown.has(p.id)).slice(0, STORE_RANGE_MIN - fresh.length)];
+      : [
+          ...fresh,
+          ...products.filter((p) => shown.has(p.id)).slice(0, STORE_RANGE_MIN - fresh.length),
+        ];
   return out.slice(0, STORE_RANGE_PRODUCTS);
 }
 
