@@ -55,7 +55,19 @@ export interface OrderRow {
   pickup_state_at: Date | null;
 }
 
-const ORDER_COLUMNS = `o.id, o.person_id, o.units, o.line_count, o.total_incl_gst::text AS total_incl_gst,
+// Owner 09-12-2026: once Sales Connect decided a line (changed / declined), the order's total and units are the
+// approved ones (changed: approved units x approved price; declined: 0; others as sent). Before that, as sent.
+const DECIDED = `EXISTS (SELECT 1 FROM dealer.order_line d WHERE d.order_id = o.id AND d.outcome IN ('changed', 'declined'))`;
+const ORDER_COLUMNS = `o.id, o.person_id,
+  CASE WHEN ${DECIDED} THEN (SELECT COALESCE(sum(CASE l.outcome WHEN 'changed' THEN COALESCE(l.approved_units, l.units)
+    WHEN 'declined' THEN 0 ELSE l.units END), 0)::int FROM dealer.order_line l WHERE l.order_id = o.id)
+    ELSE o.units END AS units,
+  o.line_count,
+  (CASE WHEN ${DECIDED} THEN (SELECT COALESCE(sum(CASE l.outcome
+      WHEN 'changed' THEN COALESCE(l.approved_units, l.units) * COALESCE(l.approved_unit_price, l.unit_price_incl_gst)
+      WHEN 'declined' THEN 0 ELSE l.units * l.unit_price_incl_gst END), 0)
+      FROM dealer.order_line l WHERE l.order_id = o.id)
+    ELSE o.total_incl_gst END)::numeric(14,2)::text AS total_incl_gst,
   o.ship_to_address, o.ship_to_lines, o.remarks, o.partner_ref, o.created_at, o.state, o.state_at,
   o.push_state, o.fulfilment, o.pickup_branch, o.pickup_branch_name,
   to_char(o.pickup_date, 'YYYY-MM-DD') AS pickup_date, o.pickup_slot, o.pickup_slot_label,
@@ -293,7 +305,13 @@ export async function orderDetail(
       brand: l.brand,
       units: l.units,
       unitPriceInclGst: fromPaise(toPaise(l.unit)),
-      lineTotalInclGst: lineTotal(fromPaise(toPaise(l.unit)), l.units),
+      // Owner 09-12-2026: a changed line totals at its approved units and price; a declined one at nothing
+      lineTotalInclGst:
+        l.outcome === 'declined'
+          ? lineTotal(fromPaise(toPaise(l.unit)), 0)
+          : l.outcome === 'changed' && l.approved_unit_price !== null
+            ? lineTotal(fromPaise(toPaise(l.approved_unit_price)), l.approved_units ?? l.units)
+            : lineTotal(fromPaise(toPaise(l.unit)), l.units),
       bundle:
         l.add_ons === null
           ? null

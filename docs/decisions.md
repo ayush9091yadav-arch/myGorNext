@@ -4184,3 +4184,11 @@ It went to the person and to every Owner of the person's stores, so an Owner (of
 "your account" alerts for other people's sign-ins and thought their own account was used. Now the WhatsApp goes only
 to the person who signed in; the store's other Owners keep the e-mail, which names the person. Undo: drop the
 `!r.self` skip in `notify/message-dispatcher.ts`.
+
+## Ruling 539 (owner 09-12-2026): a decided order shows the approved totals
+
+When Sales Connect changes a line (other units or price) or declines it, the order's line total and order total (and
+units) in the app are the approved ones: changed = approved units x approved price, declined = 0, other lines as sent.
+The store's asked price stays on the line. Before any line is decided the totals are as sent. Server only
+(`orders.repo.ts` ORDER_COLUMNS and the detail's line totals); no app update needed. Sales Connect takes the same
+approved price, with the NLC at the decision, into the order's own rows.
