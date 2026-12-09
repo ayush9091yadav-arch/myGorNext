@@ -28,15 +28,20 @@ export const pendingOps = (): CartOp[] => {
   const d = queryCache.peek<CartOp[]>(PENDING_KEY)?.data;
   return Array.isArray(d) ? d : [];
 };
-const setPending = (ops: CartOp[]) => {
-  if (ops.length === 0) queryCache.remove(PENDING_KEY);
-  else queryCache.set(PENDING_KEY, { data: ops });
+/**
+ * `epoch` (queryCache.epoch(), read before the network was used): nothing is written when the
+ * saved copies were wiped since, that is, when the store was switched or the person logged out
+ * while the call was out. The answer then belongs to the old store (bug hunt 09-12-2026, H2).
+ */
+const setPending = (ops: CartOp[], epoch?: number) => {
+  if (ops.length === 0) queryCache.remove(PENDING_KEY, epoch);
+  else queryCache.set(PENDING_KEY, { data: ops }, epoch);
 };
 
 /** Keep the server's answer to a change as the cart copy (its as-of stays the last one). */
-export function keepCart(cart: Cart): void {
+export function keepCart(cart: Cart, epoch?: number): void {
   const asOf = queryCache.peek<{ asOf?: string }>(CART_KEY)?.data.asOf ?? new Date().toISOString();
-  queryCache.set(CART_KEY, { data: { data: cart, asOf }, asOf });
+  queryCache.set(CART_KEY, { data: { data: cart, asOf }, asOf }, epoch);
 }
 
 /**
@@ -44,10 +49,11 @@ export function keepCart(cart: Cart): void {
  * order: only add / set units / remove.
  */
 export async function changeCart(op: CartOp): Promise<{ cart: Cart | null; note: string | null }> {
+  const epoch = queryCache.epoch();
   const waiting = pendingOps();
   const keep = () => {
     if (waiting.length >= MAX_PENDING) return { cart: null, note: OFFLINE_FULL_TEXT };
-    setPending(enqueue(waiting, op));
+    setPending(enqueue(waiting, op), epoch);
     return { cart: null, note: OFFLINE_SAVED_TEXT };
   };
   if (waiting.length > 0 || queryCache.getStatus().offline) {
@@ -64,11 +70,13 @@ export async function changeCart(op: CartOp): Promise<{ cart: Cart | null; note:
         : op.kind === 'set'
           ? await orderingApi.setUnits(op.lineId, op.units)
           : await orderingApi.remove(op.lineId);
+    if (queryCache.epoch() !== epoch) return { cart: null, note: null }; // the old store's answer
     queryCache.setOffline(false);
-    keepCart(cart);
+    keepCart(cart, epoch);
     return { cart, note: null };
   } catch (e) {
     if (!isNetwork(e)) throw e;
+    if (queryCache.epoch() !== epoch) return { cart: null, note: null };
     queryCache.setOffline(true);
     return keep();
   }
@@ -80,13 +88,18 @@ let syncing: Promise<boolean> | null = null;
 export function syncPendingCart(): Promise<boolean> {
   if (syncing) return syncing;
   syncing = (async () => {
+    const epoch = queryCache.epoch();
+    const stale = () => queryCache.epoch() !== epoch;
     const ops = pendingOps();
     if (ops.length === 0) return true;
-    const { left, cart } = await sendOps(ops, orderingApi, isNetwork);
+    const { left, cart } = await sendOps(ops, orderingApi, isNetwork, stale);
+    // The store was switched (or the person logged out) meanwhile: these changes were the old
+    // store's. Nothing more is sent and nothing is written into the new store's copies.
+    if (stale()) return false;
     // Changes made while these were sent stay after them.
     const now = pendingOps();
-    setPending([...left, ...now.slice(ops.length)]);
-    if (cart) keepCart(cart);
+    setPending([...left, ...now.slice(ops.length)], epoch);
+    if (cart) keepCart(cart, epoch);
     queryCache.invalidate(...INVALIDATES.cart);
     return left.length === 0 && now.length === ops.length;
   })().finally(() => {

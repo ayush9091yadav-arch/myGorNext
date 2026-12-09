@@ -93,6 +93,26 @@ store of the person (a switch already running is never started twice and a repea
 drops the notice), or opens the list for a store that is not theirs or a switch that failed. The
 notice stays pending through the switch; the Home of the new store opens it, once.
 
+**Where the phone finds `n` and `firm` in a tap (Ruling 543).** The two fields are sent at the top
+of the payload (above), and the two systems hand them to the app in different places. The app
+reads all of them (`tapOf` in `push/provider.ts`), in this order:
+
+| Phone   | Where the fields are                                                                                                                                                               |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Android | `notification.request.content.data`: the tapped notification's extras (app in the background or closed) or the FCM data (banner shown while the app is open).                      |
+| iPhone  | `notification.request.trigger.payload`: the whole APNs payload. On iPhone `content.data` is only the payload's `body` object, which we do not send, so it is empty for our pushes. |
+| Android | `notification.request.trigger.remoteMessage.data`: the FCM message, read last in case a phone leaves `content.data` empty.                                                         |
+
+Until 09-12-2026 only `content.data` was read, so **every tap on an iPhone was ignored**: the app
+came to the front on the screen it was on, and neither switched store nor opened the notice.
+Anything that is not two UUIDs is still ignored. (Not done: also sending the two fields under a
+`body` object in the APNs payload. An iPhone app without this fix would then read them too, but
+the payload would carry them twice; the app update makes it unnecessary.)
+
+A tap that arrives while the person is already switching store by hand is kept (not dropped) and
+runs from the store they land on. The switch itself is described in
+[security.md](security.md#switching-store-the-session-id-is-replaced-not-ended).
+
 ## 3. API
 
 `/v1/me` carries `features.push`: true only when push is offered on the caller's own channel

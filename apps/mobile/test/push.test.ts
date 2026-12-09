@@ -251,6 +251,66 @@ describe('app push (plan 15)', () => {
     expect(native.tap).toBeNull();
   });
 
+  it('push: an iPhone tap is read from trigger.payload, where iOS puts our fields (Ruling 543)', () => {
+    // expo-notifications on iOS: content.data is only the payload's "body" object (we send none),
+    // so it is null; the payload itself, with our `n` and `firm`, is under trigger.payload.
+    const ios = (payload: unknown, data: unknown = null) => ({
+      actionIdentifier: 'expo.modules.notifications.actions.DEFAULT',
+      notification: {
+        request: {
+          identifier: 'x',
+          content: { title: 't', body: 'b', data },
+          trigger: { type: 'push', class: 'UNPushNotificationTrigger', payload },
+        },
+      },
+    });
+    const aps = { alert: { title: 't', body: 'b' }, sound: 'default' };
+    expect(provider.tapOf(ios({ aps, n: N, firm: FIRM }))).toEqual({ n: N, firm: FIRM });
+    // Before the fix only content.data was read: every tap on an iPhone was ignored.
+    expect(provider.tapData(ios({ aps, n: N, firm: FIRM }).notification.request.content.data)).toBe(
+      null,
+    );
+    // Through the live listener, as the phone delivers it.
+    const got: unknown[] = [];
+    const off = provider.realProvider.onTap((d) => got.push(d));
+    native.tap?.(ios({ aps, n: N, firm: FIRM }));
+    native.tap?.(ios({ aps, n: N, firm: 'nope' }));
+    native.tap?.(ios({ aps }));
+    native.tap?.(ios(null));
+    off();
+    expect(got).toEqual([{ n: N, firm: FIRM }]);
+    // content.data wins when it has both (Android, or an iOS payload that had a "body").
+    const OTHER = '1b1c2d3e-4f50-4c3b-9a8e-6f1c2b8e1d2b';
+    expect(provider.tapOf(ios({ aps, n: N, firm: OTHER }, { n: N, firm: FIRM }))).toEqual({
+      n: N,
+      firm: FIRM,
+    });
+  });
+
+  it('push: an Android tap is read from the extras in content.data, or from the FCM message', () => {
+    const android = (data: unknown, trigger: unknown) => ({
+      notification: { request: { identifier: '0:1', content: { title: null, data }, trigger } },
+    });
+    const extras = {
+      n: N,
+      firm: FIRM,
+      'google.message_id': '0:1',
+      'google.sent_time': 1,
+      from: '1',
+    };
+    expect(provider.tapOf(android(extras, { type: 'push', channelId: null }))).toEqual({
+      n: N,
+      firm: FIRM,
+    });
+    expect(
+      provider.tapOf(
+        android(null, { type: 'push', remoteMessage: { data: { n: N, firm: FIRM } } }),
+      ),
+    ).toEqual({ n: N, firm: FIRM });
+    for (const bad of [null, undefined, 'x', 1, {}, { notification: null }, android(null, null)])
+      expect(provider.tapOf(bad)).toBeNull();
+  });
+
   it('push: a push in front shows the banner and sound (no badge) and calls the receive listener', async () => {
     expect(await native.handler?.handleNotification()).toEqual({
       shouldShowBanner: true,

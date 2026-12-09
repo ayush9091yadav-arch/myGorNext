@@ -26,7 +26,10 @@ describe('block gaps: foreground re-check (08-12-2026)', () => {
     expect(s).toMatch(
       /recheckDue\(queryCache\.lastContactAt\(\), Date\.now\(\)\)\) void reload\(\)/,
     );
-    expect(s).toMatch(/err\.status === 401\) signedOut\(\)/);
+    // Ruling 543: a 401 that says "replaced by a store switch" is not a sign-out; any other is.
+    expect(s).toMatch(
+      /err\.status === 401\) \{\s*if \(err\.code !== SESSION_ROTATED && unsureSwitch\(\) === null\) signedOut\(\);/,
+    );
     expect(s).toMatch(/queryCache\.markContact\(\)/);
   });
 });

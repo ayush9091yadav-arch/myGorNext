@@ -217,6 +217,14 @@ export type DeviceList = z.infer<typeof DeviceList>;
 export const SwitchFirmBody = z.strictObject({ firmId: z.uuid() });
 export type SwitchFirmBody = z.infer<typeof SwitchFirmBody>;
 
+/**
+ * Ruling 543: the code of a 401 for a session id that a firm switch replaced in the last two
+ * minutes. It does NOT mean signed out: the session lives on under its new id. A client never
+ * signs out on it and never clears its cookie; a client that holds no newer id asks the switch
+ * again (POST /v1/me/firm with the same firm answers it once more).
+ */
+export const SESSION_ROTATED = 'session_rotated';
+
 /** POST /v1/me/firm: the new firm and role; bearer clients also get the rotated `token`. */
 export const SwitchFirmResponse = z.object({
   firm: FirmChoice,

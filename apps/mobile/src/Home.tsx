@@ -485,20 +485,28 @@ export function Home({ me }: { me: Me }) {
 
   // Ruling 433 (Switch firm): the firm's name opens "Choose firm" (2+ firms only)
   const multiFirm = me.firms.length > 1;
-  const doSwitch = async (firm: { id: string; name: string }): Promise<boolean> => {
-    if (switching) return false;
+  // The guard is a ref, set at once: two taps in one frame both got past the `switching` state
+  // (bug hunt 09-12-2026, M2). 'busy' tells a tapped push to wait for the next Home (M3).
+  const switchingNow = useRef(false);
+  const doSwitch = async (firm: { id: string; name: string }): Promise<boolean | 'busy'> => {
+    if (switchingNow.current) return 'busy';
+    switchingNow.current = true;
     setSwitching(true);
     setError('');
     // On success the session drops this tree at once and remounts it on the new firm, with
     // the PDF cache emptied (Rulings 135, 136); the new tree opens on Home.
     if (!(await switchFirm(firm.id))) {
+      switchingNow.current = false;
       setError(SWITCH_FAILED);
       setSwitching(false);
+      // A push tapped while this switch was running waited for it: run it from here now.
+      retryNotice.current();
       return false;
     }
     showFirmToast(switchedText(firm.name, mayOrder(me)), firm.id);
     return true;
   };
+  const retryNotice = useRef<() => void>(() => undefined);
 
   // Plan 15 (Ruling 326): a tapped push. The open firm's notice opens as a row tap does; another
   // firm of mine is switched to first (the pending notice survives the remount, module memory);
@@ -518,6 +526,7 @@ export function Home({ me }: { me: Me }) {
       }),
     [me, openNotifications],
   );
+  retryNotice.current = handleNotice;
   useEffect(() => {
     handleNotice();
     return onPendingNotice(handleNotice);

@@ -91,9 +91,16 @@ export async function sendOps(
   ops: readonly CartOp[],
   api: CartCalls,
   isNetworkError: (e: unknown) => boolean,
+  /**
+   * True once these changes are no longer this session's to send (the store was switched, or
+   * the person logged out, while they were going out): the rest is not sent at all. They were
+   * made in the old store's cart and must never land in another store's (bug hunt 09-12-2026, H2).
+   */
+  stale: () => boolean = () => false,
 ): Promise<{ left: CartOp[]; cart: Cart | null }> {
   let cart: Cart | null = null;
   for (let i = 0; i < ops.length; i++) {
+    if (stale()) return { left: [], cart: null };
     const op = ops[i] as CartOp;
     try {
       cart =

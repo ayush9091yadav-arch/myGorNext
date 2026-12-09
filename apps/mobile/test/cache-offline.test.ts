@@ -159,7 +159,8 @@ describe('the encrypted offline file (Ruling 396)', () => {
       /setOnUnauthenticated\(\(\) => \{\s*if \(signedInRef\.current\) signedOut\(\);/,
     );
     // A firm switch drops the old firm's tree and its saved copies.
-    expect(s).toMatch(/drop: \(\) => \{[\s\S]*?void wipeOffline\(\);/);
+    expect(s).toMatch(/const drop = useCallback\(\(\) => \{[\s\S]*?void wipeOffline\(\);/);
+    expect(s).toMatch(/openFirm\(firmId, \{ drop, reload \}\)/);
     // Ruling 455: the admin's clear (`me.clearCache`) wipes the PDFs and the saved copies before
     // the fresh `/me` is kept, and remounts an open tree; no logout, no token change.
     const clear = /if \(me\.clearCache === true\) \{([\s\S]*?)\n {6}\}/.exec(s)?.[1];

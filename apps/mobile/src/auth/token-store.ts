@@ -34,8 +34,25 @@ async function read(key: string): Promise<string | null> {
   }
 }
 
+/**
+ * What the keychain says about the session (bug hunt 09-12-2026, M1). `unavailable`: it could not
+ * be read just now (an iPhone that is locked, or was started in the background while locked,
+ * refuses WHEN_UNLOCKED items). That is NOT "signed out": nobody is signed out, and nothing is
+ * wiped, on it.
+ */
+export type SessionRead =
+  { state: 'ok'; sid: string } | { state: 'none' } | { state: 'unavailable' };
+
 export const tokenStore = {
   getSession: (): Promise<string | null> => read(SESSION),
+  sessionState: async (): Promise<SessionRead> => {
+    try {
+      const sid = await SecureStore.getItemAsync(SESSION, OPTS);
+      return sid ? { state: 'ok', sid } : { state: 'none' };
+    } catch {
+      return { state: 'unavailable' };
+    }
+  },
   setSession: (t: string): Promise<void> => SecureStore.setItemAsync(SESSION, t, OPTS),
   getDevice: (): Promise<string | null> => read(DEVICE),
   setDevice: (t: string): Promise<void> => SecureStore.setItemAsync(DEVICE, t, OPTS),
