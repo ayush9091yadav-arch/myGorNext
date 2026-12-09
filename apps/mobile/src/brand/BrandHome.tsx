@@ -11,12 +11,12 @@ import { tokenStore } from '../auth/token-store';
 import { appHeaders } from '../api/client';
 import { BrandHomePage } from './BrandHomePage';
 import { pop, push, type ShopRoute } from '../shop/model';
-import { Chip, HelpCard } from '../account/ui';
+import { HelpCard } from '../account/ui';
 import { Icon } from '../account/icons';
 import { Btn } from '../ordering/ui';
 import { SHEET_MAX } from '../ui/layout';
 import { fontFamily, r, t, TARGET } from '../theme';
-import { brandNames, brandSwitch, loginNote, validScope, type BrandScope } from './brandHomeModel';
+import { brandNames, loginNote, type BrandScope } from './brandHomeModel';
 import { BrandViewContext, brandDisplayRole, type BrandView } from './brandView';
 
 /** What the brand landing offers: one entry per brand, the search, and Log out. Nothing else. */
@@ -125,13 +125,12 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
   const { logout } = useSession();
   const [stack, setStack] = useState<ShopRoute[]>([]);
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
-  const [picked, setPicked] = useState<BrandScope>(null);
   const [account, setAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // a brand taken off the login (the next /me) falls back to all
-  const scope = validScope(view.brands, picked);
-  const chips = brandSwitch(view, scope);
+  // Owner 09-12-2026: no brand switch; Home always shows all the login's brands (the brands
+  // themselves are the round logos in the shortcut row).
+  const scope: BrandScope = null;
 
   // The bearer for catalogue photo and brand art requests, as the store Home gives it.
   useEffect(() => {
@@ -199,23 +198,6 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
               }
             />
           </View>
-          {home && chips.length > 0 && (
-            <View style={s.switchBand}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={[
-                  s.switch,
-                  { paddingLeft: 12 + insets.left, paddingRight: 12 + insets.right },
-                ]}
-                accessibilityLabel="Show brand"
-              >
-                {chips.map((c) => (
-                  <Chip key={c.key} label={c.label} on={c.on} onPress={() => setPicked(c.scope)} />
-                ))}
-              </ScrollView>
-            </View>
-          )}
           {!home && (
             <ShopTab
               stack={stack}
@@ -261,12 +243,6 @@ const s = StyleSheet.create({
   // the store shell's band behind the search (Home.tsx `top`): the hairline under it
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
   you: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
-  switchBand: {
-    backgroundColor: t.cardBg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: t.line300,
-  },
-  switch: { gap: 8, paddingVertical: 8 },
   // the store's bottom sheet (FirmSwitch): the same scrim, corners, grab and head
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },
   outside: { flex: 1 },

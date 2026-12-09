@@ -226,11 +226,10 @@ code in the **app only** and sees the products and brand pages of their allowed 
   log. Prices: the catalogue NLC (one for every store) unless `BRAND_VIEW_PRICES=false`.
 - App screens: only the Home is a brand screen (`apps/mobile/src/brand/BrandHome.tsx` the shell, `BrandHomePage.tsx`
   the page, `brandHomeModel.ts` its hook-free model), built from the store Home's own parts: shortcut row, banner
-  slider, the cards' box over the banner's foot (here one range summary: products, offers live, new launches), 2 x 2
+  slider, 2 x 2
   cards, category tiles, offer cards, price chips, product rails, skeletons, the error state and the bottom sheet
-  ("Your login", with Log out). With 2 or more brands a switch (the store's filter chips) scopes every part of Home to
-  one brand by adding `brand=<slug>` to its reads; the server still limits every read to the session's brands, so a
-  scope can only narrow. The search bar, search, results, product page, brand store and offers are the store app's own
+  ("Your login", with Log out). Home always shows all the login's brands (no switch, no range summary: owner
+  09-12-2026); the server limits every read to the session's brands. The search bar, search, results, product page, brand store and offers are the store app's own
   screens (`ShopSearch`, `ShopTab`) in `BrandViewContext`, with the photo bearer (`PhotoAuth`) given as the store Home
   gives it. The search screen's panel is fed from the brand Home's reads (the login's brands and categories,
   `brandSearchPanel`); the store's panel read (`/catalogue/searches`) stays off the allow-list. The Home reads only

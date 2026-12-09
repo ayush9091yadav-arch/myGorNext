@@ -4087,6 +4087,10 @@ Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
   an API allow-list (`@BrandView`), app-only sign-in, and a brand Home screen (BrandHome). Owner 09-12-2026: the Home is
   the only brand-specific screen; search, results, product page and brand page are the store app's own screens, and
   the photo bearer is given on the brand app as on the store Home (brand photos did not load before).
+- Owner 09-12-2026, after seeing the redesign: **no range summary card** (products / offers live / new launches
+  counts) and **no brand switch** (All brands / each brand) on the brand Home. Home always shows all the login's
+  brands; the brands are the round logos in the shortcut row (each opens that brand's page). This replaces those two
+  parts of the redesign note below.
 - Owner 09-12-2026 (review and redesign of the brand Home; the first one was "very bland and not enough components").
   Home answers one question first, "what of my brand is live on myGroNext": the slider (offer, new launches, store),
   then one summary card with the range's real counts (products, offers live, new launches; server totals, a 0 is

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   BANNER_ASPECT,
-  BANNER_CARD_OVERLAP,
   BrandStoreResponse,
   OffersResponse,
   ProductsResponse,
@@ -17,7 +16,7 @@ import {
 import { HelpCard, SectionHeader, Sheet } from '../account/ui';
 import { Icon } from '../account/icons';
 import { useAccountQuery, type AccountQueryState } from '../account/useAccountQuery';
-import { BannerCarousel, ShortcutRowView, s as hero, type ShortcutTile } from '../home/Hero';
+import { BannerCarousel, ShortcutRowView, type ShortcutTile } from '../home/Hero';
 import { brandStoreQueryPath, OfferGrid } from '../shop/BrandStoreScreen';
 import { CategoryTiles } from '../shop/HomeRails';
 import { QuadRow, RailSheet } from '../shop/Landing';
@@ -40,17 +39,12 @@ import {
   brandSearchPanel,
   brandSlides,
   categoryRails,
-  countOf,
   groupsOf,
-  lastValidTo,
   offerHighlights,
   loginNote,
-  rangeCards,
-  rangeTitle,
   scopeBrands,
   scoped,
   type BrandScope,
-  type RangeCard,
 } from './brandHomeModel';
 import { setBrandSearchPanel, type BrandView } from './brandView';
 
@@ -71,70 +65,6 @@ function BrandRead({
     report(slug, { state, data: state === 'ok' ? data : undefined, code, retry });
   }, [slug, report, state, data, code, retry]);
   return null;
-}
-
-/**
- * The range summary over the banner's foot: one white card (the store Home cards' box, title and
- * 28 pt figure) with the scope's real counts side by side, each opening its list. All three show
- * at once on a phone; a count still loading is a grey bar of the figure's size, so nothing moves.
- */
-function RangeSummary({
-  title,
-  cards,
-  onOpen,
-}: {
-  title: string;
-  cards: readonly RangeCard[];
-  onOpen: (r: ShopRoute) => void;
-}) {
-  return (
-    <View style={s.range} accessibilityLabel={title}>
-      <Text style={hero.cardTitle} numberOfLines={2} accessibilityRole="header">
-        {title}
-      </Text>
-      <View style={s.rangeRow}>
-        {cards.map((c, i) => {
-          const route = c.route;
-          const body = (
-            <>
-              {c.big === null ? (
-                <SkeletonPulse label={`Loading ${c.title}`}>
-                  <SkeletonBlock width={44} height={26} radius={4} style={s.figBar} />
-                </SkeletonPulse>
-              ) : (
-                <Text style={[hero.big, s.fig, route === null && s.figQuiet]} numberOfLines={1}>
-                  {c.big}
-                </Text>
-              )}
-              <Text style={[s.rangeLabel, route !== null && s.rangeLink]} numberOfLines={1}>
-                {c.title}
-              </Text>
-              <Text style={s.rangeNote} numberOfLines={1}>
-                {c.big === null ? '\u00A0' : c.note}
-              </Text>
-            </>
-          );
-          const box = [s.rangeCell, i > 0 && s.rangeRule];
-          const label = c.big === null ? c.title : `${c.title}: ${c.big}. ${c.note}`;
-          return route === null ? (
-            <View key={c.key} style={box} accessible accessibilityLabel={label}>
-              {body}
-            </View>
-          ) : (
-            <Pressable
-              key={c.key}
-              accessibilityRole="link"
-              accessibilityLabel={label}
-              onPress={() => onOpen(route)}
-              style={({ pressed }) => [...box, pressed && s.pressed]}
-            >
-              {body}
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
-  );
 }
 
 /** A category rail with its own read: the rail's skeleton while it loads, nothing when empty. */
@@ -248,14 +178,6 @@ export function BrandHomePage({
 
   const slides = brandSlides(stores, liveByBrand);
   const settled = (q: { state: AccountQueryState }) => q.state !== 'loading';
-  const cards = rangeCards({
-    scope,
-    products: countOf(base.state, baseD?.total),
-    categories: baseD ? baseD.facets.groups.filter((g) => g.count > 0).length : 0,
-    offers: countOf(offersQ.state, ok(offersQ)?.offers.length),
-    offersTo: offers === null ? null : lastValidTo(offers),
-    fresh: countOf(freshQ.state, ok(freshQ)?.total),
-  });
   const groups = groupsOf(stores, wide ? 8 : 6);
   const quadsReady = settled(freshQ) && settled(bestQ) && settled(offeredQ);
   const quadsAll = brandQuads({
@@ -327,17 +249,7 @@ export function BrandHomePage({
             />
           )
         )}
-        {!nothing && (
-          <View
-            style={
-              slides.length > 0 || storesLoading
-                ? { marginTop: -BANNER_CARD_OVERLAP * (heroW / 390) }
-                : s.cardsAlone
-            }
-          >
-            <RangeSummary title={rangeTitle(brands)} cards={cards} onOpen={open} />
-          </View>
-        )}
+        {/* Owner 09-12-2026: no range summary card (counts) on the brand home. */}
       </View>
 
       {empty && (
@@ -453,7 +365,6 @@ export function BrandHomePage({
 const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: t.pageBg },
   body: { gap: cardGap },
-  cardsAlone: { paddingTop: 12 },
   // the store Home card's box (Hero `card`), one card across the page
   range: {
     marginHorizontal: 12,
