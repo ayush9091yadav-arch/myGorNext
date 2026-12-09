@@ -4567,3 +4567,26 @@ Left out, because the day's main already decided otherwise:
 
 Proof: `reports/2026-12-09-redesign-apply/` (outside the repo; made-up data; phone 390 and iPad 820, before and after
 on the same data). Ships as an OTA (JS only). Undo: revert the branch `redesign/apply-2026-12-09`; nothing is stored.
+
+## Ruling 553 (PROPOSED, not approved): motion on Emil Kowalski's rules, sheets you can drag, toasts, press feedback everywhere
+
+**PROPOSED, not approved.** Branch `redesign/v3-research`; proof and reasons in `reports/2026-12-09-redesign-v3/`
+(outside the repo). Presentation and interaction only: no API call, data, permission, role, navigation target,
+validation or error condition changes; every testID and accessibility label is kept (two back labels now say "You",
+the tab's name, instead of "Account").
+
+(a) **Curves**: every app and web motion uses three curves (ease-out `0.23,1,0.32,1`; ease-in-out `0.77,0,0.175,1`;
+sheet `0.32,0.72,0,1`) instead of the weaker built-in cubic. Badge pop 1.12 (was 1.2); tab fade 120 ms from 0.5.
+(b) **Sheets**: one shared sheet (`ui/Sheet.tsx`); the backdrop fades while the sheet rises (it used to slide up with
+it); the sheet follows a drag down and closes on a flick or past 40%. Added to cart: the toast shows at once while
+suggestions load (it used to be silent for up to 2.5 s), at the bottom of the screen.
+(c) **Press feedback**: every tappable control that had none dims while pressed (187 controls).
+(d) **Entrances** only on rare screens (Order sent, empty states). No stagger on daily lists.
+(e) **Web**: press scale on buttons and cards, sheet and backdrop entrances, the product photo moves into the
+product page (View Transitions), all off under reduced motion.
+(f) **Fixes found by the reviews**: the iPad product gallery is one photo wide (the title had wrapped a letter a line);
+the cart's "Saving your cart changes…" line keeps its room (the lines no longer jump); brand circles without a logo
+show two initials; the announcement bell keeps its size; the plain brand hero has no shadow halo.
+
+Kept as the owner chose: yellow "Send order request" (owner 28-11; `design-tokens.md`'s btnBuy line is older), tab
+fade, the own-built screen slide, Home slider auto-advance, login motion. Undo: revert the branch; nothing is stored.

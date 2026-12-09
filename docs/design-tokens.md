@@ -65,24 +65,50 @@ Home account card, banner with its cards) so nothing moves when the data arrives
 
 ## Motion (Ruling 547)
 
-`MOTION` in `apps/mobile/src/ui/motion.ts` (phone app only; the web has no such motion). Every motion is short, starts
-when the finger goes down or the state changes, and never delays a tap or a screen change. All of them ease out
-(`Easing.out(Easing.cubic)`) and use React Native's own `Animated` with the native driver (JS-driven on the web build),
-or `LayoutAnimation` for folds. No native module, so the motion ships as an over-the-air update.
+Curves, sheets, toasts, entrances and web motion: PROPOSED in Ruling 553 (not approved).
 
-| What                                                                                                                     | Value                             |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| Button press (`PressScale`: `Btn`, `Pill`, `Chip`, login button, empty-state button, Add to cart, Buy again, cart pills) | scale 0.97, in 100 ms, out 150 ms |
-| Card press (product and offer tiles, You grid, Help card, store card)                                                    | scale 0.98, same timings          |
-| Tab bar marker sliding to the new tab (bar and rail)                                                                     | 200 ms                            |
-| Fold height (`foldNext()`, LayoutAnimation) and its chevron turning (`Turn`)                                             | 200 ms                            |
-| Cart count badge pop (only when its number changes; never a money figure)                                                | to 1.2 in 110 ms, back in 170 ms  |
-| Cart Undo row: fold                                                                                                      | 200 ms, no timer                  |
+`MOTION` in `apps/mobile/src/ui/motion.ts` (phone app) and `apps/web/src/styles/motion.css` (web). Every motion is
+short, starts when the finger goes down or the state changes, and never delays a tap or a screen change. The app uses
+React Native's own `Animated` (native driver; JS-driven on the web build), `LayoutAnimation` for folds and
+`PanResponder` for sheet drags. No native module, so the motion ships as an over-the-air update.
 
-Pressed colours stay as they were; the scale is added on top. With Reduce Motion (iOS) or Remove animations (Android)
-on, nothing scales, slides, pops or animates its height; the Undo row still shows and goes, without its fold. Folds animate
-their height on phones only (`LayoutAnimation` does nothing on the web build; the chevron still turns there). No
-number that is money or an amount is ever animated or rolled.
+**Curves** (Emil Kowalski's set; the same numbers in `motion.ts` and `motion.css`). Nothing eases in.
+
+| Name        | Curve                             | Used for                                       |
+| ----------- | --------------------------------- | ---------------------------------------------- |
+| `easeOut`   | `cubic-bezier(0.23, 1, 0.32, 1)`  | presses, entrances, toasts, fades, screen pop  |
+| `easeInOut` | `cubic-bezier(0.77, 0, 0.175, 1)` | something moving on screen: the tab marker     |
+| `easeSheet` | `cubic-bezier(0.32, 0.72, 0, 1)`  | bottom sheets and the screen push (iOS drawer) |
+
+| What                                                                                                                     | Value                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Button press (`PressScale`: `Btn`, `Pill`, `Chip`, login button, empty-state button, Add to cart, Buy again, cart pills) | scale 0.97, in 100 ms, out 150 ms                                                                  |
+| Card press (product and offer tiles, You grid, Help card, store card)                                                    | scale 0.98, same timings                                                                           |
+| Every other tappable row, link and icon (`pressedFx` in `ds.ts`)                                                         | opacity 0.62 while pressed, no timing                                                              |
+| Tab bar marker sliding to the new tab (bar and rail)                                                                     | 200 ms, `easeInOut`                                                                                |
+| Tab change (content)                                                                                                     | fade from 0.5, 120 ms                                                                              |
+| Screen push and pop (`StackView`)                                                                                        | `easeSheet` push, `easeOut` pop                                                                    |
+| Fold height (`foldNext()`, LayoutAnimation) and its chevron turning (`Turn`)                                             | 200 ms                                                                                             |
+| Cart count badge pop (only when its number changes; never a money figure; digits fixed width)                            | to 1.12 in 80 ms, back in 140 ms                                                                   |
+| Cart Undo row: fold                                                                                                      | 200 ms, no timer                                                                                   |
+| Bottom sheet (`ui/Sheet.tsx`: store switch, announcement, share card, scheme pop-up, brand menu; Added to cart)          | rises in 320 ms, closes in 220 ms; backdrop fades with it                                          |
+| Sheet drag (from the handle or the top 64 pt)                                                                            | follows the finger; closes past 40% or on a flick (0.11 pt/ms); springs back; resists past the top |
+| Toast (`ui/Toast.tsx`: Added to cart, store switched)                                                                    | bottom; rises 16 pt and fades: 300 ms in, 220 ms out                                               |
+| Rare-moment entrance (`ui/Enter.tsx`: Order sent, empty states)                                                          | fade + rise 8 pt, 260 ms, steps 0/50/90/120 ms; the tick springs from 0.8                          |
+
+Not animated on purpose (Emil's frequency rule: things done many times a day get no motion): list rows, product grids,
+prices, totals, skeleton-to-content, search results. No fly-to-cart, no count-up of money, no shimmer, no pull-to-refresh.
+
+With Reduce Motion (iOS) or Remove animations (Android) on, nothing scales, slides, pops or animates its height; sheets
+and toasts appear and go with a short fade; entrances are a 150 ms fade with no steps; the Undo row still shows and goes,
+without its fold. Folds animate their height on phones only (`LayoutAnimation` does nothing on the web build; the chevron
+still turns there). No number that is money or an amount is ever animated or rolled.
+
+**Web** (`motion.css`, CSS only, no library, nothing inline, so the CSP is unchanged): buttons press to 0.97 and product
+and card links to 0.985; sheets and their backdrops rise and fade on the curves above; the Added sheet uses the sheet
+curve; opening a product from a photo tile moves the photo into the product page (View Transitions API,
+`account/photoMorph.ts`; 260 ms; only where the browser supports it; never with reduced motion). Under
+`prefers-reduced-motion: reduce` every duration is cut (base.css) and the photo move is off.
 
 ## The app's type scale, spacing and card (Ruling 552)
 
