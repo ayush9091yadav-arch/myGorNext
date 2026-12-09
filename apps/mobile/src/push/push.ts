@@ -131,6 +131,15 @@ export async function resyncPushOnForeground(now: number = Date.now()): Promise<
   await syncPush();
 }
 
+/** Ruling 541: on log out, this phone forgets its push token (only when push is in this build). */
+export async function forgetPushOnPhone(): Promise<void> {
+  try {
+    if (real.capable()) await real.forget();
+  } catch {
+    // never an error
+  }
+}
+
 /** Whether the system will show its prompt again (for the "Open settings" button). */
 export async function canAskAgain(mode: 'live' | 'fake'): Promise<boolean> {
   try {

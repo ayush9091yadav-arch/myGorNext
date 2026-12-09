@@ -30,7 +30,7 @@ import { offlineExpired, recheckDue } from './offline/freshness';
 import { recordUsage, startUsageFlush, usage } from './usage';
 import { clearPendingNotice } from './push/pending';
 import { reportDeviceInfo } from './push/device-info';
-import { resyncPushOnForeground, setAppBadge, syncPush } from './push/push';
+import { forgetPushOnPhone, resyncPushOnForeground, setAppBadge, syncPush } from './push/push';
 
 type State =
   | { status: 'loading' }
@@ -210,6 +210,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       clearPendingNotice();
       signedOut();
       void setAppBadge(0); // Ruling 458: the app icon count goes with the session
+      void forgetPushOnPhone(); // Ruling 541: even an offline log out stops pushes to this phone
     }
     return out;
   }, [signedOut]);

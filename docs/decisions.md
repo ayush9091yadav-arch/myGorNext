@@ -4299,3 +4299,11 @@ JavaScript only. Undo: revert the commit; nothing is stored.
 
 Amended 09-12-2026 (owner): on You, each brand is a rounded, bordered card like the store's tappable cards
 (GroNext team), not a flat row with a hairline.
+
+## Ruling 541 (owner 09-12-2026): a logged-out phone forgets its own push token
+
+On log out the app tells the phone to drop its push token (`Notifications.unregisterForNotificationsAsync`: Android
+deletes the FCM token, iPhone stops remote notifications). Before, an offline log out (or one after the session had
+already ended) never reached the server, so the phone kept getting the store's pushes for up to 90 days. Now the
+next send to that token fails as unregistered and the server drops the row; the next sign-in registers a new token
+(Ruling 540). App change (`push.ts` `forgetPushOnPhone`, called from the session's log out); goes out as an OTA.
