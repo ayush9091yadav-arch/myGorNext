@@ -6,6 +6,7 @@ import {
   ApiErrorBody,
   CSRF_HEADER,
   PREFETCH_HEADER,
+  SESSION_ROTATED,
 } from '@mygronext/shared';
 import { tokenStore } from '../auth/token-store';
 
@@ -84,6 +85,32 @@ export function setOnUnauthenticated(fn: (() => void) | null): void {
   onUnauthenticated = fn;
 }
 
+let onSessionRotated: (() => void) | null = null;
+
+/**
+ * Ruling 543: register the hook called when the server says the bearer this phone holds was
+ * REPLACED by a firm switch (not ended), and the phone has no newer one: the switch's answer was
+ * lost on the way. The session asks the switch again there (pass null to clear).
+ */
+export function setOnSessionRotated(fn: (() => void) | null): void {
+  onSessionRotated = fn;
+}
+
+/**
+ * Ruling 543: a firm switch that got no clear answer (no connection, a timeout, an answer that
+ * could not be read or saved, a 5xx). The server may have replaced the bearer all the same, so
+ * the bearer the phone still holds is "in doubt": a 401 for it is not taken as signed out before
+ * the switch has been asked again.
+ */
+let unsure: { sid: string; firmId: string } | null = null;
+export function markSwitchUnsure(sid: string | null, firmId: string): void {
+  unsure = sid === null ? null : { sid, firmId };
+}
+export const unsureSwitch = (): { sid: string; firmId: string } | null => unsure;
+export function clearUnsureSwitch(): void {
+  unsure = null;
+}
+
 let onUpgradeRequired: (() => void) | null = null;
 
 /** Register the hook called when the API says this app is too old (426, Ruling 226). */
@@ -101,17 +128,118 @@ export function setOnNetwork(fn: ((reached: boolean) => void) | null): void {
   onNetwork = fn;
 }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+/**
+ * A firm switch replaces the bearer (Ruling 543). The server stops the old bearer the moment it
+ * answers the switch, but the new one reaches the secure store a little later (the answer has to
+ * travel back and be saved). Any other call that went out with the old bearer in that gap came
+ * back 401, and a 401 logs the phone out: the owner was logged out this way on 09-12-2026 (the
+ * bell count and the push check, sent as the app came to the front during a switch).
+ *
+ * So while the bearer is being replaced, every other call WAITS here before it reads the bearer,
+ * and a 401 waits here before it is judged. One switch runs at a time. A call that waited and
+ * finds another bearer afterwards was made for the old store: it is not sent at all (error
+ * `firm_switched`), so nothing asked of the old store ever runs as the new store. A switch that
+ * did not happen (refused, no connection) lets the waiting calls go on as they were.
+ */
+let bearerChange: Promise<void> | null = null;
+/** No call waits longer than this for a switch (the switch call itself has no such limit). */
+export const BEARER_WAIT_MS = 30_000;
+/** The error code of a call dropped because the store was switched while it waited. */
+export const FIRM_SWITCHED = 'firm_switched';
+
+async function bearerSettled(): Promise<void> {
+  const until = Date.now() + BEARER_WAIT_MS;
+  while (bearerChange !== null && Date.now() < until) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cap = new Promise<void>((ok) => (timer = setTimeout(ok, until - Date.now())));
+    await Promise.race([bearerChange, cap]);
+    clearTimeout(timer);
+  }
+}
 
 /**
- * A 401: the session is over on this phone (the trusted-device token stays). A firm switch
- * rotates the bearer, so a late 401 for the old one (a call sent just before the switch) says
- * nothing about the session now in the store and must not end it.
+ * The bearer for a call that is about to go out. `switched` is true when the call had to wait
+ * for a firm switch and the bearer is no longer the one it would have used: the caller drops it.
  */
-async function unauthenticated(sent: string | null): Promise<void> {
-  const now = await tokenStore.getSession();
-  if (sent && now && now !== sent) return;
-  await tokenStore.clear().catch(() => undefined);
+async function bearerForCall(): Promise<{ sid: string | null; switched: boolean }> {
+  if (bearerChange === null) return { sid: await tokenStore.getSession(), switched: false };
+  const before = await tokenStore.getSession();
+  await bearerSettled();
+  const sid = await tokenStore.getSession();
+  return { sid, switched: sid !== before };
+}
+
+/** The one call allowed out while the bearer is being replaced: the switch itself. */
+export type BearerChangeCall = <T>(
+  method: Method,
+  path: string,
+  schema: z.ZodType<T>,
+  body?: unknown,
+) => Promise<T>;
+
+/**
+ * Run `change`, which replaces the bearer in the secure store (a firm switch). Until it has
+ * finished, well or badly, no other call reads the bearer and no 401 is judged. `change` makes
+ * its own request with the `call` it is given (any other call from inside would wait for itself).
+ */
+export async function whileBearerChanges<T>(
+  change: (call: BearerChangeCall) => Promise<T>,
+): Promise<T> {
+  while (bearerChange !== null) await bearerChange; // one switch at a time
+  let done: () => void = () => undefined;
+  const mine = new Promise<void>((ok) => (done = ok));
+  bearerChange = mine;
+  try {
+    return await change(async (method, path, schema, body) => {
+      const r = await exchange(method, path, schema, body, undefined, true);
+      if ('notModified' in r) throw new ApiError('http_304', 304);
+      return r.value;
+    });
+  } finally {
+    if (bearerChange === mine) bearerChange = null;
+    done();
+  }
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/** The error code of an API error body, read loosely (only the code matters to a 401). */
+function errorCodeOf(payload: unknown): string | undefined {
+  const error = (payload as { error?: unknown } | null | undefined)?.error;
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * A 401. It ends the session on this phone (the trusted-device token stays) ONLY when it is about
+ * the bearer the phone holds now. Ruling 543 and the bug hunt of 09-12-2026:
+ * - it is judged only after a firm switch in progress has stored its new bearer (`own` is the
+ *   switch call itself, which cannot wait for itself);
+ * - a call that did not carry the bearer now in the store says nothing about it: one sent before
+ *   or during a switch (the old bearer), or sent with no bearer at all (the keychain could not be
+ *   read as the phone locked; a second tap on "Continue" at sign-in);
+ * - a keychain that cannot be read now is not "signed out";
+ * - `session_rotated`, or a 401 after a switch that got no clear answer: the bearer was replaced,
+ *   not ended. The session asks the switch again (`onSessionRotated`); nobody is signed out;
+ * - the bearer is deleted only if the store still holds the one the call sent.
+ */
+async function unauthenticated(sent: string | null, code?: string, own = false): Promise<void> {
+  if (!own) await bearerSettled();
+  const held = await tokenStore.sessionState();
+  if (held.state === 'unavailable') return;
+  const now = held.state === 'ok' ? held.sid : null;
+  if (now !== null && now !== sent) return;
+  if (now !== null && (code === SESSION_ROTATED || unsure?.sid === now)) {
+    if (!own) onSessionRotated?.();
+    return;
+  }
+  if (now !== null) {
+    // Compare-and-delete: a switch may have stored its new bearer since the read above.
+    const again = await tokenStore.sessionState();
+    if (again.state !== 'ok' || again.sid !== now) return;
+    await tokenStore.clear().catch(() => undefined);
+  }
+  unsure = null;
   onUnauthenticated?.();
 }
 
@@ -158,10 +286,15 @@ async function exchange<T>(
   schema: z.ZodType<T>,
   body?: unknown,
   extra?: Record<string, string>,
+  /** The firm switch's own call (whileBearerChanges): every other call waits for the switch. */
+  own = false,
 ): Promise<Conditional<T>> {
   assertApiPath(path);
   const headers = new Headers({ accept: 'application/json', ...extra, ...appHeaders() });
-  const sid = await tokenStore.getSession();
+  const { sid, switched } = own
+    ? { sid: await tokenStore.getSession(), switched: false }
+    : await bearerForCall();
+  if (switched) throw new ApiError(FIRM_SWITCHED, 0);
   if (sid) headers.set('authorization', `Bearer ${sid}`);
   const init: RequestInit = { method, headers, credentials: 'omit' };
   if (method !== 'GET') headers.set(CSRF_HEADER, '1');
@@ -183,8 +316,8 @@ async function exchange<T>(
   const payload: unknown = await res.json().catch(() => undefined);
 
   if (!res.ok) {
-    if (res.status === 401) await unauthenticated(sid);
     const env = ApiErrorBody.safeParse(payload);
+    if (res.status === 401) await unauthenticated(sid, errorCodeOf(payload), own);
     if (res.status === 426 && env.success && env.data.error.code === APP_UPGRADE_REQUIRED)
       onUpgradeRequired?.();
     if (env.success) {
@@ -259,7 +392,10 @@ export function dispositionName(header: string | null): string | null {
 export async function requestBytes(path: string, accept: string): Promise<BytesResult> {
   assertApiPath(path);
   const headers = new Headers({ accept, ...appHeaders() });
-  const sid = await tokenStore.getSession();
+  // Ruling 543: never the old bearer while a firm switch replaces it, nor the new one for a
+  // file asked of the old store.
+  const { sid, switched } = await bearerForCall();
+  if (switched) return { ok: false, status: 0 };
   if (sid) headers.set('authorization', `Bearer ${sid}`);
   let res: Response;
   try {
@@ -267,7 +403,9 @@ export async function requestBytes(path: string, accept: string): Promise<BytesR
   } catch {
     return { ok: false, status: 0 };
   }
-  if (res.status === 401) await unauthenticated(sid);
+  if (res.status === 401) {
+    await unauthenticated(sid, errorCodeOf(await res.json().catch(() => undefined)));
+  }
   if (res.status === 426) onUpgradeRequired?.();
   if (!res.ok) return { ok: false, status: res.status };
   try {

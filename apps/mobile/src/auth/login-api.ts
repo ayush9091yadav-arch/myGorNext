@@ -3,13 +3,22 @@ import {
   LOGIN_FLOW_HEADER,
   LoginStep,
   OtpRequestResponse,
-  SwitchFirmResponse,
+  SESSION_ROTATED,
   type AttestProof,
   type FirmChoice,
   type LoginCompleteBody,
 } from '@mygronext/shared';
 import { z } from 'zod';
-import { ApiError, request, revokeBearer } from '../api/client';
+import {
+  ApiError,
+  type BearerChangeCall,
+  clearUnsureSwitch,
+  markSwitchUnsure,
+  request,
+  revokeBearer,
+  unsureSwitch,
+  whileBearerChanges,
+} from '../api/client';
 import { tokenStore } from './token-store';
 
 /**
@@ -109,17 +118,84 @@ export async function retryPendingRevoke(): Promise<void> {
 }
 
 /**
+ * The switch's answer, read loosely on purpose (bug hunt 09-12-2026, C2): by the time it arrives
+ * the server has already replaced the bearer, so the one thing the phone must not do is fail to
+ * take the new one. Only the token is read here; the firm and role come with `/me` right after.
+ */
+const SwitchAnswer = z.looseObject({ token: z.string().min(1).max(4096).optional() });
+
+type SwitchTry = 'switched' | 'refused' | 'rotated' | 'ended' | 'unsure';
+
+/** One POST /me/firm and what its answer means. Must run inside `whileBearerChanges`. */
+async function trySwitch(call: BearerChangeCall, firmId: string): Promise<SwitchTry> {
+  try {
+    const r = await call('POST', '/me/firm', SwitchAnswer, { firmId });
+    if (!r.token) return 'refused';
+    await tokenStore.setSession(r.token);
+    return 'switched';
+  } catch (e) {
+    // A clear "no" from the server: nothing was replaced, the bearer held is as it was.
+    if (e instanceof ApiError && e.status === 401)
+      return e.code === SESSION_ROTATED ? 'rotated' : 'ended';
+    if (e instanceof ApiError && e.status >= 400 && e.status < 500) return 'refused';
+    // No connection, a timeout, a 5xx, an answer that could not be read or saved: the server
+    // may have replaced the bearer all the same.
+    return 'unsure';
+  }
+}
+
+/**
  * Open another of this person's firms (Ruling 136). The server rotates the session (the old
  * bearer stops working at once) and returns the new one, which goes straight to the secure
  * store. True when switched; false when not (the old session stays as it was).
+ *
+ * Ruling 543: from before the call goes out until the new bearer is stored and `onSwitched` has
+ * run (the session drops the old store's screens there), every other call of the app waits
+ * (`whileBearerChanges`). So nothing leaves with the old bearer while the server is replacing
+ * it, and no late 401 for the old bearer logs the phone out. A switch that got no clear answer
+ * is remembered (`markSwitchUnsure`): the server may have switched, so the next 401 asks it
+ * again (`recoverSwitch`) and does not sign out.
  */
-export async function switchFirm(firmId: string): Promise<boolean> {
-  try {
-    const r = await request('POST', '/me/firm', SwitchFirmResponse, { firmId });
-    if (!r.token) return false;
-    await tokenStore.setSession(r.token);
+export function switchFirm(firmId: string, onSwitched?: () => void): Promise<boolean> {
+  return whileBearerChanges(async (call) => {
+    const before = await tokenStore.getSession();
+    const out = await trySwitch(call, firmId);
+    if (out === 'unsure') markSwitchUnsure(before, firmId);
+    if (out !== 'switched') return false;
+    clearUnsureSwitch();
+    onSwitched?.();
     return true;
-  } catch {
-    return false;
-  }
+  });
+}
+
+/**
+ * Ruling 543: the server says the bearer this phone holds was replaced by a firm switch, and the
+ * phone has no newer one (the switch's answer never arrived: lost on the network, or the app was
+ * asleep). The server answers that same switch once more for two minutes, so it is asked again:
+ * first for the firm of the switch that got no answer, then for each of the person's other firms
+ * (only the firm the session really moved to is answered; any other gets `session_rotated`
+ * again and changes nothing).
+ * - 'recovered': the new bearer is stored and `onSwitched` has run;
+ * - 'ended': the session is over (the two minutes passed, or it was logged out): sign out;
+ * - 'unsure': no clear answer (no connection): keep the bearer and try again at the next 401.
+ */
+export function recoverSwitch(
+  firmIds: readonly string[],
+  onSwitched?: () => void,
+): Promise<'recovered' | 'ended' | 'unsure'> {
+  return whileBearerChanges(async (call) => {
+    const first = unsureSwitch()?.firmId;
+    const order = [...new Set([...(first === undefined ? [] : [first]), ...firmIds])];
+    for (const firmId of order) {
+      const out = await trySwitch(call, firmId);
+      if (out === 'switched') {
+        clearUnsureSwitch();
+        onSwitched?.();
+        return 'recovered';
+      }
+      if (out === 'ended' || out === 'unsure') return out;
+      // 'rotated' (the session moved to another firm) or 'refused': try the next firm.
+    }
+    return 'ended';
+  });
 }

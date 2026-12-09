@@ -651,7 +651,7 @@ describe('me review fixes', () => {
     expect(await app.get(Infra).redis.exists(key)).toBe(0);
   });
 
-  it('a failed firm.switch audit leaves the user signed in on the old firm', async () => {
+  it('a failed firm.switch audit hands out no session; asking again gives one, with its audit row (Ruling 543)', async () => {
     const p = await person('owner', [firmA, firmB]);
     const s = await session(p, await device(p));
     const pool = app.get(Infra).authPool;
@@ -664,13 +664,26 @@ describe('me review fixes', () => {
     try {
       const res = await call('POST', '/v1/me/firm', s, { firmId: firmB });
       expect(res.statusCode).toBe(500);
+      // The audit row is written after the rotation (so a lost race leaves no row); when it
+      // cannot be written no session id is handed out.
       expect(res.headers['set-cookie']).toBeUndefined();
+      expect(await auditCount(p, 'firm.switch')).toBe(0);
     } finally {
       spy.mockRestore();
     }
-    const c = await credit(s);
+    // The client still holds the old id: it is "replaced", not "ended", and the same switch
+    // asked again is answered, now with its audit row.
+    const late = await credit(s);
+    expect(late.statusCode).toBe(401);
+    expect(late.json()).toMatchObject({ error: { code: 'session_rotated' } });
+    expect(late.headers['set-cookie']).toBeUndefined();
+    const again = await call('POST', '/v1/me/firm', s, { firmId: firmB });
+    expect(again.statusCode).toBe(200);
+    expect(await auditCount(p, 'firm.switch')).toBe(1);
+    const fresh = again.cookies.find((c) => c.name === SESSION_COOKIE);
+    const c = await credit(`${SESSION_COOKIE}=${fresh?.value ?? ''}`);
     expect(c.statusCode).toBe(200);
-    expect(c.json()).toMatchObject({ data: { outstanding: 100 } });
+    expect(c.json()).toMatchObject({ data: { outstanding: 200 } });
   });
 
   it('the firm switch response matches the shared contract', async () => {

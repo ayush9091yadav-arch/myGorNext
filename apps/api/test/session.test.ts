@@ -474,7 +474,11 @@ describe('sessions and revocation', () => {
     expect(after).toMatchObject({ firmId: firmB, deviceId, uaFamily: 'chrome', country: 'IN' });
     expect(after?.createdAt).toBe(before?.createdAt); // rotation never extends the absolute life
     expect((await get(cookie)).statusCode).toBe(200);
-    expect401(await get(old));
+    // Ruling 543: the replaced sid is refused as "replaced" (401 session_rotated), for two
+    // minutes; it reads nothing and cannot be rotated again.
+    const late = await get(old);
+    expect(late.statusCode).toBe(401);
+    expect(ApiErrorBody.parse(late.json()).error.code).toBe('session_rotated');
     await expect(store().rotate(sidOf(old), {})).rejects.toThrow();
   });
 

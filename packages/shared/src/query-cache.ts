@@ -226,8 +226,21 @@ export class QueryCache {
     this.fetch(key, fetcher).catch(() => undefined);
   }
 
-  /** Keep an answer the caller already has (a cart the API answered after a change). */
-  set<T>(key: string, value: { data: T; asOf?: string; etag?: string }): void {
+  /**
+   * How many times the cache was wiped (`clear`: log out, a firm switch). A caller that waits for
+   * the network before it writes reads this first and hands it back to `set` / `remove`, so an
+   * answer asked of one store is never kept as another store's copy (bug hunt 09-12-2026, H2).
+   */
+  epoch(): number {
+    return this.generation;
+  }
+
+  /**
+   * Keep an answer the caller already has (a cart the API answered after a change). With `epoch`
+   * (read before the call went out): not kept when the cache was wiped since, as `fetch` does.
+   */
+  set<T>(key: string, value: { data: T; asOf?: string; etag?: string }, epoch?: number): void {
+    if (epoch !== undefined && epoch !== this.generation) return;
     const entry: CacheEntry = { data: value.data, fetchedAt: this.now() };
     if (value.asOf !== undefined) entry.asOf = value.asOf;
     if (value.etag !== undefined) entry.etag = value.etag;
@@ -235,7 +248,8 @@ export class QueryCache {
   }
 
   /** Forget one key (the server said it is not there, or not synced). */
-  remove(key: string): void {
+  remove(key: string, epoch?: number): void {
+    if (epoch !== undefined && epoch !== this.generation) return;
     if (!this.entries.delete(key)) return;
     this.staleKeys.delete(key);
     this.notify(key);

@@ -30,14 +30,24 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import { z } from 'zod';
 import { IdentityRepo } from '../auth/identity.repo.js';
-import { CLEAR_SESSION_COOKIE, CurrentSession, requestSid } from '../auth/session.guard.js';
-import { SESSION_COOKIE_OPTIONS, type SessionData, SessionStore } from '../auth/session.store.js';
+import {
+  CLEAR_SESSION_COOKIE,
+  CurrentSession,
+  requestSid,
+  SessionRotatedException,
+} from '../auth/session.guard.js';
+import {
+  SESSION_COOKIE_OPTIONS,
+  type SessionData,
+  SessionGoneError,
+  SessionStore,
+} from '../auth/session.store.js';
 import { TrustedDeviceRepo } from '../auth/trusted-device.repo.js';
 import type { AppConfig } from '../config.js';
 import { CONFIG, Infra, LOGGER } from '../infra.js';
 import { PushOfferService } from '../push/push-offer.service.js';
 import { PushRepo } from '../push/push.repo.js';
-import { IndiaOnly, RequirePermission } from '../scope/permission.decorator.js';
+import { IndiaOnly, RequirePermission, RotatedReplay } from '../scope/permission.decorator.js';
 import { BrandView } from '../scope/brand-view.js';
 
 const DeviceId = z.uuid();
@@ -206,8 +216,20 @@ export class MeController {
     this.epoch = null;
   }
 
-  /** Rotates the sid: the old one stops working in the same step. */
+  /**
+   * Rotates the sid: the old one stops working in the same step.
+   *
+   * Ruling 543:
+   * - asked again with the sid this switch replaced, for the same firm, within two minutes (the
+   *   answer was lost on the way): the successor is replaced once more and returned, so the
+   *   client is never left holding only a dead sid. Any other firm: 401 `session_rotated`;
+   * - two switches racing on one sid: the loser gets 401 `session_rotated`, not a 500;
+   * - the audit row is written after the rotation, so a lost race leaves no row for a switch
+   *   that did not happen. If the row cannot be written the answer is a 500 and no sid is handed
+   *   out; asking again (the replay above) returns one once the row is written.
+   */
   @Post('firm')
+  @RotatedReplay()
   @RequirePermission('self.manage')
   @HttpCode(200)
   async switchFirm(
@@ -216,17 +238,37 @@ export class MeController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Body() raw: unknown,
   ): Promise<SwitchFirmResponse> {
+    const replay = req.rotatedReplay === true;
     const body = SwitchFirmBody.safeParse(raw);
-    if (!body.success)
+    if (!body.success) {
+      // A replay is only ever the same switch again; nothing else is answered to a replaced sid.
+      if (replay) throw new SessionRotatedException();
       throw new BadRequestException({ code: 'bad_request', message: 'Invalid request' });
+    }
+    // On a replay `s` is the successor: it is already on the firm the lost answer was for.
+    if (replay && s.firmId !== body.data.firmId) throw new SessionRotatedException();
     const fresh = await this.identity.loadFresh(s.personId);
     const firm = fresh?.firms.find((f) => f.id === body.data.firmId);
     if (firm === undefined) throw forbidden();
     const cred = requestSid(req);
     if (cred === null) throw unauthenticated();
-    // Audit first: if the insert fails, the old sid still works and nothing was rotated.
-    await this.audit(s, 'firm.switch', { fromFirmId: s.firmId, toFirmId: firm.id }, req);
-    const sid = await this.sessions.rotate(cred.sid, { firmId: firm.id, role: firm.role });
+    let sid: string;
+    try {
+      sid = replay
+        ? await this.sessions.rotateSuccessor(cred.sid)
+        : await this.sessions.rotate(cred.sid, { firmId: firm.id, role: firm.role });
+    } catch (err) {
+      if (!(err instanceof SessionGoneError)) throw err;
+      // Lost a race: another switch replaced this sid first (not a sign-out), or it has ended.
+      if ((await this.sessions.rotatedTo(cred.sid)) !== null) throw new SessionRotatedException();
+      throw unauthenticated();
+    }
+    await this.audit(
+      s,
+      'firm.switch',
+      { fromFirmId: s.firmId, toFirmId: firm.id, ...(replay && { replay: 'true' }) },
+      req,
+    );
     const out = SwitchFirmResponse.parse({
       firm: { id: firm.id, name: firm.name },
       role: firm.role,

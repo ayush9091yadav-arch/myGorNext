@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { FirmChoice } from '@mygronext/shared';
 import { fontFamily, ink } from '../theme';
@@ -15,12 +15,17 @@ export function FirmStep({ firms, error, onPick }: Props) {
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // A ref, set at once: two taps in one frame both got past the `busy` state, and the second
+  // "Continue" (its login ticket already used) came back 401 (bug hunt 09-12-2026, M2).
+  const going = useRef(false);
   const go = async () => {
-    if (!chosen || busy) return;
+    if (!chosen || going.current) return;
+    going.current = true;
     setBusy(true);
     try {
       await onPick(chosen);
     } finally {
+      going.current = false;
       setBusy(false);
     }
   };

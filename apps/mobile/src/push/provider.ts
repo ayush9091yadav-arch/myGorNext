@@ -44,8 +44,32 @@ export function tapData(raw: unknown): PushData | null {
   return p.success ? p.data : null;
 }
 
-const dataOf = (r: Notifications.NotificationResponse | null): PushData | null =>
-  r === null ? null : tapData(r.notification.request.content.data);
+const field = (o: unknown, k: string): unknown =>
+  o !== null && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined;
+
+/**
+ * The notice and firm of a tapped notification, from wherever this phone's system puts them
+ * (Ruling 543). Our push carries `n` and `firm` at the top of its payload (docs/push-contract.md):
+ * - Android gives them in `content.data` (the tapped notification's extras, or the FCM data);
+ * - iPhone does NOT: there `content.data` is only the payload's `body` object, which our APNs
+ *   payload does not have, so it is empty; the whole payload is under `trigger.payload`. Reading
+ *   only `content.data` made every tap on an iPhone do nothing: the app just came to the front on
+ *   the screen it was on (the owner's live case, 09-12-2026);
+ * - `trigger.remoteMessage.data` is the FCM message itself, read last in case a phone leaves
+ *   `content.data` empty.
+ * Anything that is not two UUIDs is ignored, as before.
+ */
+export function tapOf(response: unknown): PushData | null {
+  const request = field(field(response, 'notification'), 'request');
+  const trigger = field(request, 'trigger');
+  return (
+    tapData(field(field(request, 'content'), 'data')) ??
+    tapData(field(trigger, 'payload')) ??
+    tapData(field(field(trigger, 'remoteMessage'), 'data'))
+  );
+}
+
+const dataOf = (r: Notifications.NotificationResponse | null): PushData | null => tapOf(r);
 
 /** The phone's "last tapped notification" is read once: forget it so no later read repeats it. */
 function consumeLast(): void {

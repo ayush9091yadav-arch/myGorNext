@@ -33,6 +33,7 @@ import { shareProduct } from '../shop/ProductScreen';
 import { CartExtras } from './CartExtras';
 import { BackRow, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, lift, t, TARGET } from '../theme';
+import { queryCache } from '../offline/cache';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
 import { errorText, orderingApi } from './api';
@@ -522,7 +523,8 @@ export function CartScreen({
     setBusy(true);
     setError('');
     try {
-      keepCart(await fn());
+      const epoch = queryCache.epoch(); // not kept if the store is switched meanwhile
+      keepCart(await fn(), epoch);
     } catch (err) {
       setError(errorText(err));
     } finally {

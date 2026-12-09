@@ -52,8 +52,12 @@ export function noticeAction(
 
 /** What a signed-in Home gives `routeNotice` to act with. */
 export interface NoticeDeps {
-  /** Switch to another firm of mine; false when it did not switch. */
-  switchTo(firmId: string): Promise<boolean>;
+  /**
+   * Switch to another firm of mine; false when it did not switch. 'busy': another switch of this
+   * Home is already running (bug hunt 09-12-2026, M3): the notice stays pending and the Home that
+   * comes after that switch runs it.
+   */
+  switchTo(firmId: string): Promise<boolean | 'busy'>;
   /** Open the notification list, on the notice `n` when given. */
   open(n: string | null): void;
 }
@@ -66,7 +70,9 @@ export interface NoticeDeps {
  *   clears the notice (before, the second call lost the "already switching" answer, took it as a
  *   failed switch and dropped the notice);
  * - the notice stays pending until it is opened, or its switch failed (then the list opens);
- * - the Home of the new firm finds it still pending and opens it, once.
+ * - the Home of the new firm finds it still pending and opens it, once;
+ * - a tap that arrives while that Home is already switching (the person picked a store by hand
+ *   a moment ago) is not lost: it stays pending for the Home that comes next.
  */
 export function routeNotice(
   me: { firm: { id: string }; firms: readonly { id: string }[] },
@@ -81,7 +87,7 @@ export function routeNotice(
     void deps.switchTo(d.firm).then(
       (ok) => {
         if (flight === d.firm) flight = null;
-        if (ok || pending !== d) return;
+        if (ok === true || ok === 'busy' || pending !== d) return;
         pending = null;
         deps.open(null);
       },

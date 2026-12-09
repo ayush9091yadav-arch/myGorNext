@@ -19,12 +19,13 @@ import {
   Post,
   Put,
   Req,
+  UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
-import { CurrentSession } from '../auth/session.guard.js';
-import type { SessionData } from '../auth/session.store.js';
+import { CurrentSession, requestSid } from '../auth/session.guard.js';
+import { type SessionData, SessionStore } from '../auth/session.store.js';
 import { Infra, LOGGER } from '../infra.js';
 import { RequirePermission } from '../scope/permission.decorator.js';
 import { type PushOffer, PushOfferService } from './push-offer.service.js';
@@ -56,6 +57,7 @@ export class PushController {
   constructor(
     @Inject(PushRepo) private readonly repo: PushRepo,
     @Inject(PushOfferService) private readonly offer: PushOfferService,
+    @Inject(SessionStore) private readonly sessions: SessionStore,
     @Inject(Infra) private readonly infra: Infra,
     @Inject(LOGGER) private readonly log: Logger,
   ) {}
@@ -93,6 +95,18 @@ export class PushController {
     const b = parsed.data;
     await this.check(s, o, b);
     await this.repo.put(s.personId, s.deviceId, b, hashOf(b));
+    // Ruling 312 (bug hunt 09-12-2026, M3): a log out (this device, or everywhere) that ran while
+    // this registration was on its way removed the push rows before this one was written. A
+    // device with no live session must not keep getting pushes: take the row out again. A sid
+    // replaced by a firm switch is still the same live session (Ruling 543).
+    const cred = requestSid(req);
+    if (cred === null || !(await this.sessions.alive(cred.sid))) {
+      await this.repo.removeDevice(s.personId, s.deviceId);
+      throw new UnauthorizedException({
+        code: 'unauthenticated',
+        message: 'Authentication required',
+      });
+    }
     await this.audit(s, 'push.on', { platform: b.platform }, req);
     return PushStateResponse.parse({
       data: { on: true, mode: o.mode, vapidPublicKey: o.vapidPublicKey },
