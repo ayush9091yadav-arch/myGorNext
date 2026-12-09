@@ -67,7 +67,6 @@ export function DueCard({
 }) {
   const part = item.amount !== item.open && toPaise(item.amount) > toPaise(item.open);
   const badge = dueBadge(item.dueOn, today);
-  const edge = badge.tone === 'overdue' ? home.bad : badge.tone === 'soon' ? home.soon : t.line300;
   return (
     <Pressable
       accessibilityRole={onOpen ? 'button' : 'link'}
@@ -75,7 +74,8 @@ export function DueCard({
       accessibilityState={onOpen ? { busy: !!busy } : undefined}
       disabled={busy}
       onPress={onOpen ?? onPress}
-      style={[h.due, { borderLeftColor: edge }]}
+      // redesign 09-12: no coloured left edge; the badge says overdue or due soon
+      style={h.due}
     >
       {/* Fable 24-11: one compact row: the number and the amount, then the date and its badge */}
       <View style={h.dueRow}>
@@ -336,7 +336,7 @@ export const h = StyleSheet.create({
   body: { gap: cardGap, paddingBottom: 16 },
   moneyLabel: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   figSub: { fontSize: 13, color: t.ink600 },
-  sub: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   subBold: { fontFamily: fontFamily.bold, color: t.ink900 },
   rail: { gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
   card: {
@@ -366,9 +366,10 @@ export const h = StyleSheet.create({
   },
   acctLabel: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   acctFig: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
-  acctEdge: { gap: 6, paddingLeft: 12, borderLeftWidth: 4, marginBottom: 6 },
+  // redesign 09-12: no coloured side stripe; overdue lines are red words
+  acctEdge: { gap: 6, paddingLeft: 0, borderLeftWidth: 0, marginBottom: 6 },
   acctFirst: { flexDirection: 'column', alignItems: 'flex-start', gap: 2 },
-  acctBig: { fontSize: 30, lineHeight: 36 },
+  acctBig: { fontSize: 28, lineHeight: 34, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
   empty: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
   dueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   bills: {
@@ -386,16 +387,15 @@ export const h = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 2,
     borderRadius: r.tile,
-    // Ruling 428: a white card with a 4 px status edge
+    // redesign 09-12: a plain outlined row (Ruling 428's 4 px status edge is gone)
     borderWidth: 1,
-    borderLeftWidth: 4,
     borderColor: t.line300,
     backgroundColor: t.cardBg,
   },
   dueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   dueSub: { flexShrink: 1 },
   dueDoc: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink700 },
+  dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink700 },
   dueAmt: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   count: { minHeight: 44, justifyContent: 'center', marginTop: 4 },
   countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },

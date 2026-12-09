@@ -166,7 +166,7 @@ export function OffersScreen({ filter, nav }: { filter: OffersFilter; nav: ShopN
   const d = q.state === 'ok' ? q.data : undefined;
   return (
     <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
-      <BackRow label={nav.backLabel} onPress={nav.back} />
+      <BackRow join label={nav.backLabel} onPress={nav.back} />
       <Band style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
           Customer offers
@@ -358,7 +358,7 @@ export function OfferScreen({ id, role, nav }: { id: string; role: Role; nav: Sh
   const ordering = useContext(OrderingContext);
   return (
     <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
-      <BackRow label={nav.backLabel} onPress={nav.back} />
+      <BackRow join label={nav.backLabel} onPress={nav.back} />
       <CatalogueNotice q={q} notFound="This offer is not running now." />
       {o && (
         <OfferView
@@ -465,7 +465,7 @@ const o_ = StyleSheet.create({
   lineBody: { flex: 1, gap: 3 },
   lineKind: {
     fontFamily: fontFamily.bold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },

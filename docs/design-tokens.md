@@ -84,6 +84,45 @@ on, nothing scales, slides, pops or animates its height; the Undo bar still show
 their height on phones only (`LayoutAnimation` does nothing on the web build; the chevron still turns there). No
 number that is money or an amount is ever animated or rolled.
 
+## The app's type scale, spacing and card (Ruling 552)
+
+`apps/mobile/src/ui/ds.ts` holds the phone app's layout system. It adds no colour: every value comes from the tokens
+above. Presentation only: no screen's data, conditions or navigation depend on it.
+
+| Name (`type.`)       | Size / line | Weight            | Use                                                  |
+| -------------------- | ----------- | ----------------- | ---------------------------------------------------- |
+| `display`            | 22 / 28     | bold              | A tab's own page title, and a title under a back row |
+| `title`              | 20 / 26     | bold              | A pushed page's title in the page head               |
+| `section`            | 18 / 24     | bold              | A card's or section's heading                        |
+| `heading`            | 16 / 22     | semibold          | A row's main line                                    |
+| `body`, `bodyStrong` | 15 / 21     | regular, semibold | Running text                                         |
+| `label`              | 14 / 20     | medium            | Chips and small buttons                              |
+| `meta`               | 13 / 18     | regular           | A row's second line                                  |
+| `caption`            | 12 / 16     | regular           | The smallest text. Nothing in the app is under 12 pt |
+| `figure`             | 28 / 34     | bold              | A money figure that leads its card (tabular figures) |
+
+The one text under 12 pt is a brand's initials inside its 48 pt circle on Home (11 pt, held by a test). The sign-in
+screens keep their own approved values (`docs/design/login-values.md`).
+
+- **The card.** A section is a white card on the grey page: `card` (6 pt side margin, radius `r.card` 12,
+  `cardShadow`) with `cardPad` (10 pt inside, 16 top and bottom). 6 + 10 keeps everything inside a card on the 16 pt
+  page gutter (Ruling 511), so the widths the screens work out from "the window less 32" still hold. `Sheet` (account
+  screens) and `Block` (ordering) are this card.
+- **A card around a virtualised list** (Documents, Outstanding, Notifications; deep review F9) is drawn in slices:
+  `SheetPart` gives every row the card's sides, the first row the top corners, the last the foot corners and the
+  shadow. A shadow on every slice would draw a line across each row.
+- **Bars stay edge to edge.** The page head, a back row with the title band under it (`BackRow join`), filter chips
+  and the search band are white bars with one hairline, not cards.
+- **The product page** keeps its white body with grey separators (Ruling 410): it wraps its sections in
+  `FlatSheetContext`, which turns `Sheet` back into an edge-to-edge band.
+- **No second box inside a card.** Rows inside a card are parted by hairlines; a filled tile (`t.band`) is allowed,
+  an outlined box is not. Kept on purpose: the open bills on Home, and a brand login's brand rows on You (owner
+  09-12-2026).
+- **No coloured side stripe** on a card or a row; a state is said in words or a badge. Kept: the HP blue rule beside
+  HP's own text on a product page (HP's brand rule).
+- **A card never runs under the right safe area** (`ui/Bleed.tsx`): a band still does.
+- **Motion is unchanged** (Ruling 547): a card or button that pressed with `PressScale` still does.
+
 ## Brand amber is not a button colour
 
 `t.amber500` / `--amber-500` (`#F8A90D`) and `t.gold400` / `--gold-400` (`#FFCC00`) are for the logo's

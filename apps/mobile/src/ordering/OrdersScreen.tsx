@@ -40,6 +40,7 @@ import { Icon } from '../account/icons';
 import { istParts } from '../account/ui';
 import { BackRow, ClampedName, Photo } from '../shop/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { card } from '../ui/ds';
 import { errorText, orderingApi } from './api';
 import { BuyAgainButton, runBuyAgain } from './BuyAgain';
 import { OrderingContext } from './context';
@@ -596,7 +597,9 @@ export function OrdersScreen({
             contentContainerStyle={readable(o.gap)}
             automaticallyAdjustKeyboardInsets
           >
-            {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
+            {backLabel !== undefined && onBack && (
+              <BackRow join label={backLabel} onPress={onBack} />
+            )}
             {!items && !failed && <SkeletonListRows rows={4} />}
             {/* review P1 point 64: the error block */}
             {failed && <ErrorState what="Your orders" onRetry={() => setN((x) => x + 1)} />}
@@ -756,7 +759,7 @@ export function OrderScreen({
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      {backLabel !== undefined && onBack && <BackRow label={backLabel} onPress={onBack} />}
+      {backLabel !== undefined && onBack && <BackRow join label={backLabel} onPress={onBack} />}
       {state === 'loading' && <SkeletonListRows rows={3} />}
       {state === 'not_found' && (
         <Text style={l.notice}>This order is not in your store’s orders.</Text>
@@ -813,15 +816,15 @@ const p = StyleSheet.create({
 const l = StyleSheet.create({
   ready: { fontFamily: fontFamily.semibold, color: t.green700 },
   // Ruling 452: one white list of orders parted by hairlines (inset to the words)
-  title: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 26 },
-  list: { backgroundColor: t.surface },
+  title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28 },
+  list: { ...card, overflow: 'hidden' },
   item: { backgroundColor: t.surface },
   hair: {
     position: 'absolute',
     top: 0,
-    left: 16,
+    left: 10,
     // Ruling 511: ends on the 16 pt gutter like it starts (the search box above has it)
-    right: 16,
+    right: 10,
     height: StyleSheet.hairlineWidth,
     backgroundColor: t.line300,
   },
@@ -830,12 +833,12 @@ const l = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     minHeight: TARGET,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingVertical: 14,
   },
   pressed: { backgroundColor: t.btnSecondaryPressed },
-  rowBuy: { paddingHorizontal: 16, paddingBottom: 14, marginTop: -6 },
-  rowBuyIn: { paddingLeft: 16 + 64 + 12 },
+  rowBuy: { paddingHorizontal: 10, paddingBottom: 14, marginTop: -6 },
+  rowBuyIn: { paddingLeft: 10 + 64 + 12 },
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
   ref: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   refQuiet: { flexShrink: 1 },

@@ -53,7 +53,7 @@ import { OrderingContext } from '../ordering/context';
 import { AddToCart, QuickAdd } from '../ordering/ui';
 import { BoughtTogether } from '../ordering/BoughtTogether';
 import { WishButton } from '../wishlist/WishlistScreen';
-import { SectionHeader, Sheet } from '../account/ui';
+import { FlatSheetContext, SectionHeader, Sheet } from '../account/ui';
 import { StackView } from '../nav/StackView';
 import { ReportScreen } from '../account/ReportScreen';
 import { ShareCardSheet } from './ShareCardSheet';
@@ -719,92 +719,94 @@ export function ProductScreen({
       : undefined;
   const page = (
     <View style={p_.screen}>
-      <SheetPadContext.Provider value={colPad}>
-        <EdgeScroll
-          style={m_.scroll}
-          contentContainerStyle={m_.body}
-          scrollEventThrottle={64}
-          onScroll={(e) => {
-            const y = e.nativeEvent.contentOffset.y;
-            const next = inSheet.current > 0 && y > top.current + inSheet.current;
-            if (next !== past) setPast(next);
-          }}
-        >
-          {/* Ruling 450: Back reads "Back to Home" (never a second Home button); Share is on the photo */}
-          <BackRow label={nav.backLabel} onPress={nav.back} spelled />
-          {/* review P1 point 41: the standard empty state, not a bare line */}
-          {q.state === 'not_found' ? (
-            <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
-          ) : (
-            <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
-          )}
-          {p && (
-            <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
-              <ProductView
-                p={p}
-                role={role}
-                onOpen={nav.open}
-                offersOpen={offersOpen}
-                onToggleOffers={() => {
-                  foldNext();
-                  setOffersOpen((x) => !x);
-                }}
-                aboutOpen={aboutOpen}
-                onToggleAbout={() => {
-                  foldNext();
-                  setAboutOpen((x) => !x);
-                }}
-                hpSpecsOpen={hpSpecsOpen}
-                onToggleHpSpecs={() => {
-                  foldNext();
-                  setHpSpecsOpen((x) => !x);
-                }}
-                family={
-                  <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
-                }
-                deskLine={<DeskLine />}
-                {...(!brand && { onScheme: nav.scheme, onReport: () => setReporting(true) })}
-                together={
-                  <BoughtTogether
-                    key={p.id}
-                    p={p}
-                    role={role}
-                    onOpen={(pid) => nav.open({ name: 'product', id: pid })}
-                  />
-                }
-                gallery={
-                  <View style={photoBox}>
-                    <Gallery p={p} />
-                    <View style={p_.shareOn}>
-                      {!brand && <ShareProductButton p={p} onPress={() => setSharing(true)} />}
+      <FlatSheetContext.Provider value>
+        <SheetPadContext.Provider value={colPad}>
+          <EdgeScroll
+            style={m_.scroll}
+            contentContainerStyle={m_.body}
+            scrollEventThrottle={64}
+            onScroll={(e) => {
+              const y = e.nativeEvent.contentOffset.y;
+              const next = inSheet.current > 0 && y > top.current + inSheet.current;
+              if (next !== past) setPast(next);
+            }}
+          >
+            {/* Ruling 450: Back reads "Back to Home" (never a second Home button); Share is on the photo */}
+            <BackRow label={nav.backLabel} onPress={nav.back} spelled />
+            {/* review P1 point 41: the standard empty state, not a bare line */}
+            {q.state === 'not_found' ? (
+              <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
+            ) : (
+              <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
+            )}
+            {p && (
+              <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
+                <ProductView
+                  p={p}
+                  role={role}
+                  onOpen={nav.open}
+                  offersOpen={offersOpen}
+                  onToggleOffers={() => {
+                    foldNext();
+                    setOffersOpen((x) => !x);
+                  }}
+                  aboutOpen={aboutOpen}
+                  onToggleAbout={() => {
+                    foldNext();
+                    setAboutOpen((x) => !x);
+                  }}
+                  hpSpecsOpen={hpSpecsOpen}
+                  onToggleHpSpecs={() => {
+                    foldNext();
+                    setHpSpecsOpen((x) => !x);
+                  }}
+                  family={
+                    <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
+                  }
+                  deskLine={<DeskLine />}
+                  {...(!brand && { onScheme: nav.scheme, onReport: () => setReporting(true) })}
+                  together={
+                    <BoughtTogether
+                      key={p.id}
+                      p={p}
+                      role={role}
+                      onOpen={(pid) => nav.open({ name: 'product', id: pid })}
+                    />
+                  }
+                  gallery={
+                    <View style={photoBox}>
+                      <Gallery p={p} />
+                      <View style={p_.shareOn}>
+                        {!brand && <ShareProductButton p={p} onPress={() => setSharing(true)} />}
+                      </View>
                     </View>
-                  </View>
-                }
-                add={
-                  <View
-                    onLayout={(e) =>
-                      (inSheet.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)
-                    }
-                  >
-                    {ordering && <AddToCart productId={p.id} />}
-                    {/* Ruling 400: every role may keep a Wish List. */}
-                    {!brand && <WishButton productId={p.id} />}
-                  </View>
-                }
-              />
-            </View>
-          )}
-          {p && <ProductRails p={p} nav={nav} />}
-          {p && !brand && (
-            <View style={m_.pad}>
-              <CategoryTeam category={p.category} lead="Need details?" />
-            </View>
-          )}
-          <UpdatedLine asOf={q.asOf} what="Catalogue" />
-          {/* room for the bar */}
-          {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
-        </EdgeScroll>
-      </SheetPadContext.Provider>
+                  }
+                  add={
+                    <View
+                      onLayout={(e) =>
+                        (inSheet.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)
+                      }
+                    >
+                      {ordering && <AddToCart productId={p.id} />}
+                      {/* Ruling 400: every role may keep a Wish List. */}
+                      {!brand && <WishButton productId={p.id} />}
+                    </View>
+                  }
+                />
+              </View>
+            )}
+            {p && <ProductRails p={p} nav={nav} />}
+            {p && !brand && (
+              <View style={m_.pad}>
+                <CategoryTeam category={p.category} lead="Need details?" />
+              </View>
+            )}
+            <UpdatedLine asOf={q.asOf} what="Catalogue" />
+            {/* room for the bar */}
+            {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
+          </EdgeScroll>
+        </SheetPadContext.Provider>
+      </FlatSheetContext.Provider>
       {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
       {p && sharing && (
         <ShareCardSheet
@@ -998,7 +1000,7 @@ const p_ = StyleSheet.create({
   barAddFull: { flex: 1 },
   note: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   from: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
-  ask: { fontFamily: fontFamily.semibold, fontSize: 17, color: t.ink700 },
+  ask: { fontFamily: fontFamily.semibold, fontSize: 18, color: t.ink700 },
   block: {
     marginTop: 16,
     paddingTop: 14,
@@ -1006,12 +1008,12 @@ const p_ = StyleSheet.create({
     borderTopColor: t.line200,
     gap: 4,
   },
-  blockTitle: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  blockTitle: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   bhead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   custRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   custTitle: { flex: 1, fontSize: 16 },
   custBody: { gap: 4, paddingTop: 6 },
-  blockTitleIn: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  blockTitleIn: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   brow: { gap: 10, paddingRight: 16, paddingVertical: 2 },
   bc: {
     width: 220,

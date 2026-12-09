@@ -350,7 +350,7 @@ export function BannerFace({
           <Text
             style={[
               s.eyebrow,
-              { fontSize: 11 * k, lineHeight: 16 * k, color: st.eyebrow },
+              { fontSize: 12 * k, lineHeight: 16 * k, color: st.eyebrow },
               key === 'scheme' && s.eyebrowScheme,
             ]}
             numberOfLines={1}
@@ -970,7 +970,7 @@ export const s = StyleSheet.create({
   cardShare: { flex: 1, width: undefined, minWidth: 0 },
   cardTitle: {
     fontFamily: fontFamily.bold,
-    fontSize: 17,
+    fontSize: 18,
     lineHeight: 21,
     color: t.btnText,
     marginBottom: 4,

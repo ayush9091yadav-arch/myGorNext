@@ -26,5 +26,5 @@ export function OfflineBar() {
 
 const b = StyleSheet.create({
   bar: { paddingHorizontal: 16, paddingVertical: 5, backgroundColor: t.ink900 },
-  text: { fontFamily: fontFamily.medium, fontSize: 12.5, color: t.surface, textAlign: 'center' },
+  text: { fontFamily: fontFamily.medium, fontSize: 13, color: t.surface, textAlign: 'center' },
 });

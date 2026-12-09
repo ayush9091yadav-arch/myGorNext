@@ -243,7 +243,7 @@ export const c = StyleSheet.create({
   earned: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
   reward: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink700 },
   foot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 },
-  footText: { fontFamily: fontFamily.regular, fontSize: 12.5, color: t.ink600 },
+  footText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   urgent: { fontFamily: fontFamily.bold, color: t.red700 },
   hero: { gap: 8 },
   fact: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },

@@ -59,7 +59,7 @@ import { ErrorState } from '../ui/EmptyState';
 import { Icon, type IconName } from '../account/icons';
 import { istParts, useSheetPad } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
-import { badge, fontFamily, light, r, t, TARGET } from '../theme';
+import { badge, cardGap, fontFamily, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
@@ -963,10 +963,16 @@ export function BackRow({
   label,
   onPress,
   spelled = false,
+  join = false,
 }: {
   label: string;
   onPress: () => void;
   spelled?: boolean;
+  /**
+   * The page's title band comes right under this row: the two read as one page head, with no
+   * grey gap between them (the row gives up the list's 8 pt gap).
+   */
+  join?: boolean;
 }) {
   const bleed = useBleed();
   return (
@@ -974,7 +980,7 @@ export function BackRow({
       accessibilityRole="button"
       accessibilityLabel={`Back to ${label}`}
       onPress={onPress}
-      style={bleed(u.back)}
+      style={bleed(join ? [u.back, u.backJoin] : u.back)}
     >
       <Icon name="back" size={18} color={t.link} />
       <Text style={u.backText} numberOfLines={1}>
@@ -1068,7 +1074,7 @@ export const u = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: 'rgba(15,17,17,0.72)',
   },
-  similarText: { color: '#fff', fontSize: 11, fontFamily: fontFamily.semibold },
+  similarText: { color: '#fff', fontSize: 12, fontFamily: fontFamily.semibold },
   explain: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -1140,11 +1146,11 @@ export const u = StyleSheet.create({
   pfSup: { fontFamily: fontFamily.medium, color: t.btnText },
   gst: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 18, color: t.ink600 },
   // Ruling 424: a product as a list row on a phone
-  rows: { marginHorizontal: -16, backgroundColor: t.surface },
+  rows: { marginHorizontal: -10, backgroundColor: t.surface },
   // owner 27-11 (Amazon's results): a 120 pt photo on light grey at left, tighter rows
   row: {
-    // Ruling 511: the 16 pt page gutter, like the headings above the list (was 12)
-    paddingHorizontal: 16,
+    // Ruling 511: the 16 pt page gutter, like the headings above the list (6 card margin + 10)
+    paddingHorizontal: 10,
     paddingTop: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,
@@ -1163,8 +1169,8 @@ export const u = StyleSheet.create({
   rowBody: { flex: 1, minWidth: 0, gap: 2 },
   rowName: {
     fontFamily: fontFamily.regular,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 16,
+    lineHeight: 21,
     color: t.ink900,
   },
   rowSub: {
@@ -1195,21 +1201,20 @@ export const u = StyleSheet.create({
   oc: {
     gap: 6,
     padding: 14,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.card,
+    // redesign 09-12: a filled tile inside its card, no second outline
+    borderRadius: r.tile,
     backgroundColor: t.band,
   },
   ocBrand: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: t.ink700,
   },
   ocHead: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 25, color: t.ink900 },
   // Ruling 421: the offer in its brand's store, a white card of one height
-  ocStore: { minHeight: 200, backgroundColor: t.surface },
+  ocStore: { minHeight: 200, backgroundColor: t.surface, borderWidth: 1, borderColor: t.line300 },
   ocBadge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
@@ -1238,7 +1243,7 @@ export const u = StyleSheet.create({
     minHeight: TARGET,
   },
   orowMain: { flex: 1, gap: 2 },
-  orowHead: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
+  orowHead: { fontFamily: fontFamily.bold, fontSize: 16, color: t.ink900 },
   orowBrand: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   orowTitle: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 16 },
@@ -1274,7 +1279,7 @@ export const u = StyleSheet.create({
     color: t.ink900,
   },
   paneHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
-  paneTitle: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  paneTitle: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 22, color: t.ink900 },
   paneRule: { flex: 1, borderTopWidth: 1, borderStyle: 'dashed', borderColor: t.line300 },
   /**
    * Ruling 393 (owner 23-11: "search + bell icon not looking good"): one band with the bell
@@ -1325,10 +1330,9 @@ export const u = StyleSheet.create({
     minHeight: TARGET,
     paddingHorizontal: 12,
     backgroundColor: t.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line200,
   },
-  backText: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  backJoin: { marginBottom: -cardGap },
+  backText: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.link },
   notice: {
     padding: 16,
     fontFamily: fontFamily.regular,

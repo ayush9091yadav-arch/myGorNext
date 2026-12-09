@@ -319,7 +319,7 @@ const b = StyleSheet.create({
     gap: 6,
     minHeight: TARGET,
   },
-  deliverText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink900 },
+  deliverText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
   firmLine: {
     flexDirection: 'row',
     alignItems: 'center',

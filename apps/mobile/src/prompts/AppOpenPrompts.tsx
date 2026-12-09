@@ -327,7 +327,7 @@ const s = StyleSheet.create({
     borderRadius: r.pill,
     paddingHorizontal: 20,
   },
-  gold: { backgroundColor: t.amber500 },
+  gold: { backgroundColor: t.btnPrimary },
   white: { backgroundColor: t.surface, borderWidth: 1, borderColor: t.line300 },
   btnText: { fontFamily: fontFamily.bold, fontSize: 16, color: t.ink900 },
   later: { minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },

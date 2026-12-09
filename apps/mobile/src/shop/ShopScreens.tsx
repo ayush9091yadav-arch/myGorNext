@@ -979,7 +979,7 @@ export function ProductListScreen({
       ) : null}
       <PaneWidthContext.Provider value={paneOn ? resultsWidth(paneTotal(win.width)) : null}>
         <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
-          <BackRow label={nav.backLabel} onPress={nav.back} />
+          <BackRow join label={nav.backLabel} onPress={nav.back} />
           <Band style={[m_.head, m_.headTight]}>
             {/* Ruling 424: the title and the count on one line */}
             <Text style={m_.titleLine}>
@@ -1142,7 +1142,7 @@ export function BoughtScreen({ role, nav }: { role: Role; nav: ShopNav }) {
   const ordering = useContext(OrderingContext);
   return (
     <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
-      <BackRow label={nav.backLabel} onPress={nav.back} />
+      <BackRow join label={nav.backLabel} onPress={nav.back} />
       <Band style={m_.head}>
         <Text style={m_.title} accessibilityRole="header">
           {boughtName(ordering !== null)}
@@ -1196,9 +1196,22 @@ export const m_ = StyleSheet.create({
   },
   docOfferBtnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   body: { gap: cardGap, paddingBottom: 16 },
-  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
+  head: {
+    backgroundColor: t.surface,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+  },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
-  sub: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  sub: {
+    marginTop: 2,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 19,
+    color: t.ink600,
+  },
   // Ruling 424: "Visit the HP Store" over a brand search's results
   storeCard: {
     flexDirection: 'row',

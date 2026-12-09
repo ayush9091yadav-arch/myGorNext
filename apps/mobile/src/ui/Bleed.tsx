@@ -25,7 +25,11 @@ import { setPageScrolled, useBottomInset, useRightInset, useStatusCorner } from 
 export function useBleed(): (style?: StyleProp<ViewStyle>) => StyleProp<ViewStyle> {
   const inset = useRightInset();
   return (style) => {
-    const b = bleedRight(inset, StyleSheet.flatten(style) ?? undefined);
+    const flat = StyleSheet.flatten(style) ?? undefined;
+    // redesign 09-12: a card (rounded, inset from the edges) is not a band; it stays inside the
+    // safe area with both corners showing, so it never runs under the right inset
+    if (typeof flat?.borderRadius === 'number' && flat.borderRadius > 0) return style;
+    const b = bleedRight(inset, flat);
     return b ? [style, b] : style;
   };
 }

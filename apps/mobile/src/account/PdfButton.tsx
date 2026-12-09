@@ -50,7 +50,7 @@ export function PdfButton({
           style={full ? [s.btn, s.btnF] : compact ? s.btnC : s.btn}
           hitSlop={compact ? 6 : 0}
         >
-          <Icon name="download" size={compact ? 16 : 18} color={t.ink900} />
+          <Icon name="download" size={compact ? 16 : 18} color={compact ? t.link : t.ink900} />
           <Text style={compact ? s.textC : s.text}>{busy === 'open' ? 'Opening…' : label}</Text>
         </Pressable>
         <Pressable
@@ -79,7 +79,7 @@ export function PdfButton({
 
 const s = StyleSheet.create({
   wrap: { marginTop: 12, alignItems: 'flex-start', gap: 6 },
-  wrapC: { alignItems: 'flex-end', gap: 4 },
+  wrapC: { alignItems: 'flex-end', gap: 4, marginRight: -10 },
   wrapF: { alignSelf: 'stretch', gap: 6 },
   btnF: { flex: 1, justifyContent: 'center', borderColor: t.line300, borderRadius: r.tile },
   row: { flexDirection: 'row', gap: 8 },
@@ -101,10 +101,8 @@ const s = StyleSheet.create({
     gap: 4,
     minHeight: TARGET, // review P0 point 10 (was 32)
     paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: t.line300,
     borderRadius: r.pill,
   },
-  textC: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
+  textC: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   msg: { fontFamily: fontFamily.regular, fontSize: 13, color: t.red700 },
 });

@@ -264,7 +264,7 @@ export function NotificationsScreen({
       )}
       ListHeaderComponent={
         <View style={[n.stack, rows.length > 0 && n.stackGap]}>
-          <BackRow label="Home" onPress={onBack} />
+          <BackRow join label="Home" onPress={onBack} />
           <Band style={n.head}>
             <Text style={n.h1} accessibilityRole="header">
               Notifications
@@ -333,7 +333,7 @@ const n = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.ink900 },
+  badgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900 },
   scroll: { flex: 1, backgroundColor: t.floor },
   content: { paddingBottom: 24 },
   // F9: the list's cells cannot share a gap; the head and the foot keep the page's 8
@@ -345,7 +345,11 @@ const n = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
     backgroundColor: t.surface,
   },
   h1: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
@@ -363,9 +367,9 @@ const n = StyleSheet.create({
   },
   icUnread: { backgroundColor: t.amber100 },
   grow: { flex: 1, gap: 2 },
-  title: { fontFamily: fontFamily.medium, fontSize: 15, lineHeight: 21, color: t.ink900 },
+  title: { fontFamily: fontFamily.medium, fontSize: 16, lineHeight: 22, color: t.ink900 },
   titleUnread: { fontFamily: fontFamily.bold },
-  body: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  body: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink700 },
   meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   dot: { width: 10, height: 10, marginTop: 6, borderRadius: 5, backgroundColor: t.amber500 },
   settings: { gap: 10 },

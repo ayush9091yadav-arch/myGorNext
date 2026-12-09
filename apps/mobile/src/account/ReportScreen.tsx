@@ -147,7 +147,7 @@ export function ReportScreen({
       contentContainerStyle={readable(q.body)}
       keyboardShouldPersistTaps="handled"
     >
-      <BackRow label={backLabel} onPress={onBack} />
+      <BackRow join label={backLabel} onPress={onBack} />
       <Band style={q.head}>
         <Text style={q.title} accessibilityRole="header">
           Report a problem
@@ -235,7 +235,16 @@ const q = StyleSheet.create({
   retry: { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
   retryText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   body: { gap: 8, paddingBottom: 24 },
-  head: { gap: 8, padding: 16, backgroundColor: t.surface },
+  // right under the back row: one page head with one hairline (no grey gap)
+  head: {
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+    backgroundColor: t.surface,
+  },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
   lede: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink700 },
   label: {

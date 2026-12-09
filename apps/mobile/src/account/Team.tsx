@@ -135,17 +135,16 @@ const k = StyleSheet.create({
     lineHeight: 21,
     color: t.ink700,
   },
-  list: { gap: 8 },
+  // redesign 09-12: rows parted by hairlines inside the card (was a bordered box per person)
+  list: { gap: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: r.card,
-    backgroundColor: t.surface,
+    minHeight: 60,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: t.line300,
   },
   who: { flex: 1, gap: 2 },
   // Ruling 452: the category's glyph as a plain line icon, no tinted circle
@@ -162,7 +161,7 @@ const k = StyleSheet.create({
     textTransform: 'uppercase',
     color: t.ink600,
   },
-  name: { fontFamily: fontFamily.bold, fontSize: 16, color: t.ink900 },
+  name: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: t.ink900 },
   line: {
     fontFamily: fontFamily.regular,
     fontSize: 13,

@@ -292,7 +292,7 @@ export function WishlistScreen({
   };
   return (
     <EdgeScroll style={o.scroll} contentContainerStyle={readable(o.gap)}>
-      <BackRow label="You" onPress={onBack} />
+      <BackRow join label="You" onPress={onBack} />
       {q.state === 'ok' && q.data ? (
         <WishlistView
           list={q.data}
@@ -360,7 +360,7 @@ const w = StyleSheet.create({
   main: { flex: 1, gap: 3 },
   brand: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: t.ink700,

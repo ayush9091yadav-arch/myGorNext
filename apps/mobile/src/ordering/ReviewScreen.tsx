@@ -798,9 +798,9 @@ export function ReviewScreen({
 
   const back =
     stage === 'review' ? (
-      <BackRow label="Delivery" onPress={() => setStage('delivery')} />
+      <BackRow join label="Delivery" onPress={() => setStage('delivery')} />
     ) : (
-      <BackRow label={backLabel} onPress={onBack} />
+      <BackRow join label={backLabel} onPress={onBack} />
     );
   if (state === 'ok' && review)
     return (
@@ -897,7 +897,7 @@ const v = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
-  totalKey: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  totalKey: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   barAway: { display: 'none' },
   // Ruling 446: the bar at the foot of the screen (a plain absolutely placed View, Ruling 424)
   bar: {

@@ -695,7 +695,7 @@ const x_ = StyleSheet.create({
   sub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   till: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink600 },
   slabHead: { flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 4 },
-  slabHeadText: { fontFamily: fontFamily.bold, fontSize: 11, letterSpacing: 0.4, color: t.ink600 },
+  slabHeadText: { fontFamily: fontFamily.bold, fontSize: 12, letterSpacing: 0.4, color: t.ink600 },
   slab: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -722,7 +722,7 @@ const x_ = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: t.btnPrimary,
   },
-  tagText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.btnText },
+  tagText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.btnText },
   emiBadge: {
     width: 40,
     height: 40,
@@ -733,7 +733,7 @@ const x_ = StyleSheet.create({
   },
   emiBadgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.btnText },
   emiBody: { flex: 1, gap: 6 },
-  emiTitle: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  emiTitle: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   emiMonths: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink600 },
   dot: {
     width: 22,

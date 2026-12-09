@@ -596,7 +596,7 @@ export function CartScreen({
   };
   const before: ReactElement[] = [];
   if (backLabel !== undefined && onBack)
-    before.push(<BackRow key="back" label={backLabel} onPress={onBack} />);
+    before.push(<BackRow join key="back" label={backLabel} onPress={onBack} />);
   if (state === 'loading')
     before.push(
       <Text key="loading" style={c.notice}>
@@ -733,13 +733,13 @@ const c = StyleSheet.create({
   openTarget: { minHeight: TARGET },
   brand: {
     fontFamily: fontFamily.semibold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: t.ink700,
   },
   name: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
-  each: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  each: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   subtotalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   subtotal: { fontFamily: fontFamily.regular, fontSize: 16, color: t.ink900 },
   // owner 27-11 (Amazon app): Delete, Save for later, See more like this, Share as small
@@ -758,7 +758,7 @@ const c = StyleSheet.create({
   pillOn: { backgroundColor: t.floor },
   pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink900 },
   pillLink: { fontFamily: fontFamily.regular, fontSize: 13, color: t.link },
-  inclGst: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  inclGst: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
   listSubtotal: {
     paddingTop: 12,
     textAlign: 'right',
@@ -794,21 +794,21 @@ const c = StyleSheet.create({
   emptyTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: t.ink900 },
   emptyGo: { marginTop: 8 },
   // Ruling 429: the subtotal as a floating white card
-  sumWrap: { paddingHorizontal: 8, paddingVertical: 4, backgroundColor: t.floor },
+  sumWrap: { paddingHorizontal: 6, paddingVertical: 0, backgroundColor: t.floor },
   // Ruling 511: from a Fold's width the card sits on the lines' 16 pt gutter
   sumWrapWide: { paddingHorizontal: 16 },
   sumCard: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     paddingTop: 14,
     paddingBottom: 14,
-    borderRadius: 8,
+    borderRadius: 12,
     backgroundColor: t.cardBg,
     ...lift,
   },
   price: {
     marginTop: 2,
     fontFamily: fontFamily.bold,
-    fontSize: 17,
+    fontSize: 18,
     color: t.ink900,
     fontVariant: ['tabular-nums'],
   },

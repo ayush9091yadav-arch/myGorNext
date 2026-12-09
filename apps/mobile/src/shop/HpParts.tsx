@@ -140,7 +140,7 @@ export function HpGoesWith({
 }
 
 const h = StyleSheet.create({
-  title: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  title: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   body: {
     marginBottom: 8,
     fontFamily: fontFamily.regular,

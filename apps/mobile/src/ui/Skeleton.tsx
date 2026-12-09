@@ -428,14 +428,8 @@ export function SkeletonHeroCards() {
 }
 
 const k = StyleSheet.create({
-  // AccountHome's acctEdge: a 4 pt edge, 12 pt in, 6 pt between the lines
-  acctEdge: {
-    gap: 6,
-    paddingLeft: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: skeleton.phoneSoft,
-    marginBottom: 6,
-  },
+  // AccountHome's acctEdge: no side edge (redesign 09-12), 6 pt between the lines
+  acctEdge: { gap: 6, marginBottom: 6 },
   acctFirst: { gap: 2 },
   acctBig: { marginVertical: 3 },
   acctLine: {

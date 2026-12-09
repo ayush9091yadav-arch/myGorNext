@@ -324,7 +324,7 @@ const l = StyleSheet.create({
   quadName: {
     marginTop: 3,
     fontFamily: fontFamily.regular,
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 14,
     color: t.ink900,
   },

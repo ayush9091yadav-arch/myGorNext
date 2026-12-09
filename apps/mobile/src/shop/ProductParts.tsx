@@ -255,7 +255,7 @@ const f = StyleSheet.create({
     lineHeight: 21,
     color: t.ink900,
   },
-  blockTitle: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  blockTitle: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 3 },
   pointDot: { width: 5, height: 5, marginTop: 8, borderRadius: 3, backgroundColor: t.amber500 },
   pointText: {

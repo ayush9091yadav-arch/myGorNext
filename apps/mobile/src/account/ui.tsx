@@ -14,8 +14,9 @@ import {
   type AgeingKey,
   type Badge,
 } from '@mygronext/shared';
-import { cardGap, fontFamily, home, r, t, TARGET } from '../theme';
+import { cardGap, cardShadow, fontFamily, home, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
+import { card, cardPad, sp, type } from '../ui/ds';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 import { useCallUrl } from '../contact';
@@ -40,6 +41,20 @@ export function useSheetPad(): number {
   }
 }
 
+/**
+ * The product page keeps one white body with grey separators (Ruling 410): inside this context a
+ * Sheet is an edge-to-edge white band again, not a card.
+ */
+export const FlatSheetContext = createContext(false);
+
+function useFlatSheet(): boolean {
+  try {
+    return useContext(FlatSheetContext);
+  } catch {
+    return false;
+  }
+}
+
 export function Sheet({
   children,
   label,
@@ -50,9 +65,15 @@ export function Sheet({
   dense?: boolean;
 }) {
   const pad = useSheetPad();
+  const flat = useFlatSheet();
   return (
     <Band
-      style={[s.sheet, dense && s.sheetDense, pad > 0 && { paddingHorizontal: 16 + pad }]}
+      style={[
+        s.sheet,
+        flat && s.sheetFlat,
+        dense && s.sheetDense,
+        pad > 0 && { paddingHorizontal: 16 + pad },
+      ]}
       accessibilityLabel={label}
     >
       {children}
@@ -62,8 +83,8 @@ export function Sheet({
 
 /**
  * Deep review F9: one slice of a dense `Sheet` for a virtualised list, where the sheet cannot
- * wrap its rows: every slice has the sheet's white and sides; the first adds its top, the last
- * its foot and hairline. Together they look like one `Sheet dense`.
+ * wrap its rows: every slice has the card's white and sides; the first adds its top and top
+ * corners, the last its foot, foot corners and shadow. Together they look like one `Sheet dense`.
  */
 export function SheetPart({
   children,
@@ -78,8 +99,9 @@ export function SheetPart({
   roomy?: boolean;
 }) {
   const pad = useSheetPad();
+  // a card's slice is not a band: it stays inside the safe area, like the card (ui/Bleed.tsx)
   return (
-    <Band
+    <View
       style={[
         s.sheetPart,
         first && s.sheetPartFirst,
@@ -90,7 +112,7 @@ export function SheetPart({
       ]}
     >
       {children}
-    </Band>
+    </View>
   );
 }
 
@@ -422,21 +444,42 @@ export function GroupHead({ name, meta }: { name: string; meta: string }) {
 
 export const s = StyleSheet.create({
   // Ruling 410: white sheets on the grey-white page, with a hairline too.
-  sheet: {
-    backgroundColor: t.cardBg,
+  // redesign 09-12: a section is a white card on the grey page (ui/ds.ts), not an edge-to-edge band
+  sheet: { ...card, ...cardPad },
+  sheetFlat: {
+    marginHorizontal: 0,
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
+    borderRadius: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  sheetDense: { paddingTop: 10, paddingBottom: 10 },
+  // the page head stays edge to edge: it is the page's bar, with one hairline under it
+  pageHead: {
+    backgroundColor: t.surface,
+    paddingHorizontal: 8,
+    paddingBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: t.line300,
   },
-  sheetDense: { paddingTop: 8, paddingBottom: 8 },
-  sheetPart: { backgroundColor: t.cardBg, paddingHorizontal: 16 },
-  sheetPartFirst: { paddingTop: 8 },
-  sheetPartLast: { paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: t.line300 },
-  sheetPartRoomyFirst: { paddingTop: 16 },
-  sheetPartRoomyLast: { paddingBottom: 14 },
-  pageHead: { backgroundColor: t.surface, paddingHorizontal: 8, paddingBottom: 6 },
+  // F9 slices of the card: the sides on every slice, the top corners on the first, the foot
+  // corners and the card's shadow on the last (a shadow per slice would draw a line on each row)
+  sheetPart: { marginHorizontal: sp.page, paddingHorizontal: sp.gutter, backgroundColor: t.cardBg },
+  sheetPartFirst: {
+    paddingTop: 10,
+    borderTopLeftRadius: r.card,
+    borderTopRightRadius: r.card,
+  },
+  sheetPartLast: {
+    paddingBottom: 10,
+    borderBottomLeftRadius: r.card,
+    borderBottomRightRadius: r.card,
+    ...cardShadow,
+  },
+  sheetPartRoomyFirst: { paddingTop: sp.lg },
+  sheetPartRoomyLast: { paddingBottom: sp.lg },
   pageRow: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET, paddingLeft: 8 },
   pageBack: {
     width: TARGET,
@@ -445,18 +488,12 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pageTitle: {
-    flexShrink: 1,
-    fontFamily: fontFamily.bold,
-    fontSize: 18,
-    lineHeight: 24,
-    color: t.ink900,
-  },
+  pageTitle: { flexShrink: 1, ...type.title },
   pageSub: {
     paddingLeft: 8,
     fontFamily: fontFamily.regular,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 19,
     color: t.ink600,
   },
   pageSubIn: { paddingLeft: 44 },
@@ -465,9 +502,9 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 32,
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  secTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 23, color: t.btnText },
+  secTitle: { ...type.section, color: t.btnText },
   secTitleQuiet: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 21 },
   secLead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   seeAll: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
@@ -594,7 +631,7 @@ export const s = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 4,
   },
-  grpName: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
+  grpName: { flexShrink: 0, fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
   grpRule: {
     flex: 1,
     minWidth: 12,
@@ -602,5 +639,12 @@ export const s = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: t.line300,
   },
-  grpMeta: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  grpMeta: {
+    flexShrink: 1,
+    textAlign: 'right',
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 17,
+    color: t.ink600,
+  },
 });

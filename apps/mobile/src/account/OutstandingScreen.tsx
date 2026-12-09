@@ -425,22 +425,22 @@ export function OutstandingScreen({
 }
 
 export const o_ = StyleSheet.create({
-  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
-  title: { fontFamily: fontFamily.bold, fontSize: 19, lineHeight: 24, color: t.ink900 },
+  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10 },
+  title: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 24, color: t.ink900 },
   /** Ruling 348: a row's second line on the compact account pages (13pt, never smaller). */
-  meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
+  meta: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   emptyBig: {
     padding: 28,
     textAlign: 'center',
     fontFamily: fontFamily.regular,
-    fontSize: 17,
+    fontSize: 18,
     color: t.ink700,
     backgroundColor: t.surface,
   },
   band: { backgroundColor: t.band },
   money: { backgroundColor: t.band, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   chipsWrap: { backgroundColor: t.surface },
-  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
+  chips: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   row: {
     // review P1 point 54: a 64 px row, two lines
     minHeight: 64,
@@ -460,23 +460,39 @@ export const o_ = StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   note: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink700 },
   doc: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  no: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  no: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   bank: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
-  open: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
-  cardTitle: { fontFamily: fontFamily.bold, fontSize: 16, marginBottom: 4, color: t.ink900 },
+  open: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 16,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
+  cardTitle: {
+    fontFamily: fontFamily.bold,
+    fontSize: 18,
+    lineHeight: 24,
+    marginBottom: 6,
+    color: t.ink900,
+  },
   bucket: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
-    paddingVertical: 7,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
   bucketLabel: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink700 },
-  bucketFig: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  bucketFig: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
   credit: { color: t.green700 },
   split: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
   total: { borderBottomWidth: 0 },
   strong: { fontFamily: fontFamily.bold, color: t.ink900 },
-  pad: { paddingHorizontal: 16 },
+  pad: { paddingHorizontal: 6 },
 });

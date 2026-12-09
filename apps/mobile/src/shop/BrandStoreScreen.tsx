@@ -1393,10 +1393,10 @@ const b = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(15,17,17,0.35)',
   },
-  ctTileBrand: { fontFamily: fontFamily.regular, fontSize: 11, color: '#0F1111' },
+  ctTileBrand: { fontFamily: fontFamily.regular, fontSize: 12, color: '#0F1111' },
   ctTileName: {
     fontFamily: fontFamily.regular,
-    fontSize: 19,
+    fontSize: 20,
     lineHeight: 23,
     letterSpacing: -0.5,
     color: '#0F1111',
@@ -1531,7 +1531,7 @@ const b = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 8,
     fontFamily: fontFamily.bold,
-    fontSize: 17,
+    fontSize: 18,
     color: t.btnText,
   },
   sheetRow: {

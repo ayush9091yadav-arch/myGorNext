@@ -117,14 +117,18 @@ export function BrandYou({
 const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: t.pageBg },
   body: { gap: cardGap },
+  // redesign 09-12: the store You page's head (22 pt hello, one hairline under the bar)
   head: {
+    gap: 2,
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 10,
+    paddingTop: 14,
+    paddingBottom: 14,
     backgroundColor: t.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
   },
-  hello: { fontFamily: fontFamily.semibold, fontSize: 19, lineHeight: 24, color: t.ink900 },
-  lede: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  hello: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
+  lede: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink700 },
   text: {
     marginBottom: 10,
     fontFamily: fontFamily.regular,
@@ -149,7 +153,7 @@ const s = StyleSheet.create({
   pressed: { backgroundColor: t.btnSecondaryPressed },
   rowLogo: { width: 64, alignItems: 'flex-start', justifyContent: 'center' },
   rowWords: { flex: 1, gap: 2 },
-  rowName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  rowName: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: t.ink900 },
   rowSub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.link },
   error: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   errorText: {

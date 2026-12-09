@@ -5,6 +5,7 @@ import { Band } from '../ui/Bleed';
 import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
+import { card, cardPad, type } from '../ui/ds';
 import { tap, warning } from '../haptics';
 import { OrderingContext, keptOnPhone } from './context';
 import { cartBadge, clampUnits, stateTone, typedUnits } from './model';
@@ -417,8 +418,8 @@ export const o = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   btn: {
-    minHeight: TARGET + 4,
-    paddingHorizontal: 18,
+    minHeight: TARGET + 6,
+    paddingHorizontal: 20,
     borderRadius: r.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -437,7 +438,7 @@ export const o = StyleSheet.create({
   noteText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.green700 },
   bad: { color: t.red700 },
   link: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
-  small: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 17, color: t.ink600 },
+  small: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   // owner 27-11 (Amazon): a 36 pt yellow pill, 14 pt words; its hitSlop keeps a 44 pt target
   quick: {
     minHeight: 36,
@@ -466,7 +467,7 @@ export const o = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cartBadgeText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.ink900 },
+  cartBadgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900 },
   badge: {
     alignSelf: 'flex-start',
     height: 24,
@@ -476,22 +477,31 @@ export const o = StyleSheet.create({
   },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   badgeText: { fontFamily: fontFamily.semibold, fontSize: 12 },
-  block: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14 },
+  // redesign 09-12: a block is the app's card (ui/ds.ts)
+  block: { ...card, ...cardPad },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
-  rowKey: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink600 },
+  rowKey: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 15, color: t.ink600 },
   rowVal: {
     fontFamily: fontFamily.medium,
-    fontSize: 14,
+    fontSize: 15,
     color: t.ink900,
     fontVariant: ['tabular-nums'],
   },
-  strong: { fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
-  title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
-  h2: { marginBottom: 8, fontFamily: fontFamily.bold, fontSize: 17, color: t.ink900 },
+  strong: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
+  title: { ...type.display },
+  h2: { marginBottom: 10, ...type.section },
   body: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink900 },
-  sub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.ink600 },
   error: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.red700 },
   scroll: { flex: 1, backgroundColor: t.floor },
   gap: { gap: 8, paddingBottom: 24 },
-  head: { backgroundColor: t.surface, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
+  // a tab's own page title: an edge-to-edge white bar with one hairline, like the page head
+  head: {
+    backgroundColor: t.surface,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+  },
 });

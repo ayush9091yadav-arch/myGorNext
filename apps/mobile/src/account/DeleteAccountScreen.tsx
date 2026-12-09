@@ -352,7 +352,7 @@ export function DeleteAccountScreen({ onBack }: { onBack: () => void }) {
       contentContainerStyle={readable(q.body)}
       keyboardShouldPersistTaps="handled"
     >
-      <BackRow label="Account" onPress={onBack} />
+      <BackRow join label="Account" onPress={onBack} />
       <Band style={q.top}>
         <Text style={q.title} accessibilityRole="header">
           {ACCOUNT_DELETION_TITLE}
@@ -424,7 +424,14 @@ export function DeleteAccountScreen({ onBack }: { onBack: () => void }) {
 const q = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: t.floor },
   body: { gap: 8, paddingBottom: 24 },
-  top: { padding: 16, backgroundColor: t.surface },
+  top: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: t.line300,
+    backgroundColor: t.surface,
+  },
   title: { fontFamily: fontFamily.bold, fontSize: 22, lineHeight: 28, color: t.ink900 },
   info: { gap: 6 },
   lede: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink700 },

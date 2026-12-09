@@ -521,7 +521,7 @@ const x = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: t.line200,
     fontFamily: fontFamily.bold,
-    fontSize: 17,
+    fontSize: 18,
     color: t.ink900,
   },
   group: { gap: 4 },

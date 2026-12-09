@@ -857,7 +857,7 @@ const m = StyleSheet.create({
   plus: { color: t.green700 },
   minus: { color: t.red700 },
   sep: { borderTopWidth: 1, borderTopColor: t.line200 },
-  secTitle: { fontFamily: fontFamily.bold, fontSize: 19, lineHeight: 24, color: t.ink900 },
+  secTitle: { fontFamily: fontFamily.bold, fontSize: 20, lineHeight: 24, color: t.ink900 },
   secRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -910,7 +910,7 @@ const m = StyleSheet.create({
     borderRadius: r.pill,
     backgroundColor: 'rgba(255,255,255,0.72)',
   },
-  tagText: { fontFamily: fontFamily.semibold, fontSize: 12.5, lineHeight: 18 },
+  tagText: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18 },
   heroBody: {
     gap: 16,
     paddingHorizontal: 16,
@@ -920,7 +920,7 @@ const m = StyleSheet.create({
   },
   teaser: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   teaserPhoto: { width: 64, height: 64, borderRadius: 10 },
-  teaserText: { fontFamily: fontFamily.bold, fontSize: 17, lineHeight: 22, color: t.ink900 },
+  teaserText: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 22, color: t.ink900 },
   toneTile: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -933,13 +933,13 @@ const m = StyleSheet.create({
   bigSub: {
     marginTop: -4,
     fontFamily: fontFamily.regular,
-    fontSize: 14.5,
+    fontSize: 15,
     lineHeight: 20,
     color: t.ink700,
   },
   bigSubStrong: { fontFamily: fontFamily.bold, color: t.green700 },
   visNote: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: t.tile },
-  visNoteText: { fontFamily: fontFamily.regular, fontSize: 13.5, lineHeight: 19, color: t.ink700 },
+  visNoteText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.ink700 },
   meter: { flexDirection: 'row', gap: 6 },
   cell: {
     flex: 1,
@@ -978,7 +978,7 @@ const m = StyleSheet.create({
     backgroundColor: t.amber100,
   },
   badgeOver: { marginLeft: -6 },
-  badgeMore: { fontFamily: fontFamily.bold, fontSize: 11, color: t.amber800 },
+  badgeMore: { fontFamily: fontFamily.bold, fontSize: 12, color: t.amber800 },
   badgeText: { fontFamily: fontFamily.bold, fontSize: 14, color: t.ink900 },
 
   track: { gap: 8, paddingHorizontal: 10, paddingTop: 6 },
@@ -1040,7 +1040,7 @@ const m = StyleSheet.create({
   support: { alignItems: 'flex-start', gap: 8 },
   supportFig: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 },
   supportAmt: { fontFamily: fontFamily.bold, fontSize: 40, lineHeight: 46, color: t.ink900 },
-  supportUnit: { fontFamily: fontFamily.semibold, fontSize: 17, color: t.ink700 },
+  supportUnit: { fontFamily: fontFamily.semibold, fontSize: 18, color: t.ink700 },
   onBill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1051,7 +1051,7 @@ const m = StyleSheet.create({
     borderRadius: r.pill,
     backgroundColor: t.green50,
   },
-  onBillText: { fontFamily: fontFamily.bold, fontSize: 13.5, color: t.green700 },
+  onBillText: { fontFamily: fontFamily.bold, fontSize: 14, color: t.green700 },
 
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stat: {
@@ -1063,15 +1063,15 @@ const m = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: t.tile,
   },
-  statLabel: { fontFamily: fontFamily.semibold, fontSize: 12.5, lineHeight: 16, color: t.ink600 },
+  statLabel: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 16, color: t.ink600 },
   statValue: {
     fontFamily: fontFamily.bold,
-    fontSize: 19,
+    fontSize: 20,
     lineHeight: 24,
     color: t.ink900,
     fontVariant: ['tabular-nums'],
   },
-  statSub: { fontFamily: fontFamily.regular, fontSize: 12.5, color: t.ink600 },
+  statSub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
 
   rwHead: {
     flexDirection: 'row',
@@ -1097,7 +1097,7 @@ const m = StyleSheet.create({
   statusTextDone: { color: t.surface },
   rwBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rwChoice: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
-  rwWhat: { fontFamily: fontFamily.regular, fontSize: 14.5, lineHeight: 20, color: t.ink900 },
+  rwWhat: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
 
   buy: { gap: 14 },
   item: {
@@ -1123,7 +1123,7 @@ const m = StyleSheet.create({
   quietText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
 
   day: { paddingTop: 10 },
-  dayHead: { marginBottom: 4, fontFamily: fontFamily.bold, fontSize: 12.5, color: t.ink600 },
+  dayHead: { marginBottom: 4, fontFamily: fontFamily.bold, fontSize: 13, color: t.ink600 },
   dayLine: {
     position: 'absolute',
     top: 24,
@@ -1142,7 +1142,7 @@ const m = StyleSheet.create({
     borderWidth: 3,
     borderColor: t.surface,
   },
-  evLabel: { fontFamily: fontFamily.bold, fontSize: 14.5, lineHeight: 19 },
+  evLabel: { fontFamily: fontFamily.bold, fontSize: 15, lineHeight: 19 },
   evEnd: { alignItems: 'flex-end' },
   evNum: {
     fontFamily: fontFamily.bold,

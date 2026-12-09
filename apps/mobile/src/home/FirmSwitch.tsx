@@ -520,7 +520,7 @@ const f = StyleSheet.create({
   title: {
     marginTop: 10,
     fontFamily: fontFamily.semibold,
-    fontSize: 17,
+    fontSize: 18,
     lineHeight: 22,
     color: INK,
   },

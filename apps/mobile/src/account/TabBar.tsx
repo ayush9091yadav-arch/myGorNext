@@ -247,7 +247,7 @@ const s = StyleSheet.create({
   tabRail: { flexGrow: 0, flexShrink: 0, flexBasis: 64, height: 64 },
   tab: {
     flex: 1,
-    height: 54,
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
@@ -272,9 +272,9 @@ const s = StyleSheet.create({
     borderBottomRightRadius: 2,
     backgroundColor: az.link,
   },
-  label: { fontFamily: fontFamily.regular, fontSize: 11, color: t.ink900 },
+  label: { fontFamily: fontFamily.medium, fontSize: 12, lineHeight: 15, color: t.ink900 },
   /** Six tabs (Ruling 130): "Outstanding" fits 65 pt at 390 without being cut. */
-  labelSix: { fontSize: 10.5, letterSpacing: -0.2 },
+  labelSix: { fontSize: 12, letterSpacing: -0.3 },
   badge: {
     position: 'absolute',
     top: -4,
@@ -287,6 +287,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fontFamily.bold, fontSize: 11, color: t.ink900 },
+  badgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900 },
   labelOn: { fontFamily: fontFamily.semibold, color: az.link },
 });
