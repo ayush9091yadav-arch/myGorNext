@@ -4192,3 +4192,13 @@ units) in the app are the approved ones: changed = approved units x approved pri
 The store's asked price stays on the line. Before any line is decided the totals are as sent. Server only
 (`orders.repo.ts` ORDER_COLUMNS and the detail's line totals); no app update needed. Sales Connect takes the same
 approved price, with the NLC at the decision, into the order's own rows.
+
+## Ruling 540 (owner 09-12-2026): a phone that already allows notifications registers itself
+
+After sign-in and on return to the app (at most every 10 minutes), when the phone's system already allows
+notifications but the server has no registration for it, the app registers it (`PUT /v1/push/subscription`, as the
+switch does). Before, only `POST .../sync` ran, which never creates a row, and the full-screen ask is skipped for
+phones that already allow notifications, so after a log out, "Log out everywhere", a dead-token clean-up, on Android
+12 and older, or back from Settings, push stayed off for good (push review 09-12-2026: 4 of 22 app phones
+registered). There is no in-app off switch any more, so this overrides no choice. App change (`push.ts` `syncPush`):
+reaches phones with the next OTA update.

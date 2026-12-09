@@ -411,16 +411,17 @@ describe('notification permission: asked once, on the first open (owner 04-12-20
     push.resetPushResync();
     await push.resyncPushOnForeground(1_000_000);
     await push.resyncPushOnForeground(1_000_000 + 60_000);
-    const posts = fetchMock.mock.calls.filter(
-      (c) =>
-        String(c[0]).includes('/push/subscription/sync') &&
-        (c[1] as RequestInit)?.method === 'POST',
-    );
-    expect(posts).toHaveLength(1);
+    // not registered yet: the phone is registered (PUT, owner 09-12-2026), once per 10 minutes
+    const registers = () =>
+      fetchMock.mock.calls.filter(
+        (c) =>
+          /\/push\/subscription(\/sync)?(\?|$)/.test(String(c[0])) &&
+          ['PUT', 'POST'].includes(String((c[1] as RequestInit)?.method)),
+      );
+    expect(registers()).toHaveLength(1);
+    expect((registers()[0]![1] as RequestInit).method).toBe('PUT');
     await push.resyncPushOnForeground(1_000_000 + 11 * 60_000);
-    expect(
-      fetchMock.mock.calls.filter((c) => String(c[0]).includes('/push/subscription/sync')),
-    ).toHaveLength(2);
+    expect(registers()).toHaveLength(2);
   });
 
   it('Allow asks the system and registers the device with the existing turnOn', async () => {

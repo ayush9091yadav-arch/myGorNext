@@ -102,12 +102,12 @@ worker's heartbeat row in `core.push_channel` is under 5 minutes old and its mod
 
 All routes need `notifications.view` and answer 404 while the caller's channel is not offered.
 
-| Route                             | Body                   | Answer                                                                                                                                                                        |
-| --------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/push/subscription`       |                        | `PushStateResponse` (`on` = this device has a row)                                                                                                                            |
-| `PUT /v1/push/subscription`       | `PushSubscriptionBody` | `PushStateResponse` with `on: true`; 400 bad body or platform not matching the transport (web = cookie, ios/android = bearer); 422 `push_unsupported` for an unknown web host |
-| `POST /v1/push/subscription/sync` | `PushSyncBody`         | `PushStateResponse`; never creates a row                                                                                                                                      |
-| `DELETE /v1/push/subscription`    |                        | 204                                                                                                                                                                           |
+| Route                             | Body                   | Answer                                                                                                                                                                                     |
+| --------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/push/subscription`       |                        | `PushStateResponse` (`on` = this device has a row)                                                                                                                                         |
+| `PUT /v1/push/subscription`       | `PushSubscriptionBody` | `PushStateResponse` with `on: true`; 400 bad body or platform not matching the transport (web = cookie, ios/android = bearer); 422 `push_unsupported` for an unknown web host              |
+| `POST /v1/push/subscription/sync` | `PushSyncBody`         | `PushStateResponse`; never creates a row. The app (Ruling 540) calls `PUT /v1/push/subscription` instead when the system already allows notifications and this route last said `on: false` |
+| `DELETE /v1/push/subscription`    |                        | 204                                                                                                                                                                                        |
 
 `GET /v1/notifications/prefs` and `PUT` answer when message alerts or push are offered; the
 Order updates group is listed only while push is offered. `amounts` (boolean, Ruling 457) is in the
