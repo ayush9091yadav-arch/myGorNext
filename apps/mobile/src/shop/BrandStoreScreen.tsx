@@ -9,7 +9,6 @@ import {
 } from 'react';
 import {
   Image,
-  Modal,
   Platform,
   Pressable,
   Share,
