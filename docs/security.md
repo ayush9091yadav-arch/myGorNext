@@ -127,7 +127,9 @@ How a store stops WhatsApp alerts instead: the store raises an issue (Report a p
 - **Number lock**: 3 codes used up by wrong tries, or 9 wrong guesses on the new-device lane, locks the number. First lock 15 minutes, a second within 24 hours 1 hour, a third or later 4 hours. Staff clear it with Sales Connect "Unlock myGroNext login" or `number:unlock`. Trusted and new-device lanes are separate, so a stranger cannot lock a signed-in store out.
 - **Spray breaker**: more than 10 numbers with wrong guesses from at least 3 networks in 10 minutes pauses each network seen for 15 minutes (`otp.network_pause`). 50 numbers from 10 networks pauses new-device login for everyone for 15 minutes. An admin can resume (`otp:resume`).
 - All request and verify checks run under one global lock inside one read-committed transaction, so counts are exact under concurrency.
-- **Login alerts**: a new device sends a notice to the person and the store's Owner.
+- **Login alerts**: a new device sends a notice to the person (WhatsApp and e-mail). The store's Owners get the
+  e-mail only, which names the person; the WhatsApp alert says "Your account" and names nobody, so it goes to the
+  person alone (owner 09-12-2026).
 
 ### Sessions, cookies and devices
 

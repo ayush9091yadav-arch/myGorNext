@@ -111,7 +111,9 @@ describe('MessageDispatcher', () => {
 
     // owner 07-12-2026: the WhatsApp sign-in alert carries only the back-office phone
     const params = [BACKOFFICE];
-    expect(wa.messages.map((m) => m.to).sort()).toEqual([user.mobile, o1.mobile, o2.mobile].sort());
+    // Owner 09-12-2026: the WhatsApp goes only to the person who signed in; the store's owners
+    // get the e-mail (which names the person) and no WhatsApp.
+    expect(wa.messages.map((m) => m.to)).toEqual([user.mobile]);
     for (const m of wa.messages) {
       expect(m.kind).toBe('template');
       expect(m.template).toBe('login_alert');
@@ -133,7 +135,7 @@ describe('MessageDispatcher', () => {
     expect(row.rows[0]?.sent_at).toBeInstanceOf(Date);
     // Sent once: a second run sends nothing.
     expect(await dispatcher(wa, mail).runOnce()).toBe(0);
-    expect(wa.messages).toHaveLength(3);
+    expect(wa.messages).toHaveLength(1);
   });
 
   it('an Owner who logs in gets one alert, not two; a missing city is empty', async () => {
@@ -200,8 +202,9 @@ describe('MessageDispatcher', () => {
     const wa = new FakeWhatsAppSender();
     const mail = new FakeMailer();
     expect(await dispatcher(wa, mail).runOnce()).toBe(1);
-    // WhatsApp carries only the back-office phone; the e-mail says where.
-    expect(wa.messages.map((m) => m.to).sort()).toEqual([user.mobile, owner.mobile].sort());
+    // WhatsApp carries only the back-office phone and goes only to the person (owner
+    // 09-12-2026, Ruling 538); the e-mail says where.
+    expect(wa.messages.map((m) => m.to)).toEqual([user.mobile]);
     for (const m of wa.messages) {
       expect(m.template).toBe('login_alert');
       expect(m.params).toEqual([BACKOFFICE]);
@@ -274,26 +277,27 @@ describe('MessageDispatcher', () => {
     const id = await loginAlert(p.id);
     const wa = new FakeWhatsAppSender();
     const mail = new FakeMailer();
-    wa.failFor(o.mobile, new SendFailed(500));
-    mail.failFor('user@example.com', new SendFailed(500));
+    // Ruling 538: the WhatsApp goes to the person only; the Owner gets the e-mail.
+    wa.failFor(p.mobile, new SendFailed(500));
+    mail.failFor('owner@example.com', new SendFailed(500));
     const d = dispatcher(wa, mail);
     await d.runOnce();
-    // The Owner's WhatsApp failed, the user's email failed; the rest went out once.
-    expect(wa.messages.map((m) => m.to)).toEqual([p.mobile]);
-    expect(mail.sent.map((m) => m.to[0])).toEqual(['owner@example.com']);
-    wa.failFor(o.mobile, null);
-    mail.failFor('user@example.com', null);
+    // The user's WhatsApp failed, the Owner's email failed; the rest went out once.
+    expect(wa.messages.map((m) => m.to)).toEqual([]);
+    expect(mail.sent.map((m) => m.to[0])).toEqual(['user@example.com']);
+    wa.failFor(p.mobile, null);
+    mail.failFor('owner@example.com', null);
     later();
     await d.runOnce();
-    expect(wa.messages.map((m) => m.to)).toEqual([p.mobile, o.mobile]);
-    expect(mail.sent.map((m) => m.to[0])).toEqual(['owner@example.com', 'user@example.com']);
+    expect(wa.messages.map((m) => m.to)).toEqual([p.mobile]);
+    expect(mail.sent.map((m) => m.to[0])).toEqual(['user@example.com', 'owner@example.com']);
     const row = await admin.query<{ attempts: number; sent: boolean }>(
       'SELECT attempts, sent_at IS NOT NULL AS sent FROM auth.message_outbox WHERE id = $1',
       [id],
     );
     expect(row.rows[0]).toEqual({ attempts: 1, sent: true });
     await d.runOnce();
-    expect(wa.messages).toHaveLength(2);
+    expect(wa.messages).toHaveLength(1);
     expect(mail.sent).toHaveLength(2);
   });
 

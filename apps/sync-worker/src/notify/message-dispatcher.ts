@@ -148,11 +148,16 @@ export class MessageDispatcher {
           : await this.provisioningNotice(row, person);
       const delivered: Record<string, string> = { ...(row.delivered ?? {}) };
       const sends: { key: string; send: () => Promise<void> }[] = [];
-      for (const r of msg.recipients)
+      for (const r of msg.recipients) {
+        // Owner 09-12-2026: the WhatsApp sign-in alert reads "Your myGroNext account was just
+        // signed in" and names nobody, so it goes only to the person who signed in. The store's
+        // other owners keep the e-mail, which names the person.
+        if (row.kind === 'login_alert' && !r.self) continue;
         sends.push({
           key: `whatsapp:${r.id}`,
           send: () => this.deps.whatsapp.sendTemplate(r.mobile, row.kind, msg.params),
         });
+      }
       for (const r of msg.recipients)
         if (r.email !== null) {
           const email = r.email;
