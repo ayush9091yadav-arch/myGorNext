@@ -4262,6 +4262,18 @@ Owner, on his iPhone with four stores: "I am in store A but notification comes f
 - **Proof:** the web build of the app run against a local API with one person in two stores, tapped through the app's own notification provider with the exact shapes iOS and Android give, from Home, another tab, a pushed screen, the background and a cold start, plus a slow and a lost switch answer, before and after the fix (pictures with the pull request). Tests: `apps/mobile/test/switch/` (the real session provider across a switch and remount) and `apps/api/test/session-rotated.test.ts`.
 - **Release:** app JavaScript only on the phone side (an OTA for runtime 1.0.1 and 1.1.0); the server part needs an API release. The app fix for iPhone taps works with the server as it is today; the lost-answer recovery needs the new server. An app without the fix is treated by the new server exactly as before.
 
+### Ruling 543 amended (09-12-2026): a switch can be replayed once, for its own store, while its answer is unused
+
+The deep review of the live API (09-12-2026, 781c6ce1) found that the replay above could be abused (H1, High): anyone holding a copy of the pre-switch id (an old install, a backup, a leaked bearer) could call `POST /v1/me/firm` within 120 seconds, get a new session and end the one the phone that switched was using, again and again until the window closed. The replay also matched the end of a chain of switches, not the store its own switch was for. A second finding (M2, Medium): a theft signal (wrong transport, browser or country, a closed review gate, an access verdict) on a replayed old id destroyed the old key, which was already gone, and left the live session running. Fixed, server only ([security.md](security.md#switching-store-the-session-id-is-replaced-not-ended)):
+
+- **Once per switch.** The tombstone now holds `<new hash>|<store>|r`. A replay is answered only for that store, only while the session the switch made has never been used (`unclaimed`, cleared by its first request), and only once: it is spent in the same atomic step that replaces the session. The session a replay makes cannot be replayed. Everything else answers `session_rotated` and changes nothing; a wrong store does not spend the replay.
+- **30 seconds**, was 120.
+- **A theft signal on a replayed id ends the live session** it was judged against.
+- **Also:** the per-session rate buckets, the search buckets and the screenshot-report cap are kept per person on a device, so a switch or a replay no longer starts them again (L1). A bare 401 is answered `unauthenticated`, not `unauthorized` (L3).
+- **A client nonce was considered and not added.** The "unused" rule already makes a copy of the old id useless once the phone has its answer, and it needs nothing from the app, so the 1.0.1 and 1.1.0 phones get it without an update. A nonce would only add cover for the 30 seconds after a switch whose answer really was lost, and it would need an app release.
+- **Apps.** The app's recovery (`recoverSwitch`: the unsure store first, then each other store; `session_rotated` means try the next) still works: it asks only when it never got the answer, and wrong stores do not spend the replay. If the replay's own answer is lost too, or the phone was away for more than 30 seconds, the phone is signed out. That is what every client got before Ruling 543. Apps older than the recovery code are not affected (they never replay). The web does not replay.
+- **Tests:** `apps/api/test/session-rotated.test.ts` (the review's proofs R-SES-1 and R-SES-2 turned round, plus A → B → A, concurrent replays, a replay of a replay, the app's store order, L1 and L3) and `apps/api/test/me.test.ts` (screenshot cap per device).
+
 ## Ruling 544 (owner 09-12-2026): offers and launches push to every registered phone; push quiet hours fixed
 
 The app and the web have no alert settings screen any more, and offers and launches were opt-in (Ruling 192), so
@@ -4459,3 +4471,22 @@ counts and ids, never values or secrets. Not done (owner or later): installing t
 the remaining Lows (17, 18, 20-23, 25-28) are listed in the review report.
 
 Undo: revert the branch `fix/worker-review-findings`; migration 101 is additive (two columns) and may stay.
+
+## Ruling 550 (owner 09-12-2026, "solve all bugs"): fixes from the API and web deep review
+
+The owner asked for every finding of the 09-12 API and web/infra deep reviews to be fixed, except session rotation (fixed on its own branch). Decided on the owner's behalf:
+
+- A changed order line totals at the approved price for the approved units (M1).
+- Opening a document spends the PDF budget and is audited (`document.view`) (M4).
+- An order reviewed for one store and sent from a session on another answers 409 `store_changed` (hunt M2).
+- A role change answers 401 `role_changed`, a block 401 `store_blocked`; both sign out with a message (L2).
+- Migration 102 (written as 101 on the branch, renumbered 102 at merge after Ruling 549's 101): two indexes, narrower `portal_api` UPDATE and audit INSERT grants (L3, L4). Usage events are not checked by the database (a refused row would lose its whole batch). Plain indexes (the runner is transactional; the tables are small).
+- Migration files are checksummed; an edited applied file stops migrate (L6).
+- The WhatsApp warm-up waits for the robot check (L7).
+- The Owner and privacy reports are outside the store's open-report cap (L9).
+- Pop-up seen kinds are checked (L10); suggest searches spend the search budget (L11); public routes allow 300 a minute per address (L12).
+- Web: the logo link has a name, nginx sends Permissions-Policy, letter links are limited to `gronext.in` https or site paths, bank logos are separate files (not inside the main script), and one page open asks each read once (Home asked `/wishlist` twice), while every new page open still asks again (Ruling 83).
+- Infra (code only, nothing installed): R440 firewall script letting Traefik reach Xcelerate, nightly encrypted backups to the NAS with a restore drill, journald for Traefik, nginx and Postgres, and a daily certificate check (`cert_expiring` under 21 days).
+- Not changed, for the owner: a Viewer can raise order help (L8).
+
+Undo: revert the commit; migration 102 is undone by a new migration that grants the old rights back.

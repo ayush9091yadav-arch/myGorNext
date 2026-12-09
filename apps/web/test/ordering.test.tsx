@@ -486,7 +486,9 @@ describe('#checkout', () => {
     await user.click(screen.getByRole('button', { name: 'Send order request' }));
     expect(await screen.findByRole('heading', { name: 'Order request sent' })).toBeInTheDocument();
     expect(window.location.hash).toBe(`#ordered/${OID}`);
-    expect(bodies('POST', '/orders')).toEqual([{ shipToId: SHIP_2, payloadHash: HASH }]);
+    expect(bodies('POST', '/orders')).toEqual([
+      { shipToId: SHIP_2, payloadHash: HASH, firmId: FIRM_A.id },
+    ]);
     expect(main().getByText('MG-3D000000')).toBeInTheDocument();
     expect(main().getByRole('link', { name: 'View order' })).toHaveAttribute(
       'href',
@@ -536,7 +538,9 @@ describe('#checkout', () => {
     await screen.findByRole('heading', { name: 'Order request sent' });
     expect(visible()).not.toMatch(/WhatsApp|6-digit code|fresh code/);
     expect(bodies('POST', '/orders/confirm-code')).toEqual([]);
-    expect(bodies('POST', '/orders')).toEqual([{ shipToId: SHIP_2, payloadHash: HASH }]);
+    expect(bodies('POST', '/orders')).toEqual([
+      { shipToId: SHIP_2, payloadHash: HASH, firmId: FIRM_A.id },
+    ]);
   });
 });
 

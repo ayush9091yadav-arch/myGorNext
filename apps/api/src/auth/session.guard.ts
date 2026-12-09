@@ -33,10 +33,10 @@ import {
 } from '../scope/permission.decorator.js';
 import { BRAND_VIEW_KEY } from '../scope/brand-view.js';
 import { AbroadUse } from './abroad-use.js';
-import { PersonVersionCache } from './person-version.cache.js';
+import { PersonVersionCache, type RevokeReason } from './person-version.cache.js';
 import { ReviewLogin } from './review-login.js';
 import { browserFamily, country, type Transport, type UaFamily } from './request-context.js';
-import { type RateBucketName, SessionRate } from './session-rate.js';
+import { budgetKey, type RateBucketName, SessionRate } from './session-rate.js';
 import { type SessionData, SessionStore } from './session.store.js';
 
 declare module 'fastify' {
@@ -62,6 +62,13 @@ const BEARER = /^Bearer ([A-Za-z0-9_-]{43})$/;
 
 const unauthenticated = () =>
   new UnauthorizedException({ code: 'unauthenticated', message: 'Authentication required' });
+
+const REVOKED_TEXT: Readonly<Record<RevokeReason, string>> = {
+  role_changed: 'Your role in this store changed',
+  store_blocked: 'Access to this store was stopped',
+};
+const revoked = (code: RevokeReason) =>
+  new UnauthorizedException({ code, message: REVOKED_TEXT[code] });
 
 /**
  * Ruling 543: the sid was replaced by a firm switch moments ago and its successor is live. Not a
@@ -164,23 +171,32 @@ export class SessionGuard implements CanActivate {
     const cred = credentialOf(req);
     if (cred === 'none' || cred === 'malformed') throw unauthenticated();
     const { sid, transport } = cred;
-    const s = (await this.sessions.get(sid)) ?? (await this.replaced(req, sid, replayable));
+    const own = await this.sessions.get(sid);
+    const replay = own === null ? await this.replaced(req, sid, replayable) : null;
+    const s = own ?? replay?.session;
+    if (s === undefined) throw unauthenticated();
+    // Deep review M2: every check below judges the session `s`, so a failure ends THAT session:
+    // on a replay it is the live successor (the old key is already gone).
+    const end = () =>
+      replay === null ? this.sessions.destroy(sid) : this.sessions.destroyStored(replay.key);
     // Ruling 525: a store reviewer's session ends as soon as the switch is off (or the feed is
     // stale); while it is on, the country is not checked (the reviewer is outside India).
     const review = s.review === true;
     if (review && !(await this.review.open())) {
-      await this.sessions.destroy(sid);
+      await end();
       throw unauthenticated();
     }
     const abroad = review ? null : this.abroadCountry(req, s);
     const reason = this.bindingBroken(req, s, transport, abroad !== null || review);
     if (reason !== null) {
-      await this.sessions.destroy(sid);
+      await end();
       await this.alertBindingKilled(s, reason);
       throw unauthenticated();
     }
 
-    const hit = await this.rate.hit(SessionStore.hashOf(sid), bucket);
+    // Deep review L1: the budgets belong to the person on this device, not to one sid, so a
+    // switch (a new sid) or its replay does not start them again.
+    const hit = await this.rate.hit(budgetKey(s), bucket);
     if (!hit.ok)
       throw new HttpException(
         {
@@ -201,13 +217,15 @@ export class SessionGuard implements CanActivate {
     );
     if (verdict !== 'ok') {
       if (verdict === 'revoke_person') await this.sessions.destroyAllForPerson(s.personId);
-      await this.sessions.destroy(sid);
-      throw unauthenticated();
+      await end();
+      // Review 09-12 L2: a role change or a block says so (still a sign-out: 401, cookie cleared).
+      const why = await this.access.revokeReason(s.personId, s.firmId, s.role, s.brands);
+      throw why === null ? unauthenticated() : revoked(why);
     }
     if (abroad !== null) {
       // Ruling 514: only a device still trusted (not removed, used within 90 days) goes abroad.
       if (!(await this.abroad.deviceTrusted(s))) {
-        await this.sessions.destroy(sid);
+        await end();
         await this.alertBindingKilled(s, 'country');
         throw unauthenticated();
       }
@@ -220,19 +238,25 @@ export class SessionGuard implements CanActivate {
   /**
    * Ruling 543: a sid with no session. Replaced by a firm switch moments ago (live successor):
    * 401 `session_rotated`, which is not a sign-out; on the switch route itself the request goes
-   * on as the successor, so a switch whose answer was lost can be answered again. Every check
-   * below (binding, rate, access) then runs on the successor. Anything else: 401 as always.
+   * on as the session that switch made (one hop only: deep review H1), so a switch whose answer
+   * was lost can be answered again (the store decides whether it may be: `replaySwitch`). Every
+   * check in `authenticate` then runs on that session, and a failure ends it (M2). Anything
+   * else: 401 as always.
    */
   private async replaced(
     req: FastifyRequest,
     sid: string,
     replayable: boolean,
-  ): Promise<SessionData> {
-    const live = await this.sessions.rotatedTo(sid);
-    if (live === null) throw unauthenticated();
-    if (!replayable) throw new SessionRotatedException();
-    req.rotatedReplay = true;
-    return live.session;
+  ): Promise<{ key: string; session: SessionData }> {
+    if (replayable) {
+      const direct = await this.sessions.replacedBy(sid);
+      if (direct !== null) {
+        req.rotatedReplay = true;
+        return direct;
+      }
+    }
+    if ((await this.sessions.rotatedTo(sid)) === null) throw unauthenticated();
+    throw new SessionRotatedException();
   }
 
   /**

@@ -146,6 +146,26 @@ const Env = z.object({
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(1).max(24).default(22),
   ),
+  /**
+   * Review 09-12: the certificate check (cert_watch, daily 09:00 IST): the name on the public
+   * certificate (empty: the check is off), an address to connect to instead of the name (the
+   * R440's LAN address, so the check needs no hairpin through the firewall) and the port.
+   */
+  CERT_WATCH_HOST: z.preprocess(
+    (v) => (v === undefined ? 'my.gronext.in' : v),
+    z.union([z.literal(''), z.string().regex(/^[a-z0-9.-]{1,253}$/)]),
+  ),
+  CERT_WATCH_ADDRESS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .regex(/^[A-Za-z0-9.:-]{1,253}$/)
+      .optional(),
+  ),
+  CERT_WATCH_PORT: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().min(1).max(65535).default(443),
+  ),
   /** Account sync (plan 3): scheduled every 15 minutes only when explicitly true. */
   ACCOUNT_SYNC_ENABLED: z.preprocess(
     (v) => (v === '' ? undefined : v),
@@ -545,6 +565,8 @@ export interface SyncConfig {
   digestEmails: string[];
   /** Ruling 391: the global daily cap of real login codes (OTP_GLOBAL_DAILY_CAP, default 2000). */
   otpDailyCap: number;
+  /** Review 09-12: the daily certificate check (CERT_WATCH_*); null when CERT_WATCH_HOST is empty. */
+  certWatch: { host: string; port: number; address?: string } | null;
   /** "No outside visitors" alert (NO_VISITORS_*); see sync-worker/src/outside-traffic/watch.ts. */
   noVisitors: { enabled: boolean; windowMinutes: number; startHour: number; endHour: number };
   /** Login slides (Task 12c): the same rules as the API's public route. */
@@ -1355,6 +1377,14 @@ export function loadConfig(
     },
     digestEmails: e.DIGEST_EMAILS,
     otpDailyCap: e.OTP_GLOBAL_DAILY_CAP,
+    certWatch:
+      e.CERT_WATCH_HOST === ''
+        ? null
+        : {
+            host: e.CERT_WATCH_HOST,
+            port: e.CERT_WATCH_PORT,
+            ...(e.CERT_WATCH_ADDRESS !== undefined && { address: e.CERT_WATCH_ADDRESS }),
+          },
     noVisitors: {
       enabled: e.NO_VISITORS_ALERT === 'true',
       windowMinutes: e.NO_VISITORS_WINDOW_MINUTES,

@@ -197,7 +197,8 @@ export class LoginService {
    * WhatsApp while Cloudflare checks the token (a cold connection from the R440 measured 0.3 s
    * typically and up to several seconds on a bad line). Nothing is counted, created or sent; the
    * worker only makes one request with no credential, at most once every few seconds. Fire and
-   * forget: a failure here changes nothing.
+   * forget: a failure here changes nothing. Review 09-12 L7: sent once the security check has
+   * passed (it still runs ahead of request_otp and the worker's send).
    */
   private warmSender(): void {
     this.infra.authPool
@@ -262,8 +263,10 @@ export class LoginService {
     const started = performance.now();
     if (!review) {
       this.assertRegion(ctx);
-      this.warmSender();
       ({ attested, observed, turnstileMs } = await this.securityCheck(body, ctx));
+      // Review 09-12 L7: only after the security check passed, so an anonymous request that
+      // fails it causes no database write at all.
+      this.warmSender();
     }
     const flowSecret = randomBytes(32).toString('base64url');
     const { ipKey, netKey } = ipKeys(ctx.ip);

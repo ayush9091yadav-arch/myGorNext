@@ -580,7 +580,7 @@ describe('POST /v1/me/screen-capture', () => {
     expect(anon.statusCode).toBe(401);
   });
 
-  it('at most the hourly cap is written per session; more answer 204 unwritten', async () => {
+  it('at most the hourly cap is written per person on a device; more answer 204 unwritten', async () => {
     const p = await person();
     const dev = await device(p);
     const s = await session(p, dev, { transport: 'bearer' });
@@ -589,17 +589,22 @@ describe('POST /v1/me/screen-capture', () => {
       expect(res.statusCode, String(i)).toBe(204);
     }
     expect(await auditCount(p, 'app.screenshot')).toBe(SCREEN_CAPTURE_HOURLY_CAP);
-    // the cap is per session: another session of the same person still writes
+    // deep review L1: a new sid on the same device (a sign-in again, a store switch) does not
+    // start the budget again...
     const again = await session(p, dev, { transport: 'bearer' });
     expect((await call('POST', '/v1/me/screen-capture', again, shot)).statusCode).toBe(204);
+    expect(await auditCount(p, 'app.screenshot')).toBe(SCREEN_CAPTURE_HOURLY_CAP);
+    // ...but another device of the same person has its own
+    const other = await session(p, await device(p), { transport: 'bearer' });
+    expect((await call('POST', '/v1/me/screen-capture', other, shot)).statusCode).toBe(204);
     expect(await auditCount(p, 'app.screenshot')).toBe(SCREEN_CAPTURE_HOURLY_CAP + 1);
-    // the counter is keyed by the sid's hash, never the raw sid
+    // the counter is keyed by person and device, never by the sid or its hash
     const sid = s.slice('Bearer '.length);
     const redis = app.get(Infra).redis;
-    expect(await redis.exists(`rate:shot:${sid}`)).toBe(0);
     const hash = createHash('sha256').update(sid).digest('hex');
-    expect(Number(await redis.get(`rate:shot:${hash}`))).toBe(SCREEN_CAPTURE_HOURLY_CAP + 3);
-    expect(await redis.ttl(`rate:shot:${hash}`)).toBeGreaterThan(3500);
+    expect(await redis.exists(`rate:shot:${sid}`, `rate:shot:${hash}`)).toBe(0);
+    expect(Number(await redis.get(`rate:shot:${p}:${dev}`))).toBe(SCREEN_CAPTURE_HOURLY_CAP + 4);
+    expect(await redis.ttl(`rate:shot:${p}:${dev}`)).toBeGreaterThan(3500);
   });
 });
 

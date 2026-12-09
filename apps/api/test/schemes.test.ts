@@ -987,6 +987,29 @@ describe('POST /v1/schemes/popups/:id/seen', () => {
       204,
     );
   });
+
+  it('review 09-12 L10: only a milestone reached and a current ending-soon day can be marked seen', async () => {
+    const w = await who();
+    await scheme({ code: code('K') });
+    await progress(firmA, code('K'), { units: 12, done: 2 });
+    const seenAs = async (k: string) => (await markSeen(w.cred, `${code('K')}~${k}`)).statusCode;
+    // made-up kinds: a milestone not reached yet (it would mute the real one), m0, an old or
+    // future day
+    for (const k of ['m3', 'm9999', 'm0', 'e20200101', `e${day(1).replaceAll('-', '')}`])
+      expect(await seenAs(k), k).toBe(404);
+    for (const k of [
+      'm1',
+      'm2',
+      `e${day(0).replaceAll('-', '')}`,
+      `e${day(-1).replaceAll('-', '')}`,
+    ])
+      expect(await seenAs(k), k).toBe(204);
+    const rows = await seed.admin.query(
+      'SELECT kind FROM dealer.scheme_seen WHERE scheme_code = $1 ORDER BY kind',
+      [code('K')],
+    );
+    expect(rows.rowCount).toBe(4);
+  });
 });
 
 describe('the notification centre', () => {

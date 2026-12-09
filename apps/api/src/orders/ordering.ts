@@ -13,6 +13,8 @@ export function requireOrdering(cfg: AppConfig): void {
 
 const STATUS: Readonly<Record<string, HttpStatus>> = {
   cart_changed: HttpStatus.CONFLICT,
+  // Review 09-12 (hunt M2): the reviewed cart was another store's (switched since).
+  store_changed: HttpStatus.CONFLICT,
   order_count_limit: HttpStatus.TOO_MANY_REQUESTS,
   request_limit: HttpStatus.TOO_MANY_REQUESTS,
   order_value_limit: HttpStatus.UNPROCESSABLE_ENTITY,

@@ -48,7 +48,7 @@ services:
     user: '999:999'
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
-    logging: *logging
+    logging: { <<: *logging-journal, options: { tag: mygronext-postgres } }
     shm_size: 256m
     # Resource caps (audit L4): one runaway container must not starve Postgres, nor Postgres the
     # host. max_connections 100 is about 100 backend processes plus workers.
@@ -256,6 +256,10 @@ services:
       NO_VISITORS_WINDOW_MINUTES: ${NO_VISITORS_WINDOW_MINUTES:-20}
       NO_VISITORS_HOURS_START: ${NO_VISITORS_HOURS_START:-8}
       NO_VISITORS_HOURS_END: ${NO_VISITORS_HOURS_END:-22}
+      # Review 09-12: the daily certificate check (empty CERT_WATCH_HOST turns it off).
+      CERT_WATCH_HOST: ${CERT_WATCH_HOST-my.gronext.in}
+      CERT_WATCH_ADDRESS: ${CERT_WATCH_ADDRESS:-}
+      CERT_WATCH_PORT: ${CERT_WATCH_PORT:-443}
       # Plan 3: off until the go-live step turns it on (docs/deploy/go-live-checklist.md).
       ACCOUNT_SYNC_ENABLED: ${ACCOUNT_SYNC_ENABLED:?set ACCOUNT_SYNC_ENABLED (true or false)}
       # Plan 4 (Ruling 95): probe each firm, full refresh only on a change and nightly.

@@ -88,8 +88,9 @@ describe('search cost limits', () => {
     const over = await get(cred, 'q=laptop');
     expect(over.statusCode).toBe(429);
     expect(over.json().error.code).toBe('rate_limited');
-    // a suggest search has its own bucket, a plain list and other routes are not searches
-    expect((await get(cred, 'q=lap&suggest=1')).statusCode).toBe(200);
+    // review 09-12 L11: a suggest search is the same full search, so it is refused as well;
+    // a plain list and other routes are not searches
+    expect((await get(cred, 'q=lap&suggest=1')).statusCode).toBe(429);
     expect((await get(cred, '')).statusCode).toBe(200);
     expect(
       (
@@ -101,5 +102,13 @@ describe('search cost limits', () => {
       ).statusCode,
     ).toBe(200);
     expect(SUGGEST_RATE_LIMIT).toBeGreaterThan(SEARCH_RATE_LIMIT);
+  });
+
+  it('review 09-12 L11: suggest searches spend the search bucket too', async () => {
+    const cred = await session();
+    for (let i = 0; i < SEARCH_RATE_LIMIT; i++)
+      expect((await get(cred, 'q=lap&suggest=1')).statusCode, `suggest ${i + 1}`).toBe(200);
+    expect((await get(cred, 'q=laptop')).statusCode).toBe(429);
+    expect((await get(cred, 'q=lap&suggest=1')).statusCode).toBe(429);
   });
 });

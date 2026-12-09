@@ -284,14 +284,15 @@ describe('grants on the new tables', () => {
         portal_auth: [],
         portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
       },
+      // 101 (review 09-12 L4): the API and login roles insert named columns only (column grants)
       'audit.alert': {
-        portal_api: ['INSERT'],
-        portal_auth: ['INSERT'],
+        portal_api: [],
+        portal_auth: [],
         portal_sync: ['SELECT', 'INSERT', 'UPDATE'],
       },
       'audit.event': {
-        portal_api: ['INSERT'],
-        portal_auth: ['INSERT'],
+        portal_api: [],
+        portal_auth: [],
         portal_sync: ['INSERT'],
       },
       'provisioning.event': {

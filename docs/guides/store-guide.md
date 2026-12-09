@@ -54,6 +54,8 @@ Rules to know:
 - Sign-in works only from India. If you are already signed in on a phone you used before, it keeps working when you travel.
 - "No code yet?" means this number may not be registered. Contact the GroNext team.
 
+Signed out with a message: if your role in a store is changed, myGroNext signs you out and says "Your role in this store was changed. Please sign in again." If your access is stopped it says "Your access to this store was stopped. Please contact GroNext team."
+
 New devices: when you sign in on a new phone or computer, your other devices show "New login on ...". Tap **Not you? Log it out** if it was not you. The app remembers up to 3 devices for you.
 
 ## 4. Home
@@ -142,6 +144,8 @@ Limits: 20 orders a person a day. One order and one day's total also have a rupe
 Until the order is billed you can ask to **cancel** or **change** it (up to 3 requests). If something is wrong with a delivered order (missing, damaged or wrong item, delay, invoice price), use **Order help** on the order.
 
 You need an internet connection to send an order. Orders are never queued for later.
+
+If you switch to another store (for example in another browser tab) after opening the order review, sending is stopped with "You switched to another store. Open the cart again ..." so an order never goes to the wrong store.
 
 ## 9. Invoices, credit notes, receipts and outstanding
 

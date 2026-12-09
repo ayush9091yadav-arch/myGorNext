@@ -29,6 +29,15 @@ const csp = (conf: string) =>
     ?.split(';')
     .map((d) => d.trim());
 
+describe('review 09-12 (web L2): Permissions-Policy', () => {
+  it('the site sends one: the microphone for this site only, no camera, location, payment or USB', () => {
+    const server = template.slice(0, template.indexOf('root /usr/share/nginx/html'));
+    expect(server).toContain(
+      'add_header Permissions-Policy "microphone=(self), camera=(), geolocation=(), payment=(), usb=()" always;',
+    );
+  });
+});
+
 describe('web CSP (nginx template, Task 12c)', () => {
   it('img-src allows the slides CDN origin from config', () => {
     const d = csp(render({ SLIDES_CDN_ORIGIN: 'https://cdn.gronext.in' }));

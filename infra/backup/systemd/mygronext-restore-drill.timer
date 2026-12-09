@@ -1,3 +1,4 @@
+# TWO-VM LAYOUT ONLY (core VM, /opt/mygronext, /etc/mygronext). NOT for the R440: use infra/r440/backup/ there.
 [Unit]
 Description=Weekly myGroNext restore drill (Sunday 06:00 IST)
 

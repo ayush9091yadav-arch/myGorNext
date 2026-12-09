@@ -51,7 +51,7 @@ for name, s in json.load(sys.stdin)["services"].items():
     if "healthcheck" not in s: bad.append(name + ": healthcheck")
     if s.get("cap_drop") != ["ALL"]: bad.append(name + ": cap_drop ALL")
     lg = s.get("logging", {})
-    if name in ("api", "sync-worker"):
+    if name in ("api", "sync-worker", "nginx", "postgres"):
         # Push review 09-12: the host journal, so the logs outlive a new container (each release).
         if lg.get("driver") != "journald" or lg.get("options", {}).get("tag") != "mygronext-" + name:
             bad.append(name + ": journald log with tag mygronext-" + name)

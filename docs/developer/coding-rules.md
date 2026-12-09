@@ -53,7 +53,7 @@ Every per-store table: `ENABLE` + `FORCE ROW LEVEL SECURITY`, the one `dealer_sc
 ## Errors and codes
 
 - The API answers every error with `{ "error": { "code", "message", "requestId", "details?" } }` (`ApiErrorBody` in `packages/shared/src/errors.ts`), `Cache-Control: no-store` and an `x-request-id` header.
-- `apps/api/src/errors.filter.ts` maps plain HTTP statuses to codes: 400 `bad_request`, 401 `unauthorized`, 403 `forbidden`, 404 `not_found`, 405 `method_not_allowed`, 413 `payload_too_large`, 415 `unsupported_media_type`, 429 `rate_limited`; anything 5xx becomes `internal_error` with a generic message (the real error is logged with the request id).
+- `apps/api/src/errors.filter.ts` maps plain HTTP statuses to codes: 400 `bad_request`, 401 `unauthenticated`, 403 `forbidden`, 404 `not_found`, 405 `method_not_allowed`, 413 `payload_too_large`, 415 `unsupported_media_type`, 429 `rate_limited`; anything 5xx becomes `internal_error` with a generic message (the real error is logged with the request id).
 - Our own errors throw an `HttpException` whose body is `{ code, message, details? }`. Such text is shown as written, so write it for the store, and only allowed `details` (`triesLeft`, `retryAfterSeconds`, `asOf`) pass through. `retryAfterSeconds` on a 429 or 503 also sets `Retry-After`.
 - Do not leak internals: no stack, SQL, key or value in a message. Add a new code in the code that throws it, add it to the user texts, and to the troubleshooting guide.
 - An old app gets HTTP 426 `app_upgrade_required` below `MIN_APP_VERSION`.

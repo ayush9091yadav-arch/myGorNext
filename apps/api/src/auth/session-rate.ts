@@ -43,30 +43,39 @@ const BUCKETS: Readonly<Record<RateBucketName, { prefix: string; limit: number }
 };
 
 /**
+ * Deep review L1 (09-12-2026): the key of every per-session budget (rate buckets, screenshot
+ * reports) is the person on this device, not the sid, so a firm switch or its replay (each a
+ * new sid) does not start the budgets again. Ids only, never a sid or its hash.
+ */
+export const budgetKey = (s: { personId: string; deviceId: string }): string =>
+  `${s.personId}:${s.deviceId}`;
+
+/**
  * Per-session request budget over a fixed 60 s window (not sliding): a Redis counter that
  * starts with a 60 s expiry on the first request of the window. Worst case ~240 requests
- * across a window boundary; the edge's per-IP limit still applies. Keyed by sha256(sid), never the raw sid.
+ * across a window boundary; the edge's per-IP limit still applies. Keyed by `budgetKey`
+ * (person and device), never by a sid.
  */
 @Injectable()
 export class SessionRate {
   constructor(@Inject(Infra) private readonly infra: Infra) {}
 
   async hit(
-    sidHash: string,
+    key: string,
     bucket: RateBucketName = 'default',
   ): Promise<{ ok: boolean; retryAfterSeconds: number }> {
-    return bucketHit(this.infra.redis, sidHash, bucket);
+    return bucketHit(this.infra.redis, key, bucket);
   }
 }
 
 /** One hit on a session's named bucket (used directly by routes that spend a second bucket). */
 export function bucketHit(
   redis: Redis,
-  sidHash: string,
+  key: string,
   bucket: RateBucketName,
 ): Promise<{ ok: boolean; retryAfterSeconds: number }> {
   const { prefix, limit } = BUCKETS[bucket];
-  return fixedWindowHit(redis, `${prefix}${sidHash}`, limit, WINDOW_SECONDS);
+  return fixedWindowHit(redis, `${prefix}${key}`, limit, WINDOW_SECONDS);
 }
 
 /**

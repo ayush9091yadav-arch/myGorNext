@@ -4,7 +4,7 @@ Who this is for: the operator and the owner, on the worst day. It lists what can
 
 ## Current state (4 December 2026)
 
-- **Backups are not scheduled** and there is no copy off the host (see [Backup and restore](backup-restore.md#current-state-4-december-2026)). The only copies of the database are the live one and the hand-made dumps from before releases, all on the same volume. A lost disk today loses everything that is not in SAP or Sales Connect.
+- **Backups are not scheduled** and there is no copy off the host (see [Backup and restore](backup-restore.md#current-state-9-december-2026)). The only copies of the database are the live one and the hand-made dumps from before releases, all on the same volume. A lost disk today loses everything that is not in SAP or Sales Connect.
 - **No full rebuild has been rehearsed.** The steps below are reasoned from the install scripts and the data model. Treat times as estimates.
 - **The deploy kit and its settings file exist only on the server** (plus the office PC copy of the kit, and `r440.env` copies in the hand-made backup folders on the same host).
 - Install [backups](install-r440.md#step-9-backups) and put an off-host copy of the items in the table below first. That turns most of this page from "very bad" into "a long afternoon".
@@ -58,7 +58,7 @@ flowchart TD
 5. **TLS.** Put back `tls/` and `tls-ca-private/ca.key` from the offline copy. Without the CA key make a new CA and re-pair Sales Connect ([TLS](tls-and-private-ca.md#if-the-ca-key-is-lost-or-the-ca-must-be-replaced)). Let's Encrypt asks for a fresh certificate by itself.
 6. **Database.** `./setup-r440.sh --check-only` first. Start only Postgres and Redis (`./dc.sh up -d --wait postgres redis-core redis-api`), run `./dc.sh --profile tools run --rm migrate bootstrap`, then restore as in [Backup and restore](backup-restore.md#restore) and make the restored database the live one.
 7. **Start.** `./dc.sh --profile tools run --rm migrate` (newer migrations), both `check-config`, then `./dc.sh up -d --wait`.
-8. **Firewall and jobs.** `sudo ./firewall-r440.sh --apply --persist`; `backup/install-backup.sh`; the `demo-fresh.sh` cron line (every 30 minutes); the NAS mount.
+8. **Firewall and jobs.** pin Traefik and set the journald logging in `compose.r440.yml`, then `sudo ./firewall-r440.sh --apply --persist` ([Install step 7](install-r440.md#step-7-firewall); the script is `infra/r440/firewall-r440.sh`); the NAS mount, `backup.env` and the systemd backup timer ([Backup and restore](backup-restore.md#r440-nightly-backup-single-host), kit in `infra/r440/backup/`); the `demo-fresh.sh` cron line (every 30 minutes).
 9. **Links.** In Sales Connect, myGroNext Settings: the status list "last sent" moves. Check the worker log for feed runs. See below for people.
 10. **Smoke tests** ([Install step 11](install-r440.md#step-11-smoke-tests)), then write an audit-log entry saying what was restored from which backup.
 
@@ -107,7 +107,7 @@ See [TLS and the private CA](tls-and-private-ca.md). In short: the host certific
 
 ## Short outages that need no rebuild
 
-- **Power cut:** Docker starts the containers again (they restart unless stopped). Check the volume is mounted, `./dc.sh ps`, the firewall unit (`systemctl status mygronext-firewall`), and that no backup was half-written (`backup.log`).
+- **Power cut:** Docker starts the containers again (they restart unless stopped). Check the volume is mounted, `./dc.sh ps`, the firewall unit (`systemctl status mygronext-firewall`), and that no backup was half-written (`journalctl -u mygronext-backup.service`).
 - **Sales Connect down:** myGroNext keeps working on its last copy; events queue in Sales Connect and retry.
 - **SAP down:** account data ages; after 24 hours stores see "data is out of date". Alerts `sync_failed` arrive per store.
 - **WhatsApp down:** new-device sign-in fails (trusted devices work).

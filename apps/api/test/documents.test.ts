@@ -576,6 +576,34 @@ describe('documents', () => {
       expect(r.rows[0]?.detail['document_id']).toBe(id);
       expect(JSON.stringify(r.rows[0]?.detail)).not.toContain('IN-2001');
     });
+
+    it('review 09-12 M4: the detail JSON spends the same budget and is audited', async () => {
+      const { personId, cred } = await sessionWithPerson(firmA, 'accounts');
+      const id = idsA.get('IN-2001') ?? '';
+      expect((await get(cred, `/v1/documents/${id}`)).statusCode).toBe(200);
+      const r = await seed.admin.query<{ firm_id: string; detail: Record<string, unknown> }>(
+        `SELECT firm_id, detail FROM audit.event WHERE actor_person_id = $1 AND action = 'document.view'`,
+        [personId],
+      );
+      expect(r.rows).toHaveLength(1);
+      expect(r.rows[0]?.detail['document_id']).toBe(id);
+      // a full person budget refuses the detail like the PDF, and a refused read is not audited
+      const keys = downloadKeys(personId, firmA, NOW);
+      await app.get(Infra).redis.set(keys.person, String(DOWNLOADS_PER_PERSON_HOUR), 'EX', 3600);
+      const refused = await get(cred, `/v1/documents/${id}`);
+      expect([
+        refused.statusCode,
+        (refused.json() as { error: { code: string } }).error.code,
+      ]).toEqual([429, 'rate_limited']);
+      expect(
+        (
+          await seed.admin.query(
+            `SELECT 1 FROM audit.event WHERE actor_person_id = $1 AND action = 'document.view'`,
+            [personId],
+          )
+        ).rowCount,
+      ).toBe(1);
+    });
   });
   describe('document status (decision 90)', () => {
     let firmC: string;

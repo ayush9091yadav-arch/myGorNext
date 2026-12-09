@@ -15,10 +15,18 @@ There are four different records. Do not mix them up.
 
 Every container writes to standard output.
 
-- **`api` and `sync-worker`: the host journal** (Docker's `journald` log driver, tags `mygronext-api` and `mygronext-sync-worker`; push review 09-12-2026, finding 5). A `json-file` log is deleted together with its container, and every release makes new containers, so before this the worker's log of "the last few days" was gone after each deploy (the push failure reasons with it). The journal keeps the lines after the container is replaced. Size and age: the host journal's own limits (`journalctl --disk-usage`; by default at most 10 % of the disk, capped at 4 GB, oldest lines dropped first); the journal must be persistent (`/var/log/journal` exists, as on the R440). Reading it needs the `adm` or `systemd-journal` group (the R440 login has `adm`).
-- **Every other service:** Docker's `json-file` driver, rotated at **10 MB, 5 files per container** (about 50 MB each; older lines are gone, and so is everything when the container is recreated).
+- **`api`, `sync-worker`, `traefik`, `nginx` and `postgres`: the host journal** (Docker's `journald` log driver, tags `mygronext-api`, `mygronext-sync-worker`, `mygronext-traefik`, `mygronext-nginx` and `mygronext-postgres`; push review 09-12-2026, finding 5; Traefik, nginx and Postgres added by the web and infrastructure review of 09-12-2026). On the R440 the last three apply once the one-time edit of `compose.r440.yml` in [infra/r440/README.md](../../infra/r440/README.md#one-time-edit-of-the-live-composer440yml) is made; until then they still use `json-file`. A `json-file` log is deleted together with its container, and every release makes new containers, so before this the worker's log of "the last few days" was gone after each deploy (the push failure reasons with it). The journal keeps the lines after the container is replaced. Size and age: the host journal's own limits (`journalctl --disk-usage`; by default at most 10 % of the disk, capped at 4 GB, oldest lines dropped first); the journal must be persistent (`/var/log/journal` exists, as on the R440). Reading it needs the `adm` or `systemd-journal` group (the R440 login has `adm`).
+- **Every other service** (PgBouncer, Redis): Docker's `json-file` driver, rotated at **10 MB, 5 files per container** (about 50 MB each; older lines are gone, and so is everything when the container is recreated).
 
 Applied by a release: the compose files in `infra/compose/` carry it; on the R440 the same `logging:` block must be in `compose.r440.yml` of the deploy kit ([release](release.md)). Until then the live API and worker still use `json-file`.
+
+**Journal rate limit (owner step, root, once).** The access lines of Traefik and nginx can burst past journald's default limit (10,000 lines per 30 seconds) and lines would be dropped silently. Raise it:
+
+```sh
+sudo install -d /etc/systemd/journald.conf.d
+printf '[Journal]\nRateLimitIntervalSec=30s\nRateLimitBurst=50000\n' | sudo tee /etc/systemd/journald.conf.d/mygronext.conf
+sudo systemctl restart systemd-journald
+```
 
 Read them from `/srv/mygronext/deploy`:
 
@@ -96,7 +104,7 @@ A sign-in whose code request passed in `enforce` has `attest: ios` or `attest: a
 
 `audit.event` has: `at`, `actor_person_id`, `firm_id`, `action`, `detail` (JSON, ids and codes only), `request_id`. `audit.alert` is described in [Monitoring and alerts](monitoring-and-alerts.md#how-an-alert-reaches-you).
 
-Examples of `action` values (not complete): `login.review` (a sign-in with the reviewer code), `login.otp_daily_cap` (the cap changed), `provisioning.held_applied`, `provisioning.unlock_login`, `provisioning.firm_auto_activate` (a store was activated from SAP on its first approved login), `document.pdf_replaced`, `device.evicted`, `session.abroad`, and every `admin.*` command run from the CLI (`firm:activate`, `person:block`, `otp:pause`, ...).
+Examples of `action` values (not complete): `login.review` (a sign-in with the reviewer code), `login.otp_daily_cap` (the cap changed), `provisioning.held_applied`, `provisioning.unlock_login`, `provisioning.firm_auto_activate` (a store was activated from SAP on its first approved login), `document.pdf_replaced`, `document.view` (a document detail opened, review 09-12; not shown on the staff Activity timeline), `order.submit_refused` with code `store_changed`, `device.evicted`, `session.abroad`, and every `admin.*` command run from the CLI (`firm:activate`, `person:block`, `otp:pause`, ...).
 
 **Retention:** there is **no purge job** for `audit.event` and `audit.alert`: they grow until someone prunes them (see [Security](../security.md)). The design says to keep the audit log 3 years and application logs 1 year; container logs are far shorter today (rotation above). Login records are purged daily at 03:00 IST (codes 24 hours, devices 90 days after last use), resolved reports after `ISSUE_RETENTION_DAYS` (730), usage events after `USAGE_RETENTION_MONTHS` (24), notices after 90 days.
 

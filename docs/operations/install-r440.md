@@ -139,16 +139,44 @@ docker build -f apps/web/Dockerfile --build-arg MYGRONEXT_TAG=$tag \
 
 ## Step 7: Firewall
 
-Root, once. Without it the API and nginx could open connections to the LAN, and an attacker who took over the API could reach SAP or Sales Connect.
+Root, once. Without it the API and nginx could open connections to the LAN, and an attacker who took over the API could reach SAP or Sales Connect. **As of 9 December 2026 these rules are not applied on the live server** (checked).
+
+The script is `infra/r440/firewall-r440.sh` in the repository. It replaces the older copy in the deploy folder.
+
+**a. Pin Traefik's address and move three logs to the journal** (deploy login, no root). The firewall must name Traefik's address, and today Traefik gets a changing one (`172.30.2.2`). Make the one-time edit to `compose.r440.yml` shown in [infra/r440/README.md](../../infra/r440/README.md#one-time-edit-of-the-live-composer440yml): Traefik at `172.30.2.10` on `edge`, and `journald` logging (tags `mygronext-traefik`, `mygronext-nginx`, `mygronext-postgres`) for Traefik, nginx and Postgres, like the API and the worker. Then:
 
 ```sh
-sudo ./firewall-r440.sh                      # dry run: prints the rules
-sudo ./firewall-r440.sh --apply --persist    # applies them and installs a boot unit
+cd /srv/mygronext/deploy
+./dc.sh up -d traefik nginx postgres
+docker inspect -f '{{(index .NetworkSettings.Networks "mygronext_edge").IPAddress}}' mygronext-traefik-1   # 172.30.2.10
 ```
 
-It inserts `DOCKER-USER` rules that drop **new** connections from the `app` and `edge` subnets to `10.0.0.0/8`, `192.168.0.0/16` and `169.254.0.0/16`. The public internet stays open (Turnstile, Let's Encrypt). `--persist` writes `mygronext-firewall.service`, so the rules return after a reboot. Only the `egress` network (the worker) can reach SAP and Sales Connect.
+**b. Copy the script and look at the rules first** (dry run):
 
-Check: `./dc.sh exec api wget -T3 -qO- http://10.0.0.2` must fail.
+```sh
+cp /srv/mygronext/repo/infra/r440/firewall-r440.sh /srv/mygronext/deploy/firewall-r440.sh
+chmod +x /srv/mygronext/deploy/firewall-r440.sh
+sudo /srv/mygronext/deploy/firewall-r440.sh
+```
+
+**c. Apply them and install the boot unit** (root):
+
+```sh
+sudo /srv/mygronext/deploy/firewall-r440.sh --apply --persist
+```
+
+The script refuses to apply if Traefik's real address is not `172.30.2.10`. It puts one **accept** rule on top of the `DOCKER-USER` chain: Traefik (`172.30.2.10`) may open new connections to `10.0.0.2` on ports 80 and 443. Below it, it drops **new** connections from the `app` and `edge` subnets to `10.0.0.0/8`, `192.168.0.0/16` and `169.254.0.0/16`. Why the accept: since 8 December Traefik also forwards `xcelerate.gronext.in` and `prism.gronext.in` to `10.0.0.2`; without it the drops would cut both sites off. `172.16.0.0/12` is deliberately not dropped, because the Docker networks themselves live there. The public internet stays open (Turnstile, Let's Encrypt). `--persist` writes `mygronext-firewall.service` (with the same addresses), so the rules return after a reboot. Only the `egress` network (the worker) can reach SAP and Sales Connect.
+
+**d. Check** (deploy login):
+
+```sh
+./dc.sh exec api wget -T3 -qO- http://10.0.0.2          # must FAIL (timeout)
+curl -sS -o /dev/null -w '%{http_code}\n' https://xcelerate.gronext.in/    # must still answer
+curl -sS -o /dev/null -w '%{http_code}\n' https://prism.gronext.in/        # must still answer
+sudo iptables -S DOCKER-USER | head                      # the ACCEPT line comes before the DROP lines
+```
+
+If either site stops answering, remove the rules at once (`sudo iptables -D DOCKER-USER <the rule>`, or `sudo systemctl disable --now mygronext-firewall.service` and reboot) and tell the developer.
 
 ## Step 8: Connect Sales Connect
 
@@ -156,11 +184,9 @@ Done after Sales Connect has the portal release, through its own process. Full d
 
 ## Step 9: Backups
 
-```sh
-cd /srv/mygronext/deploy/backup && ./install-backup.sh
-```
+The kit is in `infra/r440/backup/` (systemd timers, no root at run time). The exact one-time steps, in order, are in [Backup and restore](backup-restore.md#r440-nightly-backup-single-host): install `age` (or allow the image build), make the key pair on the office PC, write `/srv/mygronext/config/backup.env` with the public key, mount the NAS share, copy the two units to `/etc/systemd/system` and enable the timer, then start `mygronext-backup.service` once by hand and check the file is on the host and on the NAS. **This step has not been done on the live server yet (checked 9 December 2026).**
 
-It builds a small `age` image if the host has no `age`, writes `/srv/mygronext/config/backup.env` and adds two cron lines (a nightly backup at 02:30 and a monthly restore drill). Then set `BACKUP_AGE_PUBKEY`, put the age identity at `/srv/mygronext/config/age-identity.txt` (mode 600, with an offline copy elsewhere), mount the NAS (the script prints the root commands) and run `backup/backup-run.sh` once by hand. Full detail in [Backup and restore](backup-restore.md). **This step has not been done on the live server yet.**
+Optional but recommended with this step: keep the container logs across restarts by giving journald a higher rate limit (root, once): `/etc/systemd/journald.conf.d/mygronext.conf`, see [Logs](logs-and-audit.md#container-logs).
 
 Also copy the CA key (`/srv/mygronext/tls-ca-private/ca.key`) to offline storage now.
 

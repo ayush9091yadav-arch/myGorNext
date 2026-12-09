@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -449,8 +450,34 @@ describe('migrate (owner connection)', () => {
 
   it('is idempotent', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'mig-'));
-    writeFileSync(join(dir, '001_probe.sql'), 'CREATE TABLE public.mig_probe (id int);');
+    writeFileSync(
+      join(dir, '001_probe.sql'),
+      'RESET ROLE; CREATE TABLE public.mig_probe (id int);',
+    );
     await expect(migrate(ownerUrl, dir)).resolves.toBeUndefined();
     await expect(migrate(ownerUrl)).resolves.toBeUndefined();
+  });
+
+  it('review 09-12 L6: an applied file that was edited is refused; an old row gets its checksum', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mig-'));
+    const body = 'RESET ROLE; CREATE TABLE public.mig_probe (id int);';
+    writeFileSync(join(dir, '001_probe.sql'), body);
+    // a row from before checksums: recorded (trust on first use), then held to it
+    await admin.query(
+      `UPDATE public.schema_migrations SET checksum = NULL WHERE name = '001_probe.sql'`,
+    );
+    await migrate(ownerUrl, dir);
+    const sum = await admin.query<{ checksum: string | null }>(
+      `SELECT checksum FROM public.schema_migrations WHERE name = '001_probe.sql'`,
+    );
+    expect(sum.rows[0]?.checksum).toBe(createHash('sha256').update(body).digest('hex'));
+    // edited after it was applied: the whole run stops, and a new file next to it is NOT applied
+    writeFileSync(join(dir, '001_probe.sql'), `${body}\n-- edited`);
+    writeFileSync(join(dir, '002_probe.sql'), 'CREATE TABLE public.mig_probe2 (id int);');
+    await expect(migrate(ownerUrl, dir)).rejects.toThrow(
+      /migration 001_probe\.sql was changed after it was applied/,
+    );
+    const t = await admin.query(`SELECT 1 FROM pg_tables WHERE tablename = 'mig_probe2'`);
+    expect(t.rowCount).toBe(0);
   });
 });

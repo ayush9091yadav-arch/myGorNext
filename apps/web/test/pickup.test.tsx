@@ -243,6 +243,7 @@ describe('#checkout: How do you want it? (Ruling 402)', () => {
           collector: { name: 'Ramesh', phone: '9876543210' },
         },
         payloadHash: HASH,
+        firmId: FIRM_A.id,
       },
     ]);
     expect(

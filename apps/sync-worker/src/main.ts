@@ -113,6 +113,7 @@ async function failedRun<T extends { outcome: string }>(run: Promise<T>): Promis
   return r;
 }
 import { WorkerWatch } from './worker-watch.js';
+import { CertWatch } from './cert-watch.js';
 
 function providers(config: SyncConfig): { whatsapp: WhatsAppSender; mailer: Mailer } {
   // loadConfig allows the fakes only in development or test, and requires the real settings.
@@ -907,6 +908,14 @@ async function main(): Promise<void> {
   accountDeletionWaiting(db).catch((err: unknown) =>
     log.warn({ job: 'account_deletion_waiting', ...failureCause(err) }, 'job failed'),
   );
+
+  // Review 09-12 (web/infra M3): the public certificate's last day, daily at 09:00 IST and once
+  // at start; an alert under CERT_ALERT_DAYS (21) days or when it cannot be read.
+  if (config.certWatch !== null) {
+    const certWatch = new CertWatch({ pool: urgentDb, log, target: config.certWatch });
+    jobs.push(dailyAtIst('cert_watch', 9, 0, () => certWatch.runOnce(), log));
+    void certWatch.runOnce().catch((err: unknown) => log.error({ err }, 'cert_watch failed'));
+  }
 
   // Push review 09-12 (finding 6): stalled or failing jobs and a late notification queue alert.
   const workerWatch = new WorkerWatch({ pool: urgentDb, log, watch: jobWatch, notifyQueue });

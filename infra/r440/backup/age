@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Stand-in for `age` on a host that does not have it: runs age from the mygronext-age image
+# (built from Dockerfile.age beside this file; the first call builds it, which needs the internet once).
+# Stdin and stdout pass through. Every file named on the command line (-o output, -i identity,
+# input file) has its folder mounted at the same path, so the same arguments work inside.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+image="${AGE_IMAGE:-mygronext-age}"
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+  docker build -q -t "$image" -f "$here/Dockerfile.age" "$here" >&2
+fi
+mounts=()
+prev=""
+for a in "$@"; do
+  case "$prev" in
+    -o | --output) d="$(dirname "$(readlink -f -- "$a")")"; mounts+=(-v "$d:$d") ;;
+    *) if [ -f "$a" ]; then d="$(dirname "$(readlink -f -- "$a")")"; mounts+=(-v "$d:$d:ro"); fi ;;
+  esac
+  prev="$a"
+done
+exec docker run --rm -i --network none --user "$(id -u):$(id -g)" "${mounts[@]}" "$image" "$@"

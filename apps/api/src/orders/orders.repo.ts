@@ -309,8 +309,13 @@ export async function orderDetail(
       lineTotalInclGst:
         l.outcome === 'declined'
           ? lineTotal(fromPaise(toPaise(l.unit)), 0)
-          : l.outcome === 'changed' && l.approved_unit_price !== null
-            ? lineTotal(fromPaise(toPaise(l.approved_unit_price)), l.approved_units ?? l.units)
+          : l.outcome === 'changed'
+            ? // same rule as the order total (ORDER_COLUMNS): approved units x approved price, each falling
+              // back to what was sent when Sales Connect left it empty (review 09-12 M1)
+              lineTotal(
+                fromPaise(toPaise(l.approved_unit_price ?? l.unit)),
+                l.approved_units ?? l.units,
+              )
             : lineTotal(fromPaise(toPaise(l.unit)), l.units),
       bundle:
         l.add_ons === null

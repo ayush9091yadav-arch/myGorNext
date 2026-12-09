@@ -7,6 +7,13 @@ import { type Clock, CLOCK, Infra, LOGGER } from '../infra.js';
 /** ok; revoke_session = this session only; revoke_person = every session of the person. */
 export type AccessVerdict = 'ok' | 'revoke_session' | 'revoke_person';
 
+/**
+ * Review 09-12 L2: why a session was ended, when the reason is one the person should be told
+ * (the 401's code): their role in the store changed, or their access was stopped (the store, or
+ * the person, blocked; removed from the store). Anything else: plain `unauthenticated`.
+ */
+export type RevokeReason = 'role_changed' | 'store_blocked';
+
 interface MembershipRow {
   role: string;
   active: boolean; // membership active AND firm active
@@ -15,6 +22,10 @@ interface Entry {
   loadedAt: number;
   person: {
     active: boolean;
+    /** auth.person.status ('active', 'blocked', ...). */
+    status: string;
+    /** Account deleted (migration 076): blocked, but never told "access stopped". */
+    erased: boolean;
     version: number;
     /** Migration 095: 'store' or 'brand'. */
     kind: string;
@@ -29,6 +40,7 @@ interface Entry {
 }
 interface Row {
   status: string;
+  erased: boolean;
   version: number;
   kind: string;
   valid_until: string | null;
@@ -102,6 +114,27 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
     return 'ok';
   }
 
+  /**
+   * Review 09-12 L2: after a verdict other than `ok`, the reason to tell the person, from the same
+   * (cached) facts. Only a store session (never a brand login) gets one; a deleted person, a
+   * changed device or mobile number keep the plain code.
+   */
+  async revokeReason(
+    personId: string,
+    firmId: string,
+    role: Role,
+    brands?: readonly string[],
+  ): Promise<RevokeReason | null> {
+    if (brands !== undefined) return null;
+    const e = await this.entry(personId);
+    if (e.person === null || e.person.erased) return null;
+    if (e.person.status === 'blocked') return 'store_blocked';
+    const m = e.firms.get(firmId);
+    if (m === undefined) return null;
+    if (!m.active) return 'store_blocked';
+    return m.role !== role ? 'role_changed' : null;
+  }
+
   async check(
     personId: string,
     firmId: string,
@@ -168,7 +201,7 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
 
   private async load(personId: string, now: number): Promise<Entry> {
     const { rows } = await this.infra.authPool.query<Row>(
-      `SELECT p.status, p.version, p.kind, to_char(p.valid_until, 'YYYY-MM-DD') AS valid_until,
+      `SELECT p.status, p.erased_at IS NOT NULL AS erased, p.version, p.kind, to_char(p.valid_until, 'YYYY-MM-DD') AS valid_until,
               (SELECT array_agg(s.brand_code ORDER BY s.brand_code COLLATE "C")
                  FROM auth.brand_scope s WHERE s.person_id = p.id) AS brands,
               m.firm_id, m.role, m.status AS membership_status, f.active AS firm_active
@@ -196,6 +229,8 @@ export class PersonVersionCache implements OnModuleInit, OnModuleDestroy {
       person: first
         ? {
             active: first.status === 'active',
+            status: first.status,
+            erased: first.erased,
             version: first.version,
             kind: first.kind,
             validUntil: first.valid_until,

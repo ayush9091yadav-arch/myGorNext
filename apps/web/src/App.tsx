@@ -46,6 +46,7 @@ function Root() {
     return (
       <LoginPage
         key={epoch}
+        notice={state.reason}
         onDone={() => void reload()}
         onCodeStep={preloadShell}
         onSignedIn={prefetchMe}

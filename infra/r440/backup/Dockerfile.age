@@ -1,0 +1,4 @@
+# Used by the `age` shim when the host has no `age` binary: docker build -t mygronext-age -f Dockerfile.age .
+FROM alpine:3.22
+RUN apk add --no-cache age
+ENTRYPOINT ["age"]

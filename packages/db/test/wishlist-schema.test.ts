@@ -96,7 +96,8 @@ describe('wish list schema (migration 044, Ruling 400)', () => {
       );
       const by = Object.fromEntries(r.rows.map((x) => [x.p, x]));
       for (const p of PRIVS) {
-        expect(by[p]?.api, `${t} api ${p}`).toBe(['SELECT', 'INSERT', 'UPDATE', 'DELETE'].includes(p));
+        // migration 102 (review 09-12 L3): UPDATE is a column grant on saved_line, none on wish_item
+        expect(by[p]?.api, `${t} api ${p}`).toBe(['SELECT', 'INSERT', 'DELETE'].includes(p));
         expect(by[p]?.sync, `${t} sync ${p}`).toBe(['SELECT', 'DELETE'].includes(p));
         expect(by[p]?.auth, `${t} auth ${p}`).toBe(false);
       }
@@ -108,13 +109,18 @@ describe('wish list schema (migration 044, Ruling 400)', () => {
       const seen = await asApi(firmA, (c) =>
         c.query<{ firm_id: string }>(`SELECT firm_id FROM dealer.${t}`),
       );
-      expect(seen.rows.map((r) => r.firm_id), t).toEqual([firmA]);
+      expect(
+        seen.rows.map((r) => r.firm_id),
+        t,
+      ).toEqual([firmA]);
       const none = await asApi(null, (c) => c.query(`SELECT 1 FROM dealer.${t}`));
       expect(none.rowCount, t).toBe(0);
-      const upd = await asApi(firmA, (c) =>
+      const upd = asApi(firmA, (c) =>
         c.query(`UPDATE dealer.${t} SET item_name = 'x' WHERE firm_id = $1`, [firmB]),
       );
-      expect(upd.rowCount, t).toBe(0);
+      // migration 102: the API never updates a wish_item row at all
+      if (t === 'wish_item') await expect(upd, t).rejects.toThrow(/permission denied/);
+      else expect((await upd).rowCount, t).toBe(0);
     }
     await expect(asApi(firmA, (c) => c.query(WISH, [firmB, personB, 'I-9']))).rejects.toThrow(
       /row-level security/,

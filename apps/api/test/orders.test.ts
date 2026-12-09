@@ -794,6 +794,27 @@ describe('review and submit (Rulings 248-252)', () => {
     expect(n.rowCount).toBe(1);
   });
 
+  it("review 09-12 (hunt M2): a submit for another store's cart is 409 store_changed", async () => {
+    const a = await who('owner');
+    await add(a, [['LAP-1', 1]]);
+    const rv = OrderReviewResponse.parse((await review(a)).json()).data;
+    const body = { shipToId: shipA.main, payloadHash: rv.payloadHash };
+    const moved = await call('POST', '/v1/orders', a.cred, { ...body, firmId: firmB });
+    expect([moved.statusCode, code(moved)]).toEqual([409, 'store_changed']);
+    expect(
+      (await seed.admin.query('SELECT 1 FROM dealer.order_request WHERE person_id = $1', [a.id]))
+        .rowCount,
+    ).toBe(0);
+    const refused = await seed.admin.query<{ detail: Record<string, unknown> }>(
+      `SELECT detail FROM audit.event WHERE actor_person_id = $1 AND action = 'order.submit_refused'`,
+      [a.id],
+    );
+    expect(refused.rows[0]?.detail['code']).toBe('store_changed');
+    // the same store (and an older app that sends no store) still goes through
+    const ok = await call('POST', '/v1/orders', a.cred, { ...body, firmId: firmA });
+    expect(ok.statusCode).toBe(201);
+  });
+
   it('remarks and the partner reference are checked', async () => {
     const a = await who('owner');
     await add(a, [['LAP-1', 1]]);
@@ -989,6 +1010,23 @@ describe('order detail and requests (Rulings 254-257)', () => {
     expect(d.units).toBe(2);
     const list = OrdersResponse.parse((await call('GET', '/v1/orders', a.cred)).json()).data.items;
     expect(list.find((o) => o.id === id)?.totalInclGst).toBe('2469.00');
+  });
+
+  it('review 09-12 M1: a line changed in units only (no approved price) totals like the order', async () => {
+    const a = await who('owner');
+    const id = await place(a, [['LAP-1', 3]]);
+    const before = OrderResponse.parse((await call('GET', `/v1/orders/${id}`, a.cred)).json()).data;
+    const unit = Number(before.lines[0]?.unitPriceInclGst);
+    // the worker writes approved_units and a NULL price when Sales Connect kept the price (noZero)
+    await seed.sync.query(
+      `UPDATE dealer.order_line SET outcome = 'changed', approved_units = 1, approved_unit_price = NULL
+        WHERE order_id = $1 AND line_no = 1`,
+      [id],
+    );
+    const d = OrderResponse.parse((await call('GET', `/v1/orders/${id}`, a.cred)).json()).data;
+    expect(d.units).toBe(1);
+    expect(d.totalInclGst).toBe(unit.toFixed(2));
+    expect(d.lines[0]?.lineTotalInclGst).toBe(d.totalInclGst);
   });
 
   it('states, outcomes and invoices come from the worker; a refused push reads not_sent', async () => {

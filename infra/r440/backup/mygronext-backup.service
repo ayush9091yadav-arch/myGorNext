@@ -1,0 +1,20 @@
+# R440 single host. Install as root, once: see docs/operations/backup-restore.md (R440: nightly backup).
+# Not for the two-VM layout (that one is infra/backup/systemd/).
+[Unit]
+Description=myGroNext nightly encrypted Postgres backup (R440)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=shubham
+EnvironmentFile=/srv/mygronext/config/backup.env
+ExecStart=/srv/mygronext/repo/infra/r440/backup/backup-run.sh
+# Hardening that still lets it use docker: /srv stays visible and writable where needed.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ReadWritePaths=/srv/mygronext/backups
+ReadWritePaths=-/mnt/nas-backups
+TimeoutStartSec=2h

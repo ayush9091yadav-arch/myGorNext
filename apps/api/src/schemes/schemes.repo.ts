@@ -22,6 +22,7 @@ import {
   schemeGoal,
   schemeHeadline,
   schemeMilestone,
+  letterUrlOk,
   schemePopupId,
   schemeRewardValue,
   slabLabel,
@@ -355,7 +356,8 @@ export async function schemeDetail(
   return {
     ...card,
     terms: row.terms,
-    letterUrl: row.letter_url,
+    // review 09-12 (web L3): a stored link from before the stricter feed rule is not shown
+    letterUrl: row.letter_url !== null && letterUrlOk(row.letter_url) ? row.letter_url : null,
     limit: { scope: row.limit_scope, units: row.limit_qty, counts: row.limit_counts },
     slabs,
     lines: lines.rows.map((l): SchemeLedgerLine => ({
@@ -612,12 +614,41 @@ export async function nextPopup(
   return cands[0]?.popup ?? null;
 }
 
-/** True when the firm has this scheme (active/paused/ended, started) and its progress is visible. */
-export async function schemeVisible(tx: DealerTx, code: string, today: string): Promise<boolean> {
-  const r = await tx.query(
-    `SELECT 1 FROM dealer.scheme_progress p JOIN catalogue.scheme s ON s.id = p.scheme_id
+/**
+ * True when the firm has this scheme (active/paused/ended, started), its progress is visible and
+ * `seenKind` is one a pop-up could have had (review 09-12 L10): `intro`; `m<n>` for a milestone
+ * already reached (n from 1 to the scheme's milestone now); `e<date>` for today or yesterday (IST;
+ * a pop-up shown just before midnight). Anything else would only grow the table or mute a future
+ * milestone, so it is refused like an unknown scheme.
+ */
+export async function schemeVisible(
+  tx: DealerTx,
+  code: string,
+  today: string,
+  seenKind: string,
+): Promise<boolean> {
+  const r = await tx.query<{
+    kind: SchemeKind;
+    blocks_done: number;
+    current_slab: number | null;
+    yesterday: string;
+  }>(
+    `SELECT s.kind, p.blocks_done, p.current_slab,
+            to_char($2::date - 1, 'YYYYMMDD') AS yesterday
+       FROM dealer.scheme_progress p JOIN catalogue.scheme s ON s.id = p.scheme_id
       WHERE s.code = $1 AND s.valid_from <= $2::date`,
     [code, today],
   );
-  return (r.rowCount ?? 0) > 0;
+  const x = r.rows[0];
+  if (x === undefined) return false;
+  if (seenKind === 'intro') return true;
+  if (seenKind.startsWith('e'))
+    return seenKind === `e${today.replaceAll('-', '')}` || seenKind === `e${x.yesterday}`;
+  const n = /^m([0-9]{1,4})$/.exec(seenKind);
+  if (n === null) return false;
+  const reached = schemeMilestone(x.kind, {
+    blocksDone: x.blocks_done,
+    currentSlab: x.current_slab,
+  });
+  return Number(n[1]) >= 1 && Number(n[1]) <= reached;
 }

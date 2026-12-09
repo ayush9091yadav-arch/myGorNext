@@ -162,7 +162,8 @@ describe('recent views and search history (migration 055, Ruling 406)', () => {
               unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE']) p`,
     );
     for (const row of r.rows) {
-      expect(row.api, `${row.t} ${row.p}`).toBe(row.p !== 'TRUNCATE');
+      // migration 102 (review 09-12 L3): UPDATE is a column grant (viewed_at; searched_at)
+      expect(row.api, `${row.t} ${row.p}`).toBe(row.p !== 'TRUNCATE' && row.p !== 'UPDATE');
       expect(row.sync, `${row.t} ${row.p}`).toBe(row.p === 'SELECT' || row.p === 'DELETE');
       expect(row.auth, `${row.t} ${row.p}`).toBe(false);
     }

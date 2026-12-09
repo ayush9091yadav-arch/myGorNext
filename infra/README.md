@@ -2,7 +2,7 @@
 
 Deploy skeleton for myGroNext. Nothing here is applied to a live server by the repo; run it by hand after review.
 
-> **Two layouts.** `compose/dmz.yml`, `compose/core.yml` and `env/` describe the repository's original **two-VM plan**. **Production runs on one host, the R440 (`10.0.0.3`)**, from a separate deploy kit that lives on the server in `/srv/mygronext/deploy` (`compose.r440.yml`, `dc.sh`, `setup-r440.sh`, `firewall-r440.sh`, `gen-keys.sh`, `backup/`) and is **not in this repository**. Live procedures are in [docs/operations](../docs/operations/README.md). The images, `nginx/`, `postgres/`, `tls/` and `backup/` scripts here are shared by both layouts. Where this page says `core VM`, `docker compose -f infra/compose/core.yml` or `core.env`, read `the R440`, `./dc.sh` (in `/srv/mygronext/deploy`) and `/srv/mygronext/config/r440.env`.
+> **Two layouts.** `compose/dmz.yml`, `compose/core.yml` and `env/` describe the repository's original **two-VM plan**. **Production runs on one host, the R440 (`10.0.0.3`)**, from a separate deploy kit that lives on the server in `/srv/mygronext/deploy` (`compose.r440.yml`, `dc.sh`, `setup-r440.sh`, `firewall-r440.sh`, `gen-keys.sh`, `backup/`) and is **mostly not in this repository** (the firewall script and the backup kit are, in `r440/`). Live procedures are in [docs/operations](../docs/operations/README.md). The images, `nginx/`, `postgres/`, `tls/` and `backup/` scripts here are shared by both layouts; `infra/backup/systemd/` is for the two-VM layout only, the R440 uses `infra/r440/backup/`. Where this page says `core VM`, `docker compose -f infra/compose/core.yml` or `core.env`, read `the R440`, `./dc.sh` (in `/srv/mygronext/deploy`) and `/srv/mygronext/config/r440.env`.
 
 | Path                             | What                                                                                                                                                                                                                |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -15,6 +15,7 @@ Deploy skeleton for myGroNext. Nothing here is applied to a live server by the r
 | `postgres/pg_hba.conf.template`  | `hostssl` per role: API roles from `DMZ_CIDR`, core roles from `CORE_DOCKER_SUBNET`, the rest rejected                                                                                                              |
 | `tls/make-certs.sh`              | Private CA + Postgres server certificate (Ruling 153)                                                                                                                                                               |
 | `cloudflared/config.example.yml` | Locally managed tunnel template (the pilot uses a remote-managed tunnel token, Ruling 171)                                                                                                                          |
+| `r440/`                          | R440 pieces now in Git: `firewall-r440.sh` (with the Traefik-to-Xcelerate accept) and `backup/` (nightly backup and restore drill for the single host, systemd units, `age` stand-in); see its README               |
 | `backup/`                        | Backup (container socket or URL), prune, restore drill, restore into a new DB, checks, systemd units                                                                                                                |
 | `monitor/`                       | `worker-watch.py` and its systemd timer: e-mails when the sync worker is down or unhealthy (the worker cannot report its own death)                                                                                 |
 | `rehearsal/`                     | Local prod-like rehearsal: `run.sh`, `smoke.mjs`, overrides (Ruling 167), `pdf-store.yml` (MinIO over TLS, Ruling 292); knows PgBouncer (pooler user 70, LAN pg_hba line on one machine) and the 6-digit login code |
@@ -74,7 +75,7 @@ The DMZ VM needs no new egress for push.
 
 The worker publishes invoice and credit note PDFs from Inkwell's S3 bucket (`gronext-sap-documents`, AWS ap-south-1) with its own read-only key, after checking each file (Rulings 75, 96, 282-292). Contract, keys and IAM policy: `docs/pdf-store-contract.md`. No store runs on either VM; MinIO stands in for S3 only in `infra/dev/compose.yml` (profile `pdf-store`) and the rehearsal. Check a running worker with `docker compose -f infra/compose/core.yml exec sync-worker node dist/cli/pdf-source.js check`.
 
-**Logs (push review 09-12-2026).** `api` and `sync-worker` log to the host journal (`logging: driver: journald`, tags `mygronext-api`, `mygronext-sync-worker`), so their lines outlive the containers a release replaces; every other service keeps `json-file` 10 MB x 5. `compose.test.sh` checks both. The R440 kit's `compose.r440.yml` must carry the same block ([logs](../docs/operations/logs-and-audit.md#container-logs)).
+**Logs (push review 09-12-2026).** `api`, `sync-worker`, `nginx` and `postgres` log to the host journal (`logging: driver: journald`, tags `mygronext-api`, `mygronext-sync-worker`, `mygronext-nginx`, `mygronext-postgres`), so their lines outlive the containers a release replaces; every other service keeps `json-file` 10 MB x 5. `compose.test.sh` checks both. `nginx` (dmz) and `postgres` (core) now log to the journal too (tags `mygronext-nginx`, `mygronext-postgres`). The R440 kit's `compose.r440.yml` must carry the same blocks ([logs](../docs/operations/logs-and-audit.md#container-logs)).
 
 ## Worker watch (host)
 
@@ -140,6 +141,8 @@ The security design requires each kill switch to be tested before the pilot. Run
 ```sh
 MYGRONEXT_TAG=<tag> infra/test/compose.test.sh   # needs the three images built with that tag
 infra/test/backup-roundtrip.sh                   # needs the dev DB up and migrated, and `age` on PATH
+infra/test/r440-firewall.sh                      # R440 firewall rules, dry run only (no Docker, no root)
+infra/test/r440-backup.sh                        # R440 backup kit against fakes (no Docker, no NAS)
 infra/test/worker-watch.sh                       # the host worker watch, with a fake docker (no mail sent)
 MYGRONEXT_TAG=<tag> infra/rehearsal/run.sh /tmp/mygronext-rehearsal   # the whole stack, prod-like
 ```

@@ -113,8 +113,9 @@ export class SchemesController {
     if (p === null) throw notFound();
     const today = istToday(new Date(this.clock.now()));
     await this.db.run(s, async (tx) => {
-      // Only a scheme this firm has (its progress is visible under RLS), else 404.
-      if (!(await schemeVisible(tx, p.code, today))) throw notFound();
+      // Only a scheme this firm has (its progress is visible under RLS) and a kind its pop-ups
+      // could have had (review 09-12 L10), else 404.
+      if (!(await schemeVisible(tx, p.code, today, p.seenKind))) throw notFound();
       await tx.query(
         `INSERT INTO dealer.scheme_seen (firm_id, person_id, scheme_code, kind)
          VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
