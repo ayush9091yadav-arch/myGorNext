@@ -1,11 +1,28 @@
 import { PressScale } from '../ui/PressScale';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { CartSchemeBanner } from '../schemes/Hints';
-import { Pressable, Text, View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  AccessibilityInfo,
+  Pressable,
+  Text,
+  View,
+  StyleSheet,
+  type ScrollViewInstance,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { foldNext, reduceMotionNow } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EdgeScroll, Band } from '../ui/Bleed';
-import { gridCellPct, MEDIUM_FROM } from '../ui/layout';
-import { PaneWidthContext, usePaneGrid } from '../ui/PaneWidth';
+import { PaneWidthContext } from '../ui/PaneWidth';
 import { cartSplit, cartWidths, paneTotal } from '../ui/panes';
 import {
   EdgeInsetContext,
@@ -17,31 +34,26 @@ import {
 } from '../ui/useLayout';
 import {
   PLACE_ORDER_OFFLINE,
-  ProductResponse,
   addOnLabel,
   itemsText,
   modelText,
-  productPath,
   rupees,
   subtotalLabel,
   type Cart,
   type CartLine,
-  type ListQuery,
 } from '@mygronext/shared';
-import { apiGet } from '../api/client';
 import { Icon } from '../account/icons';
-import { shareProduct } from '../shop/ProductScreen';
 import { CartExtras } from './CartExtras';
 import { BackRow, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
-import { fontFamily, lift, t, TARGET } from '../theme';
+import { fontFamily, lift, r, t, TARGET } from '../theme';
 import { queryCache } from '../offline/cache';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
 import { errorText, orderingApi } from './api';
 import { changeCart, clearRefused, keepCart, undoRemove, useCart, useRefused } from './cart-store';
-import { UndoBar, useUndoSlot } from './UndoBar';
+import { UndoRowView, useUndoSlot } from './UndoBar';
+import { backAnnounce, listChanged, undoAnnounce, type Removed } from './cart-undo';
 import { OFFLINE_FULL_TEXT, refusedText, type DroppedOp } from './offline-cart';
-import { hasRail } from '../ui/layout';
 import { warning } from '../haptics';
 import type { CartOp } from './offline-cart';
 import { unitsText } from './model';
@@ -97,6 +109,41 @@ function PinnedClearLive({ column, children }: { column: number; children: React
   return <View style={scrolled ? { paddingRight: column } : undefined}>{children}</View>;
 }
 
+/**
+ * Ruling 551: the cart's one action shape, a compact white outlined pill at its own width (36
+ * tall, 44 with the hit slop). Delete, Save for later, Move to cart (`strong`) and a saved Delete.
+ * Busy: not pressable, not dimmed (busy lasts a moment; dimming would flicker).
+ */
+function Pill({
+  label,
+  a11y,
+  busy,
+  onPress,
+  strong = false,
+}: {
+  label: string;
+  a11y: string;
+  busy: boolean;
+  onPress: () => void;
+  strong?: boolean;
+}) {
+  return (
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{ disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={({ pressed }) => [c.pill, pressed && c.pillOn]}
+    >
+      <Text style={[c.pillText, strong && c.pillStrong]} numberOfLines={1}>
+        {label}
+      </Text>
+    </PressScale>
+  );
+}
+
 export function CartLineView({
   l,
   busy,
@@ -104,8 +151,6 @@ export function CartLineView({
   onRemove,
   onSave,
   onOpen,
-  onSeeMore,
-  onShare,
 }: {
   l: CartLine;
   busy: boolean;
@@ -115,32 +160,10 @@ export function CartLineView({
   onSave?: () => void;
   /** Owner 25-11: open the product page (the photo and the name). */
   onOpen?: () => void;
-  /** Owner 27-11 (Amazon cart): the product's item group as a list. */
-  onSeeMore?: () => void;
-  /** Owner 27-11: share the product's details (never a price). */
-  onShare?: () => void;
 }) {
   const listed = l.problem !== 'not_listed';
   const open = listed ? onOpen : undefined;
   const bm = [l.product.brand, modelText(l.product.model)].filter(Boolean).join(' · ');
-  // Ruling 496: on the folded Duo (440-599 pt) the four pills sit two by two at one width, not
-  // three and a lone Share; a phone wraps them as before
-  const winW = useWindow().width;
-  // wide windows have room for the four in one row at their own width
-  const grid = winW >= 440 && winW < MEDIUM_FROM;
-  const pill = (label: string, a11y: string, onPress: () => void) => (
-    <PressScale
-      key={label}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      disabled={busy}
-      onPress={onPress}
-      hitSlop={{ top: 4, bottom: 4 }}
-      style={({ pressed }) => [c.pill, grid && c.pillCell, pressed && c.pillOn]}
-    >
-      <Text style={c.pillText}>{label}</Text>
-    </PressScale>
-  );
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
       <OpenProduct name={l.product.name} onOpen={open} style={c.thumb}>
@@ -178,34 +201,43 @@ export function CartLineView({
             deleteLabel={`Remove ${l.product.name} from cart`}
           />
         </View>
-        {/* owner 27-11 (Amazon app): Delete, Save for later, See more like this, Share */}
+        {/* Ruling 551 (owner 09-12): Delete and Save for later only; See more like this and Share
+            left the cart (Share stays on the product page) */}
         <View style={c.pills}>
-          {pill('Delete', `Delete ${l.product.name}`, onRemove)}
-          {onSave && listed && pill('Save for later', `Save ${l.product.name} for later`, onSave)}
-          {onSeeMore &&
-            listed &&
-            pill('See more like this', `See more like ${l.product.name}`, onSeeMore)}
-          {onShare && listed && pill('Share', `Share ${l.product.name}`, onShare)}
+          <Pill label="Delete" a11y={`Delete ${l.product.name}`} busy={busy} onPress={onRemove} />
+          {onSave && listed && (
+            <Pill
+              label="Save for later"
+              a11y={`Save ${l.product.name} for later`}
+              busy={busy}
+              onPress={onSave}
+            />
+          )}
         </View>
       </View>
     </View>
   );
 }
 
-/** A saved line's note (never a stock word). */
+/** A saved line's note (never a stock word); a state, not an error (Ruling 551). */
 const SAVED_PROBLEM: Readonly<Record<NonNullable<CartLine['problem']>, string>> = {
   not_listed: 'No longer offered by GroNext.',
   price_on_request: 'Price on request. Contact GroNext team for this product.',
   price_held: 'Prices are being updated. Try again in a while.',
 };
 
-/** Ruling 400: one Saved for later line, hook-free: its units, Move to cart and Delete. */
+/**
+ * Ruling 400, amended by Ruling 551: one Saved for later row, hook-free, built like a cart line
+ * (96 photo, the name in ink, the price, the meta) with Move to cart and Delete pills. A product
+ * no longer offered, or on price request, offers Delete only. Every width: one full-width list.
+ */
 export function SavedLineView({
   l,
   busy,
   onMove,
   onDelete,
   onOpen,
+  last = false,
 }: {
   l: CartLine;
   busy: boolean;
@@ -213,61 +245,53 @@ export function SavedLineView({
   onDelete: () => void;
   /** Owner 25-11: open the product page (the photo and the name). */
   onOpen?: () => void;
+  /** The list's last row: no divider under it. */
+  last?: boolean;
 }) {
-  const movable = l.problem !== 'not_listed' && l.problem !== 'price_on_request';
-  const open = l.problem === 'not_listed' ? undefined : onOpen;
-  // owner 27-11 (Amazon): a card in a two-column grid (Ruling 467: 3 or 4 on a wide window)
-  const win = useWindow();
-  // Ruling 482: in the cart's lines column the count follows that column's width
-  const { cols } = usePaneGrid();
+  const gone = l.problem === 'not_listed';
+  const movable = !gone && l.problem !== 'price_on_request';
+  const open = gone ? undefined : onOpen;
+  const bm = [l.product.brand, modelText(l.product.model)].filter(Boolean).join(' · ');
+  // a product no longer offered: its name in grey
+  const look = gone ? faded : c;
   return (
-    <View
-      style={win.wide ? [c.savedCard, { width: `${gridCellPct(cols) - 2}%` }] : c.savedCard}
-      accessibilityLabel={l.product.name}
-    >
-      <OpenProduct
-        name={l.product.name}
-        onOpen={open}
-        style={[c.savedArt, l.problem === 'not_listed' && c.gone]}
-      >
+    <View style={[c.line, last && c.lastRow]} accessibilityLabel={l.product.name}>
+      <OpenProduct name={l.product.name} onOpen={open} style={[c.thumb, gone && c.gone]}>
         <Photo
           id={l.product.photo?.id}
           glyph={CATEGORY_GLYPH[l.product.category]}
           label={l.product.name}
         />
       </OpenProduct>
-      <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
-        <ClampedName style={c.savedName} lines={2}>
-          {l.product.name}
-        </ClampedName>
-      </OpenProduct>
-      {l.unitPriceInclGst && <PriceFig fig={rupees(l.unitPriceInclGst)} size={16} />}
-      {l.unitPriceInclGst && <Text style={o.sub}>each, incl. GST</Text>}
-      {l.bundle && (
-        <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
-      )}
-      <Text style={o.sub}>{unitsText(l.units)}</Text>
-      {l.problem && <Text style={o.error}>{SAVED_PROBLEM[l.problem]}</Text>}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Move ${l.product.name} to cart`}
-        accessibilityState={{ disabled: busy || !movable }}
-        disabled={busy || !movable}
-        onPress={onMove}
-        style={[c.move, (busy || !movable) && o.off]}
-      >
-        <Text style={c.moveText}>Move to cart</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Delete ${l.product.name}`}
-        disabled={busy}
-        onPress={onDelete}
-        hitSlop={8}
-        style={c.savedDel}
-      >
-        <Text style={c.pillLink}>Delete</Text>
-      </Pressable>
+      <View style={c.main}>
+        <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
+          <ClampedName style={look.name} lines={2}>
+            {l.product.name}
+          </ClampedName>
+        </OpenProduct>
+        {l.unitPriceInclGst && <PriceFig fig={rupees(l.unitPriceInclGst)} size={18} />}
+        {bm !== '' && !gone && <Text style={c.each}>{bm}</Text>}
+        <Text style={o.sub}>
+          {l.unitPriceInclGst ? 'each incl. GST · ' : ''}
+          {unitsText(l.units)}
+        </Text>
+        {l.bundle && (
+          <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
+        )}
+        {l.problem && <Text style={c.savedNote}>{SAVED_PROBLEM[l.problem]}</Text>}
+        <View style={c.pills}>
+          {movable && (
+            <Pill
+              label="Move to cart"
+              a11y={`Move ${l.product.name} to cart`}
+              busy={busy}
+              onPress={onMove}
+              strong
+            />
+          )}
+          <Pill label="Delete" a11y={`Delete ${l.product.name}`} busy={busy} onPress={onDelete} />
+        </View>
+      </View>
     </View>
   );
 }
@@ -300,13 +324,16 @@ export interface CartViewProps {
   gst?: GstSplit | null;
   /** Owner 25-11: a line's photo and name open the product page (absent: not links). */
   onProduct?: (productId: string) => void;
-  /** Owner 27-11 (Amazon cart): a line's "See more like this" and "Share" (absent: none). */
-  onSeeMore?: (productId: string) => void;
-  onShare?: (line: CartLine) => void;
   /** Ruling 511: the subtotal card on the lines' 16 pt gutter (a Fold's width), not 8. */
   wideCart?: boolean;
   /** Schemes (owner 04-12-2026): the scheme banner over "Proceed to order" (absent: none). */
   schemeHint?: ReactNode;
+  /** Ruling 547 (amended): the latest removal, shown in its line's place with Undo (absent: none). */
+  removed?: Removed | null;
+  onUndo?: () => void;
+  /** Ruling 551: the Undo row and the pinned total card, measured to keep the row in view. */
+  undoRef?: Ref<ComponentRef<typeof View>>;
+  sumRef?: Ref<ComponentRef<typeof View>>;
 }
 
 /**
@@ -334,9 +361,11 @@ export function cartBlocks({
   onShop,
   gst = null,
   onProduct,
-  onSeeMore,
-  onShare,
   schemeHint,
+  removed = null,
+  onUndo,
+  undoRef,
+  sumRef,
 }: CartViewProps): { blocks: ReactElement[]; sticky: number | null } {
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
@@ -361,6 +390,12 @@ export function cartBlocks({
         )}
       </Block>,
     );
+  const undoRow =
+    removed && onUndo ? (
+      <UndoRowView key="undo" removed={removed} onUndo={onUndo} rowRef={undoRef} bare={empty} />
+    ) : null;
+  // the last line removed: its row stays over the empty cart, in its own block
+  if (empty && undoRow) blocks.push(<Block key="undo">{undoRow}</Block>);
   if (empty)
     blocks.push(
       // owner 27-11: Amazon's empty cart (the rails follow on the screen)
@@ -394,7 +429,7 @@ export function cartBlocks({
       // Ruling 495: the band behind the card reaches the screen edge (Band), the card stays clear
       <Band key="subtotal" style={[c.sumWrap, wideCart && c.sumWrapWide]}>
         <PinnedClear>
-          <View style={c.sumCard} accessibilityLabel="Cart total">
+          <View ref={sumRef} style={c.sumCard} accessibilityLabel="Cart total">
             {/* owner 27-11 (Amazon): "Subtotal (N items): ₹X" on one line, "incl. GST" under it;
               review P1 point 45: the cart's one total card */}
             <View
@@ -433,7 +468,7 @@ export function cartBlocks({
         </PinnedClear>
       </Band>,
       <Block key="lines" label="Products in your cart">
-        {cart.lines.map((l) => (
+        {lineRows(cart.lines, removed, undoRow, (l) => (
           <CartLineView
             key={l.id}
             l={l}
@@ -442,8 +477,6 @@ export function cartBlocks({
             onRemove={() => onRemove(l.id)}
             onSave={onSave ? () => onSave(l.id) : undefined}
             onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
-            onSeeMore={onSeeMore ? () => onSeeMore(l.product.id) : undefined}
-            onShare={onShare ? () => onShare(l) : undefined}
           />
         ))}
         <Text style={c.listSubtotal}>
@@ -456,21 +489,25 @@ export function cartBlocks({
   if (cart.saved.length > 0)
     blocks.push(
       <Block key="saved" label="Saved for later">
-        <Text style={o.h2} accessibilityRole="header">
-          Saved for later ({itemsText(cart.saved.length)})
+        {/* Ruling 551: the count is secondary (regular, ink600) */}
+        <Text
+          style={[o.h2, c.savedHead]}
+          accessibilityRole="header"
+          accessibilityLabel={`Saved for later, ${itemsText(cart.saved.length)}`}
+        >
+          Saved for later <Text style={c.savedCount}>({itemsText(cart.saved.length)})</Text>
         </Text>
-        <View style={c.savedGrid}>
-          {cart.saved.map((l) => (
-            <SavedLineView
-              key={l.id}
-              l={l}
-              busy={busy}
-              onMove={() => onMove?.(l.id)}
-              onDelete={() => onDeleteSaved?.(l.id)}
-              onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
-            />
-          ))}
-        </View>
+        {cart.saved.map((l, i) => (
+          <SavedLineView
+            key={l.id}
+            l={l}
+            busy={busy}
+            last={i === cart.saved.length - 1}
+            onMove={() => onMove?.(l.id)}
+            onDelete={() => onDeleteSaved?.(l.id)}
+            onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
+          />
+        ))}
       </Block>,
     );
   if (error !== '')
@@ -491,6 +528,21 @@ export function cartBlocks({
   return { blocks, sticky };
 }
 
+/** The lines, with the removal's Undo row in the removed line's place (Ruling 547, amended). */
+function lineRows(
+  lines: readonly CartLine[],
+  removed: Removed | null,
+  undoRow: ReactElement | null,
+  row: (l: CartLine) => ReactElement,
+): ReactElement[] {
+  const out = lines.map(row);
+  if (undoRow) {
+    const at = Math.min(Math.max(removed?.at ?? out.length, 0), out.length);
+    out.splice(at, 0, undoRow);
+  }
+  return out;
+}
+
 /** The cart, hook-free: lines, the subtotal and "Proceed to order". */
 export function CartView(props: CartViewProps) {
   return <>{cartBlocks(props).blocks}</>;
@@ -503,7 +555,6 @@ export function CartScreen({
   onOrders,
   onShop,
   onProduct,
-  onList,
   onScheme,
 }: {
   /** Absent when the screen is a tab (the Cart tab, Ruling 348): no back row. */
@@ -514,24 +565,12 @@ export function CartScreen({
   onShop?: () => void;
   /** Owner 25-11: open a line's product page (absent: a role without Shop). */
   onProduct?: (productId: string) => void;
-  /** Owner 27-11: "See more like this" opens the product's item group (absent: none). */
-  onList?: (q: ListQuery) => void;
   /** Schemes: the banner opens its scheme (absent: the banner is not a link). */
   onScheme?: (code: string) => void;
 }) {
   const { q, cart, waitingAdds, pending } = useCart(true);
   const refused = useRefused();
   const contentW = useContentWidth();
-  // owner 27-11: the line's item group, read from its product page (cached by the API)
-  const seeMore = async (productId: string) => {
-    if (!onList) return;
-    try {
-      const r = await apiGet(productPath(productId), ProductResponse);
-      onList({ group: r.data.group.slug });
-    } catch (err) {
-      setError(errorText(err));
-    }
-  };
   const gst = useGstSplit(cart?.lines ?? [], cart?.totalInclGst ?? '0.00');
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
@@ -547,7 +586,9 @@ export function CartScreen({
     setError('');
     try {
       const epoch = queryCache.epoch(); // not kept if the store is switched meanwhile
-      keepCart(await fn(), epoch);
+      const next = await fn();
+      foldNext(); // Ruling 551: the list closes up (none with Reduce Motion)
+      keepCart(next, epoch);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -556,23 +597,67 @@ export function CartScreen({
   };
   const state: 'loading' | 'ok' | 'error' =
     cart !== null ? 'ok' : q.state === 'loading' ? 'loading' : 'error';
-  // Ruling 547: the latest removal, undoable for about 5 s (gone when the cart is left)
+  // Ruling 551 (amends 547): the latest removal, undoable in the line's place until the list of
+  // lines changes again (not a units change), Undo, or the cart is left
   const undo = useUndoSlot();
+  const ids = cart?.lines.map((l) => l.id) ?? null;
+  const idsKey = ids?.join(',') ?? null;
+  const prevIds = useRef<string[] | null>(null);
+  useEffect(() => {
+    if (ids === null) return;
+    const r = undo.removed;
+    if (prevIds.current && r && listChanged(prevIds.current, ids, r)) undo.clear();
+    prevIds.current = ids;
+    // ids is read through its key (idsKey)
+  }, [idsKey]);
+  // Ruling 551: after the swap the row stays in view, 8 pt under the pinned total card (or the
+  // scroller's top); animated, or at once with Reduce Motion
+  const scroll = useRef<ScrollViewInstance>(null);
+  const scrollY = useRef(0);
+  const undoRef = useRef<ComponentRef<typeof View>>(null);
+  const sumRef = useRef<ComponentRef<typeof View>>(null);
+  const pinnedRef = useRef(false);
+  useEffect(() => {
+    if (!undo.removed) return;
+    const h = setTimeout(() => {
+      const row = undoRef.current;
+      const sv = scroll.current;
+      if (!row || !sv) return;
+      const go = (limit: number) =>
+        row.measureInWindow((_x, y) => {
+          const want = limit + 8;
+          if (y >= want) return;
+          sv.scrollTo({
+            y: Math.max(0, scrollY.current - (want - y)),
+            animated: !reduceMotionNow(),
+          });
+        });
+      const sum = pinnedRef.current ? sumRef.current : null;
+      if (sum) sum.measureInWindow((_x, y, _w, h2) => go(y + h2));
+      else sv.measureInWindow((_x, y) => go(y));
+    }, 240); // after the 200 ms fold
+    return () => clearTimeout(h);
+  }, [undo.removed]);
   // Ruling 396: online, a change goes to the server; offline it waits on this phone.
   const change = async (op: CartOp) => {
     if (busy) return;
-    const gone = op.kind === 'remove' ? cart?.lines.find((l) => l.id === op.lineId) : undefined;
+    const at = op.kind === 'remove' ? (cart?.lines.findIndex((l) => l.id === op.lineId) ?? -1) : -1;
+    const gone = at >= 0 ? cart?.lines[at] : undefined;
     setBusy(true);
     setError('');
     try {
       const r = await changeCart(op);
-      if (gone && r.note !== OFFLINE_FULL_TEXT)
+      if (gone && r.note !== OFFLINE_FULL_TEXT) {
         undo.offer({
           lineId: gone.id,
           productId: gone.product.id,
           units: gone.units,
           name: gone.product.name,
+          at,
         });
+        // Ruling 551: spoken once on both platforms (no live region)
+        AccessibilityInfo.announceForAccessibility(undoAnnounce(gone.product));
+      }
       if (r.note === OFFLINE_FULL_TEXT) setError(r.note);
     } catch (err) {
       warning();
@@ -589,6 +674,7 @@ export function CartScreen({
     try {
       const x = await undoRemove(r);
       if (x.note === OFFLINE_FULL_TEXT) setError(x.note);
+      else AccessibilityInfo.announceForAccessibility(backAnnounce(r));
     } catch (err) {
       warning();
       setError(errorText(err));
@@ -640,15 +726,10 @@ export function CartScreen({
             />
           ),
           onProduct,
-          onSeeMore: onList ? (id) => void seeMore(id) : undefined,
-          onShare: (l) =>
-            void shareProduct({
-              id: l.product.id,
-              name: l.product.name,
-              brand: l.product.brand,
-              model: l.product.model,
-              photo: l.product.photo,
-            }),
+          removed: undo.removed,
+          onUndo: () => void putBack(),
+          undoRef,
+          sumRef,
         })
       : { blocks: [], sticky: null };
   // Ruling 482: on a medium or expanded window the subtotal card and "Proceed to order" move to a
@@ -663,6 +744,8 @@ export function CartScreen({
   const summary =
     cartSplit(win.width) && view.sticky !== null ? view.blocks[view.sticky] : undefined;
   const blocks = summary ? view.blocks.filter((b) => b !== summary) : view.blocks;
+  // the total card is pinned over the lines (not in a side column)
+  pinnedRef.current = view.sticky !== null && summary === undefined;
   // Ruling 429: the subtotal card stays pinned at the top while the lines scroll
   return (
     <View style={[o.scroll, summary !== undefined && c.split]}>
@@ -670,6 +753,11 @@ export function CartScreen({
       <EdgeInsetContext.Provider value={summary ? 0 : null}>
         <PaneWidthContext.Provider value={summary ? widths.main : null}>
           <EdgeScroll
+            ref={scroll}
+            onScroll={(e) => {
+              scrollY.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={32}
             style={
               summary
                 ? [o.scroll, c.mainPane, { width: widths.main, flexBasis: widths.main }]
@@ -699,16 +787,6 @@ export function CartScreen({
         >
           {summary}
         </EdgeScroll>
-      )}
-      {/* Ruling 547: over the lines only (never over the summary column and its button), just
-          above the tab bar; on the rail layout clear of the home indicator */}
-      {undo.removed && (
-        <UndoBar
-          removed={undo.removed}
-          onUndo={() => void putBack()}
-          bottom={12 + (hasRail(win.width) ? safe.bottom : 0)}
-          right={summary ? widths.side + inset + 8 : 8}
-        />
       )}
     </View>
   );
@@ -742,22 +820,21 @@ const c = StyleSheet.create({
   each: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   subtotalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   subtotal: { fontFamily: fontFamily.regular, fontSize: 16, color: t.ink900 },
-  // owner 27-11 (Amazon app): Delete, Save for later, See more like this, Share as small
-  // outlined pills (36 tall, 44 with the hit slop)
+  // Ruling 551: the compact pill (Delete, Save for later, Move to cart, a saved Delete): its own
+  // width, 36 tall (44 with the hit slop), Amazon's secondary colours
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   pill: {
     minHeight: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: 8,
-    backgroundColor: t.surface,
+    borderColor: t.btnSecondaryEdge,
+    borderRadius: r.pill,
+    backgroundColor: t.btnSecondary,
   },
-  pillCell: { flexBasis: '45%', flexGrow: 1, alignItems: 'center' },
-  pillOn: { backgroundColor: t.floor },
-  pillText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink900 },
-  pillLink: { fontFamily: fontFamily.regular, fontSize: 13, color: t.link },
+  pillOn: { backgroundColor: t.btnSecondaryPressed },
+  pillText: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  pillStrong: { fontFamily: fontFamily.semibold },
   inclGst: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
   listSubtotal: {
     paddingTop: 12,
@@ -767,20 +844,11 @@ const c = StyleSheet.create({
     color: t.ink900,
   },
   listSubtotalFig: { fontFamily: fontFamily.bold },
-  savedGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  savedCard: {
-    width: '48%',
-    flexGrow: 1,
-    gap: 4,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: t.line200,
-    borderRadius: 8,
-    backgroundColor: t.surface,
-  },
-  savedArt: { width: '100%', aspectRatio: 1, borderRadius: 6, overflow: 'hidden' },
-  savedName: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.link },
-  savedDel: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
+  // Ruling 551: Saved for later as rows like the cart lines
+  lastRow: { borderBottomWidth: 0, paddingBottom: 0 },
+  savedNote: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: t.ink700 },
+  savedHead: { marginBottom: 0 },
+  savedCount: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink600 },
   empty: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 },
   emptyArt: {
     width: 80,
@@ -822,17 +890,6 @@ const c = StyleSheet.create({
     marginTop: 8,
   },
   gone: { opacity: 0.55 },
-  move: {
-    minHeight: TARGET, // review P0 point 10 (was 36)
-    paddingHorizontal: 16,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: t.line300,
-    backgroundColor: t.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  moveText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   cta: { marginTop: 12 },
   ordersLink: { minHeight: 44, justifyContent: 'center' },
   notice: {
@@ -843,4 +900,9 @@ const c = StyleSheet.create({
     backgroundColor: t.surface,
   },
   noticeBox: { gap: 8, padding: 16, backgroundColor: t.surface },
+});
+
+/** Ruling 551: a saved product no longer offered reads grey (the same name style otherwise). */
+const faded = StyleSheet.create({
+  name: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink600 },
 });

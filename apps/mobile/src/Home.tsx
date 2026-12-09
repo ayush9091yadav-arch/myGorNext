@@ -772,9 +772,6 @@ export function Home({ me }: { me: Me }) {
                             onOrders={() => openOrdering(ORDERS_ROUTE)}
                             onShop={mayShop ? goShop : undefined}
                             onProduct={mayShop ? openFromCart : undefined}
-                            onList={
-                              mayShop ? (query) => openShop({ name: 'products', query }) : undefined
-                            }
                             onScheme={pages.includes('schemes') ? openScheme : undefined}
                           />
                         )}

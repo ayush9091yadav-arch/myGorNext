@@ -284,7 +284,8 @@ describe('Saved for later (Ruling 400)', () => {
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
   });
 
-  it('a saved product no longer offered cannot move; an empty cart still shows its saved lines', () => {
+  // Ruling 551: no greyed Move to cart that can never be pressed; Delete only, the note says why
+  it('a saved product no longer offered has Delete only; an empty cart still shows its saved lines', () => {
     const saved = line({ problem: 'not_listed', unitPriceInclGst: null, lineTotalInclGst: null });
     const tree = render(
       cs.CartView,
@@ -295,8 +296,30 @@ describe('Saved for later (Ruling 400)', () => {
     const move = buttons(tree).find(
       (b) => b.props['accessibilityLabel'] === 'Move Nova Book 14 to cart',
     );
-    expect(disabled(move)).toBe(true);
+    expect(move).toBeUndefined();
+    expect(buttons(tree).some((b) => b.props['accessibilityLabel'] === 'Delete Nova Book 14')).toBe(
+      true,
+    );
     expect(textOf(tree)).not.toMatch(BANNED_ORDER_WORDS);
+  });
+
+  it('price on request: Delete only; prices held: Move to cart and Delete (Ruling 551)', () => {
+    const labels = (problem: 'price_on_request' | 'price_held') =>
+      buttons(
+        render(
+          cs.CartView,
+          props({
+            lines: [],
+            units: 0,
+            totalInclGst: '0.00',
+            ready: false,
+            saved: [line({ problem, unitPriceInclGst: null, lineTotalInclGst: null })],
+          }),
+        ),
+      ).map((b) => b.props['accessibilityLabel']);
+    expect(labels('price_on_request')).not.toContain('Move Nova Book 14 to cart');
+    expect(labels('price_on_request')).toContain('Delete Nova Book 14');
+    expect(labels('price_held')).toContain('Move Nova Book 14 to cart');
   });
 });
 

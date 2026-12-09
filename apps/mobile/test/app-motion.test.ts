@@ -69,7 +69,7 @@ const { queryCache } = await import('../src/offline/cache');
 const { PENDING_KEY } = await import('../src/ordering/offline-cart');
 const { ApiError } = await import('../src/api/client');
 const { TabBar } = await import('../src/account/TabBar');
-const { UndoBarView } = await import('../src/ordering/UndoBar');
+const { UndoRowView } = await import('../src/ordering/UndoBar');
 const { PressScale } = await import('../src/ui/PressScale');
 
 const src = (p: string) => readFileSync(join(import.meta.dirname, '../src', p), 'utf8');
@@ -147,10 +147,12 @@ describe('Reduce Motion followed live', () => {
     a11y.reduce = false;
   });
 
-  it('the Undo bar shows with reduced motion too (it only loses its rise)', () => {
-    const tree = UndoBarView({ removed: R, onUndo: () => undefined, bottom: 12, rise: null });
-    expect(tree.props['testID']).toBe('undo-bar');
+  it('the Undo row is a plain row (its fold is a LayoutAnimation, none with Reduce Motion)', () => {
+    const tree = UndoRowView({ removed: R, onUndo: () => undefined });
+    expect(tree.props['testID']).toBe('undo-row');
     expect(tree.type).toBe('View');
+    // Ruling 551: announced once instead (iOS ignores a live region; with both, Android speaks twice)
+    expect(tree.props['accessibilityLiveRegion']).toBeUndefined();
   });
 });
 
@@ -193,44 +195,42 @@ describe('cart Undo (Ruling 547)', () => {
     queryCache.setOffline(false);
   });
 
-  it('the bar says "Removed" and a short name', () => {
-    expect(undo.undoText(R)).toBe('Removed Nova Book 14 i5 16GB 512GB…');
+  it('the row says "<name> was removed from your cart." (name to 36 characters)', () => {
+    expect(undo.undoText(R)).toBe(
+      'Nova Book 14 i5 16GB 512GB SSD Grey was removed from your cart.',
+    );
+    expect(
+      undo.undoName({ name: 'Nova Book 14 Laptop, 16 GB RAM, 512 GB SSD, 14-inch Full HD' }),
+    ).toBe('Nova Book 14 Laptop, 16 GB RAM…');
     expect(undo.shortName('HP 15 Laptop')).toBe('HP 15 Laptop');
+    expect(undo.undoAnnounce(R)).toBe(
+      'Nova Book 14 i5 16GB 512GB SSD Grey removed from cart. You can undo.',
+    );
+    expect(undo.backAnnounce(R)).toBe('Nova Book 14 i5 16GB 512GB SSD Grey is back in your cart.');
   });
 
-  it('only the latest removal can be undone, and only once', () => {
+  it('only the latest removal can be undone, and only once; no timer', () => {
     const seen: unknown[] = [];
-    const slot = undo.createUndoSlot(
-      (r) => seen.push(r),
-      5000,
-      () => 1,
-      () => undefined,
-    );
+    const slot = undo.createUndoSlot((r) => seen.push(r));
     slot.offer({ ...R, lineId: 'A' });
     slot.offer({ ...R, lineId: 'B' });
     expect(slot.take()?.lineId).toBe('B');
     expect(slot.take()).toBeNull();
+    slot.offer(R);
+    slot.clear(); // the list changed, or the cart was left
+    expect(slot.current).toBeNull();
+    expect(slot.take()).toBeNull();
   });
 
-  it('the bar goes after 5 s, and when the cart is left', () => {
-    let fire: (() => void) | null = null;
-    const slot = undo.createUndoSlot(
-      () => undefined,
-      5000,
-      (fn, ms) => {
-        expect(ms).toBe(5000);
-        fire = fn;
-        return 1;
-      },
-      () => undefined,
-    );
-    slot.offer(R);
-    expect(slot.current).not.toBeNull();
-    (fire as unknown as () => void)();
-    expect(slot.current).toBeNull();
-    slot.offer(R);
-    slot.clear();
-    expect(slot.take()).toBeNull();
+  it('the row ends on a change of the list, not on a units change', () => {
+    const prev = ['L0', 'L1', 'L2'];
+    // the removal itself
+    expect(undo.listChanged(prev, ['L0', 'L2'], R)).toBe(false);
+    // units on another line: the same list
+    expect(undo.listChanged(prev, prev, R)).toBe(false);
+    // after the removal: another line removed, saved for later, or a product added
+    expect(undo.listChanged(['L0', 'L2'], ['L2'], R)).toBe(true);
+    expect(undo.listChanged(['L0', 'L2'], ['L0', 'L2', 'L9'], R)).toBe(true);
   });
 
   it('online: the product goes back with the same units through the cart API', async () => {
@@ -283,6 +283,25 @@ describe('cart Undo (Ruling 547)', () => {
     const s = src('ordering/CartScreen.tsx');
     expect(s).toContain('undo.offer(');
     expect(s).toContain('await undoRemove(r)');
-    expect(s).toContain('<UndoBar');
+    expect(s).toContain('<UndoRowView');
+    // Ruling 551: no floating bar; announced; ends on a list change; kept in view
+    expect(s).not.toContain('<UndoBar');
+    expect(s).toContain('AccessibilityInfo.announceForAccessibility(undoAnnounce(');
+    expect(s).toContain('announceForAccessibility(backAnnounce(r))');
+    expect(s).toContain('listChanged(prevIds.current, ids, r)');
+    expect(s).toContain('measureInWindow');
+    // the show and the fold are LayoutAnimations (foldNext: none with Reduce Motion)
+    expect(src('ordering/UndoBar.tsx')).toContain('foldNext();');
+    expect(src('ui/motion.ts')).not.toMatch(/undoMs|undoInMs/);
+  });
+
+  it('the row is light: no black, an Undo link in the link colour', () => {
+    const tree = UndoRowView({ removed: R, onUndo: () => undefined });
+    const flat = (s: unknown): Record<string, unknown> =>
+      Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : ((s as Record<string, unknown>) ?? {});
+    expect(flat(tree.props['style'])['backgroundColor']).toBeUndefined();
+    const u = src('ordering/UndoBar.tsx');
+    expect(u).not.toMatch(/#000|#FFF|position: 'absolute'|accessibilityLiveRegion=/);
+    expect(u).toContain('color: t.link');
   });
 });

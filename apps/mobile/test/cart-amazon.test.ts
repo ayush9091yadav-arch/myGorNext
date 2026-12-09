@@ -161,15 +161,14 @@ describe("app cart as Amazon's Shopping Cart (owner 27-11)", () => {
     expect(said).not.toMatch(/MRP|% off|in stock|credit limit|NLC/i);
   });
 
-  it('a line: Delete, Save for later, See more like this, Share; a bin at 1 deletes', () => {
-    const onSeeMore = vi.fn();
-    const onShare = vi.fn();
+  // Ruling 551 (owner 09-12): See more like this and Share left the cart line
+  it('a line: Delete and Save for later only (no See more like this, no Share); a bin at 1 deletes', () => {
     const onRemove = vi.fn();
     const t = render(cs.CartView, {
       ...base,
       onRemove,
-      onSeeMore,
-      onShare,
+      // the old props, if a caller still passed them, show nothing
+      ...({ onSeeMore: vi.fn(), onShare: vi.fn() } as object),
       cart: cart({ lines: [line(1)] }),
     });
     const labels = buttons(t).map((b) => b.props['accessibilityLabel']);
@@ -178,14 +177,10 @@ describe("app cart as Amazon's Shopping Cart (owner 27-11)", () => {
         'Remove Nova Book 1 from cart',
         'Delete Nova Book 1',
         'Save Nova Book 1 for later',
-        'See more like Nova Book 1',
-        'Share Nova Book 1',
       ]),
     );
-    press(buttons(t).find((b) => b.props['accessibilityLabel'] === 'See more like Nova Book 1'));
-    expect(onSeeMore).toHaveBeenCalledWith(id(1));
-    press(buttons(t).find((b) => b.props['accessibilityLabel'] === 'Share Nova Book 1'));
-    expect(onShare).toHaveBeenCalledWith(line(1));
+    expect(labels.filter((l) => /^(See more like|Share) /.test(String(l)))).toEqual([]);
+    expect(textOf(t)).not.toMatch(/See more like this|Share/);
     press(buttons(t).find((b) => b.props['accessibilityLabel'] === 'Remove Nova Book 1 from cart'));
     expect(onRemove).toHaveBeenCalledWith(line(1).id);
     // two units: the − is a − again
@@ -193,13 +188,53 @@ describe("app cart as Amazon's Shopping Cart (owner 27-11)", () => {
     expect(buttons(two).map((b) => b.props['accessibilityLabel'])).toContain('One unit less');
   });
 
-  it('Saved for later (N items) as a two-column grid of cards with Move to cart', () => {
+  // Ruling 547 (amended 09-12): the Undo is a light row in the removed line's place
+  it('a removal shows "<name> was removed from your cart." and Undo where the line was', () => {
+    const onUndo = vi.fn();
+    const removed = { lineId: id(509), productId: id(9), units: 2, name: 'Nova Book 9', at: 1 };
+    const t = render(cs.CartView, { ...base, cart: cart(), removed, onUndo });
+    const said = textOf(t);
+    expect(said).toContain('Nova Book 9 was removed from your cart.');
+    // between the first and the second line
+    expect(said.indexOf('Nova Book 1')).toBeLessThan(said.indexOf('Nova Book 9 was removed'));
+    expect(said.indexOf('Nova Book 9 was removed')).toBeLessThan(said.indexOf('Nova Book 2'));
+    press(
+      buttons(t).find(
+        (b) => b.props['accessibilityLabel'] === 'Undo, put Nova Book 9 back in the cart',
+      ),
+    );
+    expect(onUndo).toHaveBeenCalled();
+    // the last line removed: the row stays over the empty cart
+    const empty = render(cs.CartView, {
+      ...base,
+      cart: cart({ lines: [], units: 0, totalInclGst: '0.00' }),
+      removed: { ...removed, at: 0 },
+      onUndo,
+    });
+    expect(textOf(empty)).toContain('Nova Book 9 was removed from your cart.');
+    expect(textOf(empty)).toContain('Your myGroNext Cart is empty');
+  });
+
+  // Ruling 551: a full-width list of rows like the cart lines (no grid), Move to cart a white pill
+  it('Saved for later (N items) as a list of rows with Move to cart', () => {
     const t = render(cs.CartView, { ...base, cart: cart({ saved: [line(3), line(4)] }) });
     expect(textOf(t)).toContain('Saved for later (2 items)');
+    expect(textOf(t)).not.toMatch(/See more like this|Share/);
     const cards = all(t).filter((e) =>
       ['Nova Book 3', 'Nova Book 4'].includes(String(e.props['accessibilityLabel'])),
     );
-    expect(cards.every((c) => (c.props['style'] as { width?: string }).width === '48%')).toBe(true);
+    expect(cards).toHaveLength(2);
+    // no grid cell: a row like a cart line, 96 photo, no percent width
+    const flat = (s: unknown): Record<string, unknown> =>
+      Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : ((s as Record<string, unknown>) ?? {});
+    for (const card of cards) {
+      expect(flat(card.props['style'])['flexDirection']).toBe('row');
+      expect(String(flat(card.props['style'])['width'] ?? '')).not.toContain('%');
+    }
+    const head = all(t).find(
+      (e) => e.props['accessibilityRole'] === 'header' && /^Saved/.test(textOf(e)),
+    );
+    expect(head?.props['accessibilityLabel']).toBe('Saved for later, 2 items');
     expect(
       buttons(t).some((b) => b.props['accessibilityLabel'] === 'Move Nova Book 3 to cart'),
     ).toBe(true);

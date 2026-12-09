@@ -5,7 +5,7 @@ import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Platform } from '
  * Ruling 547: the app's small motions (owner 09-12-2026), one place for their timings. Each is
  * short, starts at once and never holds a tap or a screen change back: the tap acts on touch, the
  * motion only follows. With Reduce Motion (iOS) / Remove animations (Android) on there is no
- * scale, slide or layout motion at all (the cart's Undo bar still shows, without its slide).
+ * scale, slide or layout motion at all (the cart's Undo row still shows and goes, without its fold).
  * JS only (React Native's own Animated and LayoutAnimation, native driver where it exists): no
  * native module, so it ships as an over-the-air update. See docs/design-tokens.md "Motion".
  */
@@ -24,9 +24,6 @@ export const MOTION = {
   popScale: 1.2,
   popUpMs: 110,
   popDownMs: 170,
-  /** The cart's Undo bar: how long it stays, and its rise. */
-  undoMs: 5000,
-  undoInMs: 180,
 } as const;
 
 /** Every motion here ends gently (ease-out); read when a motion starts, never at load. */

@@ -247,14 +247,22 @@ describe('the cart (Ruling 429)', () => {
     expect(flat(card?.props['style'])?.['shadowOpacity']).toBeGreaterThan(0);
   });
 
-  // amended by the owner 27-11 (Amazon app cart): small outlined 13 px pills; a 96 photo plate
-  it('Delete and Save for later are small 13 px outlined pills; the photo plate is 96', () => {
+  // amended by the owner 27-11 (Amazon app cart), then Ruling 551: compact 14 pt outlined round
+  // pills at their own width (36 tall, 44 with the hit slop); a 96 photo plate
+  it('Delete and Save for later are compact 14 pt outlined pills; the photo plate is 96', () => {
     const t = render(cs.CartView, { ...base, cart: cart() });
     const del = all(t).find((e) => e.props['accessibilityLabel'] === 'Delete Nova Book 14')!;
     const label = all(del).find((e) => e.type === 'Text')!;
-    expect(flat(label.props['style'])?.['fontSize']).toBe(13);
+    expect(flat(label.props['style'])?.['fontSize']).toBe(14);
     const style = del.props['style'] as (s: { pressed: boolean }) => unknown;
-    expect(flat(style({ pressed: false }))?.['borderWidth']).toBe(1);
+    const st = flat(style({ pressed: false }));
+    expect(st?.['borderWidth']).toBe(1);
+    expect(st?.['minHeight']).toBe(36);
+    expect(st?.['borderRadius']).toBe(999);
+    // never stretched (no flex, no percent width)
+    expect(st?.['flex']).toBeUndefined();
+    expect(st?.['width']).toBeUndefined();
+    expect((del.props['hitSlop'] as { top?: number }).top).toBe(4);
     const plate = all(t).find((e) => flat(e.props['style'])?.['width'] === 96);
     expect(flat(plate?.props['style'])?.['height']).toBe(96);
   });

@@ -4353,11 +4353,13 @@ wait. Values in [design-tokens.md](design-tokens.md#motion-ruling-547).
 - **Tab bar:** the teal marker slides from the old tab to the new one (200 ms); the tab opens at once.
 - **Folds that already existed** (scheme Terms, document sections, product "See more", offers row, HP details, family
   rows, login privacy notice): height animates and the chevron turns (200 ms). No new folding was added.
-- **Cart Undo:** removing a line shows "Removed <short name>" with **Undo** for 5 s, over the lines just above the tab
-  bar (never over the summary column and its button on a wide window). Undo puts the line back with the same units:
-  online through the cart API (`POST /cart/lines`); offline through the waiting changes of Ruling 396 (a removal still
-  waiting is taken back and the units set again; otherwise the add waits in the queue). Only the latest removal can be
-  undone; the bar goes when the cart is left.
+- **Cart Undo** (amended 09-12-2026 by Ruling 551, owner: "the undo is in black which looks out of place"): removing a
+  line shows, in that line's place, a plain white row "<name> was removed from your cart." with an **Undo** link (44
+  pt); no dark bar, nothing floating, no timer. It stays until the list of lines changes again, Undo, or the cart is
+  left. Undo puts the line back with the same units: online through the cart API (`POST /cart/lines`); offline through
+  the waiting changes of Ruling 396 (a removal still waiting is taken back and the units set again; otherwise the add
+  waits in the queue). Only the latest removal can be undone. Details in Ruling 551. (Was: a dark bar over the lines
+  for 5 s.)
 - **Cart count badge** pops (1.2 and back) when its number changes. No rolling counters for money or amounts anywhere.
 - **Reduce Motion** (iOS) / **Remove animations** (Android) is followed live: when on, no scale, slide, pop or layout
   motion; the Undo bar still shows.
@@ -4490,3 +4492,32 @@ The owner asked for every finding of the 09-12 API and web/infra deep reviews to
 - Not changed, for the owner: a Viewer can raise order help (L8).
 
 Undo: revert the commit; migration 102 is undone by a new migration that grants the old rights back.
+
+## Ruling 551 (owner 09-12-2026): cart line actions, the Undo row and Saved for later
+
+Owner 09-12-2026: "In cart remove see more like this and share. Also save for later not looking good." and "The undo is
+in black which I guess looks out of place". The look was decided by Fable for the owner
+(`reports/2026-12-09-cart-actions/DESIGN-SPEC.md`). Amends Rulings 400, 496 and 547.
+
+- **One compact pill** for Delete, Save for later, Move to cart and a saved Delete: white, `btnSecondaryEdge` edge,
+  round (`r.pill`), 36 pt tall with a 4 pt hit slop (44 pt target), its own width (never stretched), 14 pt medium text;
+  Move to cart semibold. Busy: not pressable, not dimmed.
+- **Cart line:** **See more like this** and **Share** left the cart line (Share stays on the product page). A line keeps
+  `Delete` then `Save for later` under the stepper; a line no longer offered keeps Delete only. The stepper's bin at 1
+  stays. Ruling 496's two-by-two pill grid on the folded Duo is gone (two pills need no grid).
+- **Undo (amends 547):** a plain white row in the removed line's slot: "<name> was removed from your cart." (the name
+  shortened to 36 characters, medium ink900; the rest ink700; two lines at most) and an **Undo** link (semibold, link
+  colour, 44 pt). The last line removed: the row in its own block over the empty cart. **No timer:** an in-place row
+  covers nothing, and 5 s was too short for a screen-reader user. It stays until Undo, the next change of the list of
+  lines (another removal, Save for later, Move to cart, an add), or the cart is left; a units change on another line
+  keeps it. Show and fold are `foldNext()` (200 ms; none with Reduce Motion). After the swap the row is kept in view 8 pt
+  under the pinned total card. Screen readers hear "<name> removed from cart. You can undo." and after Undo "<name> is
+  back in your cart." (an announcement, no live region, so Android speaks once). `MOTION.undoMs`/`undoInMs` and the
+  floating bar are removed.
+- **Saved for later (amends 400):** a full-width list of rows built like a cart line (96 photo, the name in ink in two
+  lines, the price, brand and model, "each incl. GST · N units") with `Move to cart` and `Delete` pills, at every width
+  (no grid). The heading's count is regular ink600. Notes are a state, not an error (medium ink700): a product no longer
+  offered (faded photo, grey name) or on price request offers Delete only; prices being updated keeps Move to cart.
+
+Proof: `reports/2026-12-09-cart-actions/` (outside the repo; made-up data; phone 390, folded Duo 540, iPad 820 and
+1180). Ships as an OTA (JS only). Undo: revert the branch `fix/cart-line-actions`; nothing is stored.
