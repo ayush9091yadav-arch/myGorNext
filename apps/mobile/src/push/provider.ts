@@ -23,6 +23,12 @@ export interface AppPushProvider {
   canAskAgain(): Promise<boolean>;
   /** Ruling 458: the app icon count. A no-op when push is off or not granted; never throws. */
   setBadge(n: number): Promise<void>;
+  /**
+   * Ruling 541: on log out the phone drops its own push token (FCM deletes it; iPhone stops remote
+   * notifications), so nothing reaches a logged-out phone even when the server never heard of the
+   * log out. The next sign-in registers a new token. Never throws.
+   */
+  forget(): Promise<void>;
 }
 
 /** Ruling 320 (amended 08-12-2026): a push while the app is in front still shows a banner and plays the sound; the badge stays as the app sets it. */
@@ -107,6 +113,13 @@ export const realProvider: AppPushProvider = {
   },
   async canAskAgain() {
     return (await Notifications.getPermissionsAsync()).canAskAgain;
+  },
+  async forget() {
+    try {
+      await Notifications.unregisterForNotificationsAsync();
+    } catch {
+      // never an error: the server still drops the row on log out, 90 days or a dead token
+    }
   },
   async setBadge(n) {
     try {

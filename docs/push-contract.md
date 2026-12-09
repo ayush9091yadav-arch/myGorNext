@@ -122,7 +122,7 @@ worked out by the worker at send time by the bell's rule (`apps/sync-worker/src/
 mirrors the API's `VISIBLE` query; capped at `NOTIFY_COUNT_CAP`): APNs `aps.badge`, FCM
 `android.notification.notification_count`. A count that cannot be read sends no badge. Web push
 ignores it. The app sets the badge again whenever the bell's count is known (`setBadge` on the
-provider; nothing when push is off or not granted), and to 0 on log out. A push while the app is
+provider; nothing when push is off or not granted), and to 0 on log out. On log out the phone also drops its own push token (Ruling 541), so an offline log out stops pushes too. A push while the app is
 in front still changes no badge (Ruling 320). It does show its banner and play its sound (Ruling 320 amended 08-12-2026); the bell and badge count are asked again at once, and tapping that banner takes the same tap path as any push (switch store, open the notice once).
 
 **Android channels (Ruling 459).** One channel per group, `PUSH_CHANNELS` in `@mygronext/shared`:

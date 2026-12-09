@@ -41,6 +41,9 @@ vi.mock('expo-notifications', () => ({
     native.calls.push(`badge:${n}`);
     return true;
   },
+  unregisterForNotificationsAsync: async () => {
+    native.calls.push('unregister');
+  },
   getDevicePushTokenAsync: async () => {
     native.calls.push('token');
     return { type: 'ios', data: IOS_TOKEN };
@@ -234,6 +237,22 @@ describe('app push (plan 15)', () => {
     await push.syncPush();
     expect(of('POST', '/push/subscription/sync').map((s) => s.body)).toEqual([{ none: true }]);
     expect(of('PUT', '/push/subscription')).toEqual([]);
+  });
+
+  it('log out: the phone forgets its own push token, with no call to the server (Ruling 541)', async () => {
+    const before = sent.length;
+    await push.forgetPushOnPhone();
+    expect(native.calls).toContain('unregister');
+    expect(sent.length).toBe(before);
+  });
+
+  it('log out: a failing unregister never throws', async () => {
+    push.setRealProvider({
+      ...provider.realProvider,
+      forget: () => Promise.reject(new Error('boom')),
+    });
+    await expect(push.forgetPushOnPhone()).resolves.toBeUndefined();
+    push.setRealProvider(null);
   });
 
   it('push: tap data that is not two UUIDs is ignored', () => {
