@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Me } from '@mygronext/shared';
+import { istToday, type Me } from '@mygronext/shared';
 import { useSession } from '../session';
 import { ShopTab } from '../shop/ShopTab';
 import { PhotoAuth } from '../shop/ui';
@@ -9,14 +9,17 @@ import { ShopSearch } from '../shop/ShopScreens';
 import { OfflineBar } from '../offline/OfflineBar';
 import { tokenStore } from '../auth/token-store';
 import { appHeaders } from '../api/client';
-import { BrandHomePage } from './BrandHomePage';
-import { pop, push, type ShopRoute } from '../shop/model';
-import { HelpCard } from '../account/ui';
-import { Icon } from '../account/icons';
-import { Btn } from '../ordering/ui';
-import { SHEET_MAX } from '../ui/layout';
-import { fontFamily, r, t, TARGET } from '../theme';
-import { brandNames, loginNote, type BrandScope } from './brandHomeModel';
+import { HomeScreen } from '../account/HomeScreen';
+import type { Dest } from '../account/model';
+import { BrandFeeds } from './BrandFeeds';
+import { SHOP_ROOT, pop, push, type ShopRoute } from '../shop/model';
+import { TabBar } from '../account/TabBar';
+import type { Tab } from '../account/model';
+import { TabFade } from '../nav/StackView';
+import { railTotal } from '../ui/layout';
+import { setBottomInset, setSideInsets, setWindowWidth } from '../ui/useLayout';
+import { t } from '../theme';
+import { BrandYou } from './BrandYou';
 import { BrandViewContext, brandDisplayRole, type BrandView } from './brandView';
 
 /** What the brand landing offers: one entry per brand, the search, and Log out. Nothing else. */
@@ -45,92 +48,46 @@ export const searchRoute = (q: string): ShopRoute | null => {
 const resultsQuery = (r: ShopRoute | undefined): string | undefined =>
   r?.name === 'products' ? r.query.q : undefined;
 
-/**
- * "Your login" (owner 09-12-2026): the person, the brands, what a brand login shows, GroNext's
- * number, and Log out, as the store app's bottom sheets (React Native's own Modal; closes by the
- * cross, a tap outside or Back). Log out sits here, behind one tap, not beside the search box.
- */
-function LoginSheet({
-  me,
-  view,
-  busy,
-  error,
-  bottom,
-  onLogout,
-  onClose,
-}: {
-  me: Me;
-  view: BrandView;
-  busy: boolean;
-  error: string;
-  bottom: number;
-  onLogout: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.scrim}>
-        <Pressable accessibilityLabel="Close" style={s.outside} onPress={onClose} />
-        <View style={[s.sheet, { paddingBottom: bottom + 16 }]} accessibilityViewIsModal>
-          <View style={s.grab} />
-          <View style={s.head}>
-            <View style={s.grow}>
-              <Text style={s.title} accessibilityRole="header">
-                Your login
-              </Text>
-              <Text style={s.lede} numberOfLines={2}>
-                {me.displayName}, brand login for {brandNames(view.brands)}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              onPress={onClose}
-              style={s.close}
-            >
-              <Icon name="close" size={20} color={t.ink700} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={s.sheetBody}>
-            {loginNote(view.brands, view.prices).map((line) => (
-              <Text key={line} style={s.note}>
-                {line}
-              </Text>
-            ))}
-            <HelpCard />
-            {error !== '' && (
-              <View style={s.error} accessibilityRole="alert">
-                <Icon name="alert" size={18} color={t.red700} />
-                <Text style={s.errorText}>{error}</Text>
-              </View>
-            )}
-            <Btn label="Log out" tone="plain" busy={busy} onPress={onLogout} />
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-  );
-}
+/** Home's team sheet (Report a problem) is a store's and is not drawn in a brand login. */
+const noReport = () => undefined;
+
+/** The brand app's tabs: the store's bar without the cart. */
+export const BRAND_TABS: readonly Tab[] = ['home', 'shop', 'account'];
 
 /**
- * Owner 08-12-2026 / 09-12-2026: the signed-in app of a brand login. Only the Home is its own
- * (BrandHomePage, built from the store Home's components); search, product list, product page,
- * brand page and offers are the store app's own screens (ShopTab) drawn in BrandViewContext, and
- * the server decides what data they get. No tabs, cart, orders, documents, outstanding,
- * schemes, letters, Wish List or account pages. With 2 or more brands a switch under the search
- * band limits Home to one brand; the person button beside the search opens "Your login".
+ * Owner 08-12-2026 / 09-12-2026: the signed-in app of a brand login, in the store app's own
+ * frame: the search band on Home and Shop, the open tab, and the store's tab bar (a left rail
+ * from 600 pt) with Home, Shop and You. Home is the store app's own Home (HomeScreen) and Shop
+ * and every screen opened from anywhere (results, product page, brand store, offers) the store's
+ * own (ShopTab), drawn in BrandViewContext with a store's own parts left out, and the server
+ * decides what data they get; BrandFeeds makes the three reads those screens need that a brand
+ * login may not ask. You is a short page of the store's You parts (BrandYou). No bell (a brand login has no
+ * notifications), no store line, no cart and none of a store's pages. Log out is at the foot of
+ * You, as in the store app.
  */
 export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const { logout } = useSession();
-  const [stack, setStack] = useState<ShopRoute[]>([]);
+  const [tab, setTab] = useState<Tab>('home');
+  const [stack, setStack] = useState<ShopRoute[]>([SHOP_ROOT]);
+  // Where the Shop stack was opened from: Shop, or Home and You (Back returns there).
+  const [from, setFrom] = useState<'home' | 'shop'>('shop');
+  const [origin, setOrigin] = useState<Tab>('home');
   const [photoAuth, setPhotoAuth] = useState<Record<string, string> | null>(null);
-  const [account, setAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // Owner 09-12-2026: no brand switch; Home always shows all the login's brands (the brands
-  // themselves are the round logos in the shortcut row).
-  const scope: BrandScope = null;
+  const today = istToday(new Date());
+
+  // The shell's side space is for the signed-in screens only (as the store shell).
+  useEffect(
+    () => () => {
+      setSideInsets(0);
+      setWindowWidth(0);
+      setBottomInset(0);
+    },
+    [],
+  );
 
   // The bearer for catalogue photo and brand art requests, as the store Home gives it.
   useEffect(() => {
@@ -143,26 +100,58 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
     };
   }, []);
 
-  const open = useCallback((r: ShopRoute) => {
-    // The Shop menu is a store screen: a brand login goes back to its landing instead.
-    if (r.name === 'shop') setStack([]);
-    else setStack((st) => push(st.length === 0 ? [{ name: 'shop' }] : st, r));
-  }, []);
+  /** Open a Shop screen from Home, You or Shop itself (the store shell's rule). */
+  const open = useCallback(
+    (r: ShopRoute) => {
+      if (tab !== 'shop') {
+        setStack(push([SHOP_ROOT], r));
+        setFrom(r.name === 'shop' ? 'shop' : 'home');
+        setOrigin(tab);
+        setTab('shop');
+      } else setStack((st) => push(st, r));
+    },
+    [tab],
+  );
   const back = useCallback(() => {
-    setStack((st) => {
-      const prev = pop(st);
-      return prev === null || prev.length <= 1 ? [] : prev;
-    });
+    const prev = pop(stack);
+    if (prev && !(prev.length === 1 && from !== 'shop')) setStack(prev);
+    else {
+      // Opened from Home or You: back there.
+      setStack([SHOP_ROOT]);
+      setFrom('shop');
+      setTab(origin);
+    }
+  }, [stack, from, origin]);
+  const pick = useCallback((x: Tab) => {
+    if (x === 'shop') {
+      // The open Shop tab tapped again, or Shop from another tab: the Shop menu.
+      setStack([SHOP_ROOT]);
+      setFrom('shop');
+    }
+    setTab(x);
   }, []);
 
+  /** A Home link to a tab; a store's own pages do not exist here. */
+  const go = useCallback(
+    (d: Dest) => {
+      if ((BRAND_TABS as readonly string[]).includes(d)) pick(d as Tab);
+    },
+    [pick],
+  );
+
+  // Android Back: pop the Shop stack, else go to Home, else leave the app.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length === 0) return false;
-      back();
+      if (tab === 'shop' && (stack.length > 1 || from !== 'shop')) {
+        back();
+        return true;
+      }
+      if (tab === 'home') return false;
+      setTab('home');
       return true;
     });
     return () => sub.remove();
-  }, [stack, back]);
+  }, [tab, stack, from, back]);
 
   const doLogout = async () => {
     if (busy) return;
@@ -174,61 +163,69 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
       setBusy(false);
     }
   };
-  const home = stack.length === 0;
+
+  // From 600 pt the tab bar is a left rail that also covers the left safe area (store shell).
+  const rail = railTotal(windowWidth, insets.left);
+  const left = rail > 0 ? 0 : insets.left;
+  setSideInsets(rail + left, 0);
+  setWindowWidth(windowWidth);
+  setBottomInset(rail > 0 ? insets.bottom : 0);
+  const searchOnTop = tab === 'home' || tab === 'shop';
+  const foot = (rail > 0 ? insets.bottom : 0) + 16;
 
   return (
     <BrandViewContext.Provider value>
       <PhotoAuth.Provider value={photoAuth}>
-        <View style={[s.fill, { paddingTop: insets.top }]}>
-          <OfflineBar />
-          {/* The store app's own search band: the same box, full-screen search and history. */}
-          <View style={[s.top, { paddingLeft: insets.left, paddingRight: insets.right }]}>
-            <ShopSearch
-              nav={{ open }}
-              activeQuery={resultsQuery(stack[stack.length - 1])}
-              right={
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Your login"
-                  onPress={() => setAccount(true)}
-                  style={({ pressed }) => [s.you, pressed && s.pressed]}
-                >
-                  <Icon name="account" size={24} color={t.ink900} />
-                </Pressable>
-              }
-            />
+        <View style={[s.screen, rail > 0 && { paddingLeft: rail }]}>
+          <View style={[s.top, { paddingTop: insets.top }]}>
+            <OfflineBar />
+            {/* The store app's own search band; no bell: a brand login has no notifications. */}
+            {searchOnTop && (
+              <View style={{ paddingLeft: left, paddingRight: insets.right }}>
+                <ShopSearch
+                  nav={{ open }}
+                  activeQuery={tab === 'shop' ? resultsQuery(stack[stack.length - 1]) : undefined}
+                />
+              </View>
+            )}
           </View>
-          {!home && (
-            <ShopTab
-              stack={stack}
-              role={brandDisplayRole(view)}
-              from="home"
-              outsideLabel="Home"
-              open={open}
-              back={back}
-            />
-          )}
-          {/* Home stays mounted under the open screens, so Back returns to where it was. */}
-          <View
-            style={home ? s.fill : s.hidden}
-            importantForAccessibility={home ? 'auto' : 'no-hide-descendants'}
-          >
-            <BrandHomePage view={view} scope={scope} open={open} bottom={insets.bottom + 24} />
+          <View style={[s.body, { paddingLeft: left }]}>
+            {/* the store shell's fade between tabs; Home is drawn below it, always mounted */}
+            {tab !== 'home' && (
+              <TabFade tab={tab}>
+                {tab === 'shop' && (
+                  <ShopTab
+                    stack={stack}
+                    role={brandDisplayRole(view)}
+                    from={from}
+                    outsideLabel={origin === 'account' ? 'You' : undefined}
+                    open={open}
+                    back={back}
+                  />
+                )}
+                {tab === 'account' && (
+                  <BrandYou
+                    me={me}
+                    view={view}
+                    open={open}
+                    onLogout={() => void doLogout()}
+                    error={error}
+                    bottom={foot}
+                  />
+                )}
+              </TabFade>
+            )}
+            {/* Home stays mounted under the other tabs, so coming back finds it where it was. */}
+            <View
+              style={tab === 'home' ? s.body : s.hidden}
+              importantForAccessibility={tab === 'home' ? 'auto' : 'no-hide-descendants'}
+            >
+              {/* The store app's own Home (owner 09-12-2026), in a brand login. */}
+              <HomeScreen me={me} today={today} go={go} shop={open} report={noReport} />
+            </View>
           </View>
-          {account && (
-            <LoginSheet
-              me={me}
-              view={view}
-              busy={busy}
-              error={error}
-              bottom={insets.bottom}
-              onLogout={() => void doLogout()}
-              onClose={() => {
-                setAccount(false);
-                setError('');
-              }}
-            />
-          )}
+          <BrandFeeds view={view} />
+          <TabBar tabs={BRAND_TABS} current={tab} onPick={pick} />
         </View>
       </PhotoAuth.Provider>
     </BrandViewContext.Provider>
@@ -236,67 +233,9 @@ export function BrandHome({ me, view }: { me: Me; view: BrandView }) {
 }
 
 const s = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: t.pageBg },
-  hidden: { display: 'none' },
-  grow: { flex: 1 },
-  pressed: { opacity: 0.6 },
+  screen: { flex: 1, backgroundColor: t.pageBg },
   // the store shell's band behind the search (Home.tsx `top`): the hairline under it
   top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
-  you: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
-  // the store's bottom sheet (FirmSwitch): the same scrim, corners, grab and head
-  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },
-  outside: { flex: 1 },
-  sheet: {
-    maxHeight: '85%',
-    width: '100%',
-    maxWidth: SHEET_MAX,
-    alignSelf: 'center',
-    paddingTop: 8,
-    borderTopLeftRadius: r.sheet,
-    borderTopRightRadius: r.sheet,
-    backgroundColor: t.surface,
-  },
-  grab: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    marginBottom: 4,
-    borderRadius: 2,
-    backgroundColor: t.line300,
-  },
-  head: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingLeft: 16,
-    paddingRight: 4,
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: t.line300,
-  },
-  title: {
-    marginTop: 10,
-    fontFamily: fontFamily.semibold,
-    fontSize: 17,
-    lineHeight: 22,
-    color: t.ink900,
-  },
-  lede: {
-    marginTop: 2,
-    fontFamily: fontFamily.regular,
-    fontSize: 13,
-    lineHeight: 18,
-    color: t.ink600,
-  },
-  close: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
-  sheetBody: { gap: 12, padding: 16 },
-  note: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 21, color: t.ink700 },
-  error: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  errorText: {
-    flex: 1,
-    fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: t.red700,
-  },
+  body: { flex: 1, backgroundColor: t.pageBg },
+  hidden: { display: 'none' },
 });

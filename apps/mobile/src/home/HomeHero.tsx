@@ -25,6 +25,7 @@ import {
 } from '@mygronext/shared';
 import { documentsPath, type Dest } from '../account/model';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { useBrandHero, useBrandView } from '../brand/brandView';
 import { orderingApi } from '../ordering/api';
 import type { ShopRoute } from '../shop/model';
 import { recordUsage } from '../usage';
@@ -90,7 +91,13 @@ export function HomeHero({
     .slice(0, 10);
   const mayCredit = can(role, 'credit.view');
   const mayDocs = can(role, 'documents.list');
-  const qh = useAccountQuery(HOME_HERO_PATH, HomeHeroResponse);
+  // Owner 09-12-2026: a brand login's Home is this Home. Its banners come from its brands' own
+  // reads (the store's banner read is never asked), and a store's own shortcuts and cards (Buy
+  // again, Wish List, orders, deliveries, dues) are left out.
+  const brand = useBrandView();
+  const qhStore = useAccountQuery(HOME_HERO_PATH, HomeHeroResponse);
+  const qhBrand = useBrandHero();
+  const qh = brand ? qhBrand : qhStore;
   // The same reads (and cache entries) as the rails and the Wish List; read here directly so
   // Home does not load those screens' modules.
   const qc = useAccountQuery('/catalogue/home', CatalogueHome);
@@ -132,31 +139,33 @@ export function HomeHero({
     (a, x) => (a === undefined || x.createdAt > a.createdAt ? x : a),
     undefined,
   );
-  const cards = heroCards({
-    invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
-    showEmpty: true,
-    boughtBefore: d?.boughtBefore ?? null,
-    // review P0 point 51: Outstanding's own rule (gross by group, credits on their own line)
-    outstanding:
-      qo.state === 'ok' && qo.data
-        ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
-        : null,
-    ordersWaiting: waiting === null ? null : waiting.length,
-    ordersPhotos: newestWaiting?.photos ?? [],
-    wish:
-      firstWish === undefined
-        ? wish === undefined
-          ? null
-          : { count: 0, first: { id: null, name: '', photo: null } }
-        : {
-            count: wish?.length ?? 0,
-            first: {
-              id: firstWish.product.id,
-              name: firstWish.product.name,
-              photo: firstWish.product.photo,
-            },
-          },
-  });
+  const cards = brand
+    ? []
+    : heroCards({
+        invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
+        showEmpty: true,
+        boughtBefore: d?.boughtBefore ?? null,
+        // review P0 point 51: Outstanding's own rule (gross by group, credits on their own line)
+        outstanding:
+          qo.state === 'ok' && qo.data
+            ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
+            : null,
+        ordersWaiting: waiting === null ? null : waiting.length,
+        ordersPhotos: newestWaiting?.photos ?? [],
+        wish:
+          firstWish === undefined
+            ? wish === undefined
+              ? null
+              : { count: 0, first: { id: null, name: '', photo: null } }
+            : {
+                count: wish?.length ?? 0,
+                first: {
+                  id: firstWish.product.id,
+                  name: firstWish.product.name,
+                  photo: firstWish.product.photo,
+                },
+              },
+      });
   const photos = shortcutPhotos();
   const tiles: ShortcutTile[] = shortcutsFor({
     catalogue: shop !== undefined && can(role, 'catalogue.view'),
@@ -164,7 +173,11 @@ export function HomeHero({
     outstanding: mayCredit,
     letters: can(role, 'letters.view'),
     bundles: me.features.bundles === true,
-  }).map((s) => ({ ...s, photo: photos[s.key] ?? null }));
+  })
+    .filter(
+      (s) => !brand || (s.key !== 'bought' && s.key !== 'wishlist' && s.key !== 'outstanding'),
+    )
+    .map((s) => ({ ...s, photo: photos[s.key] ?? null }));
 
   const openShortcut = (k: Shortcut['key']) => {
     switch (k) {

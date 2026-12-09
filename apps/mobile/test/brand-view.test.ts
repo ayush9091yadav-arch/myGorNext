@@ -29,7 +29,11 @@ vi.mock('../src/shop/BrandLogo', () => ({ BrandLogo: 'BrandLogo' }));
 vi.mock('../src/shop/ShopScreens', () => ({ ShopSearch: 'ShopSearch' }));
 vi.mock('../src/shop/ui', () => ({ PhotoAuth: { Provider: 'PhotoAuth' } }));
 vi.mock('../src/offline/OfflineBar', () => ({ OfflineBar: 'OfflineBar' }));
-vi.mock('../src/brand/BrandHomePage', () => ({ BrandHomePage: 'BrandHomePage' }));
+vi.mock('../src/account/HomeScreen', () => ({ HomeScreen: 'HomeScreen' }));
+vi.mock('../src/account/TabBar', () => ({ TabBar: 'TabBar' }));
+vi.mock('../src/nav/StackView', () => ({ TabFade: 'TabFade' }));
+vi.mock('../src/brand/BrandFeeds', () => ({ BrandFeeds: 'BrandFeeds' }));
+vi.mock('../src/brand/BrandYou', () => ({ BrandYou: 'BrandYou' }));
 
 /* Owner 08-12-2026: brand logins in the app. Synthetic brands and names. */
 
@@ -126,36 +130,47 @@ describe('brand view: the reduced app', () => {
     expect(bh.searchRoute('   ')).toBeNull();
   });
 
-  it('the brand app reuses the store screens: the store search, photo bearer and ShopTab; no own search UI', () => {
+  it('the brand app is the store app: its Home, Shop, search and tab bar; no screen layout of its own for them', () => {
     const home = readFileSync(join(__dirname, '../src/brand/BrandHome.tsx'), 'utf8');
+    // Owner 09-12-2026: "same as store Home": the store's own Home component, not a copy
+    expect(home).toContain("import { HomeScreen } from '../account/HomeScreen'");
+    expect(home).toContain('<HomeScreen');
     expect(home).toContain('<ShopSearch');
     expect(home).toContain('PhotoAuth.Provider');
     expect(home).toContain('<ShopTab');
+    expect(home).toContain('<TabBar');
     expect(home).not.toContain('TextInput');
-    // Owner 09-12-2026: Log out is inside "Your login", never beside the search box
-    expect(home).toContain('accessibilityLabel="Your login"');
-    expect(home.indexOf('label="Log out"')).toBeGreaterThan(home.indexOf('function LoginSheet'));
-    expect(home.indexOf('label="Log out"')).toBeLessThan(home.indexOf('export function BrandHome'));
-    const page = readFileSync(join(__dirname, '../src/brand/BrandHomePage.tsx'), 'utf8');
-    for (const part of [
-      'BannerCarousel',
-      'ShortcutRowView',
-      'CategoryTiles',
-      'QuadRow',
-      'RailSheet',
-      'OfferTile',
-      'SkeletonHero',
-      'ErrorState',
-    ])
-      expect(page).toContain(part);
+    expect(bh.BRAND_TABS).toEqual(['home', 'shop', 'account']);
+    // no bell and no Log out beside the search box: Log out is at the foot of You
+    expect(home).not.toMatch(/BellButton|Log out"/);
+    const you = readFileSync(join(__dirname, '../src/brand/BrandYou.tsx'), 'utf8');
+    expect(you).toContain('LOGOUT_LINK');
+    // the feeds draw nothing: they only hand brand-scoped data to the store screens
+    const feeds = readFileSync(join(__dirname, '../src/brand/BrandFeeds.tsx'), 'utf8');
+    expect(feeds).not.toMatch(/<(View|Text|ScrollView|Sheet)\b/);
+    for (const path of ["'/catalogue/home'", 'HOME_HERO_PATH', 'SEARCHES_PATH', "'/team'"])
+      expect(feeds).not.toContain(path);
   });
 
-  it('the app opens BrandHome for a brand login, never the store Home', () => {
+  it('the store Home leaves a store’s own parts out in a brand login', () => {
+    const hero = readFileSync(join(__dirname, '../src/home/HomeHero.tsx'), 'utf8');
+    expect(hero).toContain('const qh = brand ? qhBrand : qhStore;');
+    expect(hero).toContain('const cards = brand');
+    expect(hero).toMatch(
+      /s\.key !== 'bought' && s\.key !== 'wishlist' && s\.key !== 'outstanding'/,
+    );
+    const page = readFileSync(join(__dirname, '../src/account/HomeScreen.tsx'), 'utf8');
+    expect(page).toContain('{!brand && <TeamSheet');
+    const shop = readFileSync(join(__dirname, '../src/shop/ShopScreens.tsx'), 'utf8');
+    expect(shop).toContain('return isBrandView() ? b : q;');
+  });
+
+  it('the app opens BrandHome for a brand login, never the store shell', () => {
     const app = readFileSync(join(__dirname, '../src/App.tsx'), 'utf8');
     expect(app).toMatch(/if \(brand !== null\) return <BrandHome/);
     expect(app.indexOf('setBrandView(brand)')).toBeLessThan(app.indexOf('<BrandHome'));
     const home = readFileSync(join(__dirname, '../src/brand/BrandHome.tsx'), 'utf8');
-    // no tab bar, cart, orders, documents, account pages or schemes in the brand app
+    // no cart, orders, documents, schemes, Wish List or letters in the brand app
     for (const word of ['tabsFor', 'Cart', 'Orders', 'Documents', 'Schemes', 'Wishlist', 'Letters'])
       expect(home).not.toContain(word);
   });

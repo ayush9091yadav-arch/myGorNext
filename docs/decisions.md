@@ -4087,6 +4087,14 @@ Undo: `ATTEST_MODE=off` and recreate the API. No app update, no data change.
   an API allow-list (`@BrandView`), app-only sign-in, and a brand Home screen (BrandHome). Owner 09-12-2026: the Home is
   the only brand-specific screen; search, results, product page and brand page are the store app's own screens, and
   the photo bearer is given on the brand app as on the store Home (brand photos did not load before).
+- Owner 09-12-2026, final: **"Same as store Home."** A brand login's Home is the store app's Home itself (the same
+  component, so a change to the store Home reaches brand logins), with only the login's brands' data and without a
+  store's own parts (store name, Buy again, Outstanding, orders, deliveries, Wish List, letters, schemes, recent
+  views, the team card, the bell). The brand app also has the store's tab bar, **Home · Shop · You**: Shop is the
+  store's Shop, You a short page of the store You page's parts with Log out at its foot. The brand-only Home layout of
+  the same morning (summary card, brand switch, picture cards, price chips, "Your login" sheet) is removed. A login's
+  last day ("valid until") is not shown on You: `/me` does not carry it, and adding it is a server change. Undo: none
+  planned. JavaScript only.
 - Owner 09-12-2026, after seeing the redesign: **no range summary card** (products / offers live / new launches
   counts) and **no brand switch** (All brands / each brand) on the brand Home. Home always shows all the login's
   brands; the brands are the round logos in the shortcut row (each opens that brand's page). This replaces those two

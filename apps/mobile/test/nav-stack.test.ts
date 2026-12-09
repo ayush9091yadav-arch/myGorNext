@@ -413,7 +413,7 @@ describe('the screens on the stack (Ruling 388)', () => {
       .sort();
     // Owner 08-12-2026: the brand login's Home pops its stack the same way.
     expect(users).toEqual(['Home.tsx', 'brand/BrandHome.tsx', 'login/TurnstileToken.tsx']);
-    expect(src('brand/BrandHome.tsx')).toMatch(/if \(stack\.length === 0\) return false;/);
+    expect(src('brand/BrandHome.tsx')).toMatch(/if \(tab === 'home'\) return false;/);
     // The sign-in check listens only while its sheet shows.
     expect(src('login/TurnstileToken.tsx')).toMatch(
       /if \(!interactive\) return;\s+const sub = BackHandler\.addEventListener/,
