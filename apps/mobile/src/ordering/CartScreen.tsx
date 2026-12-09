@@ -863,8 +863,9 @@ const c = StyleSheet.create({
   emptyGo: { marginTop: 8 },
   // Ruling 429: the subtotal as a floating white card
   sumWrap: { paddingHorizontal: 6, paddingVertical: 0, backgroundColor: t.floor },
-  // Ruling 511: from a Fold's width the card sits on the lines' 16 pt gutter
-  sumWrapWide: { paddingHorizontal: 16 },
+  // Ruling 511 with the card system: at every width the total card has the lines card's 6 pt
+  // inset, so its words stay on the 16 pt gutter (it sat 16 in when the lines were a band)
+  sumWrapWide: { paddingHorizontal: 6 },
   sumCard: {
     paddingHorizontal: 10,
     paddingTop: 14,

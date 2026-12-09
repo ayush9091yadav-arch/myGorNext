@@ -643,8 +643,9 @@ export const s = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'right',
     fontFamily: fontFamily.regular,
-    fontSize: 13,
-    lineHeight: 17,
+    // 12 pt keeps a month's count and total on one line beside its name on a 390 pt phone
+    fontSize: 12,
+    lineHeight: 16,
     color: t.ink600,
   },
 });

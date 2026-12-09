@@ -4521,3 +4521,49 @@ in black which I guess looks out of place". The look was decided by Fable for th
 
 Proof: `reports/2026-12-09-cart-actions/` (outside the repo; made-up data; phone 390, folded Duo 540, iPad 820 and
 1180). Ships as an OTA (JS only). Undo: revert the branch `fix/cart-line-actions`; nothing is stored.
+
+## Ruling 552 (owner 09-12-2026): the redesign applied across the app, presentation only
+
+Owner 09-12-2026, after seeing the before and after gallery of the redesign exploration (`redesign/full-fable`):
+"Update myGroNext where ever you feel it is required as per redesigned!" Where it applies was decided on the owner's
+behalf. The redesign was ported onto the day's main (review fixes, motion, brand app), not merged: main's logic and
+behaviour are kept everywhere, and no API call, condition, role check, navigation target, label or testID changed.
+Amends the looks of Rulings 410 (sections), 428 (open bill edge) and 452 (team rows); values in
+`docs/design-tokens.md`.
+
+- **One card.** A section is a white card on the grey page: 6 pt from the screen edge, 12 pt corners, one soft shadow;
+  its content stays on the 16 pt gutter (Ruling 511). `Sheet` and `Block` are this card. The virtualised lists of
+  deep review F9 (Documents, Outstanding, Notifications) draw the same card in slices (`SheetPart`), still virtualised.
+- **Bars stay edge to edge**: the page head, filter chips, the search band. A back row and the title under it are one
+  head with no grey gap (`BackRow join`).
+- **One type scale** (`ui/ds.ts`): 12, 13, 14, 15, 16, 18, 20, 22, 24, 28. Nothing under 12 pt except a brand's
+  initials in its Home circle (11, held by a test).
+- **No box inside a box, no coloured side stripe.** Team members are rows with hairlines; an offer in its brand card is
+  a filled tile; the document page has no inner outline; the Home account card and its open bills lost their coloured
+  left edge (overdue is said in red words and the badge).
+- **Documents:** PDF and Share on a row are link-coloured text controls on one line, the same 44 pt targets.
+- **You:** a 22 pt hello in a head with a hairline; the buttons line up with the cards; Outstanding is a card with a
+  24 pt figure. The brand login's You has the same head.
+- **Cart (with Ruling 551):** the pills, the Undo row and Saved for later are Ruling 551's, unchanged; around them the
+  total card and the lines share the card's corners and inset, at every width (on a Fold or iPad the total card sat
+  16 pt in under Ruling 511; it now has the cards' 6 pt, so its words stay on the 16 pt gutter).
+- **The scheme pop-up's main button is yellow** (`btnPrimary`), like every main button.
+
+Kept as they are: yellow main buttons, no dark mode, no pull-to-refresh, logo A, one full-width page on wide windows
+(`TWO_PANES = false`), "store" wording, no ledger, no admin controls on store screens, the sign-in screens
+(`docs/design/login-values.md`), the product page's white body (Ruling 410, `FlatSheetContext`), the tab marker and
+labels' colours, the store-name line, and all of Ruling 547's motion (`PressScale`, folds, the marker).
+
+Left out, because the day's main already decided otherwise:
+
+- **The brand login's Home** of the exploration (a brand list with its own search): main made the brand app the store
+  app (Ruling 545), which has no such page. Its You page keeps the owner's bordered brand rows (09-12-2026).
+- **The announcement line at 14 pt:** with the day's new open arrow beside it, 14 pt cut a two-line message. It stays
+  13 pt.
+- **Product names on tiles at 14 pt:** in a rail they cut names that fit at 13 pt. They stay 13 pt.
+- **A month's count and total at 13 pt** (Documents, Outstanding group heads): it wrapped to two lines beside the
+  month on a 390 pt phone. It is 12 pt, on one line.
+- **The tab rail's 64 pt basis:** already on main (UX review M8).
+
+Proof: `reports/2026-12-09-redesign-apply/` (outside the repo; made-up data; phone 390 and iPad 820, before and after
+on the same data). Ships as an OTA (JS only). Undo: revert the branch `redesign/apply-2026-12-09`; nothing is stored.
