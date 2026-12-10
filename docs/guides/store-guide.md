@@ -60,6 +60,9 @@ New devices: when you sign in on a new phone or computer, your other devices sho
 
 ## 4. Home
 
+A panel that slides up from the bottom (filters, period, Added to cart and others) closes with its **X**, by tapping
+the dimmed area, or by dragging it down from its top.
+
 Home shows, from the top:
 
 - The store you are working for ("Ordering for" or "Showing"). Tap it to switch store if you have more than one.
@@ -117,7 +120,8 @@ HP's text never replaces GroNext's price, stock or warranty on the page. The war
 
 This feature can be off. If you do not see a **Cart** tab, it is off for your store or your role. Only Owners and Purchasers can order.
 
-1. On a product, add it to the cart. You can keep up to 40 products. You can **Save for later**.
+1. On a product, add it to the cart. A panel with suggestions slides up, or a short "Added to cart" message shows
+   above the button. You can keep up to 40 products. You can **Save for later**.
 2. Open **Cart**. Check lines and prices. Tap **Proceed to order**.
 3. Choose **Delivery to my shop** (and an address), or pick up from a branch (choose branch, day, time and who collects).
 4. Add remarks (up to 300 characters) and your own reference, for example your PO number.

@@ -65,7 +65,7 @@ Home account card, banner with its cards) so nothing moves when the data arrives
 
 ## Motion (Ruling 547)
 
-Curves, sheets, toasts, entrances and web motion: PROPOSED in Ruling 553 (not approved).
+Curves, sheets, toasts, entrances and web motion: Ruling 553 (approved by the owner 10-12-2026).
 
 `MOTION` in `apps/mobile/src/ui/motion.ts` (phone app) and `apps/web/src/styles/motion.css` (web). Every motion is
 short, starts when the finger goes down or the state changes, and never delays a tap or a screen change. The app uses
