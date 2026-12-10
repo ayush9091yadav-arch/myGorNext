@@ -135,7 +135,7 @@ export const HOME_BILLS = 3;
 /**
  * The account card on Home (Ruling 127; review P1 point 7 merges "Open bills" into it), in
  * Ruling 431(k)'s wording as Outstanding reads it: with credits waiting, "Bills", "Less credits
- * to adjust", giving "Total outstanding"; then the overdue part of the bills in red when there is
+ * to adjust", giving "Total Receivable"; then the overdue part of the bills in red when there is
  * any (accountCardLines: no new arithmetic). Then the three oldest open bills and a link to
  * Outstanding. Quiet on purpose; the ageing bar and the number cards live on Outstanding.
  */

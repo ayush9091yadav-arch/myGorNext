@@ -61,7 +61,7 @@ describe('the account card lines (review P1 point 7, Ruling 431(k) wording)', ()
     expect(lines.map((l) => [l.label, l.money])).toEqual([
       ['Bills', '2583242.00'],
       ['Less credits to adjust', '150000.00'],
-      ['Total outstanding', '2433242.00'],
+      ['Total Receivable', '2433242.00'],
       ['Overdue, of the bills', '2445242.00'],
     ]);
     // the overdue never exceeds the bills it is part of
@@ -77,9 +77,9 @@ describe('the account card lines (review P1 point 7, Ruling 431(k) wording)', ()
           { overdue: '80000.00', credits: '0.00', total: '85000.00' },
         )
         .map((l) => l.label),
-    ).toEqual(['Total outstanding', 'Overdue']);
+    ).toEqual(['Total Receivable', 'Overdue']);
     expect(hl.accountCardLines({ outstanding: '-2500.00', overdue: '0.00' })).toEqual([
-      { key: 'total', label: 'Total outstanding', money: '-2500.00', total: true },
+      { key: 'total', label: 'Total Receivable', money: '-2500.00', total: true },
     ]);
   });
 });

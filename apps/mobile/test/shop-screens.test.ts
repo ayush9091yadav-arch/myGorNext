@@ -664,8 +664,9 @@ describe('product list (Ruling 134)', () => {
     expect(owner).toContain('Sort: Newest');
     expect(sm.sortChips('owner', {}, false)).toContain('price_asc');
     expect(sm.sortChips('viewer', {}, false)).not.toContain('price_asc');
-    expect(owner).toContain('Showing 1 of 30');
-    expect(owner).toContain('Show more');
+    expect(owner).not.toContain('Showing');
+    expect(owner).toContain('Show all');
+    expect(owner).not.toContain('Show more');
     const viewer = textOf(render(ss.ProductListView, props({ role: 'viewer', items: [card()] })));
     expect(viewer).not.toContain('Price: low to high');
     expect(viewer).toContain('Prices are not shown on this login');
@@ -1051,6 +1052,7 @@ describe('home, shop first (Rulings 127, 137)', () => {
     ]);
     (links[0]?.props['onPress'] as () => void)();
     expect(open).toHaveBeenLastCalledWith({ name: 'brand', slug: 'hp' });
+    expect(textOf(tree)).not.toContain('See all');
     expect(render(hr.BrandSheet, { brands: [], open })).toBeNull();
   });
 
@@ -1196,9 +1198,9 @@ describe('few search results (Ruling 386)', () => {
     const many = Array.from({ length: 5 }, (_, i) =>
       card({ id: `7b0e8f0a-0f4b-4a54-9d0f-00000000000${i}`, price }),
     );
-    expect(textOf(render(ss.ProductListView, { ...base, data: data(5), items: many }))).toContain(
-      'Showing 5 of 5',
-    );
+    expect(
+      textOf(render(ss.ProductListView, { ...base, data: data(5), items: many })),
+    ).not.toContain('Showing');
   });
 
   it('a search with no results: tips, popular types, brands, new arrivals', () => {

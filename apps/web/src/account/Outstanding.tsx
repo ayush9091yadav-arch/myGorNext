@@ -38,13 +38,13 @@ import './phase4.css';
 import './outst-fill.css';
 
 /**
- * Ruling R15: the email-identical total, named for what it holds: "Total outstanding (incl.
+ * Ruling R15: the email-identical total, named for what it holds: "Total Receivable (incl.
  * cheques in hand)", in two lines (the bracket small). Home uses the same label.
  */
 export function TotalOutstandingLabel() {
   return (
     <>
-      Total outstanding <span className="fig-sub">(incl. cheques in hand)</span>
+      Total Receivable <span className="fig-sub">(incl. cheques in hand)</span>
     </>
   );
 }
@@ -296,7 +296,7 @@ export function Outstanding() {
             ) : (
               <div className="split">
                 <div className="split-main">
-                  <section className="money" aria-label="Total outstanding">
+                  <section className="money" aria-label="Total Receivable">
                     <div className="money-in">
                       <div className="money-lead">
                         <p className="money-label">

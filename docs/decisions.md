@@ -4595,3 +4595,10 @@ show two initials; the announcement bell keeps its size; the plain brand hero ha
 
 Kept as the owner chose: yellow "Send order request" (owner 28-11; `design-tokens.md`'s btnBuy line is older), tab
 fade, the own-built screen slide, Home slider auto-advance, login motion. Undo: revert the branch; nothing is stored.
+
+## Ruling 554 (owner 10-12-2026): GroNext store link, Show all, Total Receivable
+
+(a) The product page's brand row reads "Visit the GroNext HP store" (brand name as stored, lower-case "store"), and so does its accessibility label. The brand store page, search suggestions, results banner, brand-login home, share text and Home labels keep their wording ("HP store"); `visitStoreLabel` is unchanged, `productStoreLabel` is the product page's.
+(b) Product lists (Shop, search, category, brand store "All products", mobile and web) no longer show "Showing X of Y". "Show more" is now "Show all", with no counts: it fetches the remaining pages one after another (the API and its page size are unchanged) and the button goes away when the list is complete. With more than 200 products still to come, the next page loads only as the person scrolls near the end (`SHOW_ALL_AUTO_FROM`). A failed page stops it, shows "More products could not be loaded. Try again." and the button asks again. A new list or sort starts over.
+(c) "Total outstanding" is now "Total Receivable" everywhere a person sees or hears it (Outstanding screen and page, Home account card, accessibility labels). Undo: revert the strings.
+(d) On the web, Home's "Shop by brand" card no longer has a "See all" link (the card already shows every brand; it used to open Shop, the IT category). The phone's Home card has none either: both show every brand with products, A to Z, so nothing is out of reach.

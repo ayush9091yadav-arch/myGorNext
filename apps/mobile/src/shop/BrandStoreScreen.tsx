@@ -1,3 +1,4 @@
+import { useShowAll } from './useShowAll';
 import {
   useContext,
   useEffect,
@@ -113,7 +114,7 @@ export const brandStoreQueryPath = (slug: string, group?: string): string =>
     ? brandStorePath(slug)
     : `${brandStorePath(slug)}?group=${encodeURIComponent(group)}`;
 
-/** "All products": the brand's list in place, with the list's sort chips and "Show more". */
+/** "All products": the brand's list in place, with the list's sort chips and "Show all". */
 function AllProducts({
   slug,
   group,
@@ -149,8 +150,8 @@ function AllProducts({
   const withheld = items.some((p) => p.priceWithheld !== undefined);
   const sorts = sortChips(role, query, withheld);
 
-  const showMore = async () => {
-    if (!next || busy) return;
+  const showMore = async (): Promise<boolean> => {
+    if (!next || busy) return false;
     setBusy(true);
     setError('');
     try {
@@ -159,17 +160,26 @@ function AllProducts({
         items: [...(m?.items ?? []), ...res.data.items],
         next: res.data.nextCursor,
       }));
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.code === 'bad_cursor') {
         setMore(null);
         q.retry();
-        return;
+        return false;
       }
       setError('More products could not be loaded. Try again.');
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  const showAll = useShowAll({
+    next,
+    remaining: (data?.total ?? 0) - items.length,
+    busy,
+    load: showMore,
+    resetKey: productsPath(query),
+  });
 
   return (
     <Sheet label={title}>
@@ -197,23 +207,21 @@ function AllProducts({
           addable={ordering !== null}
         />
       )}
-      {data && (
-        <Text style={m_.count}>
-          Showing {items.length} of {data.total}
-        </Text>
-      )}
       {next && (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy, disabled: busy }}
           disabled={busy}
-          onPress={() => void showMore()}
+          onPress={showAll.start}
           style={({ pressed }) => [m_.more, pressed && pressedFx]}
         >
-          <Text style={m_.moreText}>{busy ? 'Loading…' : 'Show more'}</Text>
+          <Text style={m_.moreText}>{busy ? 'Loading…' : 'Show all'}</Text>
         </Pressable>
       )}
       {error !== '' && <Text style={[m_.count, m_.bad]}>{error}</Text>}
+      {showAll.sentinel && (
+        <View ref={showAll.sentinelRef} collapsable={false} style={{ height: 1 }} />
+      )}
     </Sheet>
   );
 }

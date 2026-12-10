@@ -92,7 +92,7 @@ export interface AccountCardLine {
   bad?: boolean;
   /** A credit to adjust, shown as "−₹…". */
   credit?: boolean;
-  /** The total outstanding (shown big, Dr/Cr). */
+  /** The Total Receivable (shown big, Dr/Cr). */
   total?: boolean;
 }
 
@@ -122,7 +122,7 @@ export function accountCardLines(
       credit: true,
     });
   }
-  lines.push({ key: 'total', label: 'Total outstanding', money: sum.outstanding, total: true });
+  lines.push({ key: 'total', label: 'Total Receivable', money: sum.outstanding, total: true });
   if (toPaise(overdue) > 0n)
     lines.push({
       key: 'overdue',

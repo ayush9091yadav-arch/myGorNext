@@ -85,6 +85,9 @@ export function brandFromHash(hash: string): string | null {
 /** "Visit the HP store", the product page's link (Amazon's words). */
 export const visitStoreLabel = (brand: string): string => `Visit the ${brand} store`;
 
+/** Owner 10-12-2026: the product page's brand row, "Visit the GroNext HP store" (brand as stored). */
+export const productStoreLabel = (brand: string): string => `Visit the GroNext ${brand} store`;
+
 /** A product rail shows at least this many cards; a shorter one folds into All products. */
 export const BRAND_STORE_RAIL_MIN = 3;
 /** "Shop by category" shows at most this many tiles. */

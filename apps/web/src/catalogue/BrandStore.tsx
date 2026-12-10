@@ -1,3 +1,4 @@
+import { useShowAll } from './useShowAll';
 import {
   useEffect,
   useLayoutEffect,
@@ -127,24 +128,33 @@ function AllProducts({
     (s) => sortAllowed(role, s) && !(withheld && s.startsWith('price')),
   );
 
-  const showMore = async () => {
-    if (!next || busy) return;
+  const showMore = async (): Promise<boolean> => {
+    if (!next || busy) return false;
     setBusy(true);
     setError('');
     try {
       const r = await apiGet(productsPath(query, next), ProductsResponse);
       setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.items], next: r.data.nextCursor }));
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.code === 'bad_cursor') {
         setMore(null);
         q.retry();
-        return;
+        return false;
       }
       setError('More products could not be loaded. Try again.');
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  const showAll = useShowAll({
+    next,
+    remaining: (data?.total ?? 0) - items.length,
+    busy,
+    load: showMore,
+    resetKey: productsPath(query),
+  });
 
   return (
     <section className="mod bs-sec bs-all" aria-labelledby="h-bs-all" onClickCapture={mark}>
@@ -191,19 +201,19 @@ function AllProducts({
       )}
       {data && (
         <div className="plist-foot">
-          <p className="plist-count" aria-live="polite">
-            Showing {items.length} of {data.total}
-          </p>
           {next && (
             <button
               type="button"
               className="btn more"
               aria-busy={busy ? 'true' : undefined}
               disabled={busy}
-              onClick={() => void showMore()}
+              onClick={showAll.start}
             >
-              {busy ? 'Loading…' : 'Show more'}
+              {busy ? 'Loading…' : 'Show all'}
             </button>
+          )}
+          {showAll.sentinel && (
+            <div ref={showAll.sentinelRef} aria-hidden="true" style={{ height: 1 }} />
           )}
         </div>
       )}

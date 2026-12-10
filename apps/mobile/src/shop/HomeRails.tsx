@@ -133,12 +133,8 @@ export function BrandSheet({
   if (list.length === 0) return null;
   return (
     <Sheet label="Shop by brand">
-      <SectionHeader
-        title="Shop by brand"
-        link="See all"
-        onLink={() => open({ name: 'shop' })}
-        accent
-      />
+      {/* owner 10-12-2026: no "See all": the tiles below are every brand */}
+      <SectionHeader title="Shop by brand" accent />
       <TileGrid
         label="Brands"
         width={width - 32}

@@ -169,7 +169,9 @@ const product = (over: Partial<Product> = {}): Product =>
 describe('the product page (Ruling 429)', () => {
   it("Visit the HP store: the brand's 4 px colour block and its logo on a white chip", () => {
     const t = render(ps.ProductView, { p: product(), role: 'owner', onOpen: vi.fn() });
-    const link = all(t).find((e) => e.props['accessibilityLabel'] === 'Visit the HP store')!;
+    const link = all(t).find(
+      (e) => e.props['accessibilityLabel'] === 'Visit the GroNext HP store',
+    )!;
     const st = flat(link.props['style']);
     expect(st?.['borderLeftWidth']).toBe(4);
     expect(st?.['borderLeftColor']).toBe('#024AD8');
@@ -184,7 +186,9 @@ describe('the product page (Ruling 429)', () => {
       role: 'owner',
       onOpen: vi.fn(),
     });
-    const link = all(t).find((e) => e.props['accessibilityLabel'] === 'Visit the Nova store')!;
+    const link = all(t).find(
+      (e) => e.props['accessibilityLabel'] === 'Visit the GroNext Nova store',
+    )!;
     expect(flat(link.props['style'])?.['borderLeftWidth']).toBeUndefined();
     expect(all(link).some((e) => e.type === bl.ArtPicture)).toBe(false);
   });

@@ -294,15 +294,15 @@ describe('rolled lines (Ruling 98)', () => {
 });
 
 describe('home account card (Ruling 127)', () => {
-  it('total outstanding, and overdue only when there is any', () => {
+  it('Total Receivable, and overdue only when there is any', () => {
     const pick = (l: { label: string; money: string; bad?: boolean }[]) =>
       l.map((x) => [x.label, x.money, x.bad === true]);
     expect(pick(m.accountLines({ outstanding: '85000.00', overdue: '80000.00' }))).toEqual([
-      ['Total outstanding', '85000.00', false],
+      ['Total Receivable', '85000.00', false],
       ['Overdue', '80000.00', true],
     ]);
     expect(pick(m.accountLines({ outstanding: '-2500.00', overdue: '0.00' }))).toEqual([
-      ['Total outstanding', '-2500.00', false],
+      ['Total Receivable', '-2500.00', false],
     ]);
   });
 
@@ -315,7 +315,7 @@ describe('home account card (Ruling 127)', () => {
     expect(lines.map((x) => [x.label, x.money])).toEqual([
       ['Bills', '97000.00'],
       ['Less credits to adjust', '12000.00'],
-      ['Total outstanding', '85000.00'],
+      ['Total Receivable', '85000.00'],
       ['Overdue, of the bills', '80000.00'],
     ]);
     expect(

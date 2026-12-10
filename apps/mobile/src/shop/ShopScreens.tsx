@@ -1,3 +1,4 @@
+import { useShowAll } from './useShowAll';
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
@@ -681,7 +682,7 @@ export function ShopMenuScreen({
 
 /**
  * The list body, hook-free: the count, brand chips, sort chips, the no-price line for roles
- * without prices, the cards, and "Showing N of M" with Show more. Never a stock filter or sort.
+ * without prices, the cards, and "Show all". Never a stock filter or sort.
  */
 export function ProductListView({
   role,
@@ -697,6 +698,7 @@ export function ProductListView({
   moreBusy,
   moreError,
   onMore,
+  tail,
   onOpen,
   onFindDocument,
   addable = false,
@@ -728,6 +730,8 @@ export function ProductListView({
   onFindDocument?: (n: string) => void;
   /** Plan 13: one-unit adds on the cards (bundle and offer lists, while ordering is on). */
   addable?: boolean;
+  /** After the list: the 1 px view "Show all" watches while a long rest loads by scroll. */
+  tail?: ReactNode;
   /** Ruling 386: the products' own reads for the wide rows of a few results, by id. */
   details?: Readonly<Record<string, Product>>;
   /** Ruling 386: a one-unit add on each wide row (while ordering is on). */
@@ -806,11 +810,6 @@ export function ProductListView({
               ) : (
                 <ProductGrid items={items} onOpen={onOpen} addable={addable} rows />
               )}
-              {!rows && (
-                <Text style={m_.count}>
-                  Showing {items.length} of {data.total}
-                </Text>
-              )}
               {next && (
                 <Pressable
                   accessibilityRole="button"
@@ -819,10 +818,11 @@ export function ProductListView({
                   onPress={onMore}
                   style={({ pressed }) => [m_.more, pressed && pressedFx]}
                 >
-                  <Text style={m_.moreText}>{moreBusy ? 'Loading…' : 'Show more'}</Text>
+                  <Text style={m_.moreText}>{moreBusy ? 'Loading…' : 'Show all'}</Text>
                 </Pressable>
               )}
               {moreError !== '' && <Text style={[m_.count, m_.bad]}>{moreError}</Text>}
+              {tail}
             </>
           )}
         </Sheet>
@@ -910,20 +910,21 @@ export function ProductListScreen({
   const rowIds = wideRows(items.length) && !next ? items.map((p) => p.id) : [];
   const withheld = items.some((p) => p.priceWithheld !== undefined);
 
-  const showMore = async () => {
-    if (!next || moreBusy) return;
+  const showMore = async (): Promise<boolean> => {
+    if (!next || moreBusy) return false;
     setMoreBusy(true);
     setMoreError('');
     const page = first;
     try {
       const res = await apiGet(productsPath(query, next), ProductsResponse);
-      if (shown.current !== page) return;
+      if (shown.current !== page) return false;
       setMore((m) => ({
         items: [...(m?.items ?? []), ...res.data.items],
         next: res.data.nextCursor,
       }));
+      return true;
     } catch (err) {
-      if (shown.current !== page) return;
+      if (shown.current !== page) return false;
       if (
         err instanceof ApiError &&
         (err.code === 'price_sort_unavailable' || err.code === 'price_filter_unavailable')
@@ -934,10 +935,18 @@ export function ProductListScreen({
         setMore(null);
         q.retry();
       } else setMoreError('More products could not be loaded. Try again.');
+      return false;
     } finally {
       setMoreBusy(false);
     }
   };
+  const showAll = useShowAll({
+    next,
+    remaining: (first?.total ?? 0) - items.length,
+    busy: moreBusy,
+    load: showMore,
+    resetKey: productsPath(query),
+  });
 
   const title = listTitle(query, {
     ...names,
@@ -1034,7 +1043,12 @@ export function ProductListScreen({
               next={next}
               moreBusy={moreBusy}
               moreError={moreError}
-              onMore={() => void showMore()}
+              onMore={showAll.start}
+              tail={
+                showAll.sentinel ? (
+                  <View ref={showAll.sentinelRef} collapsable={false} style={{ height: 1 }} />
+                ) : null
+              }
               onOpen={(id) => nav.open({ name: 'product', id })}
               onFindDocument={nav.findDocument}
               details={details}
