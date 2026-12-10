@@ -412,35 +412,21 @@ describe('home modules', () => {
     expect(shown).toHaveLength(14);
   });
 
-  it('owner 10-12-2026: Shop by brand "See all" opens #brands: every brand A to Z, a tile opens the store', async () => {
-    const names = 'Zeta Kappa Alpha Omega'.split(' ');
-    const reply = {
+  it('owner 10-12-2026: the Shop by brand card has no "See all" (it already shows every brand)', async () => {
+    await openAs('owner', {
       'GET /catalogue/home': [catHome()],
       'GET /catalogue/products': [
         catList([plainCard(1)], {
-          facets: {
-            brands: names.map((n, i) => ({ slug: n.toLowerCase(), name: n, count: 9 - i })),
-          },
+          facets: { brands: [{ slug: 'alpha', name: 'Alpha', count: 3 }] },
         }),
       ],
-    };
-    await openAs('owner', reply);
+    });
     const rail = await screen.findByRole('region', { name: 'Shop by brand' });
-    expect(within(rail).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '#brands');
-    window.location.hash = '#brands';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-    expect(
-      await screen.findByRole('heading', { name: 'Shop by brand', level: 1 }),
-    ).toBeInTheDocument();
-    const tiles = [...document.querySelectorAll('.page .cg-shop a')];
-    expect(tiles.map((a) => a.querySelector('.cg-name')?.textContent)).toEqual([
-      'Alpha',
-      'Kappa',
-      'Omega',
-      'Zeta',
-    ]);
-    expect(tiles[0]).toHaveAttribute('href', '#brand/alpha');
-    expect(document.title).toBe('Shop by brand | myGroNext');
+    expect(within(rail).queryByRole('link', { name: /See all/ })).toBeNull();
+    expect(within(rail).getByRole('link', { name: /Alpha/ })).toHaveAttribute(
+      'href',
+      '#brand/alpha',
+    );
   });
 
   it('with no catalogue data the account card is the first module', async () => {

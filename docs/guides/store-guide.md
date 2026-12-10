@@ -91,7 +91,7 @@ units in your cart, the same as "Subtotal (N items)" in the cart.
 
 The product page shows photos, the key specs and the offers on that product. Under the brand's logo is **Visit the GroNext HP store** (the brand's own name in place of HP): tap it to open the brand's store.
 
-On the web, **Shop by brand** on Home has **See all**: it opens a page with every brand, A to Z. Tap a brand to open its store.
+On the web, **Shop by brand** on Home shows every brand, A to Z. Tap a brand to open its store.
 
 A product list (search results, a category, a brand's store) shows the first 25 products. Tap **Show all** to see the rest: the app loads them for you, and the button goes away when everything is shown. On a very long list the rest loads as you scroll down. There is no "Showing 25 of 37" line.
 

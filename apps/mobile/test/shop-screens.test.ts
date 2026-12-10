@@ -1052,6 +1052,7 @@ describe('home, shop first (Rulings 127, 137)', () => {
     ]);
     (links[0]?.props['onPress'] as () => void)();
     expect(open).toHaveBeenLastCalledWith({ name: 'brand', slug: 'hp' });
+    expect(textOf(tree)).not.toContain('See all');
     expect(render(hr.BrandSheet, { brands: [], open })).toBeNull();
   });
 
