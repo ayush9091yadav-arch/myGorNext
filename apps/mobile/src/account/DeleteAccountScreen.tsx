@@ -34,6 +34,7 @@ import { Band, EdgeScroll } from '../ui/Bleed';
 import { useReadable } from '../ui/Readable';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { HelpCard, Pill, SectionHeader, Sheet, istParts } from './ui';
+import { pressedFx } from '../ui/ds';
 
 const errorOf = (err: unknown): string =>
   accountDeletionErrorText(err instanceof ApiError ? err.code : 'network');
@@ -147,14 +148,18 @@ export function DeletionCode({
         <Pill label="Delete my account" onPress={onConfirm} busy={busy} />
       </View>
       <View style={q.links}>
-        <Pressable accessibilityRole="button" onPress={onBack} style={q.linkBtn}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onBack}
+          style={({ pressed }) => [q.linkBtn, pressed && pressedFx]}
+        >
           <Text style={q.link}>Back</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           disabled={resendLeft > 0 || busy}
           onPress={onResend}
-          style={q.linkBtn}
+          style={({ pressed }) => [q.linkBtn, pressed && pressedFx]}
         >
           <Text style={[q.link, resendLeft > 0 && q.linkOff]}>
             {resendLeft > 0 ? `Send a new code in ${resendLeft} s` : 'Send a new code'}
@@ -224,7 +229,7 @@ export function DeletionStatusView({
           accessibilityRole="button"
           disabled={busy}
           onPress={onCancel}
-          style={[q.secondary, busy && q.disabled]}
+          style={({ pressed }) => [q.secondary, busy && q.disabled, pressed && pressedFx]}
         >
           <Text style={q.secondaryText}>{busy ? 'Please wait…' : 'Cancel this request'}</Text>
         </Pressable>
@@ -352,7 +357,7 @@ export function DeleteAccountScreen({ onBack }: { onBack: () => void }) {
       contentContainerStyle={readable(q.body)}
       keyboardShouldPersistTaps="handled"
     >
-      <BackRow join label="Account" onPress={onBack} />
+      <BackRow join label="You" onPress={onBack} />
       <Band style={q.top}>
         <Text style={q.title} accessibilityRole="header">
           {ACCOUNT_DELETION_TITLE}
@@ -366,7 +371,11 @@ export function DeleteAccountScreen({ onBack }: { onBack: () => void }) {
       {stage === 'failed' && (
         <Sheet label="Not loaded">
           <Text style={q.lede}>This could not be loaded.</Text>
-          <Pressable accessibilityRole="button" onPress={() => void load()} style={q.linkBtn}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void load()}
+            style={({ pressed }) => [q.linkBtn, pressed && pressedFx]}
+          >
             <Text style={q.link}>Try again</Text>
           </Pressable>
         </Sheet>

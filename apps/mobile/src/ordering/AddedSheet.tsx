@@ -1,9 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  Animated,
-  Modal,
-  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -39,29 +36,25 @@ import { changeCart, useCart } from './cart-store';
 import { closeAdded, useAdded, type Added } from './added-store';
 import { o } from './ui';
 import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
+import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
+import { ToastIn } from '../ui/Toast';
+import { SwapIn } from '../ui/Fill';
 
 /** Ruling 497: the wide Added-to-cart panel's width (Amazon's side panel is about this). */
 const SIDE_PANEL_MAX = 400;
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-/** Reduce Motion (iOS) / Remove animations (Android): the sheet then appears without a slide. */
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled?.().then((v) => live && setReduced(v));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return reduced;
-}
+import { pressedFx } from '../ui/ds';
 
 /** How long the sheet waits for its suggestions before it settles for the toast. */
 const WAIT_MS = 2500;
+/** The toast's time on screen, counted from when it first showed. */
 const TOAST_MS = 2000;
-/** A downward drag this long closes the sheet. */
-const SWIPE_CLOSE = 80;
+/** ... and at least this long once there is nothing to suggest (it never just blinks). */
+const TOAST_MIN_MS = 600;
+/** Suggestions quicker than this open the sheet with no toast first (review S6: no flash). */
+const TOAST_GRACE_MS = 300;
+/** The toast's distance from the bottom: above the tab bar and the sticky Add to cart bar. */
+const TOAST_BOTTOM = 136;
 
 /** The sheet's props, hook-free (the tests'). */
 export interface AddedSheetViewProps {
@@ -106,7 +99,7 @@ function Row({
         accessibilityLabel={`Open ${p.name}`}
         disabled={!onProduct}
         onPress={() => onProduct?.(p.id)}
-        style={x.rowOpen}
+        style={({ pressed }) => [x.rowOpen, pressed && pressedFx]}
       >
         <Photo
           id={p.photo?.id}
@@ -128,10 +121,14 @@ function Row({
           disabled={busy || done}
           onPress={onAdd}
           hitSlop={{ top: 4, bottom: 4 }}
-          style={[x.add, done && x.addDone]}
+          style={({ pressed }) => [x.add, done && x.addDone, pressed && pressedFx]}
         >
-          {done && <Icon name="check" size={14} color={t.green700} />}
-          <Text style={[x.addText, done && x.addTextDone]}>{done ? 'Added' : '+ Add'}</Text>
+          <SwapIn swap={done ? 'done' : 'add'}>
+            <View style={x.addInner}>
+              {done && <Icon name="check" size={14} color={t.green700} />}
+              <Text style={[x.addText, done && x.addTextDone]}>{done ? 'Added' : '+ Add'}</Text>
+            </View>
+          </SwapIn>
         </Pressable>
       )}
     </View>
@@ -163,7 +160,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
           accessibilityLabel="Close"
           onPress={p.onClose}
           hitSlop={8}
-          style={x.close}
+          style={({ pressed }) => [x.close, pressed && pressedFx]}
         >
           <Icon name="close" size={22} />
         </Pressable>
@@ -179,7 +176,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
         <Pressable
           accessibilityRole="button"
           onPress={p.onCart}
-          style={[x.btn, x.btnPlain, p.wide && x.btnSmall]}
+          style={({ pressed }) => [x.btn, x.btnPlain, p.wide && x.btnSmall, pressed && pressedFx]}
         >
           <Text style={x.btnText}>Cart</Text>
         </Pressable>
@@ -188,7 +185,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
           accessibilityState={{ disabled: !p.cart?.ready }}
           disabled={!p.cart?.ready}
           onPress={p.onReview}
-          style={[x.btn, x.btnGold, !p.cart?.ready && o.off]}
+          style={({ pressed }) => [x.btn, x.btnGold, !p.cart?.ready && o.off, pressed && pressedFx]}
         >
           <Text style={x.btnText}>Proceed to order</Text>
         </Pressable>
@@ -217,7 +214,7 @@ export function AddedSheetView(p: AddedSheetViewProps) {
               accessibilityRole="link"
               onPress={() => p.onSeeMore?.(g)}
               hitSlop={8}
-              style={x.more}
+              style={({ pressed }) => [x.more, pressed && pressedFx]}
             >
               <Text style={x.moreText}>See more</Text>
             </Pressable>
@@ -233,15 +230,22 @@ export function AddedSheetView(p: AddedSheetViewProps) {
   );
 }
 
-/** The small dark toast when there is nothing to suggest. */
-export function AddedToast() {
+/**
+ * The small dark toast (nothing to suggest, or while the suggestions load). It sits above the
+ * product page's sticky Add to cart bar (review S6) and leaves with its own exit.
+ */
+export function AddedToast({ show = true, bottom }: { show?: boolean; bottom?: number }) {
   return (
-    <View style={x.toastWrap} pointerEvents="none">
-      <View style={x.toast} accessibilityRole="alert" accessibilityLiveRegion="polite">
+    <ToastIn
+      show={show}
+      style={[x.toastWrap, bottom !== undefined && { paddingBottom: bottom }]}
+      pointerEvents="none"
+    >
+      <View style={x.toast}>
         <Icon name="check" size={20} color="#fff" />
         <Text style={x.toastText}>Added to cart</Text>
       </View>
-    </View>
+    </ToastIn>
   );
 }
 
@@ -293,10 +297,10 @@ function Shown({
   const { cart } = useCart(true);
   const recs = useRecs(added.productId, cart);
   const [waited, setWaited] = useState(false);
+  const [grace, setGrace] = useState(false);
   const [addedIds, setAddedIds] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const wide = isWide(win.width);
@@ -316,44 +320,44 @@ function Shown({
         },
       ]
     : null;
-  const drag = useRef(new Animated.Value(0)).current;
-  const slide = useRef(new Animated.Value(wide && !reduced ? panelW : 0)).current;
-  useEffect(() => {
-    if (!wide || reduced) return;
-    Animated.timing(slide, { toValue: 0, duration: 220, useNativeDriver: true }).start();
-  }, [slide, wide, reduced]);
   const shown = useRef<{ groups: RecGroup[]; title: string } | null>(null);
+  const toastAt = useRef<number | null>(null);
   useEffect(() => {
     const tm = setTimeout(() => setWaited(true), WAIT_MS);
-    return () => clearTimeout(tm);
+    // Ruling 553 (review S6): quick suggestions go straight to the sheet, with no toast flash
+    const tg = setTimeout(() => setGrace(true), TOAST_GRACE_MS);
+    return () => {
+      clearTimeout(tm);
+      clearTimeout(tg);
+    };
   }, []);
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        // a phone's sheet closes on a swipe down, the wide panel on a swipe right
-        onMoveShouldSetPanResponder: (_, g) =>
-          wide
-            ? g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy)
-            : g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
-        onPanResponderMove: (_, g) => drag.setValue(Math.max(0, wide ? g.dx : g.dy)),
-        onPanResponderRelease: (_, g) => {
-          if ((wide ? g.dx : g.dy) > SWIPE_CLOSE) closeAdded();
-          else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
-        },
-      }),
-    [drag, wide],
-  );
   const decided = recs.ready || waited;
-  const isToast = decided && (shown.current ?? recs).groups.length === 0;
+  if (decided && shown.current === null)
+    // decided once: what "+ Add" puts in the cart stays in the sheet, marked Added
+    shown.current = { groups: recs.groups, title: recs.title };
+  const sheet = shown.current !== null && shown.current.groups.length > 0;
+  const isToast = decided && !sheet;
+  // Ruling 553 (Emil Kowalski: feedback at once, never a silent wait): while the suggestions are
+  // read the "Added to cart" toast shows (after a short grace); the sheet takes its place if
+  // there are any, and the toast leaves under the dim
+  const toastOn = !sheet && (decided || grace);
+  useEffect(() => {
+    if (!toastOn || toastAt.current !== null) return;
+    toastAt.current = Date.now();
+    // one announcement for a screen reader (the toast itself is not a live region)
+    try {
+      AccessibilityInfo.announceForAccessibility?.('Added to cart');
+    } catch {
+      // no screen reader API (a test)
+    }
+  }, [toastOn]);
   useEffect(() => {
     if (!isToast) return;
-    const tm = setTimeout(closeAdded, TOAST_MS);
+    // 2 s from when the toast first showed (the wait counts), so it never stays over 2.5 s
+    const since = toastAt.current === null ? 0 : Date.now() - toastAt.current;
+    const tm = setTimeout(closeAdded, Math.max(TOAST_MIN_MS, TOAST_MS - since));
     return () => clearTimeout(tm);
   }, [isToast]);
-  if (!decided) return null;
-  // decided once: what "+ Add" puts in the cart stays in the sheet, marked Added
-  if (shown.current === null) shown.current = { groups: recs.groups, title: recs.title };
-  if (shown.current.groups.length === 0) return <AddedToast />;
   const add = async (p: ProductCard) => {
     if (busy) return;
     setBusy(p.id);
@@ -372,69 +376,65 @@ function Shown({
     fn();
   };
   return (
-    <Modal
-      transparent
-      visible
-      animationType={reduced ? 'none' : wide ? 'fade' : 'slide'}
-      onRequestClose={closeAdded}
-      statusBarTranslucent
-    >
-      <View style={[x.layer, !wide && { paddingLeft: insets.left, paddingRight: insets.right }]}>
-        <Pressable
-          style={x.scrim}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={closeAdded}
-        />
-        <Animated.View
-          style={[
-            x.sheet,
-            aside,
-            {
-              transform: wide
-                ? [{ translateX: Animated.add(slide, drag) }]
-                : [{ translateY: drag }],
-            },
-          ]}
-          accessibilityViewIsModal
-          {...pan.panHandlers}
-        >
-          {!wide && <View style={x.grip} />}
-          <ScrollView contentContainerStyle={x.scroll}>
-            <AddedSheetView
-              headRight={wide ? insets.right : 0}
-              line={cart?.lines.find((l) => l.product.id === added.productId)}
-              cart={cart}
-              title={shown.current.title}
-              groups={shown.current.groups}
-              added={addedIds}
-              busy={busy}
-              error={error}
+    <>
+      <AddedToast show={toastOn} bottom={TOAST_BOTTOM + insets.bottom} />
+      {sheet && shown.current && (
+        // Ruling 553 (review B1): the shared sheet, so it rises when it first shows and every
+        // close (✕, a tap outside, a swipe, Back, Cart, Proceed) plays its exit
+        <SheetModal onRequestClose={closeAdded} statusBarTranslucent>
+          <SheetScrim
+            style={[
+              x.layer,
+              x.layerDim,
+              !wide && { paddingLeft: insets.left, paddingRight: insets.right },
+            ]}
+          >
+            <SheetOutside style={x.fill} onClose={closeAdded} />
+            <SheetPanel
+              style={[x.sheet, aside]}
+              edge={wide ? 'right' : 'bottom'}
+              handle={false}
               onClose={closeAdded}
-              onCart={go(onCart)}
-              onReview={go(onReview)}
-              onAdd={(p) => void add(p)}
-              onProduct={onProduct ? (id) => go(() => onProduct(id))() : undefined}
-              onSeeMore={
-                onList
-                  ? (g) =>
-                      go(() =>
-                        g.group ? onList({ group: g.group }) : onProduct?.(added.productId),
-                      )()
-                  : undefined
-              }
-            />
-          </ScrollView>
-        </Animated.View>
-      </View>
-    </Modal>
+              accessibilityViewIsModal
+            >
+              {!wide && <View style={x.grip} />}
+              <ScrollView contentContainerStyle={x.scroll}>
+                <AddedSheetView
+                  headRight={wide ? insets.right : 0}
+                  line={cart?.lines.find((l) => l.product.id === added.productId)}
+                  cart={cart}
+                  title={shown.current.title}
+                  groups={shown.current.groups}
+                  added={addedIds}
+                  busy={busy}
+                  error={error}
+                  onClose={closeAdded}
+                  onCart={go(onCart)}
+                  onReview={go(onReview)}
+                  onAdd={(p) => void add(p)}
+                  onProduct={onProduct ? (id) => go(() => onProduct(id))() : undefined}
+                  onSeeMore={
+                    onList
+                      ? (g) =>
+                          go(() =>
+                            g.group ? onList({ group: g.group }) : onProduct?.(added.productId),
+                          )()
+                      : undefined
+                  }
+                />
+              </ScrollView>
+            </SheetPanel>
+          </SheetScrim>
+        </SheetModal>
+      )}
+    </>
   );
 }
 
 /**
  * Amazon's "Added to cart" (owner 27-11-2026), for the signed-in tree: after any Add to cart, a
  * sheet slides up (the page dimmed behind) when there are suggestions, else a small dark toast
- * in the middle for 2 s. Closed by the ✕, a tap outside, a swipe down or Back.
+ * for 2 s. Closed by the ✕, a tap outside, a swipe down or Back; each plays the sheet's exit.
  */
 export function AddedSheet(props: {
   onCart: () => void;
@@ -443,20 +443,17 @@ export function AddedSheet(props: {
   onList?: (q: ListQuery) => void;
 }) {
   const added = useAdded();
-  if (!added) return null;
-  return <Shown key={added.n} added={added} {...props} />;
+  return (
+    <SheetPresence show={added !== null}>
+      {added && <Shown key={added.n} added={added} {...props} />}
+    </SheetPresence>
+  );
 }
 
 const x = StyleSheet.create({
   layer: { flex: 1, justifyContent: 'flex-end' },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(15,17,17,0.45)',
-  },
+  fill: { flex: 1 },
+  layerDim: { backgroundColor: 'rgba(15,17,17,0.45)' },
   sheet: {
     maxHeight: '85%',
     width: '100%',
@@ -552,6 +549,7 @@ const x = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: t.btnPrimary,
   },
+  addInner: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   addDone: { backgroundColor: t.floor },
   addText: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
   addTextDone: { color: t.green700 },
@@ -564,7 +562,9 @@ const x = StyleSheet.create({
     bottom: 0,
     left: 0,
     alignItems: 'center',
-    justifyContent: 'center',
+    // Ruling 553 (Sonner): a toast sits at the bottom, just above the tab bar, where the store's
+    // switch toast is, not in the middle of the page
+    justifyContent: 'flex-end',
   },
   toast: {
     flexDirection: 'row',

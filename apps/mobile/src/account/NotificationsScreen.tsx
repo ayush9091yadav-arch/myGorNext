@@ -22,6 +22,7 @@ import { useAccountQuery } from './useAccountQuery';
 import { queryCache } from '../offline/cache';
 import { recordUsage } from '../usage';
 import { SkeletonListRows } from '../ui/Skeleton';
+import { pressedFx } from '../ui/ds';
 
 /** Stable props for the line (its effect keys on them). */
 const PUSH_ON = { push: true } as const;
@@ -76,7 +77,7 @@ export function BellButton({ count, onPress }: { count: number; onPress: () => v
       onPress={onPress}
       // L4 (UX review 09-12-2026): the 40 pt bell reaches 48 pt to the finger
       hitSlop={4}
-      style={n.bell}
+      style={({ pressed }) => [n.bell, pressed && pressedFx]}
     >
       <Icon name="bell" size={22} />
       {count > 0 && (
@@ -150,7 +151,7 @@ export function NotificationRow({
       accessibilityRole="link"
       accessibilityLabel={`${i.read ? '' : 'Unread: '}${i.title}. ${i.body}`}
       onPress={() => onOpen(i)}
-      style={[n.row, sep && n.rowSep]}
+      style={({ pressed }) => [n.row, sep && n.rowSep, pressed && pressedFx]}
     >
       <View style={[n.ic, !i.read && n.icUnread]}>
         <Icon name={GLYPH[i.kind]} size={20} color={i.read ? t.ink700 : t.ink900} />
@@ -270,7 +271,11 @@ export function NotificationsScreen({
               Notifications
             </Text>
             {unread > 0 && (
-              <Pressable accessibilityRole="button" onPress={() => void markAll()} style={n.all}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void markAll()}
+                style={({ pressed }) => [n.all, pressed && pressedFx]}
+              >
                 <Text style={n.allText}>Mark all as read</Text>
               </Pressable>
             )}
@@ -293,7 +298,11 @@ export function NotificationsScreen({
               ) : (
                 <View style={n.settings}>
                   <Text style={n.meta}>Notifications did not load.</Text>
-                  <Pressable accessibilityRole="button" onPress={q.retry} style={n.all}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={q.retry}
+                    style={({ pressed }) => [n.all, pressed && pressedFx]}
+                  >
                     <Text style={n.allText}>Try again</Text>
                   </Pressable>
                 </View>

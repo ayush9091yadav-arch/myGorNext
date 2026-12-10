@@ -16,7 +16,7 @@ import {
   type Product,
   type ShipTo,
 } from '@mygronext/shared';
-import { rnMock } from './rn-shim';
+import { flatten, rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
   ...rnMock(),
@@ -967,11 +967,7 @@ describe('self-pickup (Ruling 402)', () => {
       'GroNext delivers to your address',
       'Pick it up at a GroNext branch',
     ]);
-    const flat = (e: El) =>
-      Object.assign({}, ...(e.props['style'] as object[]).flat().filter(Boolean)) as Record<
-        string,
-        unknown
-      >;
+    const flat = (e: El) => flatten(e.props['style'] as never); // at rest (Ruling 553)
     const [on, off] = cards.map(flat) as [Record<string, unknown>, Record<string, unknown>];
     // owner 28-11: every option is a card with the same edge and radius; the chosen one gets the
     // accent edge and the light tint

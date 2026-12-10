@@ -9,7 +9,6 @@ import {
 } from 'react';
 import {
   Image,
-  Modal,
   Platform,
   Pressable,
   Share,
@@ -20,6 +19,7 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
+import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   BRAND_STORE_LETTERS,
@@ -100,6 +100,7 @@ import { useContentWidth, useRightInset, useStatusCorner, useWindow } from '../u
 import { gridCellPct, gridColumns, heroImageHeight } from '../ui/layout';
 import { SHEET_MAX, sheetAsideMax } from '../ui/layout';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { pressedFx } from '../ui/ds';
 
 /** The store's kit: the showcase's, else the brand's own (an older API sends none). */
 export function storeKit(d: Pick<BrandStore, 'brand' | 'showcase'>): BrandKit | null {
@@ -207,7 +208,7 @@ function AllProducts({
           accessibilityState={{ busy, disabled: busy }}
           disabled={busy}
           onPress={() => void showMore()}
-          style={m_.more}
+          style={({ pressed }) => [m_.more, pressed && pressedFx]}
         >
           <Text style={m_.moreText}>{busy ? 'Loading…' : 'Show more'}</Text>
         </Pressable>
@@ -373,7 +374,7 @@ export function SchemeSpot({
       accessibilityRole="link"
       accessibilityLabel={`${tag}: ${top.title}. Read the letter`}
       onPress={() => onOpen(top.id)}
-      style={bleed(b.scheme)}
+      style={({ pressed }) => [bleed(b.scheme), pressed && pressedFx]}
     >
       <View style={b.schemeIc}>
         <Icon name="percent" size={24} color="#0F1111" />
@@ -428,7 +429,12 @@ export function CategoryTiles({
             accessibilityRole="button"
             accessibilityLabel={`${title(g)}, ${productsText(g.count)}`}
             onPress={() => onGroup(g.slug)}
-            style={[b.ctTile, ctWide, { backgroundColor: i % 2 === 1 ? look.soft2 : look.soft }]}
+            style={({ pressed }) => [
+              b.ctTile,
+              ctWide,
+              { backgroundColor: i % 2 === 1 ? look.soft2 : look.soft },
+              pressed && pressedFx,
+            ]}
           >
             <View style={b.ctTileHead}>
               <Text style={b.ctTileBrand} numberOfLines={1}>
@@ -495,7 +501,7 @@ export function MosaicTiles({
             accessibilityRole="link"
             accessibilityLabel={`${t.headline}${t.sub ? `, ${t.sub}` : ''}. Shop now`}
             onPress={() => onOpen(t)}
-            style={b.mosaic}
+            style={({ pressed }) => [b.mosaic, pressed && pressedFx]}
           >
             <View style={{ height: h }}>
               <FocalArt
@@ -560,7 +566,7 @@ function SeeProducts({ total, onPress }: { total: number; onPress: () => void })
       accessibilityLabel={`See products, ${productsText(total)}`}
       onPress={onPress}
       hitSlop={4}
-      style={b.see}
+      style={({ pressed }) => [b.see, pressed && pressedFx]}
     >
       <Text style={b.seeText}>See products</Text>
     </Pressable>
@@ -652,7 +658,7 @@ export function StoreRow({ p, onOpen }: { p: ProductCard; onOpen: (id: string) =
       accessibilityRole="link"
       accessibilityLabel={p.name}
       onPress={() => onOpen(p.id)}
-      style={b.srow}
+      style={({ pressed }) => [b.srow, pressed && pressedFx]}
     >
       <View style={b.srowText}>
         <ClampedName style={b.srowName} lines={2} label={p.name}>
@@ -793,7 +799,7 @@ function Bar({
             accessibilityRole="button"
             accessibilityLabel="Search"
             onPress={() => onSearch(search.words)}
-            style={b.go}
+            style={({ pressed }) => [b.go, pressed && pressedFx]}
           >
             <Icon name="search" size={20} color={t.btnText} />
           </Pressable>
@@ -801,7 +807,7 @@ function Bar({
             accessibilityRole="button"
             accessibilityLabel="Close search"
             onPress={() => search.setOpen(false)}
-            style={b.iconBtn}
+            style={({ pressed }) => [b.iconBtn, pressed && pressedFx]}
           >
             <Icon name="close" size={20} color={t.ink900} />
           </Pressable>
@@ -819,7 +825,7 @@ function Bar({
           accessibilityLabel={`${d.brand.name} store sections`}
           accessibilityState={{ expanded: menu }}
           onPress={() => setMenu(true)}
-          style={b.iconBtn}
+          style={({ pressed }) => [b.iconBtn, pressed && pressedFx]}
         >
           <Icon name="menu" size={22} color={t.btnText} />
         </Pressable>
@@ -828,7 +834,7 @@ function Bar({
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={() => search.setOpen(true)}
-        style={b.iconBtn}
+        style={({ pressed }) => [b.iconBtn, pressed && pressedFx]}
       >
         <Icon name="search" size={22} color={t.btnText} />
       </Pressable>
@@ -852,7 +858,7 @@ function Bar({
                   accessibilityRole="tab"
                   accessibilityState={{ selected: sel }}
                   onPress={() => (isOffers ? onOffers() : onGroup(g))}
-                  style={b.tab}
+                  style={({ pressed }) => [b.tab, pressed && pressedFx]}
                 >
                   <Text style={[b.tabText, b.tabUpper, sel && b.tabTextOn]}>{x.label}</Text>
                   {sel && <View style={[b.tabLine, { backgroundColor: az.link }]} />}
@@ -866,7 +872,7 @@ function Bar({
             accessibilityRole="button"
             accessibilityLabel={`${on.label}, show the whole store`}
             onPress={() => onGroup(undefined)}
-            style={b.onChip}
+            style={({ pressed }) => [b.onChip, pressed && pressedFx]}
           >
             <Text style={b.onChipText} numberOfLines={1}>
               {on.label}
@@ -879,51 +885,51 @@ function Bar({
         accessibilityRole="button"
         accessibilityLabel={`Share the ${d.brand.name} store`}
         onPress={() => void shareStore(d)}
-        style={b.iconBtn}
+        style={({ pressed }) => [b.iconBtn, pressed && pressedFx]}
       >
         <Icon name={Platform.OS === 'android' ? 'share-android' : 'share'} size={22} />
       </Pressable>
-      {menu && (
-        <Modal transparent animationType="fade" onRequestClose={() => setMenu(false)}>
-          <Pressable
-            style={[b.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}
-            onPress={() => setMenu(false)}
-            accessibilityLabel="Close"
-          >
-            <Pressable
-              style={[b.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
-              accessibilityRole="menu"
-              onPress={() => undefined}
-            >
-              <Text style={b.sheetTitle} accessibilityRole="header">
-                {`${d.brand.name} store`}
-              </Text>
-              {tabs.map((x) => {
-                const isOffers = x.key === 'offers';
-                const g = 'group' in x ? x.group : undefined;
-                const sel = isOffers ? offers : !offers && group === g;
-                return (
-                  <Pressable
-                    key={x.key}
-                    accessibilityRole="menuitem"
-                    accessibilityLabel={x.label}
-                    accessibilityState={{ selected: sel }}
-                    onPress={() => {
-                      setMenu(false);
-                      if (isOffers) onOffers();
-                      else onGroup(g);
-                    }}
-                    style={b.sheetRow}
-                  >
-                    <Text style={[b.sheetText, sel && b.sheetTextOn]}>{x.label}</Text>
-                    {sel && <Icon name="check" size={18} color={az.link} />}
-                  </Pressable>
-                );
-              })}
-            </Pressable>
-          </Pressable>
-        </Modal>
-      )}
+      <SheetPresence show={menu}>
+        {menu && (
+          <SheetModal onRequestClose={() => setMenu(false)}>
+            <SheetScrim style={[b.scrim, { paddingLeft: insets.left, paddingRight: sheetRight }]}>
+              <SheetOutside style={b.outside} onClose={() => setMenu(false)} />
+              <SheetPanel
+                style={[b.sheet, aside !== undefined && { alignSelf: 'flex-end', maxWidth: aside }]}
+                onClose={() => setMenu(false)}
+              >
+                <View accessibilityRole="menu">
+                  <Text style={b.sheetTitle} accessibilityRole="header">
+                    {`${d.brand.name} store`}
+                  </Text>
+                  {tabs.map((x) => {
+                    const isOffers = x.key === 'offers';
+                    const g = 'group' in x ? x.group : undefined;
+                    const sel = isOffers ? offers : !offers && group === g;
+                    return (
+                      <Pressable
+                        key={x.key}
+                        accessibilityRole="menuitem"
+                        accessibilityLabel={x.label}
+                        accessibilityState={{ selected: sel }}
+                        onPress={() => {
+                          setMenu(false);
+                          if (isOffers) onOffers();
+                          else onGroup(g);
+                        }}
+                        style={({ pressed }) => [b.sheetRow, pressed && pressedFx]}
+                      >
+                        <Text style={[b.sheetText, sel && b.sheetTextOn]}>{x.label}</Text>
+                        {sel && <Icon name="check" size={18} color={az.link} />}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </SheetPanel>
+            </SheetScrim>
+          </SheetModal>
+        )}
+      </SheetPresence>
     </Band>
   );
 }
@@ -1356,7 +1362,15 @@ const b = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.45)',
     textShadowRadius: 8,
   },
-  heroInk: { color: '#0F1111', textAlign: 'left', textShadowRadius: 0 },
+  // v3 audit: dark words on the plain band carry no shadow at all (the shadow colour had stayed
+  // and drew a grey halo on the web)
+  heroInk: {
+    color: '#0F1111',
+    textAlign: 'left',
+    textShadowRadius: 0,
+    textShadowColor: 'transparent',
+    textShadowOffset: { width: 0, height: 0 },
+  },
   // owner 27-11: a calm white promo card (Amazon's), never a dark band
   scheme: {
     flexDirection: 'row',
@@ -1517,6 +1531,7 @@ const b = StyleSheet.create({
   },
   onChipText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.btnText },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },
+  outside: { flex: 1 },
   sheet: {
     paddingTop: 12,
     paddingBottom: 28,

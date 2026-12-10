@@ -43,11 +43,13 @@ import { queryCache } from '../offline/cache';
 import { DeliveryChoiceView, PickupBlockText, RadioMark, optStyles } from './Delivery';
 import { useOfflineStatus } from '../offline/useOffline';
 import { success, warning } from '../haptics';
+import { Enter, PopIn } from '../ui/Enter';
 import { ORDER_MAYBE_SENT, errorCode, errorText, orderingApi, outcomeUnknown } from './api';
 import { unitsText } from './model';
 import { Block, Btn, o } from './ui';
 import { useReadable } from '../ui/Readable';
 import { GstRows, useGstSplit, type GstSplit } from './gst';
+import { pressedFx } from '../ui/ds';
 
 /** The ship-to picker: the firm's SAP addresses only (Ruling 247). */
 export function ShipToPicker({
@@ -86,7 +88,7 @@ export function ShipToPicker({
               disabled={disabled}
               onPress={() => onOpen(true)}
               hitSlop={8}
-              style={v.change}
+              style={({ pressed }) => [v.change, pressed && pressedFx]}
             >
               <Text style={v.changeText}>Change</Text>
             </Pressable>
@@ -108,7 +110,12 @@ export function ShipToPicker({
               onPick(a.id);
               onOpen?.(false);
             }}
-            style={[optStyles.opt, v.addr, on && optStyles.optOn]}
+            style={({ pressed }) => [
+              optStyles.opt,
+              v.addr,
+              on && optStyles.optOn,
+              pressed && pressedFx,
+            ]}
           >
             <View style={v.addrMark}>
               <RadioMark on={on} />
@@ -204,7 +211,7 @@ function BlockHead({
           disabled={change.disabled}
           onPress={change.onPress}
           hitSlop={8}
-          style={v.change}
+          style={({ pressed }) => [v.change, pressed && pressedFx]}
         >
           <Text style={v.changeText}>Change</Text>
         </Pressable>
@@ -560,24 +567,31 @@ export function SentView({
   return (
     <>
       <Band style={[o.head, v.sentHead]}>
-        <View style={v.tick}>
-          <Icon name="check" size={30} color={t.green700} />
-        </View>
-        <Text style={o.title} accessibilityRole="header">
-          Order request sent
-        </Text>
-        <Text style={v.ref}>{orderRef}</Text>
-        <Text style={[o.body, v.center]}>
-          GroNext has your order request. GroNext team will confirm it, and you can follow it in
-          Your orders.
-        </Text>
-        <Text style={[o.sub, v.center]}>{ORDER_STATUS_DELAY_NOTE}</Text>
+        {/* Ruling 553: a rare moment, so it lands: the tick, then the words in order */}
+        <PopIn>
+          <View style={v.tick}>
+            <Icon name="check" size={30} color={t.green700} />
+          </View>
+        </PopIn>
+        <Enter index={1} style={v.sentLine}>
+          <Text style={o.title} accessibilityRole="header">
+            Order request sent
+          </Text>
+          <Text style={v.ref}>{orderRef}</Text>
+        </Enter>
+        <Enter index={2} style={v.sentLine}>
+          <Text style={[o.body, v.center]}>
+            GroNext has your order request. GroNext team will confirm it, and you can follow it in
+            Your orders.
+          </Text>
+          <Text style={[o.sub, v.center]}>{ORDER_STATUS_DELAY_NOTE}</Text>
+        </Enter>
       </Band>
       <Block>
-        <View style={v.sentBtns}>
+        <Enter index={3} style={v.sentBtns}>
           <Btn label="View order" onPress={onOrder} />
           <Btn label="Back to Shop" tone="plain" onPress={onShop} />
-        </View>
+        </Enter>
       </Block>
     </>
   );
@@ -1016,6 +1030,7 @@ const v = StyleSheet.create({
   },
   center: { textAlign: 'center' },
   sentBtns: { gap: 10 },
+  sentLine: { alignItems: 'center', gap: 8 },
   notice: {
     padding: 16,
     fontFamily: fontFamily.regular,

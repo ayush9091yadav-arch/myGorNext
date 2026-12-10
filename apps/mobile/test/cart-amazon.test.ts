@@ -334,12 +334,13 @@ describe('app: Added to cart (owner 27-11)', () => {
     expect(store.peekAdded()).toBeNull();
     expect(src('ordering/context.tsx')).toMatch(/if \(r\.cart !== null\) showAdded\(productId\);/);
     expect(src('Home.tsx')).toContain('<AddedSheet');
-    // reduced motion: no slide
-    expect(src('ordering/AddedSheet.tsx')).toContain(
-      "animationType={reduced ? 'none' : wide ? 'fade' : 'slide'}",
-    );
+    // Ruling 553 (review B1): the shared sheet (its own rise and exit, Reduce Motion a fade, the
+    // Modal never slides), kept on screen by a presence so every close plays the exit
+    expect(src('ordering/AddedSheet.tsx')).toContain('<SheetModal onRequestClose={closeAdded}');
+    expect(src('ordering/AddedSheet.tsx')).toContain('<SheetPresence show={added !== null}>');
+    expect(src('ui/Sheet.tsx')).toContain('animationType="none"');
     // Ruling 497: wide, a full-height panel from the right
-    expect(src('ordering/AddedSheet.tsx')).toContain('translateX: Animated.add(slide, drag)');
+    expect(src('ordering/AddedSheet.tsx')).toContain("edge={wide ? 'right' : 'bottom'}");
   });
 });
 

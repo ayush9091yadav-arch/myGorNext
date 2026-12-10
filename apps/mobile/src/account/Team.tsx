@@ -11,6 +11,7 @@ import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import { HelpCard, SectionHeader, Sheet } from './ui';
 import { useAccountQuery } from './useAccountQuery';
+import { pressedFx } from '../ui/ds';
 
 /**
  * GroNext team (plan 9, rulings 139-140), as on the web: per category the name the API
@@ -47,7 +48,7 @@ function TeamRow({ card }: { card: TeamCard }) {
           accessibilityRole="link"
           accessibilityLabel={`Call GroNext about ${teamCardLabel(card)}`}
           onPress={() => void Linking.openURL(callUrl)}
-          style={k.call}
+          style={({ pressed }) => [k.call, pressed && pressedFx]}
         >
           <Icon name="phone" size={18} />
           <Text style={k.callText}>Call GroNext</Text>
@@ -89,7 +90,11 @@ export function TeamSheetView({
         </>
       )}
       {showReport && (
-        <Pressable accessibilityRole="link" onPress={onReport} style={k.report}>
+        <Pressable
+          accessibilityRole="link"
+          onPress={onReport}
+          style={({ pressed }) => [k.report, pressed && pressedFx]}
+        >
           <Text style={k.reportText}>Report a problem</Text>
           <Icon name="chevron" size={16} color={t.link} />
         </Pressable>

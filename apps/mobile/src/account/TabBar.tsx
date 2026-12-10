@@ -10,12 +10,14 @@ import {
   MOTION,
   animateTo,
   badgePops,
+  easeInOut,
   easeOut,
   nativeDriver,
   tabSlideFrom,
   useAnimatedValue,
   useReduceMotionSafe,
 } from '../ui/motion';
+import { pressedFx } from '../ui/ds';
 
 /** The rail's item height (s.tabRail), the step its bar slides by. */
 const RAIL_STEP = 64;
@@ -42,7 +44,7 @@ function useTabSlide(index: number, step: number): Animated.Value | null {
     useEffect(() => {
       const from = pending.current;
       pending.current = null;
-      if (v && from !== null) animateTo(v, 0, MOTION.tabMs);
+      if (v && from !== null) animateTo(v, 0, MOTION.tabMs, easeInOut());
     }, [v, index]);
   } catch {
     return null;
@@ -149,7 +151,7 @@ export function TabBar({
         }
         accessibilityState={{ selected: on }}
         onPress={() => onPick(tab)}
-        style={[s.tab, rail && s.tabRail]}
+        style={({ pressed }) => [s.tab, rail && s.tabRail, pressed && pressedFx]}
       >
         {on &&
           (slide ? (
@@ -287,6 +289,11 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900 },
+  badgeText: {
+    fontFamily: fontFamily.bold,
+    fontSize: 12,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
   labelOn: { fontFamily: fontFamily.semibold, color: az.link },
 });

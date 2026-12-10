@@ -95,7 +95,7 @@ describe('the stack (Ruling 388)', () => {
     expect(SLIDE_MS.android).toBeGreaterThanOrEqual(220);
     expect(SLIDE_MS.android).toBeLessThanOrEqual(280);
     expect(tabFadeFor(false)).toBe(TAB_FADE_MS);
-    expect(TAB_FADE_MS).toBe(150);
+    expect(TAB_FADE_MS).toBe(120); // Ruling 553 (was 150)
     expect(tabFadeFor(true)).toBe(0);
   });
 

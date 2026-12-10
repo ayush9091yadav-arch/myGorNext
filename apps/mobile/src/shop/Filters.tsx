@@ -34,6 +34,7 @@ import { Pill } from '../account/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { SORT_CHIP, fromSlug, mayPrice } from './model';
 import { WideFrame } from '../ui/WideFrame';
+import { pressedFx } from '../ui/ds';
 
 /*
  * Ruling 342: the Shop list's filters on the phone, as Sales Connect's Stocks page has them,
@@ -94,7 +95,7 @@ function Choice({
       accessibilityState={round ? { selected: on } : { checked: on }}
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       onPress={onPress}
-      style={f.row}
+      style={({ pressed }) => [f.row, pressed && pressedFx]}
     >
       <View style={[round ? f.radio : f.box, on && f.markOn]}>
         {on && (round ? <View style={f.dot} /> : <Icon name="check" size={14} color={t.ink900} />)}
@@ -120,7 +121,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function SeeAll({ n, open, onPress }: { n: number; open: boolean; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={f.seeAll}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [f.seeAll, pressed && pressedFx]}
+    >
       <Text style={f.seeAllText}>{open ? 'See fewer' : `See all ${n}`}</Text>
     </Pressable>
   );
@@ -210,7 +215,7 @@ export function FilterSheetView({
             accessibilityRole="button"
             accessibilityLabel="Close filters"
             onPress={onClose}
-            style={f.close}
+            style={({ pressed }) => [f.close, pressed && pressedFx]}
           >
             <Icon name="close" size={22} />
           </Pressable>
@@ -305,7 +310,7 @@ export function FilterSheetView({
                             },
                       )
                     }
-                    style={[f.band, on && f.bandOn]}
+                    style={({ pressed }) => [f.band, on && f.bandOn, pressed && pressedFx]}
                   >
                     <Text style={[f.bandText, on && f.bandTextOn]}>{label}</Text>
                   </Pressable>
@@ -373,7 +378,11 @@ export function FilterSheetView({
         </Section>
       </EdgeScroll>
       <View style={[f.foot, { paddingBottom: 12 + bottomInset }]}>
-        <Pressable accessibilityRole="button" onPress={onClear} style={f.clear}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onClear}
+          style={({ pressed }) => [f.clear, pressed && pressedFx]}
+        >
           <Text style={f.clearText}>Clear all</Text>
         </Pressable>
         <View style={f.grow}>
@@ -430,7 +439,7 @@ export function SortPill({ label, onPress }: { label: string; onPress: () => voi
       accessibilityRole="button"
       accessibilityLabel={`Sort by, ${label}`}
       onPress={onPress}
-      style={f.quick}
+      style={({ pressed }) => [f.quick, pressed && pressedFx]}
     >
       <Text style={f.quickText}>Sort: {label}</Text>
     </Pressable>
@@ -504,7 +513,7 @@ export function FilterBar({
             accessibilityRole="button"
             accessibilityLabel={n > 0 ? `Filters, ${n} on` : 'Filters'}
             onPress={onFilters}
-            style={[f.barBtn, n > 0 && f.barBtnOn]}
+            style={({ pressed }) => [f.barBtn, n > 0 && f.barBtnOn, pressed && pressedFx]}
           >
             <Icon name="filter" size={18} color={t.ink900} />
             <Text style={f.barBtnText}>Filters{n > 0 ? ` (${n})` : ''}</Text>
@@ -518,7 +527,7 @@ export function FilterBar({
               key={x.label}
               accessibilityRole="button"
               onPress={() => onQuery(x.next)}
-              style={f.quick}
+              style={({ pressed }) => [f.quick, pressed && pressedFx]}
             >
               <Text style={f.quickText}>{x.label}</Text>
             </Pressable>
@@ -536,7 +545,7 @@ export function FilterBar({
               accessibilityRole="button"
               accessibilityLabel={`Remove ${c.label}`}
               onPress={() => onQuery(c.without)}
-              style={f.applied}
+              style={({ pressed }) => [f.applied, pressed && pressedFx]}
             >
               <Text style={f.appliedText} numberOfLines={1}>
                 {c.label}
@@ -548,7 +557,7 @@ export function FilterBar({
             <Pressable
               accessibilityRole="button"
               onPress={() => onQuery(withoutFilters(query))}
-              style={f.clearChip}
+              style={({ pressed }) => [f.clearChip, pressed && pressedFx]}
             >
               <Text style={f.clearText}>Clear all</Text>
             </Pressable>

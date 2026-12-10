@@ -4,6 +4,7 @@ import { READABLE_MAX, centrePad, contentWidth, readableCapped, statusCorner } f
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { WideFrame } from '../ui/WideFrame';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 439 (owner 25-11-2026, "full screen like amazon"): the search as its own screen, as in
@@ -74,7 +75,7 @@ export function SearchScreen({
               accessibilityRole="button"
               accessibilityLabel="Back"
               onPress={onBack}
-              style={s.back}
+              style={({ pressed }) => [s.back, pressed && pressedFx]}
               hitSlop={4}
             >
               <Icon name="back" size={22} color={t.ink900} />
@@ -99,7 +100,7 @@ export function SearchScreen({
                   accessibilityRole="button"
                   accessibilityLabel="Clear search"
                   onPress={onClear}
-                  style={s.clear}
+                  style={({ pressed }) => [s.clear, pressed && pressedFx]}
                 >
                   <Icon name="close" size={18} color={t.ink700} />
                 </Pressable>

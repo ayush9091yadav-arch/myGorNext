@@ -316,7 +316,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     expect(home).toMatch(/items=\{ordering\?\.lines \?\? 0\}/);
     expect(home).toMatch(/showFirmToast\(switchedText\(firm\.name, mayOrder\(me\)\), firm\.id\)/);
     expect(src('home/FirmSwitch.tsx')).toMatch(
-      /<Modal visible transparent animationType="slide" onRequestClose=\{onClose\}>/,
+      /<SheetModal onRequestClose=\{onClose\}>/, // Ruling 553: the sheet's own slide, the dim fades
     );
     const you = src('account/AccountScreen.tsx');
     expect(you.indexOf('<PartnerCard')).toBeGreaterThan(you.indexOf('Hello, {me.firm.name}'));

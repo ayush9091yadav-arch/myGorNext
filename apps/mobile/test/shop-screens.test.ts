@@ -434,7 +434,7 @@ describe('shop menu (decisions 106, 124)', () => {
       nav: { open: vi.fn() },
     });
     const tile = all(tree).find((e) => e.props['accessibilityLabel'] === 'Laptops, 4 items');
-    const style = Object.assign({}, ...(tile?.props['style'] as object[]).filter(Boolean));
+    const style = flatten(tile?.props['style'] as never) as Record<string, number>;
     expect(style.width).toBe(83); // (390 - 96 - 24 - 2 * 10) / 3
     expect(style.borderWidth ?? 0).toBe(0);
     expect(style.shadowOpacity ?? 0).toBe(0);

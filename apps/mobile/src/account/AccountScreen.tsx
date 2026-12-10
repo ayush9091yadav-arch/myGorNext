@@ -48,6 +48,7 @@ import { amount } from './OutstandingScreen';
 import { istParts } from './ui';
 import { PartnerCard } from '../home/FirmSwitch';
 import { followDeletionState } from './erased';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 501: the "Delete my account" row, a plain list row above Log out. A second line says
@@ -169,7 +170,7 @@ function Devices({
                 accessibilityLabel={d.current ? 'Log out this device' : `Log out ${deviceName(d)}`}
                 disabled={busy !== null}
                 onPress={() => void logOutOne(d)}
-                style={a.act}
+                style={({ pressed }) => [a.act, pressed && pressedFx]}
               >
                 <Text style={a.actText}>
                   {busy === d.id ? 'Please wait…' : 'Log out this device'}
@@ -189,7 +190,11 @@ function Devices({
       {/* Ruling 501: Delete my account, a list row above Log out */}
       {onDelete && !confirm && <DeleteAccountRow note={deleteNote} onPress={onDelete} />}
       {onLogout && !confirm && (
-        <Pressable accessibilityRole="button" onPress={onLogout} style={a.act}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onLogout}
+          style={({ pressed }) => [a.act, pressed && pressedFx]}
+        >
           <Text style={a.actText}>Log out</Text>
         </Pressable>
       )}
@@ -197,7 +202,7 @@ function Devices({
         <Pressable
           accessibilityRole="button"
           onPress={() => setConfirm(true)}
-          style={[a.act, a.danger]}
+          style={({ pressed }) => [a.act, a.danger, pressed && pressedFx]}
         >
           <Text style={[a.actText, h.red]}>Log out all devices</Text>
         </Pressable>
@@ -207,16 +212,22 @@ function Devices({
           <Text style={a.name}>Log out all devices?</Text>
           <Text style={h.sub}>You will need a new code on every device, this one too.</Text>
           <View style={a.confirmActs}>
-            <Pressable accessibilityRole="button" onPress={() => setConfirm(false)} style={a.act}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setConfirm(false)}
+              style={({ pressed }) => [a.act, pressed && pressedFx]}
+            >
               <Text style={a.actText}>Cancel</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               disabled={busy !== null}
               onPress={() => void logOutAll()}
-              style={[a.act, a.primary]}
+              // v3 audit (taste-skill, ui-ux-pro-max): a step that cannot be undone is red, never the
+              // yellow main button
+              style={({ pressed }) => [a.act, a.dangerFill, pressed && pressedFx]}
             >
-              <Text style={a.actText}>Log out everywhere</Text>
+              <Text style={[a.actText, a.dangerText]}>Log out everywhere</Text>
             </Pressable>
           </View>
         </View>
@@ -368,7 +379,7 @@ export function OutstandingCardView({
       accessibilityRole="link"
       accessibilityLabel={`Outstanding ${formatDrCr(total)}${late ? `, overdue ${formatInr(overdue)}` : ''}`}
       onPress={onPress}
-      style={a.due}
+      style={({ pressed }) => [a.due, pressed && pressedFx]}
     >
       <View style={a.dueMain}>
         <Text style={a.dueLabel}>Outstanding</Text>
@@ -404,7 +415,7 @@ export function RecentInvoicesView({
             accessibilityRole="link"
             accessibilityLabel={`Open IN ${x.number}`}
             onPress={() => onOpen(x)}
-            style={a.railCard}
+            style={({ pressed }) => [a.railCard, pressed && pressedFx]}
           >
             <View style={a.railTop}>
               <TypeChip code={x.code} />
@@ -736,6 +747,8 @@ const a = StyleSheet.create({
   },
   actText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   danger: { borderColor: t.red700 },
+  dangerFill: { backgroundColor: t.red700, borderColor: t.red700 },
+  dangerText: { color: '#FFFFFF' },
   primary: { backgroundColor: t.btnPrimary, borderColor: t.btnPrimary },
   confirm: {
     gap: 6,

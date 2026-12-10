@@ -34,6 +34,7 @@ import { BrandLogo } from './BrandLogo';
 import { BackRow, CatalogueNotice, Photo } from './ui';
 import type { ShopNav, ShopRoute } from './model';
 import { useWindow } from '../ui/useLayout';
+import { pressedFx } from '../ui/ds';
 
 /*
  * Ruling 416 (owner 23-11-2026): "Explain to customer" on the phone. A screen on the Shop stack
@@ -297,7 +298,7 @@ function Tick({ label, on, onPress }: { label: string; on: boolean; onPress: () 
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
       onPress={onPress}
-      style={x_.tick}
+      style={({ pressed }) => [x_.tick, pressed && pressedFx]}
     >
       <View style={[x_.box, on && x_.boxOn]}>
         {on && <Icon name="check" size={14} color={t.btnText} />}

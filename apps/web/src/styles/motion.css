@@ -1,0 +1,124 @@
+/*
+ * Ruling 553: the web's motion, on Emil Kowalski's rules (the same as the phone app's).
+ * Strong ease-out for things that enter, leave or are pressed; ease-in-out for something moving
+ * across the page; the iOS / Vaul drawer curve for sheets. Nothing waits for a motion: every
+ * one is a transition or a short entrance on what is already usable. Reduced motion: base.css
+ * cuts every duration to nothing. CSS only (no library): about 2 KB. (The photo move into the
+ * product page was dropped after review S5: it did not show reliably; see CHANGES.md.)
+ */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 160ms;
+  --dur-sheet: 320ms;
+  --dur-fade: 220ms;
+  --dur-toast: 300ms;
+}
+
+/* ---- press: a button sinks to 0.97, a card or row link to 0.985; it acts on release as before.
+   Review S3: inside :where() (no specificity), so a component's own transition or transform
+   (the login button's colour fade, .dd-btn, .hh-step, .pp-fam-opt) still wins; the login screens
+   are left out altogether (docs/design/login-values.md). */
+:where(
+    button:not(:disabled),
+    a.store-card,
+    a.sc-card,
+    a.hh-card,
+    .dense-row,
+    a[href^='#product/']
+  ):where(:not(.login *)) {
+  transition: transform var(--dur-press) var(--ease-out);
+}
+:where(button:not(:disabled):active):where(:not(.login *)) {
+  transform: scale(0.97);
+}
+:where(a.store-card, a.sc-card, a.hh-card, .dense-row, a[href^='#product/']):where(:active) {
+  transform: scale(0.985);
+}
+/* text links stay still (a transform on inline text reads as a jump) */
+:where(a.link, .link):where(:active) {
+  transform: none;
+}
+
+/* ---- sheets and dialogs: the dim fades, the sheet rises on the drawer curve */
+.fs-scrim,
+.xp-back,
+.sch-pop-back {
+  animation: mg-fade var(--dur-fade) var(--ease-out) backwards;
+}
+/* nit: 'backwards' (not 'both'): no transform is left filling on a sheet once it is in place */
+.fs-sheet,
+.fsheet,
+.sch-pop {
+  animation: mg-rise var(--dur-sheet) var(--ease-drawer) backwards;
+}
+/* a centred dialog on a computer grows from 0.96, never from nothing */
+@media (min-width: 768px) {
+  .fs-sheet,
+  .sch-pop {
+    animation-name: mg-pop;
+    animation-duration: 240ms;
+    animation-timing-function: var(--ease-out);
+  }
+}
+/* nit: the explainer and share panels are centred from 900 px (600 px for the share card) */
+@media (min-width: 900px) {
+  .fsheet.xp {
+    animation-name: mg-pop;
+    animation-duration: 240ms;
+    animation-timing-function: var(--ease-out);
+  }
+}
+@media (min-width: 600px) {
+  .fsheet.xp.sc {
+    animation-name: mg-pop;
+    animation-duration: 240ms;
+    animation-timing-function: var(--ease-out);
+  }
+}
+[role='alertdialog'] {
+  animation: mg-pop 200ms var(--ease-out) backwards;
+}
+
+/* ---- toasts rise 16 px and fade, as Sonner's. Review S2: the rise is the separate `translate`
+   property, so the toast's own centring (transform: translateX(-50%)) is never replaced */
+.fs-toast {
+  animation: mg-toast var(--dur-toast) var(--ease-out) backwards;
+}
+
+@keyframes mg-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mg-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes mg-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes mg-toast {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(
+      button:not(:disabled),
+      a.store-card,
+      a.sc-card,
+      a.hh-card,
+      .dense-row,
+      a[href^='#product/']
+    ):where(:active) {
+    transform: none;
+  }
+}

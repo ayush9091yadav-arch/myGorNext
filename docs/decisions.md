@@ -4567,3 +4567,31 @@ Left out, because the day's main already decided otherwise:
 
 Proof: `reports/2026-12-09-redesign-apply/` (outside the repo; made-up data; phone 390 and iPad 820, before and after
 on the same data). Ships as an OTA (JS only). Undo: revert the branch `redesign/apply-2026-12-09`; nothing is stored.
+
+## Ruling 553 (owner 10-12-2026, APPROVED): motion on Emil Kowalski's rules, sheets you can drag, toasts, press feedback everywhere
+
+**APPROVED by the owner, 10-12-2026** (after the redesign gallery: "Update myGroNext"). Branch `redesign/v3-research`; proof and reasons in `reports/2026-12-09-redesign-v3/`
+(outside the repo). Presentation and interaction only: no API call, data, permission, role, navigation target,
+validation or error condition changes; every testID and accessibility label is kept (two back labels now say "You",
+the tab's name, instead of "Account").
+
+(a) **Curves**: every app and web motion uses three curves (ease-out `0.23,1,0.32,1`; ease-in-out `0.77,0,0.175,1`;
+sheet `0.32,0.72,0,1`) instead of the weaker built-in cubic. Badge pop 1.12 (was 1.2); tab fade 120 ms from 0.5.
+(b) **Sheets**: one shared sheet (`ui/Sheet.tsx`); the backdrop fades while the sheet rises (it used to slide up with
+it); the sheet travels its own height, every close (its own buttons too) plays the exit while the close itself happens
+at once, and the dim follows the sheet's position. A drag from the sheet's head (its top 64 pt, measured where the panel
+is on screen) follows the finger and closes on a flick (0.45 pt/ms) or past 40%. Added to cart: the sheet when
+suggestions arrive within 300 ms, else a toast above the sticky Add to cart bar (2 s from when it shows, at most about
+3 s, one screen-reader announcement); both use the shared sheet's motion and leave with an exit.
+(c) **Press feedback**: every tappable control that had none dims while pressed (187 controls).
+(d) **Entrances** only on rare screens (Order sent, empty states). No stagger on daily lists.
+(e) **Web**: press scale on buttons and cards (zero specificity, the login screens left out), sheet and backdrop
+entrances, all off under reduced motion. The photo move into the product page was tried and dropped (not reliable).
+(g) **Small motion that explains**: a button's words cross-fade when they change after a tap (Add to cart → Added ✓);
+scheme progress bars fill to their value. Neither delays anything; both are off under Reduce Motion.
+(f) **Fixes found by the reviews**: the iPad product gallery is one photo wide (the title had wrapped a letter a line);
+the cart's "Saving your cart changes…" shares the "incl. GST" line (the lines no longer jump, no blank band); brand circles without a logo
+show two initials; the announcement bell keeps its size; the plain brand hero has no shadow halo.
+
+Kept as the owner chose: yellow "Send order request" (owner 28-11; `design-tokens.md`'s btnBuy line is older), tab
+fade, the own-built screen slide, Home slider auto-advance, login motion. Undo: revert the branch; nothing is stored.

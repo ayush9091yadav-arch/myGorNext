@@ -37,6 +37,7 @@ import { EmptyState } from '../ui/EmptyState';
 import type { ShopNav } from './model';
 import { CardBadges, badgeWords } from './Badges';
 import { CardPrice, Photo, TileGrid, priceView } from './ui';
+import { pressedFx } from '../ui/ds';
 
 /*
  * Ruling 386 (owner 23-11-2026: one search result "looks a lot empty"), the app's version of
@@ -79,7 +80,7 @@ export function ResultRowView({
         accessibilityRole="link"
         accessibilityLabel={`${p.name}${badgeWords(cardBadges(p))}`}
         onPress={() => onOpen(p.id)}
-        style={x.press}
+        style={({ pressed }) => [x.press, pressed && pressedFx]}
       >
         <View style={x.art}>
           <Photo id={p.photo?.id} similar={p.photo?.similar} />
@@ -310,7 +311,7 @@ export function SearchFix({
         accessibilityRole="link"
         onPress={() => onQuery(line.insteadQuery)}
         hitSlop={8}
-        style={x.fixInstead}
+        style={({ pressed }) => [x.fixInstead, pressed && pressedFx]}
       >
         <Text style={x.fixInsteadText}>Search instead for {line.instead}</Text>
       </Pressable>

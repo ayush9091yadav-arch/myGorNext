@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { useCallUrl } from '../contact';
+import { pressedFx } from '../ui/ds';
 
 /** The app's store page, or null when this build does not know it (Ruling 226). */
 export function storeLink(
@@ -53,7 +54,7 @@ export function UpgradeScreen() {
         <Pressable
           accessibilityRole="link"
           onPress={() => void Linking.openURL(link.url)}
-          style={s.main}
+          style={({ pressed }) => [s.main, pressed && pressedFx]}
         >
           <Text style={s.mainText}>{link.label}</Text>
         </Pressable>
@@ -62,7 +63,7 @@ export function UpgradeScreen() {
         <Pressable
           accessibilityRole="link"
           onPress={() => void Linking.openURL(callUrl)}
-          style={s.quiet}
+          style={({ pressed }) => [s.quiet, pressed && pressedFx]}
         >
           <Text style={s.quietText}>Call GroNext</Text>
         </Pressable>

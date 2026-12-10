@@ -124,8 +124,15 @@ const press = (e: El | undefined) => {
   expect(e).toBeDefined();
   (e?.props['onPress'] as () => void)();
 };
+// a style may be a function of the press (Ruling 553): read it at rest
 const flat = (s: unknown): Record<string, unknown> =>
-  Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : s ? { ...(s as object) } : {};
+  typeof s === 'function'
+    ? flat((s as (x: { pressed: boolean }) => unknown)({ pressed: false }))
+    : Array.isArray(s)
+      ? Object.assign({}, ...s.map(flat))
+      : s
+        ? { ...(s as object) }
+        : {};
 /** The grey blocks in a tree (the pulse is a leaf, its children are still expanded). */
 const greyBlocks = (tree: unknown) =>
   all(tree).filter(

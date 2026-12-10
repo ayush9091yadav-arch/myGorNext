@@ -141,7 +141,7 @@ export interface Transition {
 /** iOS 280 ms; Android the same slide, a little quicker (250 ms). */
 export const SLIDE_MS = { ios: 280, android: 250 } as const;
 /** A bottom tab change: a quick fade in, never a slide (Amazon does not slide tabs). */
-export const TAB_FADE_MS = 150;
+export const TAB_FADE_MS = 120;
 
 /** The push and pop motion: none at all with Reduce Motion on. */
 export function transitionFor(reduceMotion: boolean, os: string): Transition {

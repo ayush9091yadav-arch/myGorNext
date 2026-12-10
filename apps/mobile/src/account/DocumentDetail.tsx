@@ -56,6 +56,7 @@ import { useAccountQuery } from './useAccountQuery';
 import { AsOf, Notice, Sheet, TypeChip } from './ui';
 import { useUsageView } from '../usage';
 import { StackView } from '../nav/StackView';
+import { pressedFx } from '../ui/ds';
 
 const TITLE = DOCUMENT_TITLES;
 
@@ -206,7 +207,7 @@ export function LineRow({
               accessibilityState={{ busy: buying === true, disabled: buying === true }}
               disabled={buying === true}
               onPress={() => onBuy(line)}
-              style={x.buyBtn}
+              style={({ pressed }) => [x.buyBtn, pressed && pressedFx]}
             >
               <Icon name="cart" size={16} color={t.ink900} />
               <Text style={x.buyText}>{buying ? 'Adding…' : 'Buy again'}</Text>
@@ -253,7 +254,7 @@ export function FoldRow({
           accessibilityState={{ expanded: open }}
           accessibilityLabel={title}
           onPress={onToggle}
-          style={x.secRow}
+          style={({ pressed }) => [x.secRow, pressed && pressedFx]}
         >
           <View style={x.secLead}>
             <Text style={x.secTitle} accessibilityRole="header">
@@ -351,7 +352,12 @@ export function PaymentBox({
         </Text>
       )}
       {onOutstanding && (
-        <Pressable accessibilityRole="link" onPress={onOutstanding} style={x.linkRow} hitSlop={4}>
+        <Pressable
+          accessibilityRole="link"
+          onPress={onOutstanding}
+          style={({ pressed }) => [x.linkRow, pressed && pressedFx]}
+          hitSlop={4}
+        >
           <Text style={x.linkText}>See Outstanding</Text>
         </Pressable>
       )}
@@ -410,7 +416,7 @@ export function RelatedList({
           accessibilityRole="button"
           accessibilityLabel={`Open ${TITLE[d.code]} ${d.number}`}
           onPress={() => onOpen(d)}
-          style={x.rel}
+          style={({ pressed }) => [x.rel, pressed && pressedFx]}
         >
           <TypeChip code={d.code} />
           <View style={x.relMain}>
@@ -460,7 +466,7 @@ export function DocActions({
           accessibilityRole="button"
           accessibilityState={{ expanded: tracking === true }}
           onPress={onTrack}
-          style={[x.track1, tracking === true && x.actOn]}
+          style={({ pressed }) => [x.track1, tracking === true && x.actOn, pressed && pressedFx]}
         >
           <Text style={x.track1Text}>{tracking ? 'Hide tracking' : 'Track delivery'}</Text>
         </Pressable>
@@ -472,7 +478,11 @@ export function DocActions({
       {(onReport || callUrl !== null) && (
         <View style={x.list}>
           {onReport && (
-            <Pressable accessibilityRole="button" onPress={onReport} style={x.listRow}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onReport}
+              style={({ pressed }) => [x.listRow, pressed && pressedFx]}
+            >
               <Icon name="alert" size={20} color={t.ink700} />
               <Text style={x.listText}>{`Report a problem with this ${title.toLowerCase()}`}</Text>
               <Icon name="chevron" size={16} color={t.ink500} />
@@ -483,7 +493,7 @@ export function DocActions({
               accessibilityRole="link"
               accessibilityLabel="Call GroNext"
               onPress={() => void Linking.openURL(callUrl)}
-              style={[x.listRow, x.listSep]}
+              style={({ pressed }) => [x.listRow, x.listSep, pressed && pressedFx]}
             >
               <Icon name="phone" size={20} color={t.ink700} />
               <View style={x.listMain}>
@@ -679,7 +689,7 @@ function DocumentPage({
               accessibilityRole="button"
               accessibilityLabel={`Back to ${(prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel).toLowerCase()}`}
               onPress={back}
-              style={x.back}
+              style={({ pressed }) => [x.back, pressed && pressedFx]}
               hitSlop={6}
             >
               <Icon name="back" size={18} color={t.link} />

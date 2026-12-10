@@ -55,6 +55,7 @@ import {
 import { h } from './HomeScreen';
 import { useUsageView } from '../usage';
 import { useWindow } from '../ui/useLayout';
+import { pressedFx } from '../ui/ds';
 
 /** "₹1,000.00" when owed, "₹1,000.00 Cr" in the partner's favour. */
 export const amount = (m: string) => (toPaise(m) < 0n ? formatDrCr(m) : formatInr(m));
@@ -155,7 +156,7 @@ export function OpenItemRow({
       accessibilityState={{ busy: !!busy }}
       disabled={busy}
       onPress={onOpen}
-      style={[o_.row, o_.tap]}
+      style={({ pressed }) => [o_.row, o_.tap, pressed && pressedFx]}
     >
       {body}
     </Pressable>
@@ -287,9 +288,10 @@ export function OutstandingScreen({
                                 key={c.title}
                                 accessibilityRole="link"
                                 onPress={() => go(c.to)}
-                                style={
-                                  glanceFill ? [h.card, { flexGrow: 1, flexBasis: 0 }] : h.card
-                                }
+                                style={({ pressed }) => [
+                                  glanceFill ? [h.card, { flexGrow: 1, flexBasis: 0 }] : h.card,
+                                  pressed && pressedFx,
+                                ]}
                               >
                                 <Text style={h.cardTitle}>{c.title}</Text>
                                 {/* review P1 point 53: a full-rupee figure never clips its card */}

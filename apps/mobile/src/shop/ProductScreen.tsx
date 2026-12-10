@@ -57,6 +57,7 @@ import { FlatSheetContext, SectionHeader, Sheet } from '../account/ui';
 import { StackView } from '../nav/StackView';
 import { ReportScreen } from '../account/ReportScreen';
 import { ShareCardSheet } from './ShareCardSheet';
+import { SheetPresence } from '../ui/Sheet';
 import { AboutView, DeskLine, FamilyPicker, Highlights } from './ProductParts';
 import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpParts';
 import { Icon } from '../account/icons';
@@ -86,6 +87,7 @@ import { SkeletonProductPage } from '../ui/Skeleton';
 import { useContentWidth, useCreaseRoom, useWindow } from '../ui/useLayout';
 import { columnPad, galleryWidth, photoSide } from '../ui/layout';
 import { SheetPadContext } from '../account/ui';
+import { pressedFx } from '../ui/ds';
 
 /** Photos: swipe with dots (one photo: no dots). */
 function Gallery({ p }: { p: Product }) {
@@ -124,7 +126,9 @@ function Gallery({ p }: { p: Product }) {
       <EdgeScroll
         horizontal
         pagingEnabled
-        style={centred ? [{ width: w }, p_.centred] : undefined}
+        // the strip is one photo wide at every width: unsized, it grew to all its photos side by
+        // side on a wide window and squeezed the facts column to a letter a line (v3 audit)
+        style={centred ? [{ width: w }, p_.centred] : { width: w }}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onScroll}
         accessibilityLabel="Photos"
@@ -223,7 +227,7 @@ function BenefitTile({ c, onOpen }: { c: BenefitCard; onOpen: (id: string) => vo
       accessibilityRole="link"
       accessibilityLabel={[title, body, c.bank].filter(Boolean).join('. ')}
       onPress={() => onOpen(c.offerId)}
-      style={p_.bc}
+      style={({ pressed }) => [p_.bc, pressed && pressedFx]}
     >
       <Text style={p_.bcTitle} numberOfLines={1}>
         {title}
@@ -280,7 +284,7 @@ export function ProductOffers({
         accessibilityState={{ expanded: open }}
         accessibilityLabel={title}
         onPress={onToggle}
-        style={p_.custRow}
+        style={({ pressed }) => [p_.custRow, pressed && pressedFx]}
       >
         <Text style={[p_.blockTitleIn, p_.custTitle]}>{title}</Text>
         <Turn open={open} closed="90deg" opened="-90deg">
@@ -315,7 +319,7 @@ export function ProductOffers({
                   : { name: 'offers', filter: all.brand ? { brand: all.brand } : {} },
               )
             }
-            style={p_.seeAll}
+            style={({ pressed }) => [p_.seeAll, pressed && pressedFx]}
           >
             <Text style={p_.seeAllText}>See all offers</Text>
             <Icon name="chevron" size={14} color={t.link} />
@@ -392,9 +396,10 @@ export function ProductView({
           accessibilityLabel={visitStoreLabel(p.brand)}
           hitSlop={8}
           onPress={() => onOpen({ name: 'brand', slug: p.brandSlug ?? '', title: p.brand })}
-          style={[
+          style={({ pressed }) => [
             p_.storeRow,
             rule !== null && { borderLeftWidth: 4, borderLeftColor: rule, paddingLeft: 10 },
+            pressed && pressedFx,
           ]}
         >
           {/* Ruling 429: the brand's 4 px colour block and its logo on a white chip */}
@@ -473,7 +478,12 @@ export function ProductView({
         onToggle={onToggleOffers}
       />
       {onReport && (
-        <Pressable accessibilityRole="button" onPress={onReport} hitSlop={6} style={p_.report}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onReport}
+          hitSlop={6}
+          style={({ pressed }) => [p_.report, pressed && pressedFx]}
+        >
           <Icon name="help" size={16} color={t.ink700} />
           <Text style={p_.reportText}>Report an issue with this product</Text>
         </Pressable>
@@ -670,7 +680,7 @@ export function ShareProductButton({
       accessibilityHint="Shares the product details and photo, no price"
       onPress={onPress ?? (() => void shareProduct(p))}
       hitSlop={4}
-      style={p_.share}
+      style={({ pressed }) => [p_.share, pressed && pressedFx]}
     >
       <Icon name={Platform.OS === 'ios' ? 'share' : 'share-android'} size={22} color={t.ink900} />
     </Pressable>
@@ -808,15 +818,17 @@ export function ProductScreen({
         </SheetPadContext.Provider>
       </FlatSheetContext.Provider>
       {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
-      {p && sharing && (
-        <ShareCardSheet
-          product={p}
-          firmName={firmName}
-          firmCity={firmCity}
-          firmPhone={firmPhone}
-          onClose={() => setSharing(false)}
-        />
-      )}
+      <SheetPresence show={!!p && sharing}>
+        {p && sharing && (
+          <ShareCardSheet
+            product={p}
+            firmName={firmName}
+            firmCity={firmCity}
+            firmPhone={firmPhone}
+            onClose={() => setSharing(false)}
+          />
+        )}
+      </SheetPresence>
     </View>
   );
   // Owner 27-11: "Report an issue with this product" opens the report screen over the product

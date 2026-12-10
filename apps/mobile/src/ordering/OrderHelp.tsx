@@ -19,6 +19,7 @@ import { istParts } from '../account/ui';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { orderingApi } from './api';
 import { Block, Btn, o } from './ui';
+import { pressedFx } from '../ui/ds';
 
 const when = (iso: string): string => {
   const p = istParts(iso);
@@ -56,7 +57,7 @@ export function OrderIssueRowView({
           accessibilityRole="link"
           accessibilityLabel={`Order ${issue.orderRef}`}
           onPress={() => onOrder(issue.orderId)}
-          style={s.orderLink}
+          style={({ pressed }) => [s.orderLink, pressed && pressedFx]}
         >
           <Text style={o.link}>Order {issue.orderRef}</Text>
         </Pressable>
@@ -118,7 +119,7 @@ export function OrderHelpFormView({
             accessibilityState={{ checked: type === x, disabled: busy }}
             disabled={busy}
             onPress={() => onType(x)}
-            style={[s.chip, type === x && s.chipOn]}
+            style={({ pressed }) => [s.chip, type === x && s.chipOn, pressed && pressedFx]}
           >
             <Text style={s.chipText}>{ORDER_ISSUE_TYPE_LABELS[x]}</Text>
           </Pressable>

@@ -17,6 +17,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { apiPost } from '../api/client';
 import { SchemeProgress } from '../shop/SchemeProgress';
 import { fontFamily, t, TARGET } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /** The product page: the live schemes naming this product, as the slot's line (Amazon's bar). */
 export function ProductSchemes({
@@ -66,7 +67,10 @@ export function ProductSchemeLines({
           accessibilityRole="link"
           onPress={() => onOpen(null)}
           hitSlop={8}
-          style={{ alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' }}
+          style={({ pressed }) => [
+            { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
+            pressed && pressedFx,
+          ]}
         >
           <Text style={{ color: t.link, fontFamily: fontFamily.regular, fontSize: 14 }}>
             {lines.more}

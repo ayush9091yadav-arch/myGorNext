@@ -1,11 +1,12 @@
 import { PressScale } from '../ui/PressScale';
+import { SwapIn } from '../ui/Fill';
 import { useContext, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Band } from '../ui/Bleed';
 import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
-import { card, cardPad, type } from '../ui/ds';
+import { card, cardPad, type, pressedFx } from '../ui/ds';
 import { tap, warning } from '../haptics';
 import { OrderingContext, keptOnPhone } from './context';
 import { cartBadge, clampUnits, stateTone, typedUnits } from './model';
@@ -70,7 +71,7 @@ export function Stepper({
                 onUnits(min === 0 && units <= 1 ? 0 : clampUnits(units - 1));
               }
         }
-        style={[o.stepBtn, less && o.stepOff]}
+        style={({ pressed }) => [o.stepBtn, less && o.stepOff, pressed && pressedFx]}
       >
         {bin ? <Icon name="trash" size={20} /> : <Text style={o.stepSign}>−</Text>}
       </Pressable>
@@ -97,7 +98,7 @@ export function Stepper({
           tap();
           onUnits(clampUnits(units + 1));
         }}
-        style={[o.stepBtn, more && o.stepOff]}
+        style={({ pressed }) => [o.stepBtn, more && o.stepOff, pressed && pressedFx]}
       >
         <Text style={o.stepSign}>+</Text>
       </Pressable>
@@ -280,17 +281,19 @@ export function QuickAdd({
         (state === 'added' || state === 'kept') && o.quickDone,
       ]}
     >
-      <Text style={[o.quickText, big && o.quickBigText]}>
-        {state === 'busy'
-          ? 'Adding…'
-          : state === 'added'
-            ? 'Added ✓'
-            : state === 'kept'
-              ? 'Saved ✓'
-              : state === 'failed'
-                ? 'Try again'
-                : 'Add to cart'}
-      </Text>
+      <SwapIn swap={state}>
+        <Text style={[o.quickText, big && o.quickBigText]}>
+          {state === 'busy'
+            ? 'Adding…'
+            : state === 'added'
+              ? 'Added ✓'
+              : state === 'kept'
+                ? 'Saved ✓'
+                : state === 'failed'
+                  ? 'Try again'
+                  : 'Add to cart'}
+        </Text>
+      </SwapIn>
     </PressScale>
   );
 }
@@ -336,7 +339,7 @@ export function CartButton({ units, onPress }: { units: number; onPress: () => v
       accessibilityRole="button"
       accessibilityLabel={badge ? `Cart, ${units} ${units === 1 ? 'unit' : 'units'}` : 'Cart'}
       onPress={onPress}
-      style={o.cartBtn}
+      style={({ pressed }) => [o.cartBtn, pressed && pressedFx]}
     >
       <Icon name="cart" size={24} />
       {badge && (

@@ -10,7 +10,8 @@
   position: absolute;
   inset: 0;
   background: rgb(15 17 17 / 45%);
-  animation: ad-fade 0.2s ease-out;
+  /* Ruling 553 (review S4): the dim fades on the strong ease-out */
+  animation: ad-fade var(--dur-fade, 220ms) var(--ease-out, ease-out);
 }
 .ad-sheet {
   position: absolute;
@@ -27,7 +28,8 @@
   border-radius: 16px 16px 0 0;
   background: #fff;
   box-shadow: 0 -6px 24px rgb(15 17 17 / 20%);
-  animation: ad-up 0.25s ease-out;
+  /* Ruling 553 (review S4): the sheet rises on the drawer curve (Vaul), 320 ms */
+  animation: ad-up var(--dur-sheet, 320ms) var(--ease-drawer, ease-out) backwards;
 }
 .ad-grip {
   justify-self: center;

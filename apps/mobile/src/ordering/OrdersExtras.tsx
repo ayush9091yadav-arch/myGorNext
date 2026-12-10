@@ -27,6 +27,7 @@ import { useAccountQuery } from '../account/useAccountQuery';
 import { ProductRail } from '../shop/ui';
 import { useCatalogueHome } from '../shop/ShopScreens';
 import { fontFamily, light, r, t, TARGET } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Owner 27-11-2026 ("ours looks empty and amazon look nice"): the app's Orders as Amazon's
@@ -86,7 +87,7 @@ export function OrderControls({
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === k }}
             onPress={() => onTab(k)}
-            style={[x.tab, tab === k && x.tabOn]}
+            style={({ pressed }) => [x.tab, tab === k && x.tabOn, pressed && pressedFx]}
           >
             <Text style={[x.tabText, tab === k && x.tabTextOn]}>{ORDER_TAB_LABELS[k]}</Text>
           </Pressable>
@@ -109,7 +110,7 @@ export function OrderControls({
                 accessibilityRole="button"
                 accessibilityState={{ selected: period === p }}
                 onPress={() => onPeriod(p)}
-                style={[x.chip, period === p && x.chipOn]}
+                style={({ pressed }) => [x.chip, period === p && x.chipOn, pressed && pressedFx]}
               >
                 <Text style={[x.chipText, period === p && x.chipTextOn]}>
                   {ORDER_PERIOD_LABELS[p]}
@@ -142,7 +143,7 @@ export function OrderPager({
       accessibilityState={{ selected: on, disabled: off }}
       disabled={off}
       onPress={() => onPage(n)}
-      style={[x.pg, on && x.pgOn, off && x.pgOff]}
+      style={({ pressed }) => [x.pg, on && x.pgOn, off && x.pgOff, pressed && pressedFx]}
     >
       <Text style={[x.pgText, on && x.pgTextOn]}>{label}</Text>
     </Pressable>

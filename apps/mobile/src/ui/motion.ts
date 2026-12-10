@@ -16,18 +16,53 @@ export const MOTION = {
   cardScale: 0.98,
   pressInMs: 100,
   pressOutMs: 150,
-  /** The tab bar's teal bar sliding to the new tab. */
+  /** The tab bar's teal bar sliding to the new tab (moving on screen: ease-in-out). */
   tabMs: 200,
   /** A fold opening or closing (height) and its chevron turning. */
   foldMs: 200,
-  /** The cart count badge: up to 1.2 in 110 ms, back in 170 ms. */
-  popScale: 1.2,
-  popUpMs: 110,
-  popDownMs: 170,
+  /**
+   * The cart count badge (Ruling 553, Emil Kowalski "a press gets no bounce"): up to 1.12 in
+   * 80 ms, back in 140 ms. Was 1.2, 110 + 170 ms (Ruling 547).
+   */
+  popScale: 1.12,
+  popUpMs: 80,
+  popDownMs: 140,
+  /** A sheet sliding up (Vaul's curve, `easeSheet`); its scrim fades in the same time. */
+  sheetInMs: 320,
+  /** A sheet going away (any close): quicker than it came, so it never holds a tap up. */
+  sheetOutMs: 200,
+  /** A drag on a sheet's handle further than this share of its height closes it on release. */
+  sheetCloseShare: 0.4,
+  /**
+   * ... or a flick downwards faster than this (pt per ms, PanResponder's vy). Vaul's value for a
+   * drawer (0.11 is Sonner's, for a toast: too easy for a sheet with a list in it).
+   */
+  sheetFlick: 0.45,
+  /** A toast rising from the bottom edge, and leaving the same way, a little quicker. */
+  toastInMs: 300,
+  toastOutMs: 220,
+  /** How far a toast travels (pt) and the scale it starts from (never 0). */
+  toastRise: 16,
+  /** A progress bar's fill growing to its new value (explains progress; seen now and then). */
+  fillMs: 450,
+  /** A button's words changing after a tap (cross-fade in place). */
+  swapMs: 150,
+  /** A rare moment (an order request sent): its lines arrive this far apart, at most 5. */
+  stagger: [0, 50, 90, 120, 140],
+  /** ... each rising this far while it fades in. */
+  staggerRise: 8,
+  staggerMs: 260,
 } as const;
 
-/** Every motion here ends gently (ease-out); read when a motion starts, never at load. */
-export const easeOut = () => Easing.out(Easing.cubic);
+/**
+ * Ruling 553 (Emil Kowalski's curves; React Native's built-in `Easing.out(Easing.cubic)` is too
+ * weak): enter, exit and press take a strong ease-out; something moving across the screen (the
+ * tab marker) eases in and out; a sheet takes the iOS / Vaul drawer curve. Never an ease-in.
+ * Read when a motion starts, never at load (the node tests have no Easing).
+ */
+export const easeOut = () => Easing.bezier(0.23, 1, 0.32, 1);
+export const easeInOut = () => Easing.bezier(0.77, 0, 0.175, 1);
+export const easeSheet = () => Easing.bezier(0.32, 0.72, 0, 1);
 
 /** The native driver where there is one (the web build animates in JS). */
 export const nativeDriver = (): boolean => Platform.OS !== 'web';
@@ -172,12 +207,17 @@ export function useReduceMotionSafe(): boolean {
   }
 }
 
-/** Animates `v` to `to` (ease-out, native driver where there is one). */
-export function animateTo(v: Animated.Value, to: number, ms: number): void {
+/** Animates `v` to `to` (ease-out unless told, native driver where there is one). */
+export function animateTo(
+  v: Animated.Value,
+  to: number,
+  ms: number,
+  easing: (x: number) => number = easeOut(),
+): void {
   Animated.timing(v, {
     toValue: to,
     duration: ms,
-    easing: easeOut(),
+    easing,
     useNativeDriver: nativeDriver(),
   }).start();
 }

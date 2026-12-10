@@ -1,4 +1,5 @@
 import { Turn } from '../ui/Turn';
+import { BarFill } from '../ui/Fill';
 import { foldNext } from '../ui/motion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -56,6 +57,7 @@ import { Photo, ProductTile, productGlyph, u } from '../shop/ui';
 import { fontFamily, hero, r, t, TARGET } from '../theme';
 import { recordUsage } from '../usage';
 import { SchemeGallery } from './SchemePhotos';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The scheme screen, v2 (owner 04-12-2026: "opening a scheme page should be very nice, it looks
@@ -140,7 +142,11 @@ export function SchemeScreen({
           <Band style={ui.sheet}>
             <View style={m.errorBox}>
               <Text style={m.empty}>{SCHEME_WORDS.loadError}</Text>
-              <Pressable accessibilityRole="button" onPress={q.retry} style={m.link}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={q.retry}
+                style={({ pressed }) => [m.link, pressed && pressedFx]}
+              >
                 <Text style={m.linkText}>{SCHEME_WORDS.retry}</Text>
               </Pressable>
             </View>
@@ -407,7 +413,7 @@ export function Hero({ d }: { d: SchemeDetail }) {
           <Pressable
             accessibilityRole="link"
             onPress={() => void Linking.openURL(d.letterUrl ?? '')}
-            style={m.link}
+            style={({ pressed }) => [m.link, pressed && pressedFx]}
           >
             <Text style={m.linkText}>{SCHEME_WORDS.readLetter}</Text>
           </Pressable>
@@ -444,11 +450,9 @@ export function Progress({ d, gap }: { d: SchemeDetail; gap: string | null }) {
         >
           {meter.cells === null ? (
             <View style={m.bar}>
-              <View
-                style={[
-                  m.barFill,
-                  { width: `${Math.round(meter.fraction * 100)}%`, backgroundColor: fill },
-                ]}
+              <BarFill
+                style={[m.barFill, { backgroundColor: fill }]}
+                fraction={Math.round(meter.fraction * 100) / 100}
               />
             </View>
           ) : (
@@ -533,7 +537,7 @@ export function Progress({ d, gap }: { d: SchemeDetail; gap: string | null }) {
             }}
           >
             <View style={m.rail}>
-              <View style={[m.railFill, { width: `${track.pos * 100}%`, backgroundColor: fill }]} />
+              <BarFill style={[m.railFill, { backgroundColor: fill }]} fraction={track.pos} />
               {track.stops
                 .filter((x) => x.mark)
                 .map((x) => (
@@ -630,7 +634,7 @@ function SchemeProduct({
         accessibilityRole="link"
         accessibilityLabel={`${item.name}, ${item.brand}`}
         onPress={() => open(item.productId)}
-        style={[u.card, cell ? u.cardFull : u.cardHalf]}
+        style={({ pressed }) => [u.card, cell ? u.cardFull : u.cardHalf, pressed && pressedFx]}
       >
         <Photo id={item.photo?.id} style={u.cardPhoto} glyph={productGlyph(item.name)} />
         <Text style={u.name} numberOfLines={2}>
@@ -661,7 +665,7 @@ function ItemRows({
           accessibilityLabel={`${i.name}, ${i.brand}`}
           disabled={openProduct === undefined}
           onPress={() => openProduct?.(i.productId)}
-          style={[m.item, k > 0 && m.sep]}
+          style={({ pressed }) => [m.item, k > 0 && m.sep, pressed && pressedFx]}
         >
           <Photo id={i.photo?.id} style={m.itemThumb} glyph={productGlyph(i.name)} label={i.name} />
           <View style={m.flex}>
@@ -732,7 +736,7 @@ function WhatToBuy({
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setPages((n) => n + 1)}
-                style={m.quiet}
+                style={({ pressed }) => [m.quiet, pressed && pressedFx]}
               >
                 <Text style={m.quietText}>
                   {SCHEME_WORDS.more} ({total - shown})
@@ -741,7 +745,11 @@ function WhatToBuy({
             )}
           </>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => setAll(true)} style={m.quiet}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAll(true)}
+            style={({ pressed }) => [m.quiet, pressed && pressedFx]}
+          >
             <Text style={m.quietText}>{SCHEME_PAGE_WORDS.seeAll(total)}</Text>
             <Icon name="down" size={16} color={t.ink900} />
           </Pressable>
@@ -822,7 +830,7 @@ export function Terms({ terms }: { terms: readonly string[] }) {
           foldNext();
           setOpen((x) => !x);
         }}
-        style={m.termsHead}
+        style={({ pressed }) => [m.termsHead, pressed && pressedFx]}
       >
         <Text style={m.secTitle}>{SCHEME_WORDS.terms}</Text>
         <Text style={m.note}>{SCHEME_PAGE_WORDS.termsCount(terms.length)}</Text>

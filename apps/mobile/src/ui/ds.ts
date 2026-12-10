@@ -68,3 +68,11 @@ export const hairline: ViewStyle = { borderTopWidth: 1, borderTopColor: t.line20
 
 /** A row a finger taps: never under the 44 pt target. */
 export const tapRow: ViewStyle = { minHeight: TARGET + 4, justifyContent: 'center' };
+
+/**
+ * Ruling 553 (Emil Kowalski: feedback on press-in, on everything a finger can tap): a control
+ * with no pressed look of its own dims a little while it is held. Instant, no motion (it is done
+ * tens of times a day), and gone when the finger lifts. Buttons and cards keep their own
+ * `PressScale` sink and pressed colours.
+ */
+export const pressedFx: ViewStyle = { opacity: 0.62 };

@@ -66,6 +66,7 @@ const KIND_TONE: Record<OfferLineKind, { icon: IconName; ink: string; soft: stri
   brand: { icon: 'sparkle', ink: '#8A6100', soft: '#FFF6D6' },
 };
 import { SkeletonListRows } from '../ui/Skeleton';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The Offers list, hook-free (decision 124, Ruling 128): category chips (only categories that
@@ -284,7 +285,7 @@ export function OfferView({
             accessibilityLabel={`Share ${offerTitleShown(o.title, o.brand.name)}`}
             onPress={() => void shareOffer(o)}
             hitSlop={4}
-            style={o_.share}
+            style={({ pressed }) => [o_.share, pressed && pressedFx]}
           >
             <Icon name="share" size={22} color={t.ink900} />
           </Pressable>

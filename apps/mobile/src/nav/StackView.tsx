@@ -10,7 +10,6 @@ import {
 import {
   AccessibilityInfo,
   Animated,
-  Easing,
   PanResponder,
   type GestureResponderEvent,
   Platform,
@@ -18,6 +17,7 @@ import {
   View,
 } from 'react-native';
 import { useContentWidth, useRightInset } from '../ui/useLayout';
+import { easeOut, easeSheet } from '../ui/motion';
 import {
   canGoBack,
   claimOnMove,
@@ -85,8 +85,13 @@ export function useReduceMotion(): boolean {
   return reduce;
 }
 
-/** Ease-out, read when a motion starts (not at load, so node tests need no Easing). */
-const ease = () => Easing.out(Easing.cubic);
+/**
+ * Read when a motion starts (not at load, so node tests need no Easing). Ruling 553: a push or a
+ * pop takes the iOS sheet / Vaul curve (fast start, long soft landing); a swipe released part way
+ * and the tab fade settle on the strong ease-out (Emil Kowalski's curves).
+ */
+const ease = () => easeOut();
+const pushEase = () => easeSheet();
 
 /**
  * Ruling 388: a stack of screens with native-feeling motion. Every layer stays mounted (hidden
@@ -151,7 +156,7 @@ export function StackView({
     const a = Animated.timing(progress, {
       toValue: anim.change === 'push' ? 0 : 1,
       duration: tr.duration,
-      easing: ease(),
+      easing: pushEase(),
       useNativeDriver: true,
     });
     a.start(({ finished }) => {
@@ -337,7 +342,8 @@ export function StackView({
   );
 }
 
-/** A bottom tab change: a quick fade in (150 ms), never a slide; none with Reduce Motion. */
+/** A bottom tab change: a quick fade from half (120 ms), never a slide; none with Reduce Motion. */
+const TAB_FADE_FROM = 0.5;
 export function TabFade({ tab, children }: { tab: string; children: ReactNode }) {
   const reduce = useReduceMotion();
   const inset = useRightInset();
@@ -346,7 +352,9 @@ export function TabFade({ tab, children }: { tab: string; children: ReactNode })
   const ms = tabFadeFor(reduce);
   if (shown !== tab) {
     setShown(tab);
-    if (ms > 0) opacity.setValue(0);
+    // Ruling 553: from half, not from nothing (a tab change is done 100+ times a day: no blank
+    // flash, only enough to soften the swap).
+    if (ms > 0) opacity.setValue(TAB_FADE_FROM);
   }
   useLayoutEffect(() => {
     if (ms === 0) {

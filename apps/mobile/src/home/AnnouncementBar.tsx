@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ANNOUNCEMENT_PATH,
@@ -17,6 +18,7 @@ import { useUsageView } from '../usage';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Btn } from '../ordering/ui';
 import { SHEET_MAX } from '../ui/layout';
+import { pressedFx } from '../ui/ds';
 
 /**
  * Ruling 411: the announcement bar, one thin line under "Deliver to" on Home and Shop, Amazon
@@ -54,7 +56,10 @@ export function AnnouncementBarView({
   const said = `${urgent ? 'Urgent: ' : ''}${item.text}`;
   const text = (
     <>
-      <Icon name="bell" size={16} color={urgent ? t.red700 : t.ink600} />
+      {/* v3 audit: the bell kept its 16 pt; in the row it was squeezed to a sliver by long text */}
+      <View style={s.bell}>
+        <Icon name="bell" size={16} color={urgent ? t.red700 : t.ink600} />
+      </View>
       <Text style={[s.text, urgent && s.textUrgent]} numberOfLines={2}>
         {item.text}
       </Text>
@@ -73,7 +78,7 @@ export function AnnouncementBarView({
             accessibilityRole="button"
             accessibilityLabel={`${said}. Read the full notice`}
             onPress={onMore}
-            style={s.main}
+            style={({ pressed }) => [s.main, pressed && pressedFx]}
           >
             {text}
           </Pressable>
@@ -82,7 +87,7 @@ export function AnnouncementBarView({
               accessibilityRole="button"
               accessibilityLabel={`${said}. Open`}
               onPress={() => onOpen?.(link)}
-              style={s.go}
+              style={({ pressed }) => [s.go, pressed && pressedFx]}
             >
               {chevron}
             </Pressable>
@@ -93,7 +98,7 @@ export function AnnouncementBarView({
           accessibilityRole="button"
           accessibilityLabel={`${said}. Open`}
           onPress={() => onOpen?.(link)}
-          style={s.main}
+          style={({ pressed }) => [s.main, pressed && pressedFx]}
         >
           {text}
           {chevron}
@@ -108,7 +113,7 @@ export function AnnouncementBarView({
         accessibilityLabel="Close announcement"
         hitSlop={8}
         onPress={onClose}
-        style={s.close}
+        style={({ pressed }) => [s.close, pressed && pressedFx]}
       >
         <Icon name="close" size={16} color={t.ink700} />
       </Pressable>
@@ -151,10 +156,14 @@ export function AnnouncementSheetView({
   const urgent = item.priority === 'urgent';
   const link = item.link !== null && onOpen ? item.link : null;
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.scrim}>
-        <Pressable accessibilityLabel="Close" style={s.outside} onPress={onClose} />
-        <View style={[s.sheet, { paddingBottom: 16 + bottom }]} accessibilityViewIsModal>
+    <SheetModal onRequestClose={onClose}>
+      <SheetScrim style={s.scrim}>
+        <SheetOutside style={s.outside} onClose={onClose} />
+        <SheetPanel
+          style={[s.sheet, { paddingBottom: 16 + bottom }]}
+          onClose={onClose}
+          accessibilityViewIsModal
+        >
           <View style={s.head}>
             <Icon name="bell" size={18} color={urgent ? t.red700 : t.ink600} />
             <Text style={s.title} accessibilityRole="header">
@@ -164,7 +173,7 @@ export function AnnouncementSheetView({
               accessibilityRole="button"
               accessibilityLabel="Close"
               onPress={onClose}
-              style={s.x}
+              style={({ pressed }) => [s.x, pressed && pressedFx]}
             >
               <Icon name="close" size={22} color={t.ink900} />
             </Pressable>
@@ -184,9 +193,9 @@ export function AnnouncementSheetView({
               />
             )}
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+        </SheetPanel>
+      </SheetScrim>
+    </SheetModal>
   );
 }
 
@@ -230,14 +239,16 @@ export function AnnouncementBar({ onOpen }: { onOpen?: (l: AnnouncementLink) => 
         onClose={close}
         onMore={() => setFull(true)}
       />
-      {full && item !== null && (
-        <AnnouncementSheetView
-          item={item}
-          onOpen={onOpen}
-          onClose={() => setFull(false)}
-          bottom={insets.bottom}
-        />
-      )}
+      <SheetPresence show={full && item !== null}>
+        {full && item !== null && (
+          <AnnouncementSheetView
+            item={item}
+            onOpen={onOpen}
+            onClose={() => setFull(false)}
+            bottom={insets.bottom}
+          />
+        )}
+      </SheetPresence>
     </>
   );
 }
@@ -256,6 +267,7 @@ const s = StyleSheet.create({
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: TARGET },
   text: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 13, color: t.ink900 },
   textUrgent: { fontFamily: fontFamily.medium },
+  bell: { flexShrink: 0 },
   close: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   go: { width: 32, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },

@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BarFill } from '../ui/Fill';
 import { schemeProgressOf, type SchemeProgress as Progress } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, t, TARGET } from '../theme';
+import { pressedFx } from '../ui/ds';
 
 /**
  * The scheme slot on the product page (owner 27-11-2026, Amazon's "Shop for ₹2,275 more, get
@@ -29,7 +31,7 @@ export function SchemeProgress({
             accessibilityLabel={s.title}
             accessibilityValue={{ min: 0, max: 100, now: pct }}
           >
-            <View style={[x.fill, { width: `${pct}%` }]} />
+            <BarFill style={x.fill} fraction={pct / 100} />
           </View>
         )}
         {s.sub ? <Text style={x.sub}>{s.sub}</Text> : null}
@@ -38,7 +40,11 @@ export function SchemeProgress({
     </>
   );
   return onOpen ? (
-    <Pressable accessibilityRole="link" onPress={onOpen} style={x.box}>
+    <Pressable
+      accessibilityRole="link"
+      onPress={onOpen}
+      style={({ pressed }) => [x.box, pressed && pressedFx]}
+    >
       {body}
     </Pressable>
   ) : (

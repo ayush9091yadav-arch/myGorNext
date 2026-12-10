@@ -29,6 +29,7 @@ import { useAccountQuery } from './useAccountQuery';
 import { LogoMark, logoSource } from '../shop/BrandLogo';
 import { StackView } from '../nav/StackView';
 import { useStatusColumn } from '../ui/useLayout';
+import { pressedFx } from '../ui/ds';
 
 type Filter = { kind?: LetterKind; brand?: string };
 
@@ -88,7 +89,7 @@ export function LetterRow({
       accessibilityRole="button"
       accessibilityLabel={`${fresh ? 'New. ' : ''}${letter.title}, ${m.kind}, ${letter.brand ?? 'GroNext'}, ${m.date}${m.valid ? `, ${m.valid}` : ''}`}
       onPress={() => onOpen(letter.id)}
-      style={l.row}
+      style={({ pressed }) => [l.row, pressed && pressedFx]}
     >
       <Mark brand={letter.brand} />
       <View style={l.main}>
