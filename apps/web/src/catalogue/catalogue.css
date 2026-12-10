@@ -1577,6 +1577,13 @@ a.fbt-name {
   border-radius: 6px;
   background: var(--card-bg);
 }
+.pp .pp-store {
+  max-width: 100%;
+}
+.pp .pp-store .pp-store-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .pp .pp-store:hover {
   text-decoration: none;
 }

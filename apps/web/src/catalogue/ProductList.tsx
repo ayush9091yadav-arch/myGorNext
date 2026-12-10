@@ -1,3 +1,4 @@
+import { useShowAll } from './useShowAll';
 import {
   useCallback,
   useEffect,
@@ -207,30 +208,42 @@ export function ProductList({
   const items = data ? [...data.items, ...(more?.items ?? [])] : [];
   const next = more ? more.next : (data?.nextCursor ?? null);
 
-  const showMore = async () => {
-    if (!next || moreBusy) return;
+  const showMore = async (): Promise<boolean> => {
+    if (!next || moreBusy) return false;
     setMoreBusy(true);
     setMoreError('');
     try {
       const r = await apiGet(productsPath(query, next), ProductsResponse);
       setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.items], next: r.data.nextCursor }));
+      return true;
     } catch (err) {
       if (
         err instanceof ApiError &&
         (err.code === 'price_sort_unavailable' || err.code === 'price_filter_unavailable')
-      )
-        return fallBack();
+      ) {
+        fallBack();
+        return false;
+      }
       // The list changed under the cursor (a sync): start again from page 1.
       if (err instanceof ApiError && err.code === 'bad_cursor') {
         setMore(null);
         q.retry();
-        return;
+        return false;
       }
       setMoreError('More products could not be loaded. Try again.');
+      return false;
     } finally {
       setMoreBusy(false);
     }
   };
+
+  const showAll = useShowAll({
+    next,
+    remaining: (data?.total ?? 0) - items.length,
+    busy: moreBusy,
+    load: showMore,
+    resetKey: productsPath(query),
+  });
 
   // Ruling 413: Bestsellers, Newest and Offers first next to the default (unchanged).
   const sorts = listSorts(query.q !== undefined).filter((s) => sortAllowed(role, s));
@@ -432,26 +445,24 @@ export function ProductList({
                     <ProductGrid items={items} label="Products" />
                   )}
                   <div className="plist-foot">
-                    {(!rows || dense) && (
-                      <p className="plist-count" aria-live="polite">
-                        Showing {items.length} of {data.total}
-                      </p>
-                    )}
                     {next && (
                       <button
                         type="button"
                         className="btn more"
                         aria-busy={moreBusy ? 'true' : undefined}
                         disabled={moreBusy}
-                        onClick={() => void showMore()}
+                        onClick={showAll.start}
                       >
-                        {moreBusy ? 'Loading…' : 'Show more'}
+                        {moreBusy ? 'Loading…' : 'Show all'}
                       </button>
                     )}
                     {moreError && (
                       <p className="msg bad" role="alert">
                         {moreError}
                       </p>
+                    )}
+                    {showAll.sentinel && (
+                      <div ref={showAll.sentinelRef} aria-hidden="true" style={{ height: 1 }} />
                     )}
                   </div>
                 </>

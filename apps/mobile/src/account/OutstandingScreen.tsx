@@ -261,10 +261,9 @@ export function OutstandingScreen({
                     {o && o.items.length > 0 && (
                       <>
                         <Band style={o_.band}>
-                          <View style={o_.money} accessibilityLabel="Total outstanding">
+                          <View style={o_.money} accessibilityLabel="Total Receivable">
                             <Text style={h.moneyLabel}>
-                              Total outstanding{' '}
-                              <Text style={h.figSub}>(incl. cheques in hand)</Text>
+                              Total Receivable <Text style={h.figSub}>(incl. cheques in hand)</Text>
                             </Text>
                             <BigAmount value={o.total} />
                             {/* review P0 point 51: the sum once, in full, when a credit is netted */}
@@ -375,7 +374,7 @@ export function OutstandingScreen({
                             ))}
                             <View style={[o_.bucket, o_.total]}>
                               <Text style={[o_.bucketLabel, o_.strong]}>
-                                Total outstanding{' '}
+                                Total Receivable{' '}
                                 <Text style={h.figSub}>(incl. cheques in hand)</Text>
                               </Text>
                               <Text style={[o_.bucketFig, o_.strong]}>{formatDrCr(o.total)}</Text>

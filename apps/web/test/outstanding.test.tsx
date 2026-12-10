@@ -103,14 +103,14 @@ describe('outstanding', () => {
     expect(row('Due later')).toHaveTextContent('₹0.00');
     expect(row('Credits to adjust')).toHaveTextContent('−₹1,000.00');
     expect(row('Cheques in hand')).toHaveTextContent('₹15,000.00 Cr');
-    expect(row(/^Total outstanding/)).toHaveTextContent(
-      'Total outstanding (incl. cheques in hand)₹35,000.00 Dr',
+    expect(row(/^Total Receivable/)).toHaveTextContent(
+      'Total Receivable (incl. cheques in hand)₹35,000.00 Dr',
     );
     // Ruling 399: no line ties the total to a ledger balance any more.
     expect(within(buckets).queryByText(/^Less cheques in hand/)).toBeNull();
 
     // the total leads, with the ageing of what is owed under it
-    const money = screen.getByRole('region', { name: 'Total outstanding' });
+    const money = screen.getByRole('region', { name: 'Total Receivable' });
     expect(money).toHaveTextContent('₹35,000.00 Dr');
     expect(money).toHaveTextContent('Amounts include GST');
     expect(money).toHaveTextContent('less credits to adjust ₹1,000.00');
@@ -242,7 +242,7 @@ describe('outstanding', () => {
     // The figures from the open documents still show.
     expect(
       within(buckets)
-        .getByText(/^Total outstanding/)
+        .getByText(/^Total Receivable/)
         .closest('div'),
     ).toHaveTextContent('₹35,000.00 Dr');
   });

@@ -412,6 +412,37 @@ describe('home modules', () => {
     expect(shown).toHaveLength(14);
   });
 
+  it('owner 10-12-2026: Shop by brand "See all" opens #brands: every brand A to Z, a tile opens the store', async () => {
+    const names = 'Zeta Kappa Alpha Omega'.split(' ');
+    const reply = {
+      'GET /catalogue/home': [catHome()],
+      'GET /catalogue/products': [
+        catList([plainCard(1)], {
+          facets: {
+            brands: names.map((n, i) => ({ slug: n.toLowerCase(), name: n, count: 9 - i })),
+          },
+        }),
+      ],
+    };
+    await openAs('owner', reply);
+    const rail = await screen.findByRole('region', { name: 'Shop by brand' });
+    expect(within(rail).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '#brands');
+    window.location.hash = '#brands';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(
+      await screen.findByRole('heading', { name: 'Shop by brand', level: 1 }),
+    ).toBeInTheDocument();
+    const tiles = [...document.querySelectorAll('.page .cg-shop a')];
+    expect(tiles.map((a) => a.querySelector('.cg-name')?.textContent)).toEqual([
+      'Alpha',
+      'Kappa',
+      'Omega',
+      'Zeta',
+    ]);
+    expect(tiles[0]).toHaveAttribute('href', '#brand/alpha');
+    expect(document.title).toBe('Shop by brand | myGroNext');
+  });
+
   it('with no catalogue data the account card is the first module', async () => {
     await openAs('viewer', {
       'GET /catalogue/home': [
@@ -427,7 +458,7 @@ describe('home modules', () => {
 
   it('outstanding carries the money band: ageing bar and the three cards', async () => {
     await openAs('owner', {}, '#outstanding');
-    const money = await screen.findByRole('region', { name: 'Total outstanding' });
+    const money = await screen.findByRole('region', { name: 'Total Receivable' });
     const ageing = await within(money).findByRole('region', { name: 'Ageing of what is owed' });
     // every bucket is labelled with its amount, never colour alone
     expect(ageing).toHaveTextContent('Not due₹20,001');
@@ -448,7 +479,7 @@ describe('home modules', () => {
   it('Ruling 399: every role sees three cards on Outstanding: no Last payment, no ledger call', async () => {
     for (const role of ROLES) {
       await openAs(role, {}, '#outstanding');
-      const money = await screen.findByRole('region', { name: 'Total outstanding' });
+      const money = await screen.findByRole('region', { name: 'Total Receivable' });
       const cards = within(within(money).getByRole('list', { name: 'At a glance' })).getAllByRole(
         'listitem',
       );

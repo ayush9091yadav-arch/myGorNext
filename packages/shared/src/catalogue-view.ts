@@ -437,3 +437,13 @@ export function byLastBought<T extends { lastBought?: { on: string } | null }>(
     })
     .map((e) => e.x);
 }
+
+/**
+ * "Show all" on a product list (owner 10-12-2026): the rest of the list is fetched page after page
+ * (the API's page size is unchanged). With more than this many products still to come, the next
+ * page is fetched only as the person scrolls near the end, not all at once.
+ */
+export const SHOW_ALL_AUTO_FROM = 200;
+
+/** True when "Show all" must wait for the scroll (a very long rest of the list). */
+export const showAllWaitsForScroll = (remaining: number): boolean => remaining > SHOW_ALL_AUTO_FROM;

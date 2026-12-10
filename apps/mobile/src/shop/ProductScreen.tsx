@@ -42,7 +42,7 @@ import {
   type Product,
   type ProductCard,
   type Role,
-  visitStoreLabel,
+  productStoreLabel,
   brandRule,
   modelText,
   productShare,
@@ -393,7 +393,7 @@ export function ProductView({
       {p.brandSlug ? (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={visitStoreLabel(p.brand)}
+          accessibilityLabel={productStoreLabel(p.brand)}
           hitSlop={8}
           onPress={() => onOpen({ name: 'brand', slug: p.brandSlug ?? '', title: p.brand })}
           style={({ pressed }) => [
@@ -408,7 +408,7 @@ export function ProductView({
               <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} />
             </View>
           )}
-          <Text style={[p_.brand, p_.store, p_.storeText]}>{visitStoreLabel(p.brand)}</Text>
+          <Text style={[p_.brand, p_.store, p_.storeText]}>{productStoreLabel(p.brand)}</Text>
         </Pressable>
       ) : (
         <Text style={p_.brand}>{p.brand}</Text>
@@ -925,7 +925,7 @@ const p_ = StyleSheet.create({
   // Ruling 418: the store link reads as a link (amber ink, sentence case).
   store: { letterSpacing: 0, textTransform: 'none', fontSize: 14, color: t.link },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
-  storeText: { marginTop: 0 },
+  storeText: { marginTop: 0, flexShrink: 1 },
   storeChip: {
     paddingHorizontal: 8,
     paddingVertical: 5,

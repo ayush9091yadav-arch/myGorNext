@@ -58,7 +58,7 @@ describe('Ruling 429: Shop, product, cart', () => {
       [`GET /catalogue/products/${card(1).id}`]: [catProduct({ brand: 'HP', brandSlug: 'hp' })],
     });
     await open(`#product/${card(1).id}`);
-    const link = await screen.findByRole('link', { name: 'Visit the HP store' });
+    const link = await screen.findByRole('link', { name: 'Visit the GroNext HP store' });
     expect(link).toHaveAttribute('href', '#brand/hp');
     expect(link).toHaveClass('has-rule');
     expect(link.style.getPropertyValue('--pp-rule')).toBe('#024AD8');
@@ -72,7 +72,7 @@ describe('Ruling 429: Shop, product, cart', () => {
       [`GET /catalogue/products/${card(1).id}`]: [catProduct({ brandSlug: 'nimbus' })],
     });
     await open(`#product/${card(1).id}`);
-    const link = await screen.findByRole('link', { name: 'Visit the Nimbus store' });
+    const link = await screen.findByRole('link', { name: 'Visit the GroNext Nimbus store' });
     expect(link).not.toHaveClass('has-rule');
     expect(link.querySelector('img')).toBeNull();
   });

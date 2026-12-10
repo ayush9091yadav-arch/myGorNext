@@ -103,7 +103,7 @@ export function ShopByBrand() {
   if (brands.length === 0) return null;
   return (
     <section className="mod rail-mod ht-brands-mod" aria-labelledby="h-shopbrand">
-      <SectionHeader id="h-shopbrand" title="Shop by brand" href="#shop" />
+      <SectionHeader id="h-shopbrand" title="Shop by brand" href="#brands" />
       <TileList label="Brands" tiles={brandTiles(brands, [], {}, brands.length)} />
     </section>
   );

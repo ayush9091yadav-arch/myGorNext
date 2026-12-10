@@ -328,7 +328,7 @@ export type AccountLine = AccountCardLine;
 
 /**
  * Home's compact "Your account" card (Ruling 127; review P1 point 7 with Ruling 431(k)'s wording):
- * with credits waiting, "Bills", "Less credits to adjust", giving "Total outstanding"; then the
+ * with credits waiting, "Bills", "Less credits to adjust", giving "Total Receivable"; then the
  * overdue part, in red, only when there is any. The shared rule, so web and phone read alike.
  */
 export function accountLines(

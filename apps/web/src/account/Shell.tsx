@@ -21,6 +21,7 @@ import { lookUpDocument } from './openDocument';
 import logo from '../assets/brand/mygronext-lockup-light.svg';
 import logoDark from '../assets/brand/mygronext-lockup-dark.svg';
 import { useMe, useSession } from '../session';
+import { AllBrands } from '../catalogue/AllBrands';
 import { BoughtBefore, ProductList } from '../catalogue/ProductList';
 import { BrandStorePage } from '../catalogue/BrandStore';
 import { ProductPage } from '../catalogue/ProductPage';
@@ -68,6 +69,8 @@ type SubPage =
   | 'products'
   | 'product'
   | 'bought'
+  // Owner 10-12-2026: Home's "Shop by brand" "See all": every brand.
+  | 'brands'
   | 'offers'
   | 'offer'
   | 'report'
@@ -125,7 +128,7 @@ const isUuid = (s: string) => z.uuid().safeParse(s).success;
 /**
  * The page in the address. `#search` (the app shortcut) opens Home with the search focused.
  * `#devices` (older links and the Devices shortcut) opens Account at its
- * devices section; `#notifications` the notification centre (under Home); `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#offers?…` and `#offer/<id>`
+ * devices section; `#notifications` the notification centre (under Home); `#report` is Report a problem and `#deliveries` Deliveries when on (both under Account); `#shop[/CODE]`, `#products?…`, `#product/<id>`, `#bought`, `#brands`, `#offers?…` and `#offer/<id>`
  * are the catalogue (all under the Shop tab).
  */
 function routeFromHash(role: Role, f: Features): Route {
@@ -175,6 +178,7 @@ function routeFromHash(role: Role, f: Features): Route {
   if (one?.[1])
     return isUuid(one[1]) ? { page: 'product', arg: one[1] } : { page: 'shop', arg: '' };
   if (h === 'bought') return { page: 'bought', arg: '' };
+  if (h === 'brands') return { page: 'brands', arg: '' };
   // Ruling 418: `#brand/<slug>`; a malformed one opens Shop.
   if (h.startsWith('brand/')) {
     const slug = brandFromHash(h);
@@ -223,6 +227,7 @@ const tabOf = (p: Route['page']): Page =>
   p === 'products' ||
   p === 'product' ||
   p === 'bought' ||
+  p === 'brands' ||
   p === 'offers' ||
   p === 'offer' ||
   p === 'cart' ||
@@ -849,6 +854,8 @@ export function Shell() {
               <BrandStorePage key={route.arg} slug={route.arg} />
             ) : page === 'bought' ? (
               <BoughtBefore />
+            ) : page === 'brands' ? (
+              <AllBrands />
             ) : page === 'offers' ? (
               <Offers key={route.arg} qs={route.arg} />
             ) : page === 'offer' ? (

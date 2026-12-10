@@ -115,7 +115,7 @@ export function DueCard({
 /**
  * Home, shop first (Rulings 127, 137; review P1 points 7, 8, 15): the hero, then Buy again, Shop
  * by category, Bundles, New launches (each only when it has something), Keep shopping for,
- * Recently viewed, Shop by brand, then the account card (total outstanding Dr/Cr, overdue in red
+ * Recently viewed, Shop by brand, then the account card (Total Receivable Dr/Cr, overdue in red
  * when any, credits to adjust: Ruling 431(k)'s split, no new arithmetic; the three oldest open
  * bills; "View outstanding"), the GroNext team, and "From GroNext" (the portal's slides, only
  * when it has some; Ruling 215). No documents modules (Documents is a tab). Ruling 399: no ledger.

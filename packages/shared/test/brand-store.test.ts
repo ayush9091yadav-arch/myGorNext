@@ -26,6 +26,7 @@ import {
   productsPath,
   usagePropsOk,
   visitStoreLabel,
+  productStoreLabel,
   type ClientUsageEvent as Ev,
   EMPTY_SHOWCASE,
   type ShowcaseSection,
@@ -99,6 +100,7 @@ describe('brand store contract (Ruling 418)', () => {
     expect(brandFromHash('#brand/hp/x')).toBeNull();
     expect(brandFromHash('#brand/../x')).toBeNull();
     expect(visitStoreLabel('HP')).toBe('Visit the HP store');
+    expect(productStoreLabel('HP')).toBe('Visit the GroNext HP store');
   });
 
   it('the count line: products, then the top 3 groups, then "+N more" (Ruling 421)', () => {

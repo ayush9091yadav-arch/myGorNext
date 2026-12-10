@@ -92,7 +92,7 @@ const SHORTCUT_HREF: Record<Shortcut['key'], string> = {
   orders: '#orders',
   outstanding: '#outstanding',
   letters: '#letters',
-  brands: '#shop',
+  brands: '#brands',
 };
 
 const SHORTCUT_ICON: Record<Shortcut['key'], IconName> = {

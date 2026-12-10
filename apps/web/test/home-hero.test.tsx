@@ -97,7 +97,7 @@ describe('rich Home (Ruling 419, web)', () => {
       '#products?has=bundle',
       '#products?new=1',
       '#wishlist',
-      '#shop',
+      '#brands',
       '#offers',
     ]);
     // New launches is a section: its icon, never a product standing in for it.

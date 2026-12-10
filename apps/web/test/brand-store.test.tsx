@@ -344,15 +344,14 @@ describe('the brand store page (Ruling 418)', () => {
 });
 
 describe('entry points (Ruling 418)', () => {
-  it('the product page links "Visit the Nimbus store"', async () => {
+  it('the product page links "Visit the GroNext Nimbus store"', async () => {
     f.api({
       [`GET /catalogue/products/${card(1).id}`]: [catProduct({ brandSlug: 'nimbus' })],
     });
     await open(`#product/${card(1).id}`);
-    expect(await screen.findByRole('link', { name: 'Visit the Nimbus store' })).toHaveAttribute(
-      'href',
-      '#brand/nimbus',
-    );
+    expect(
+      await screen.findByRole('link', { name: 'Visit the GroNext Nimbus store' }),
+    ).toHaveAttribute('href', '#brand/nimbus');
   });
 
   it('an older API without brandSlug keeps the plain brand name', async () => {

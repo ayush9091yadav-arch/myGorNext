@@ -89,7 +89,11 @@ units in your cart, the same as "Subtotal (N items)" in the cart.
 
 ## 6. A product page and prices
 
-The product page shows photos, the key specs and the offers on that product.
+The product page shows photos, the key specs and the offers on that product. Under the brand's logo is **Visit the GroNext HP store** (the brand's own name in place of HP): tap it to open the brand's store.
+
+On the web, **Shop by brand** on Home has **See all**: it opens a page with every brand, A to Z. Tap a brand to open its store.
+
+A product list (search results, a category, a brand's store) shows the first 25 products. Tap **Show all** to see the rest: the app loads them for you, and the button goes away when everything is shown. On a very long list the rest loads as you scroll down. There is no "Showing 25 of 37" line.
 
 For many HP products the page also shows what HP says about the item, below GroNext's own details:
 
@@ -161,7 +165,7 @@ If you switch to another store (for example in another browser tab) after openin
 
 ## 9. Invoices, credit notes, receipts and outstanding
 
-- **You, Outstanding**: what is due and what is overdue, and how to pay.
+- **You, Outstanding**: what is due and what is overdue, and how to pay. The big figure is **Total Receivable** (also on Home's account card).
 - **You, Documents**: invoices (IN), credit notes (CN, including returns GR) and receipts (RCT). Use the date filter. Tap a line for details.
 - **PDF**: Owners, Accounts and Purchasers get the exact PDF GroNext prints. If it says "PDF not available yet", it is still being prepared. Try again later. Receipts have no PDF. You can download 60 PDFs an hour.
 - Figures refresh about every 15 minutes. "Your account figures are being refreshed" means they are over a day old. "Your account is being set up" means your store is new.

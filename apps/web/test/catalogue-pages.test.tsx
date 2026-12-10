@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BANNED_CATALOGUE_WORDS, type Me, type Role } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -309,7 +309,7 @@ describe('catalogue: product list', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('brand chips with counts filter the list and Show more pages on', async () => {
+  it('brand chips with counts filter the list and Show all pages on', async () => {
     const first = Array.from({ length: 25 }, (_, i) => card(i + 1));
     f.api({
       [`GET ${LAPTOPS}`]: [catList(first, { total: 27, nextCursor: 'c1' })],
@@ -317,11 +317,13 @@ describe('catalogue: product list', () => {
       [`GET ${LAPTOPS}&brand=orbit`]: [catList([card(30, { brand: 'Orbit' })])],
     });
     const user = await open('#products?category=IT&group=laptops');
-    expect(await screen.findByText('Showing 25 of 27')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(await screen.findByText('Showing 27 of 27')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
-    expect(screen.getAllByRole('link', { name: /Nimbus Book \d+ i5/ })).toHaveLength(27);
+    expect(await screen.findByRole('button', { name: 'Show all' })).toBeInTheDocument();
+    expect(screen.queryByText(/Showing \d+ of/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show all' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: /Nimbus Book \d+ i5/ })).toHaveLength(27),
+    );
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
 
     const chips = within(screen.getByRole('group', { name: 'Brands' }));
     expect(chips.getByRole('button', { name: /All brands/ })).toHaveAttribute(
@@ -402,6 +404,54 @@ describe('catalogue: product list', () => {
     expect(visible()).not.toMatch(/could not be loaded/);
   });
 
+  it('Show all fetches page after page; a failed page stops it and the button asks again', async () => {
+    const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => card(from + i));
+    f.api({
+      [`GET ${LAPTOPS}`]: [catList(page(1, 25), { total: 60, nextCursor: 'c1' })],
+      [`GET ${LAPTOPS}&cursor=c1`]: [catList(page(26, 25), { total: 60, nextCursor: 'c2' })],
+      [`GET ${LAPTOPS}&cursor=c2`]: [apiError(500, 'boom'), catList(page(51, 10), { total: 60 })],
+    });
+    const user = await open('#products?category=IT&group=laptops');
+    await user.click(await screen.findByRole('button', { name: 'Show all' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('More products could not be loaded');
+    expect(screen.getAllByRole('link', { name: /Nimbus Book \d+ i5/ })).toHaveLength(50);
+    await user.click(screen.getByRole('button', { name: 'Show all' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: /Nimbus Book \d+ i5/ })).toHaveLength(60),
+    );
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
+  });
+
+  it('Show all of a very long rest loads the next page only as the end nears the screen', async () => {
+    let seen: ((es: { isIntersecting: boolean }[]) => void) | null = null;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: (es: { isIntersecting: boolean }[]) => void) {
+          seen = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const first = Array.from({ length: 25 }, (_, i) => card(i + 1));
+      f.api({
+        [`GET ${LAPTOPS}`]: [catList(first, { total: 450, nextCursor: 'c1' })],
+        [`GET ${LAPTOPS}&cursor=c1`]: [catList([card(26)], { total: 450, nextCursor: 'c2' })],
+        [`GET ${LAPTOPS}&cursor=c2`]: [catList([card(27)], { total: 450 })],
+      });
+      const user = await open('#products?category=IT&group=laptops');
+      await user.click(await screen.findByRole('button', { name: 'Show all' }));
+      await waitFor(() => expect(seen).not.toBeNull());
+      expect(f.sent('GET', `${LAPTOPS}&cursor=c1`)).toHaveLength(0);
+      act(() => seen!([{ isIntersecting: true }]));
+      await waitFor(() => expect(f.sent('GET', `${LAPTOPS}&cursor=c1`)).toHaveLength(1));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('price orders are hidden once a card shows a withheld price', async () => {
     f.api({ [`GET ${LAPTOPS}`]: [catList([card(1), plainCard(2, { priceWithheld: 'stale' })])] });
     await open('#products?category=IT&group=laptops');
@@ -424,9 +474,10 @@ describe('catalogue: product list', () => {
       [`GET ${LAPTOPS}&cursor=c1`]: [apiError(400, 'bad_cursor')],
     });
     const user = await open('#products?category=IT&group=laptops');
-    expect(await screen.findByText('Showing 25 of 27')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(await screen.findByText('Showing 24 of 24')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Show all' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: /Nimbus Book \d+ i5/ })).toHaveLength(24),
+    );
     expect(f.sent('GET', LAPTOPS)).toHaveLength(2);
     expect(screen.queryByRole('alert')).toBeNull();
   });

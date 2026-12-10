@@ -35,7 +35,7 @@ import {
   productSpecs,
   specValue,
   topHighlights,
-  visitStoreLabel,
+  productStoreLabel,
   type FamilyDim,
   type Product,
   type ProductCard as Card,
@@ -728,7 +728,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
               >
                 {/* Ruling 429: the brand's 4 px colour block and its logo on a chip */}
                 <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} decorative />
-                <span className="pp-store-label">{visitStoreLabel(p.brand)}</span>
+                <span className="pp-store-label">{productStoreLabel(p.brand)}</span>
               </a>
             ) : (
               <p className="pp-brand">{p.brand}</p>
