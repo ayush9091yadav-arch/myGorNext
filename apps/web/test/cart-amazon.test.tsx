@@ -85,25 +85,25 @@ const cartOf = (lines: ReturnType<typeof line>[], saved: ReturnType<typeof line>
 const main = () => within(screen.getByRole('main'));
 
 describe("#cart as Amazon's Shopping Cart (owner 27-11)", () => {
-  it('the header, Price, the subtotal under the lines and the total card on one line', async () => {
+  // cart redesign (owner 11-12-2026): no "Price" column head, one summary (no subtotal under the
+  // lines), Save for later and Delete only
+  it('the header, one total card on one line, no second subtotal', async () => {
     f.api({ 'GET /cart': [cartOf([line(1), line(2)])] });
     await open('#cart');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Shopping Cart' }),
     ).toBeInTheDocument();
-    expect(main().getByText('Price')).toBeInTheDocument();
+    expect(main().queryByText('Price')).toBeNull();
     const total = screen.getByRole('complementary', { name: 'Cart total' });
     expect(total.textContent).toMatch(/^Subtotal \(2 items\): ₹1,06,490\.00incl\. GST/);
-    expect(document.querySelector('.ct-subtotal')?.textContent).toBe(
-      'Subtotal (2 items): ₹1,06,490.00',
-    );
+    expect(document.querySelector('.ct-subtotal')).toBeNull();
     // no selection is supported: no "Deselect all items"
     expect(screen.queryByText(/Deselect all/)).toBeNull();
     expect(main().getAllByRole('button', { name: /^Delete Nimbus Book/ })).toHaveLength(2);
-    expect(main().getAllByRole('button', { name: /^Share Nimbus Book/ })).toHaveLength(2);
+    expect(main().queryAllByRole('button', { name: /^Share Nimbus Book/ })).toHaveLength(0);
   });
 
-  it('a line: brand and model, a live brand offer, See more like this; a bin at 1 deletes', async () => {
+  it('a line: the model, a live brand offer as a quiet line; a bin at 1 deletes', async () => {
     f.api({
       'GET /cart': [cartOf([line(1)])],
       [`GET ${P(1)}`]: [
@@ -115,15 +115,12 @@ describe("#cart as Amazon's Shopping Cart (owner 27-11)", () => {
     });
     const user = await open('#cart');
     const lines = within(await screen.findByRole('list', { name: 'Products in your cart' }));
-    expect(lines.getByText('Nimbus · NB-1')).toBeInTheDocument();
+    expect(lines.getByText('NB-1')).toBeInTheDocument();
     expect(await lines.findByRole('link', { name: 'Cashback on Nimbus Book' })).toHaveAttribute(
       'href',
       `#offer/${OID(9)}`,
     );
-    expect(lines.getByRole('link', { name: /See more like Nimbus Book 1/ })).toHaveAttribute(
-      'href',
-      '#products?group=laptops',
-    );
+    expect(lines.queryByRole('link', { name: /See more like/ })).toBeNull();
     await user.click(lines.getByRole('button', { name: /Remove Nimbus Book 1 .* from cart/ }));
     expect(await screen.findByText('Your myGroNext Cart is empty')).toBeInTheDocument();
     expect(f.sent('DELETE', `/cart/lines/${LINE(1)}`)).toHaveLength(1);

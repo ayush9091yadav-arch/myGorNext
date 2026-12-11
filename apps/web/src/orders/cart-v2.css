@@ -592,3 +592,73 @@ a.ct-name:hover {
     padding-bottom: 64px;
   }
 }
+
+/* ---------------- cart redesign (owner 11-12-2026): Home's tile look ---------------- */
+.ct .ph-box {
+  background: var(--card-bg, #fff);
+}
+.ct .pf-p.is-zero {
+  display: none;
+}
+.ct .units {
+  border: 1px solid var(--line-300);
+}
+.ct-offer {
+  color: var(--ink-700);
+}
+.ct-offer a,
+.app .ct-offer a,
+.ct .ct-act,
+.app .ct .ct-act {
+  color: var(--ink-900);
+}
+.ct-price-in .ct-gst {
+  color: var(--ink-600);
+  font-size: 12px;
+}
+.ct-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+.ct-empty-art {
+  background: none;
+  color: var(--ink-500);
+}
+.ct-bar {
+  box-shadow: none;
+  border-top: 1px solid var(--line-300);
+}
+@media (min-width: 768px) {
+  .ct-bar {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  /* the summary's own button gives way to the fixed bar; the page keeps room for it */
+  .ct-sum .ct-go {
+    display: none;
+  }
+  .page.ct {
+    padding-bottom: 72px;
+  }
+}
+@media (max-width: 767px) {
+  /* cart redesign: on a phone too, Save for later and Delete are quiet ink links (44 px tall) */
+  .app .ct .ct-links .ct-act {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    font-weight: 500;
+  }
+  .app .ct .ct-links {
+    gap: 0 20px;
+  }
+}
+
+.ct .ct-art .ph-box,
+.ct .ct-saved-art .ph-box {
+  background: var(--card-bg, #fff);
+}

@@ -107,6 +107,11 @@ export function ProductSchemeShort({
 
 const sl = StyleSheet.create({
   line: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 19, color: t.green700 },
+  cart: { marginTop: 12, gap: 6 },
+  cartRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  track: { height: 4, borderRadius: 2, backgroundColor: t.line200, overflow: 'hidden' },
+  fill: { height: 4, backgroundColor: t.green700 },
+  sub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
 });
 
 /**
@@ -177,16 +182,40 @@ export function CartSchemeBanner({
     };
   }, [signature]);
   if (hint === null) return null;
-  return (
-    <View style={{ marginTop: 10 }}>
-      <SchemeProgress
-        scheme={{
-          title: cartHintView(hint).title,
-          progress: hint.fraction,
-          sub: cartHintView(hint).sub,
-        }}
-        onOpen={onOpen ? () => onOpen(hint.schemeCode) : undefined}
-      />
-    </View>
+  const v = cartHintView(hint);
+  const pct = Math.max(0, Math.min(1, hint.fraction ?? 0));
+  // cart redesign (owner 11-12-2026): no box; a green line, a slim bar and its grey note, as the
+  // product page's scheme line
+  const body = (
+    <>
+      <View style={sl.cartRow}>
+        <Text style={[sl.line, { flex: 1 }]} numberOfLines={2}>
+          {v.title}
+        </Text>
+        {onOpen && <Icon name="chevron" size={14} color={t.green700} />}
+      </View>
+      {hint.fraction !== null && (
+        <View style={sl.track}>
+          <View style={[sl.fill, { width: `${Math.round(pct * 100)}%` }]} />
+        </View>
+      )}
+      {v.sub ? (
+        <Text style={sl.sub} numberOfLines={2}>
+          {v.sub}
+        </Text>
+      ) : null}
+    </>
+  );
+  return onOpen ? (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${v.title}. Opens the scheme`}
+      onPress={() => onOpen(hint.schemeCode)}
+      style={({ pressed }) => [sl.cart, pressed && pressedFx]}
+    >
+      {body}
+    </Pressable>
+  ) : (
+    <View style={sl.cart}>{body}</View>
   );
 }

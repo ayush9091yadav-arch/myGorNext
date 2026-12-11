@@ -159,7 +159,7 @@ This feature can be off. If you do not see a **Cart** tab, it is off for your st
 
 1. On a product, add it to the cart. A panel with suggestions slides up, or a short "Added to cart" message shows
    above the button. You can keep up to 40 products. You can **Save for later**.
-2. Open **Cart**. Check lines and prices. Tap **Proceed to order**.
+2. Open **Cart**. Check lines and prices. The total (incl. GST) is at the top, with a scheme hint when a scheme applies. Tap **Place order** in the bar at the bottom, just above the tabs (on a computer it is beside the lines). This opens the review; nothing is sent yet.
 3. Choose **Delivery to my shop** (and an address), or pick up from a branch (choose branch, day, time and who collects).
 4. Add remarks (up to 300 characters) and your own reference, for example your PO number.
 5. Tap **Send order request**. The review page reminds you that the prices shown are today's: the approved order or
@@ -175,7 +175,7 @@ product is not added. If GroNext cannot take a waiting change when it is sent (f
 product is no longer offered), the cart says how many changes could not be added and why. A change sent twice on a
 weak line is counted once.
 
-Each product in the cart has two buttons under its units: **Delete** and **Save for later**. Saved products are listed
+Each product in the cart shows its photo, name, model and price incl. GST, then its units and two links: **Save for later** and **Delete**. Saved products are listed
 under the cart, one per row, with **Move to cart** and **Delete**. A saved product no longer offered, or on price
 request, shows why and offers **Delete** only. To share a product, open it and tap **Share** there.
 

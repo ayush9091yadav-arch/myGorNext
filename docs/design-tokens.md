@@ -112,6 +112,21 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
   Add to cart (`#F49A0F`, dark text); "Ask the price" is the same orange, full width.
 - Web: `pdp-web.css`, `results-web.css`, `.sh-group`, `.nores-*` follow the same values.
 
+## Cart (owner 11-12-2026, preview)
+
+- Lines: Home's tile laid sideways: a 96 pt photo on white (no grey box), the name 15/20 in two
+  lines, the model 13 pt medium `ink700`, the line total in whole rupees (18) with "incl. GST" 12
+  pt `ink600`, "₹X each" from 2 units; a hairline `line300` between lines. Save for later and
+  Delete are 14 pt medium `ink700` text links with a 44 pt target (no outline pills).
+- Summary: one white section (no lifted card): "Subtotal (N items):" 16 semibold left, the total
+  22 right; the scheme hint is a `green700` line with a 4 pt bar (`line200` track) and a 13 pt
+  `ink600` note, no box.
+- Place order bar (phone): white, hairline on top, the total (18) with "incl. GST · N units" (12
+  `ink600`) and the orange button (`#F49A0F`, dark text, up to 220 wide); it sits above the tab
+  bar (`useBottomInset`). Web: `.ct-bar` over the tab bar below 768 px; the card's button from 768.
+- Empty: centred, a 40 pt `ink500` cart outline (no circle), title 18 semibold, full-width orange
+  Go to Shop.
+
 ## Home banners (Ruling 419)
 
 | App (`hero.`) | Web                             | Value                 | Use                                       |

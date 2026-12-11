@@ -347,7 +347,7 @@ describe('#cart', () => {
     expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
     expect(main().getByText(/Price on request\. Contact GroNext team/)).toBeInTheDocument();
     expect(main().getAllByText(/No longer offered by GroNext/)[0]).toBeInTheDocument();
-    expect(main().getByRole('button', { name: 'Proceed to order' })).toBeDisabled();
+    expect(main().getByRole('button', { name: 'Place order' })).toBeDisabled();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|credit limit|payment days|cash discount/i);
   });
@@ -360,7 +360,7 @@ describe('#cart', () => {
     });
     const user = await open('#cart');
     await screen.findByRole('group', { name: /Units of Nimbus Book 1/ });
-    expect(await main().findByRole('link', { name: 'Proceed to order' })).toHaveAttribute(
+    expect((await main().findAllByRole('link', { name: 'Place order' }))[0]).toHaveAttribute(
       'href',
       '#checkout',
     );

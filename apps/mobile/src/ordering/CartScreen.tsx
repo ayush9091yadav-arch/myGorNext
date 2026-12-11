@@ -26,10 +26,9 @@ import { PaneWidthContext } from '../ui/PaneWidth';
 import { cartSplit, cartWidths, paneTotal } from '../ui/panes';
 import {
   EdgeInsetContext,
-  usePageScrolled,
   useRightInset,
   useContentWidth,
-  useStatusCorner,
+  useBottomInset,
   useWindow,
 } from '../ui/useLayout';
 import {
@@ -44,8 +43,16 @@ import {
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { CartExtras } from './CartExtras';
-import { BackRow, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
-import { fontFamily, lift, r, t, TARGET } from '../theme';
+import {
+  BackRow,
+  ClampedName,
+  Photo,
+  PhotoOnWhite,
+  PriceFig,
+  WholePrice,
+  CATEGORY_GLYPH,
+} from '../shop/ui';
+import { fontFamily, t, TARGET } from '../theme';
 import { queryCache } from '../offline/cache';
 import { useOfflineStatus } from '../offline/useOffline';
 import { OFFLINE_TEXT } from '../wishlist/WishlistScreen';
@@ -98,19 +105,6 @@ function OpenProduct({
 
 /** One cart line, hook-free. */
 /**
- * Ruling 496: the subtotal card, pinned at the top once the cart scrolls, keeps clear of the folded
- * Duo's status column then (at rest it spans the page; elsewhere nothing changes).
- */
-function PinnedClear({ children }: { children: ReactNode }) {
-  const column = useStatusCorner();
-  return column > 0 ? <PinnedClearLive column={column}>{children}</PinnedClearLive> : children;
-}
-function PinnedClearLive({ column, children }: { column: number; children: ReactNode }) {
-  const scrolled = usePageScrolled();
-  return <View style={scrolled ? { paddingRight: column } : undefined}>{children}</View>;
-}
-
-/**
  * Ruling 551: the cart's one action shape, a compact white outlined pill at its own width (36
  * tall, 44 with the hit slop). Delete, Save for later, Move to cart (`strong`) and a saved Delete.
  * Busy: not pressable, not dimmed (busy lasts a moment; dimming would flicker).
@@ -136,7 +130,7 @@ function Pill({
       disabled={busy}
       onPress={onPress}
       hitSlop={{ top: 4, bottom: 4 }}
-      style={({ pressed }) => [c.pill, pressed && c.pillOn]}
+      style={({ pressed }) => [c.pill, pressed && pressedFx]}
     >
       <Text style={[c.pillText, strong && c.pillStrong]} numberOfLines={1}>
         {label}
@@ -145,6 +139,12 @@ function Pill({
   );
 }
 
+/**
+ * Cart redesign (owner 11-12-2026): one row as Home's tile, laid sideways: the photo on white,
+ * the name in two lines, the model, the line's price in whole rupees with "incl. GST" (and "₹X
+ * each" for more than one), the units stepper (its bin removes the line), then Save for later
+ * and Delete as quiet ink links (Ruling 551's actions, unchanged).
+ */
 export function CartLineView({
   l,
   busy,
@@ -164,7 +164,7 @@ export function CartLineView({
 }) {
   const listed = l.problem !== 'not_listed';
   const open = listed ? onOpen : undefined;
-  const bm = [l.product.brand, modelText(l.product.model)].filter(Boolean).join(' · ');
+  const model = modelText(l.product.model);
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
       <OpenProduct name={l.product.name} onOpen={open} style={c.thumb}>
@@ -176,15 +176,20 @@ export function CartLineView({
       </OpenProduct>
       <View style={c.main}>
         <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
-          {/* Ruling 424: the name in two lines at a word, then the line total */}
+          {/* Ruling 424: the name in two lines at a word */}
           <ClampedName style={c.name} lines={2}>
             {l.product.name}
           </ClampedName>
+          {model !== '' && <Text style={c.model}>{model}</Text>}
         </OpenProduct>
-        {l.lineTotalInclGst && <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />}
-        {bm !== '' && <Text style={c.each}>{bm}</Text>}
-        {l.unitPriceInclGst && (
-          <Text style={c.each}>{rupees(l.unitPriceInclGst)} each incl. GST</Text>
+        {l.lineTotalInclGst && (
+          <View style={c.priceRow}>
+            <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />
+            <Text style={c.incl}>incl. GST</Text>
+          </View>
+        )}
+        {l.unitPriceInclGst && l.units > 1 && (
+          <Text style={c.each}>{rupees(l.unitPriceInclGst).replace(/\.00$/, '')} each</Text>
         )}
         {l.bundle && (
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
@@ -202,10 +207,8 @@ export function CartLineView({
             deleteLabel={`Remove ${l.product.name} from cart`}
           />
         </View>
-        {/* Ruling 551 (owner 09-12): Delete and Save for later only; See more like this and Share
-            left the cart (Share stays on the product page) */}
+        {/* Ruling 551 (owner 09-12): Save for later and Delete only */}
         <View style={c.pills}>
-          <Pill label="Delete" a11y={`Delete ${l.product.name}`} busy={busy} onPress={onRemove} />
           {onSave && listed && (
             <Pill
               label="Save for later"
@@ -214,6 +217,7 @@ export function CartLineView({
               onPress={onSave}
             />
           )}
+          <Pill label="Delete" a11y={`Delete ${l.product.name}`} busy={busy} onPress={onRemove} />
         </View>
       </View>
     </View>
@@ -252,7 +256,7 @@ export function SavedLineView({
   const gone = l.problem === 'not_listed';
   const movable = !gone && l.problem !== 'price_on_request';
   const open = gone ? undefined : onOpen;
-  const bm = [l.product.brand, modelText(l.product.model)].filter(Boolean).join(' · ');
+  const model = modelText(l.product.model);
   // a product no longer offered: its name in grey
   const look = gone ? faded : c;
   return (
@@ -269,13 +273,15 @@ export function SavedLineView({
           <ClampedName style={look.name} lines={2}>
             {l.product.name}
           </ClampedName>
+          {model !== '' && !gone && <Text style={c.model}>{model}</Text>}
         </OpenProduct>
-        {l.unitPriceInclGst && <PriceFig fig={rupees(l.unitPriceInclGst)} size={18} />}
-        {bm !== '' && !gone && <Text style={c.each}>{bm}</Text>}
-        <Text style={o.sub}>
-          {l.unitPriceInclGst ? 'each incl. GST · ' : ''}
-          {unitsText(l.units)}
-        </Text>
+        {l.unitPriceInclGst && (
+          <View style={c.priceRow}>
+            <PriceFig fig={rupees(l.unitPriceInclGst)} size={18} />
+            <Text style={c.incl}>each incl. GST</Text>
+          </View>
+        )}
+        <Text style={c.each}>{unitsText(l.units)}</Text>
         {l.bundle && (
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
         )}
@@ -335,6 +341,8 @@ export interface CartViewProps {
   /** Ruling 551: the Undo row and the pinned total card, measured to keep the row in view. */
   undoRef?: Ref<ComponentRef<typeof View>>;
   sumRef?: Ref<ComponentRef<typeof View>>;
+  /** Cart redesign (owner 11-12-2026): the screen draws "Place order" in its fixed bar. */
+  barOutside?: boolean;
 }
 
 /**
@@ -343,7 +351,6 @@ export interface CartViewProps {
  * `sticky` is the subtotal's place in the list (null when the cart is empty).
  */
 export function cartBlocks({
-  wideCart,
   cart,
   busy,
   error,
@@ -367,6 +374,7 @@ export function cartBlocks({
   onUndo,
   undoRef,
   sumRef,
+  barOutside = false,
 }: CartViewProps): { blocks: ReactElement[]; sticky: number | null } {
   const empty = cart.lines.length === 0 && waitingAdds === 0;
   const blocked = offline || pending > 0;
@@ -399,87 +407,80 @@ export function cartBlocks({
   if (empty && undoRow) blocks.push(<Block key="undo">{undoRow}</Block>);
   if (empty)
     blocks.push(
-      // owner 27-11: Amazon's empty cart (the rails follow on the screen)
+      // cart redesign (owner 11-12-2026): a clean empty cart (no icon circle); the rails follow
       <Block key="empty">
         <View style={c.empty}>
-          <View style={c.emptyArt}>
-            <Icon name="cart" size={44} color={t.ink600} />
-          </View>
-          <View style={c.emptyText}>
-            <Text style={c.emptyTitle} accessibilityRole="header">
-              Your myGroNext Cart is empty
-            </Text>
-            <Text style={o.sub}>Add products from Shop and they show here.</Text>
-            {onShop && (
-              <PressScale
-                accessibilityRole="button"
-                onPress={onShop}
-                style={[o.btn, o.gold, c.emptyGo]}
-              >
-                <Text style={o.btnText}>Go to Shop</Text>
-              </PressScale>
-            )}
-          </View>
+          <Icon name="cart" size={40} color={t.ink500} />
+          <Text style={c.emptyTitle} accessibilityRole="header">
+            Your myGroNext Cart is empty
+          </Text>
+          <Text style={[o.sub, c.emptySub]}>Add products from Shop and they show here.</Text>
+          {onShop && (
+            <PressScale
+              accessibilityRole="button"
+              onPress={onShop}
+              style={[o.btn, o.gold, c.emptyGo]}
+            >
+              <Text style={o.btnText}>Go to Shop</Text>
+            </PressScale>
+          )}
         </View>
       </Block>,
     );
   else {
     sticky = blocks.length;
     blocks.push(
-      // Ruling 429: the subtotal as a floating card, pinned while the lines scroll
-      // Ruling 495: the band behind the card reaches the screen edge (Band), the card stays clear
-      <Band key="subtotal" style={[c.sumWrap, wideCart && c.sumWrapWide]}>
-        <PinnedClear>
-          <View ref={sumRef} style={c.sumCard} accessibilityLabel="Cart total">
-            {/* owner 27-11 (Amazon): "Subtotal (N items): ₹X" on one line, "incl. GST" under it;
-              review P1 point 45: the cart's one total card */}
-            <View
-              style={c.subtotalRow}
-              accessible
-              accessibilityLabel={`${subtotalLabel(cart.units)} ${rupees(cart.totalInclGst)} incl. GST`}
-            >
-              <Text style={c.subtotal}>{subtotalLabel(cart.units)} </Text>
-              <PriceFig fig={rupees(cart.totalInclGst)} size={22} />
-            </View>
-            {/* Ruling 553 (review S9): "Saving your cart changes…" shares the "incl. GST" line
-                (right side), so a units tap never moves the card and no blank band is kept */}
-            <View style={c.inclRow}>
-              <Text style={c.inclGst}>incl. GST</Text>
-              {!offline && (
-                <Text
-                  numberOfLines={1}
-                  style={[o.sub, c.savingText, pending > 0 ? null : c.quiet]}
-                  accessibilityElementsHidden={pending === 0}
-                  importantForAccessibility={pending > 0 ? 'auto' : 'no-hide-descendants'}
-                >
-                  Saving your cart changes…
-                </Text>
-              )}
-            </View>
-            {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
-            {gst && <GstRows split={gst} />}
-            {schemeHint}
+      // cart redesign (owner 11-12-2026): one plain summary section (no floating card); the
+      // "Place order" button sits in the fixed bar over the tab bar (a wide window: here)
+      <Band key="subtotal" style={c.sumWrap}>
+        <View ref={sumRef} style={c.sumCard} accessibilityLabel="Cart total">
+          <View
+            style={c.subtotalRow}
+            accessible
+            accessibilityLabel={`${subtotalLabel(cart.units)} ${rupees(cart.totalInclGst)} incl. GST`}
+          >
+            <Text style={c.subtotal}>{subtotalLabel(cart.units)} </Text>
+            <PriceFig fig={rupees(cart.totalInclGst)} size={22} />
+          </View>
+          {/* Ruling 553 (review S9): "Saving your cart changes…" shares the "incl. GST" line */}
+          <View style={c.inclRow}>
+            <Text style={c.inclGst}>incl. GST</Text>
+            {!offline && (
+              <Text
+                numberOfLines={1}
+                style={[o.sub, c.savingText, pending > 0 ? null : c.quiet]}
+                accessibilityElementsHidden={pending === 0}
+                importantForAccessibility={pending > 0 ? 'auto' : 'no-hide-descendants'}
+              >
+                Saving your cart changes…
+              </Text>
+            )}
+          </View>
+          {/* review P1 point 39: the taxable value and GST, when every line's rate is known */}
+          {gst && <GstRows split={gst} />}
+          {schemeHint}
+          {!barOutside && (
             <View style={c.cta}>
               <Btn
-                label="Proceed to order"
+                label="Place order"
                 tone="gold"
                 onPress={onReview}
                 disabled={!cart.ready || busy || blocked}
               />
             </View>
-            {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
-            {waitingAdds > 0 && (
-              <Text style={o.sub}>
-                {unitsText(waitingAdds)} added on this phone will show here once you’re online.
-              </Text>
-            )}
-            {!cart.ready && (
-              <Text style={o.error}>
-                Some lines cannot be sent. Remove them or contact GroNext team.
-              </Text>
-            )}
-          </View>
-        </PinnedClear>
+          )}
+          {offline && <Text style={o.error}>{PLACE_ORDER_OFFLINE}</Text>}
+          {waitingAdds > 0 && (
+            <Text style={o.sub}>
+              {unitsText(waitingAdds)} added on this phone will show here once you’re online.
+            </Text>
+          )}
+          {!cart.ready && (
+            <Text style={o.error}>
+              Some lines cannot be sent. Remove them or contact GroNext team.
+            </Text>
+          )}
+        </View>
       </Band>,
       <Block key="lines" label="Products in your cart">
         {lineRows(cart.lines, removed, undoRow, (l) => (
@@ -493,10 +494,6 @@ export function cartBlocks({
             onOpen={onProduct ? () => onProduct(l.product.id) : undefined}
           />
         ))}
-        <Text style={c.listSubtotal}>
-          {subtotalLabel(cart.units)}{' '}
-          <Text style={c.listSubtotalFig}>{rupees(cart.totalInclGst)}</Text>
-        </Text>
       </Block>,
     );
   }
@@ -539,7 +536,7 @@ export function cartBlocks({
         onPress={onOrders}
         style={({ pressed }) => [c.ordersLink, pressed && pressedFx]}
       >
-        <Text style={o.link}>Your orders</Text>
+        <Text style={c.inkLink}>Your orders</Text>
       </Pressable>
     </Block>,
   );
@@ -716,9 +713,13 @@ export function CartScreen({
         </Pressable>
       </Band>,
     );
+  const win = useWindow();
+  const split = cartSplit(win.width);
+  const under = useBottomInset();
   const view =
     state === 'ok' && cart
       ? cartBlocks({
+          barOutside: !split,
           wideCart: contentW >= 520,
           cart,
           busy,
@@ -752,60 +753,111 @@ export function CartScreen({
       : { blocks: [], sticky: null };
   // Ruling 482: on a medium or expanded window the subtotal card and "Proceed to order" move to a
   // right column (62 / 38); the lines, Saved for later and the rails stay in the left one.
-  const win = useWindow();
   const widths = cartWidths(paneTotal(win.width));
   const inset = useRightInset();
   // Ruling 488: the summary column is at the right edge, under the open Duo's clock column; its
   // content keeps the device's right inset clear (its background still reaches the edge)
   const safe = useSafeAreaInsets();
   const deviceRight = safe.right;
-  const summary =
-    cartSplit(win.width) && view.sticky !== null ? view.blocks[view.sticky] : undefined;
+  const summary = split && view.sticky !== null ? view.blocks[view.sticky] : undefined;
+  // cart redesign (owner 11-12-2026): on a phone "Place order" is a fixed bar over the tab bar
+  const bar = !split && state === 'ok' && cart !== null && view.sticky !== null;
   const blocks = summary ? view.blocks.filter((b) => b !== summary) : view.blocks;
-  // the total card is pinned over the lines (not in a side column)
-  pinnedRef.current = view.sticky !== null && summary === undefined;
+  // cart redesign: the summary scrolls with the page (the fixed bar carries the total)
+  pinnedRef.current = false;
   // Ruling 429: the subtotal card stays pinned at the top while the lines scroll
   return (
-    <View style={[o.scroll, summary !== undefined && c.split]}>
-      {/* Ruling 478: the lines pane is not at the screen edge; the summary (right) is */}
-      <EdgeInsetContext.Provider value={summary ? 0 : null}>
-        <PaneWidthContext.Provider value={summary ? widths.main : null}>
-          <EdgeScroll
-            ref={scroll}
-            onScroll={(e) => {
-              scrollY.current = e.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={32}
-            style={
-              summary
-                ? [o.scroll, c.mainPane, { width: widths.main, flexBasis: widths.main }]
-                : o.scroll
-            }
-            contentContainerStyle={o.gap}
-            stickyHeaderIndices={
-              view.sticky === null || summary ? undefined : [before.length + view.sticky]
-            }
-          >
-            {[
-              ...before,
-              ...blocks,
-              // owner 27-11 (Amazon): also bought, related, buy again, recently viewed, new launches
-              state === 'ok' ? (
-                <CartExtras key="extras" cart={cart} onProduct={onProduct} onShop={onShop} />
-              ) : null,
-            ]}
-          </EdgeScroll>
-        </PaneWidthContext.Provider>
-      </EdgeInsetContext.Provider>
-      {summary && (
-        <EdgeScroll
-          style={[c.sidePane, { width: widths.side + inset }]}
-          contentContainerStyle={deviceRight > 0 ? [o.gap, { paddingRight: deviceRight }] : o.gap}
-          accessibilityLabel="Order summary"
-        >
-          {summary}
-        </EdgeScroll>
-      )}
+    <PhotoOnWhite.Provider value>
+      <WholePrice.Provider value>
+        <View style={[o.scroll, summary !== undefined && c.split]}>
+          {/* Ruling 478: the lines pane is not at the screen edge; the summary (right) is */}
+          <EdgeInsetContext.Provider value={summary ? 0 : null}>
+            <PaneWidthContext.Provider value={summary ? widths.main : null}>
+              <EdgeScroll
+                ref={scroll}
+                onScroll={(e) => {
+                  scrollY.current = e.nativeEvent.contentOffset.y;
+                }}
+                scrollEventThrottle={32}
+                style={
+                  summary
+                    ? [o.scroll, c.mainPane, { width: widths.main, flexBasis: widths.main }]
+                    : o.scroll
+                }
+                contentContainerStyle={o.gap}
+              >
+                {[
+                  ...before,
+                  ...blocks,
+                  // owner 27-11 (Amazon): also bought, related, buy again, recently viewed, new launches
+                  state === 'ok' ? (
+                    <CartExtras key="extras" cart={cart} onProduct={onProduct} onShop={onShop} />
+                  ) : null,
+                  bar ? <View key="bar-room" style={{ height: PLACE_BAR_H }} /> : null,
+                ]}
+              </EdgeScroll>
+            </PaneWidthContext.Provider>
+          </EdgeInsetContext.Provider>
+          {summary && (
+            <EdgeScroll
+              style={[c.sidePane, { width: widths.side + inset }]}
+              contentContainerStyle={
+                deviceRight > 0 ? [o.gap, { paddingRight: deviceRight }] : o.gap
+              }
+              accessibilityLabel="Order summary"
+            >
+              {summary}
+            </EdgeScroll>
+          )}
+          {bar && cart && (
+            <PlaceOrderBarView
+              units={cart.units}
+              total={cart.totalInclGst}
+              disabled={!cart.ready || busy || offline || pending > 0}
+              onPress={onReview}
+              under={under}
+            />
+          )}
+        </View>
+      </WholePrice.Provider>
+    </PhotoOnWhite.Provider>
+  );
+}
+
+/** The fixed bar's height over the tab bar's space (the list keeps this much room at its foot). */
+export const PLACE_BAR_H = 66;
+
+/**
+ * Cart redesign (owner 11-12-2026), hook-free: the fixed bar right above the tab bar (on iPhone
+ * the floating pill sits on its white foot): the total incl. GST with the units, and the orange
+ * "Place order" (it opens the review, as "Proceed to order" did; nothing is sent from here).
+ */
+export function PlaceOrderBarView({
+  units,
+  total,
+  disabled,
+  onPress,
+  under,
+}: {
+  units: number;
+  total: string;
+  disabled: boolean;
+  onPress: () => void;
+  under: number;
+}) {
+  return (
+    <View style={[c.bar, { paddingBottom: under + 8 }]} accessibilityLabel="Place order bar">
+      <View
+        style={c.barSum}
+        accessible
+        accessibilityLabel={`${rupees(total)} incl. GST, ${unitsText(units)}`}
+      >
+        <PriceFig fig={rupees(total)} size={18} />
+        <Text style={c.barSub}>incl. GST · {unitsText(units)}</Text>
+      </View>
+      <View style={c.barBtn}>
+        <Btn label="Place order" tone="gold" onPress={onPress} disabled={disabled} />
+      </View>
     </View>
   );
 }
@@ -820,89 +872,52 @@ const c = StyleSheet.create({
   sidePane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', backgroundColor: t.floor },
   line: {
     flexDirection: 'row',
-    gap: 12,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line200,
+    gap: 14,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.line300,
   },
   // owner 27-11 (Amazon cart): a bigger photo
-  thumb: { width: 96, height: 96, borderRadius: 8, overflow: 'hidden' },
+  // cart redesign (owner 11-12-2026): Home's photo on white
+  thumb: { width: 96, height: 96, overflow: 'hidden' },
   main: { flex: 1, gap: 3 },
   // Owner 25-11: the brand and name (a link to the product when it can open)
-  nameBox: { gap: 3 },
+  nameBox: { gap: 2 },
   openTarget: { minHeight: TARGET },
-  brand: {
-    fontFamily: fontFamily.semibold,
-    fontSize: 12,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: t.ink700,
-  },
   name: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
   each: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
-  subtotalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
-  subtotal: { fontFamily: fontFamily.regular, fontSize: 16, color: t.ink900 },
+  subtotalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  subtotal: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   // Ruling 551: the compact pill (Delete, Save for later, Move to cart, a saved Delete): its own
   // width, 36 tall (44 with the hit slop), Amazon's secondary colours
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  pill: {
-    minHeight: 36,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: t.btnSecondaryEdge,
-    borderRadius: r.pill,
-    backgroundColor: t.btnSecondary,
-  },
-  pillOn: { backgroundColor: t.btnSecondaryPressed },
-  pillText: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.ink900 },
+  // cart redesign: Save for later and Delete as quiet ink links (44 pt targets)
+  pills: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, marginTop: 4 },
+  pill: { minHeight: TARGET, justifyContent: 'center' },
+  pillText: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.ink700 },
   pillStrong: { fontFamily: fontFamily.semibold },
   inclGst: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
-  listSubtotal: {
-    paddingTop: 12,
-    textAlign: 'right',
-    fontFamily: fontFamily.regular,
-    fontSize: 16,
-    color: t.ink900,
-  },
-  listSubtotalFig: { fontFamily: fontFamily.bold },
   // Ruling 551: Saved for later as rows like the cart lines
   lastRow: { borderBottomWidth: 0, paddingBottom: 0 },
   savedNote: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: t.ink700 },
   savedHead: { marginBottom: 0 },
   savedCount: { fontFamily: fontFamily.regular, fontSize: 15, color: t.ink600 },
-  empty: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 },
-  emptyArt: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: t.floor,
-  },
-  emptyText: { flex: 1, gap: 4 },
-  emptyTitle: { fontFamily: fontFamily.bold, fontSize: 18, lineHeight: 24, color: t.ink900 },
-  emptyGo: { marginTop: 8 },
-  // Ruling 429: the subtotal as a floating white card
-  sumWrap: { paddingHorizontal: 6, paddingVertical: 0, backgroundColor: t.floor },
-  // Ruling 511 with the card system: at every width the total card has the lines card's 6 pt
-  // inset, so its words stay on the 16 pt gutter (it sat 16 in when the lines were a band)
-  sumWrapWide: { paddingHorizontal: 6 },
-  sumCard: {
-    paddingHorizontal: 10,
-    paddingTop: 14,
-    paddingBottom: 14,
-    borderRadius: 12,
-    backgroundColor: t.cardBg,
-    ...lift,
-  },
-  price: {
-    marginTop: 2,
-    fontFamily: fontFamily.bold,
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 24 },
+  emptyTitle: {
+    marginTop: 6,
+    fontFamily: fontFamily.semibold,
     fontSize: 18,
+    lineHeight: 24,
     color: t.ink900,
-    fontVariant: ['tabular-nums'],
   },
+  emptyGo: { marginTop: 12, alignSelf: 'stretch' },
+  // Ruling 429: the subtotal as a floating white card
+  sumWrap: { paddingHorizontal: 16, paddingVertical: 16, backgroundColor: t.surface },
+  sumCard: { gap: 2 },
   was: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
   controls: {
     flexDirection: 'row',
@@ -913,6 +928,28 @@ const c = StyleSheet.create({
     marginTop: 8,
   },
   gone: { opacity: 0.55 },
+  inkLink: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
+  model: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: t.ink700 },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 },
+  incl: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  emptySub: { textAlign: 'center' },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingTop: 8,
+    paddingHorizontal: 16,
+    backgroundColor: t.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: t.line300,
+  },
+  barSum: { flexShrink: 1 },
+  barSub: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  barBtn: { flex: 1, maxWidth: 220, marginLeft: 'auto' },
   cta: { marginTop: 12 },
   ordersLink: { minHeight: 44, justifyContent: 'center' },
   notice: {

@@ -4700,3 +4700,15 @@ the product page's open "Offers for your customer". The app's search field is on
 shorten with an ellipsis, "· N days left" always shows. On the web a search's results are Home's
 tile at every width (the phone's row cards and the few-result wide rows are for lists that are
 not a search).
+
+(j) Owner 11-12-2026 (later), the cart (presentation only; Ruling 551's behaviours, the cart API,
+Undo and offline changes are unchanged): each line is Home's tile laid sideways (photo on white,
+name, model, the line total incl. GST in whole rupees, "₹X each" from 2 units, the stepper) with
+Save for later and Delete as quiet ink links. One summary at the top (Subtotal, incl. GST, the GST
+split when known, the scheme hint as a green line with a slim bar, no box); the second subtotal
+under the lines and the web's "Price" column head are gone, and the summary is no longer pinned.
+"Proceed to order" is now **Place order**: on a phone a fixed bar right above the tab bar (the
+total, the units and the orange button), on a wide window in the summary column; it still opens
+the review (nothing is sent from the cart). The empty cart is centred with no icon circle. The web
+matches, and its cart lines also lose See more like this and Share (Ruling 551 on the web) and the
+red "Brand offer" tag (a quiet "Offer: …" line).
