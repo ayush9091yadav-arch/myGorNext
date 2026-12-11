@@ -4734,3 +4734,10 @@ once; and the highlight can be dragged along the bar: it follows the finger, gro
 gives a selection tick on each tab (where the build has haptics) and on release settles on the
 tab it is thrown towards. Reduce Motion: no spring, it is placed at once. Android's Material bar
 and the wide rail are unchanged. Code: `apps/mobile/src/account/tabGlide.ts`, `TabBar.tsx`.
+
+## Owner 11-12-2026 (iPhone, live redesign): no grey pages, no Share on the brand store
+
+- A brand or category opened from Home showed the page "a bit greyed" (owner's photo): the tab
+  change fades the page in from half while the page re-renders as it loads, and on iPhone a fade
+  cut short stayed at half. `TabFade` now always ends at fully shown, whatever stops the fade.
+- The brand store (app and web) has no Share button any more; the product page keeps its Share.

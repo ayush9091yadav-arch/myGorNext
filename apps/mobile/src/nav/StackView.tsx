@@ -368,8 +368,14 @@ export function TabFade({ tab, children }: { tab: string; children: ReactNode })
       easing: ease(),
       useNativeDriver: true,
     });
-    a.start();
-    return () => a.stop();
+    // Owner 11-12-2026 (iPhone): a page opened from Home (brand, category) stayed "a bit greyed":
+    // the page re-renders while it loads, and a fade cut short left it at half. Whatever stops the
+    // fade, the page always ends fully shown.
+    a.start(() => opacity.setValue(1));
+    return () => {
+      a.stop();
+      opacity.setValue(1);
+    };
   }, [shown, ms, opacity]);
   // Ruling 478: as the stack, out to the edge and padded by the inset again.
   return (

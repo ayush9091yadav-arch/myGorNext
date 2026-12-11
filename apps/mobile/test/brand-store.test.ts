@@ -396,22 +396,13 @@ describe('the brand store on the phone (Ruling 418)', () => {
     );
   });
 
-  it('owner 27-11: ☰ opens the sections; Share sends the name and the categories, no link or price', () => {
+  it('owner 27-11: ☰ opens the sections; owner 11-12: no Share on the brand store', () => {
     const { tree, setMenu } = view();
     press(tree, 'Nova store sections');
     expect(setMenu).toHaveBeenCalledWith(true);
     expect(all(tree).some((e) => e.props['accessibilityLabel'] === 'Share the Nova store')).toBe(
-      true,
+      false,
     );
-    const text = bs.storeShareText({
-      brand: { slug: 'nova', name: 'Nova', code: 'B1' },
-      groups: [
-        { slug: 'laptops', name: 'Laptops', count: 9, photo: null },
-        { slug: 'monitors', name: 'Monitors', count: 1, photo: null },
-      ],
-    });
-    expect(text).toBe('Nova at GroNext\nLaptops: 9 products\nMonitors: 1 product');
-    expect(text).not.toMatch(/https?:|₹|myGroNext|stock/i);
   });
 
   it('a section in ☰ narrows the store and records it', () => {
