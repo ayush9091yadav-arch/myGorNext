@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { Image, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { confirmNative } from '../ui/confirm';
+import { SkeletonListRows } from '../ui/Skeleton';
 import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import { z } from 'zod';
@@ -153,7 +154,8 @@ function Devices({
     <Sheet label="Your devices">
       <SectionHeader quiet title="Your devices" />
       <Text style={a.lede}>The phones and computers where you are signed in to myGroNext.</Text>
-      {devices === null && !error && <Text style={h.sub}>Loading…</Text>}
+      {/* native feel: placeholder rows while the devices load, not a "Loading…" line */}
+      {devices === null && !error && <SkeletonListRows rows={2} thumb={false} figure={false} />}
       {devices?.map((d) => {
         const at = istParts(d.lastUsedAt);
         return (

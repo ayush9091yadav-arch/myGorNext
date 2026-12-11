@@ -1,3 +1,4 @@
+import { TEXT_CAP } from '../ui/ds';
 import { scrollTabToTop } from '../ui/tabTop';
 import { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -227,7 +228,9 @@ export function TabBar({
                 testID="tab-badge"
                 importantForAccessibility="no-hide-descendants"
               >
-                <Text style={s.badgeText}>{badge}</Text>
+                <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+                  {badge}
+                </Text>
               </Animated.View>
             ) : (
               <View
@@ -235,11 +238,14 @@ export function TabBar({
                 testID="tab-badge"
                 importantForAccessibility="no-hide-descendants"
               >
-                <Text style={s.badgeText}>{badge}</Text>
+                <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+                  {badge}
+                </Text>
               </View>
             ))}
         </View>
         <Text
+          maxFontSizeMultiplier={TEXT_CAP.tight}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.85}

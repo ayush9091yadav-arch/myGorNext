@@ -160,3 +160,26 @@ describe('the open tab to the top, and the folding Home header', () => {
     expect(read('account/HomeScreen.tsx')).toMatch(/onScroll=\{onHomeScroll\}/);
   });
 });
+
+describe('large text, photos and loading', () => {
+  it('fixed-height controls follow the system text size only so far; body text is free', () => {
+    expect(read('ui/ds.ts')).toMatch(/TEXT_CAP = \{ tight: 1\.2, ui: 1\.5 \}/);
+    expect(read('account/TabBar.tsx')).toMatch(/maxFontSizeMultiplier=\{TEXT_CAP\.tight\}/);
+    expect(read('account/NotificationsScreen.tsx')).toMatch(
+      /maxFontSizeMultiplier=\{TEXT_CAP\.tight\}/,
+    );
+    for (const f of ['ordering/ui.tsx', 'account/ui.tsx', 'shop/ui.tsx'])
+      expect(read(f)).toMatch(/maxFontSizeMultiplier=\{TEXT_CAP\.ui\}/);
+  });
+  it('a photo fades in as it loads (not under Reduce Motion)', () => {
+    const ui = read('shop/ui.tsx');
+    expect(ui).toMatch(
+      /onLoad=\{AImage && fade \? \(\) => animateTo\(fade, 1, 160\) : undefined\}/,
+    );
+    expect(ui).toMatch(/fade && !reduce/);
+  });
+  it('no "Loading…" lines left on the devices list or the review', () => {
+    expect(read('account/AccountScreen.tsx')).not.toMatch(/>Loading…</);
+    expect(read('ordering/ReviewScreen.tsx')).not.toMatch(/Getting your order ready/);
+  });
+});

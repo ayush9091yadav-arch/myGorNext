@@ -1,3 +1,4 @@
+import { TEXT_CAP } from '../ui/ds';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from './Press';
 import { ToastIn } from './Toast';
@@ -52,7 +53,11 @@ export function SnackView({
           <Icon name="check" size={14} color={t.cardBg} />
         </View>
       )}
-      <Text style={bar ? n.barText : n.bannerText} numberOfLines={2}>
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.ui}
+        style={bar ? n.barText : n.bannerText}
+        numberOfLines={2}
+      >
         {text}
       </Text>
       {action && (
@@ -62,7 +67,9 @@ export function SnackView({
           hitSlop={8}
           style={bar ? n.barAct : n.bannerAct}
         >
-          <Text style={bar ? n.barActText : n.bannerActText}>{action.label}</Text>
+          <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={bar ? n.barActText : n.bannerActText}>
+            {action.label}
+          </Text>
         </Pressable>
       )}
     </View>

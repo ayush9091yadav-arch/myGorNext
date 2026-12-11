@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SkeletonListRows } from '../ui/Skeleton';
 import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band, useEdgePad } from '../ui/Bleed';
 import {
@@ -852,7 +853,8 @@ export function ReviewScreen({
       keyboardShouldPersistTaps="handled"
     >
       {back}
-      {state === 'loading' && <Text style={v.notice}>Getting your order ready…</Text>}
+      {/* native feel: placeholder rows while the order is read, not a line of words */}
+      {state === 'loading' && <SkeletonListRows rows={3} />}
       {state === 'error' && (
         <Block>
           <Text style={o.error}>{error}</Text>

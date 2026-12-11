@@ -281,3 +281,10 @@ modules that light up only in a store build that includes them (see the list at 
 - **Folding Home header** (`ui/collapse.ts`, "like Flipkart"): scrolled down past 120 pt, the logo
   row and the "Ordering for" line fold away (180 ms layout animation) and the search stays at the
   top with the bell beside it; a 40 pt scroll up, or the top of the page, brings them back.
+- **Large text** (`TEXT_CAP` in `ui/ds.ts`): body text follows the phone's text size freely;
+  fixed-height controls stop growing at a cap (tab labels and badge counts 1.2x, buttons, chips,
+  steppers, prices, the snackbar and the search field 1.5x) so nothing is cut or overlaps.
+- **Photos fade in** as they arrive (160 ms; at once under Reduce Motion).
+- **Loading** shows placeholder rows everywhere (now also Your devices and the order review).
+  Long lists draw only the rows near the screen (Documents, Outstanding, Notifications on
+  `EdgeList`); Your orders is paged at 10, so it needs no virtual list.

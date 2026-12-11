@@ -1,3 +1,4 @@
+import { TEXT_CAP } from '../ui/ds';
 import { MOTION } from '../ui/motion';
 import { PressScale } from '../ui/PressScale';
 import { createContext, useContext, type ReactNode } from 'react';
@@ -240,6 +241,7 @@ export function SectionHeader({
       <View style={s.secLead}>
         {/* owner 27-11 (Amazon): no accent bar; `accent` marks a Home section's header */}
         <Text
+          maxFontSizeMultiplier={TEXT_CAP.ui}
           style={[s.secTitle, accent && s.secTitleHome, quiet && s.secTitleQuiet]}
           accessibilityRole="header"
         >
@@ -253,7 +255,9 @@ export function SectionHeader({
           style={({ pressed }) => [s.seeAll, pressed && pressedFx]}
           hitSlop={6}
         >
-          <Text style={[s.seeAllText, quiet && s.seeAllQuiet]}>{link}</Text>
+          <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[s.seeAllText, quiet && s.seeAllQuiet]}>
+            {link}
+          </Text>
           <Icon name="chevron" size={16} color={quiet ? t.link : t.ink900} />
         </Pressable>
       )}
@@ -452,8 +456,14 @@ export function Chip({
       onPress={onPress}
       style={[s.chip, on && s.chipOn]}
     >
-      <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>
-      {count != null && <Text style={[s.chipN, on && s.chipNOn]}>{count}</Text>}
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[s.chipText, on && s.chipTextOn]}>
+        {label}
+      </Text>
+      {count != null && (
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[s.chipN, on && s.chipNOn]}>
+          {count}
+        </Text>
+      )}
     </PressScale>
   );
 }
@@ -476,7 +486,9 @@ export function Pill({
       onPress={onPress}
       style={s.pill}
     >
-      <Text style={s.pillText}>{busy ? 'Please wait…' : label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={s.pillText}>
+        {busy ? 'Please wait…' : label}
+      </Text>
     </PressScale>
   );
 }

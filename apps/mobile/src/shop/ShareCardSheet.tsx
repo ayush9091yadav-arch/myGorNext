@@ -446,11 +446,7 @@ export function ShareCardSheet({
                 onPress={share}
                 style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
               >
-                <Icon
-                  name={shareIcon()}
-                  size={18}
-                  color={t.btnText}
-                />
+                <Icon name={shareIcon()} size={18} color={t.btnText} />
                 <Text style={s.btnText}>Share</Text>
               </Pressable>
             </View>

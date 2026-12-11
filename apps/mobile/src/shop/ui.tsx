@@ -1,5 +1,6 @@
+import { TEXT_CAP } from '../ui/ds';
 import { PressScale } from '../ui/PressScale';
-import { MOTION } from '../ui/motion';
+import { MOTION, animateTo, useAnimatedValue, useReduceMotionSafe } from '../ui/motion';
 import {
   createContext,
   useContext,
@@ -11,12 +12,14 @@ import {
   type Ref,
 } from 'react';
 import {
+  Animated,
   Image,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type ImageStyle,
   type StyleProp,
   type TextInputInstance,
   type TextStyle,
@@ -161,6 +164,15 @@ export function Photo({
   const headers = useContext(PhotoAuth);
   const white = useContext(PhotoOnWhite);
   const [failed, setFailed] = useState<string | null>(null);
+  // native feel (owner 11-12-2026): a photo fades in as it arrives (160 ms) instead of popping
+  // in; Reduce Motion shows it at once. Without a renderer it is the plain Image.
+  const fade = useAnimatedValue(0);
+  const reduce = useReduceMotionSafe();
+  const AImage =
+    fade && !reduce
+      ? ((Animated as unknown as { Image?: typeof Image } | undefined)?.Image ?? undefined)
+      : undefined;
+  const Img = AImage ?? Image;
   const show = id && (src !== undefined || headers) && failed !== id;
   return (
     <View
@@ -172,7 +184,7 @@ export function Photo({
       ]}
     >
       {show ? (
-        <Image
+        <Img
           source={
             src !== undefined
               ? { uri: src, cache: 'force-cache' }
@@ -189,7 +201,12 @@ export function Photo({
                 }
           }
           onError={() => setFailed(id)}
-          style={[u.img, blend !== undefined && u.imgBlend]}
+          onLoad={AImage && fade ? () => animateTo(fade, 1, 160) : undefined}
+          style={[
+            u.img,
+            blend !== undefined && u.imgBlend,
+            AImage && fade ? ({ opacity: fade } as unknown as ImageStyle) : null,
+          ]}
           resizeMode="contain"
           accessible={!!label}
           accessibilityLabel={label}
@@ -255,6 +272,7 @@ export function PriceFig({ fig, size = 20 }: { fig: string; size?: number }) {
   if (parts !== null && whole && parts.paise === '00')
     return (
       <Text
+        maxFontSizeMultiplier={TEXT_CAP.ui}
         style={[u.pf, { fontSize: size, lineHeight: line }]}
         accessibilityLabel={fig}
         testID="price"
@@ -263,14 +281,30 @@ export function PriceFig({ fig, size = 20 }: { fig: string; size?: number }) {
       </Text>
     );
   if (parts === null)
-    return <Text style={[u.pf, { fontSize: size, lineHeight: line }]}>{fig}</Text>;
+    return (
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.ui}
+        style={[u.pf, { fontSize: size, lineHeight: line }]}
+      >
+        {fig}
+      </Text>
+    );
   const sup = Math.max(10, Math.round(size * 0.5));
   const supStyle = { fontSize: sup, lineHeight: sup + 2, marginTop: Math.round(size * 0.1) };
   return (
     <View style={u.pfRow} accessible accessibilityLabel={fig} testID="price">
-      <Text style={[u.pfSup, supStyle]}>{parts.sign}</Text>
-      <Text style={[u.pf, { fontSize: size, lineHeight: line }]}>{parts.whole}</Text>
-      <Text style={[u.pfSup, supStyle]}>{parts.paise}</Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[u.pfSup, supStyle]}>
+        {parts.sign}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.ui}
+        style={[u.pf, { fontSize: size, lineHeight: line }]}
+      >
+        {parts.whole}
+      </Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[u.pfSup, supStyle]}>
+        {parts.paise}
+      </Text>
     </View>
   );
 }
@@ -290,12 +324,27 @@ export function CardPrice({
 }) {
   const v = priceView(p);
   if (!v) return null;
-  if (v.kind === 'ask') return <Text style={u.ask}>Price on request</Text>;
-  if (v.kind === 'held') return <Text style={u.held}>{v.text}</Text>;
+  if (v.kind === 'ask')
+    return (
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={u.ask}>
+        Price on request
+      </Text>
+    );
+  if (v.kind === 'held')
+    return (
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={u.held}>
+        {v.text}
+      </Text>
+    );
   return (
     <View style={u.priceLine}>
       <PriceFig fig={v.fig} size={size} />
-      {!plain && <Text style={u.gst}> incl. GST</Text>}
+      {!plain && (
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={u.gst}>
+          {' '}
+          incl. GST
+        </Text>
+      )}
     </View>
   );
 }
@@ -998,6 +1047,7 @@ export function SearchField({
       >
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
+          maxFontSizeMultiplier={TEXT_CAP.ui}
           editable={!onOpen}
           ref={(el) => {
             input.current = el;

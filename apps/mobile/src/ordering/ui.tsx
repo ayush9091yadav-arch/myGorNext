@@ -1,3 +1,4 @@
+import { TEXT_CAP } from '../ui/ds';
 import { PressScale } from '../ui/PressScale';
 import { SwapIn } from '../ui/Fill';
 import { useContext, useState, type ReactNode } from 'react';
@@ -74,7 +75,13 @@ export function Stepper({
         }
         style={({ pressed }) => [o.stepBtn, less && o.stepOff, pressed && pressedFx]}
       >
-        {bin ? <Icon name="trash" size={20} /> : <Text style={o.stepSign}>−</Text>}
+        {bin ? (
+          <Icon name="trash" size={20} />
+        ) : (
+          <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={o.stepSign}>
+            −
+          </Text>
+        )}
       </Pressable>
       {/* uncontrolled: a new figure from the cart remounts it (key) */}
       <TextInput
@@ -101,7 +108,9 @@ export function Stepper({
         }}
         style={({ pressed }) => [o.stepBtn, more && o.stepOff, pressed && pressedFx]}
       >
-        <Text style={o.stepSign}>+</Text>
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={o.stepSign}>
+          +
+        </Text>
       </Pressable>
     </View>
   );
@@ -143,7 +152,9 @@ export function Btn({
         maxW !== undefined && { maxWidth: maxW },
       ]}
     >
-      <Text style={o.btnText}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={o.btnText}>
+        {label}
+      </Text>
     </PressScale>
   );
 }
@@ -283,7 +294,7 @@ export function QuickAdd({
       ]}
     >
       <SwapIn swap={state}>
-        <Text style={[o.quickText, big && o.quickBigText]}>
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[o.quickText, big && o.quickBigText]}>
           {state === 'busy'
             ? 'Adding…'
             : state === 'added'

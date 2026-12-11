@@ -1,3 +1,4 @@
+import { TEXT_CAP } from '../ui/ds';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { setAppBadge } from '../push/push';
@@ -83,7 +84,9 @@ export function BellButton({ count, onPress }: { count: number; onPress: () => v
       <Icon name="bell" size={22} />
       {count > 0 && (
         <View style={n.badge} importantForAccessibility="no-hide-descendants">
-          <Text style={n.badgeText}>{bellCount(count)}</Text>
+          <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={n.badgeText}>
+            {bellCount(count)}
+          </Text>
         </View>
       )}
     </Pressable>

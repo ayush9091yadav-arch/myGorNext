@@ -78,3 +78,10 @@ export const tapRow: ViewStyle = { minHeight: TARGET + 4, justifyContent: 'cente
 // native feel (owner 11-12-2026): on Android the Material ripple (ui/Press.tsx) is the feedback,
 // so nothing dims there; iOS and the web build keep the UIKit-style dim
 export const pressedFx: ViewStyle = Platform.OS === 'android' ? {} : { opacity: 0.62 };
+
+/**
+ * Native feel (owner 11-12-2026): the largest system text size a fixed-height control follows.
+ * Body text grows freely with the phone's text size; a tab label or a count in a 18 pt badge
+ * stops at `tight`, a button, chip, price or search field at `ui`, so nothing is cut or overlaps.
+ */
+export const TEXT_CAP = { tight: 1.2, ui: 1.5 } as const;
