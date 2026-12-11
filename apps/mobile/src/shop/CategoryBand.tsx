@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import type { CategoryCode } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, t } from '../theme';

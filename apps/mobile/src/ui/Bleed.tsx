@@ -103,6 +103,9 @@ function useEdgeScrollProps<P extends ScrollViewProps>({
         }
       : null;
   return {
+    // native feel (owner 11-12-2026): a sideways row stops quickly after a flick, as native
+    // carousels do (a row may still pass its own)
+    ...(vertical ? null : { decelerationRate: 'fast' as const }),
     ...rest,
     onScroll: watch
       ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {

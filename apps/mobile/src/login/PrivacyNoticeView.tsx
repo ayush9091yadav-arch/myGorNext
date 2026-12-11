@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { noticeBlocks, type NoticeSpan } from '@mygronext/shared';
 import { cappedOnWide } from '../ui/layout';
 import { useWindow } from '../ui/useLayout';

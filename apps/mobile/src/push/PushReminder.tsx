@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { type Me, PUSH_REMINDER_WORDS } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { az } from '../amazon';

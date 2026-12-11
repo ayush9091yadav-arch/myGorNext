@@ -1,7 +1,8 @@
 import { MOTION } from '../ui/motion';
 import { PressScale } from '../ui/PressScale';
 import { createContext, useContext, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { Band } from '../ui/Bleed';
 import {
   AGEING_KEYS,

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { setAppBadge } from '../push/push';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeList, Band } from '../ui/Bleed';
 import {
   NotificationCountResponse,

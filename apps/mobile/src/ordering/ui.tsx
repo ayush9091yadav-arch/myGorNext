@@ -1,7 +1,8 @@
 import { PressScale } from '../ui/PressScale';
 import { SwapIn } from '../ui/Fill';
 import { useContext, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { Band } from '../ui/Bleed';
 import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
 import { Icon } from '../account/icons';

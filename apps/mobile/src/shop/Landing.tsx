@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { useContentWidth, useLayoutClass, useWindow } from '../ui/useLayout';
 import { quadCardWidth, quadCell } from '../ui/layout';
 import {

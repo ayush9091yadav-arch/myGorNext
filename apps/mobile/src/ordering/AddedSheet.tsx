@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   ProductResponse,
   ProductsResponse,

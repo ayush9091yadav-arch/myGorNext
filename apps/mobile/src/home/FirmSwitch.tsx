@@ -4,7 +4,6 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import { ToastIn } from '../ui/Toast';
 import {

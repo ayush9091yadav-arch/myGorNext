@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import Svg, { G, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import {

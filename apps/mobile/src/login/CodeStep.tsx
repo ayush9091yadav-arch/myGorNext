@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
   Animated,
   Linking,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -10,6 +9,7 @@ import {
   View,
   type TextInputInstance,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   codeDigitsFromPaste,
   formatResendTimer,

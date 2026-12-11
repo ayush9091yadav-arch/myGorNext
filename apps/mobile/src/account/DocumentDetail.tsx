@@ -2,7 +2,8 @@ import { Turn } from '../ui/Turn';
 import { foldNext } from '../ui/motion';
 import { useContext, useState, type ReactNode } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import {
   buyAgainUnits,

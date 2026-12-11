@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Modal, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { READABLE_MAX, centrePad, contentWidth, readableCapped, statusCorner } from '../ui/layout';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';

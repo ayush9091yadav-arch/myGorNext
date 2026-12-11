@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { MEDIUM_FROM } from '../ui/layout';
 import { useStatusColumn, useStatusCorner } from '../ui/useLayout';
 import {

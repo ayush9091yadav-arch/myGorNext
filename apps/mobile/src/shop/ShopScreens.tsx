@@ -1,6 +1,7 @@
 import { useShowAll } from './useShowAll';
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   CatalogueHome,

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import type { FirmChoice } from '@mygronext/shared';
 import { fontFamily, ink } from '../theme';
 import { Button, Lede, Msg, Title } from './ui';

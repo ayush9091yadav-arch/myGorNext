@@ -11,7 +11,6 @@ import {
 import {
   Image,
   Platform,
-  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {

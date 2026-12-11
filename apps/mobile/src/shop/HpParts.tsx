@@ -1,5 +1,6 @@
 import { Turn } from '../ui/Turn';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { HP_SPEC_ROWS_SHOWN, type ProductHp } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { Sheet, SectionHeader } from '../account/ui';

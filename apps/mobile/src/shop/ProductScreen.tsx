@@ -5,7 +5,6 @@ import { AskPrice } from './AskPrice';
 import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import {
   Platform,
-  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, useEdgePad } from '../ui/Bleed';
 import {
   CATEGORY_NAMES,

@@ -7,13 +7,13 @@ import {
   Image,
   PanResponder,
   PixelRatio,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
   type GestureResponderHandlers,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import {

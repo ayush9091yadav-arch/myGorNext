@@ -1,7 +1,8 @@
 import { foldNext } from '../ui/motion';
 import { Turn } from '../ui/Turn';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   ABOUT_SHOWN,
   ProductsResponse,

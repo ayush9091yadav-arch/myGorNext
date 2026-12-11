@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   CATEGORY_NAMES,

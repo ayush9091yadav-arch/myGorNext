@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { NOTIFICATIONS_OFF_WORDS } from '@mygronext/shared';
 import { fontFamily, t, TARGET } from '../theme';
 import { canAskAgain, loadPush, turnOn, type PushSwitchState } from './push';

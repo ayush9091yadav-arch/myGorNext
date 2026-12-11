@@ -3,7 +3,6 @@ import {
   Image,
   Modal,
   PanResponder,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +13,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   schemePhotoLabel,
   schemePhotoPath,

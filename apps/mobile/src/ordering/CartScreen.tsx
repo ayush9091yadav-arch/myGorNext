@@ -11,7 +11,6 @@ import {
 import { CartSchemeBanner } from '../schemes/Hints';
 import {
   AccessibilityInfo,
-  Pressable,
   Text,
   View,
   StyleSheet,
@@ -19,6 +18,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { foldNext, reduceMotionNow } from '../ui/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EdgeScroll, Band } from '../ui/Bleed';

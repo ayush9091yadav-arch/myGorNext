@@ -1,13 +1,6 @@
 import type { ReactNode } from 'react';
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Modal, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import { SHEET_MAX, centrePad, contentWidth, readableCapped } from '../ui/layout';
 import { useStatusCorner } from '../ui/useLayout';

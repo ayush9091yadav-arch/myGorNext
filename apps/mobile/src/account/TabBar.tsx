@@ -1,13 +1,6 @@
 import { useEffect, useRef } from 'react';
-import {
-  Animated,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { az } from '../amazon';
 import { fontFamily, tabBar, t } from '../theme';

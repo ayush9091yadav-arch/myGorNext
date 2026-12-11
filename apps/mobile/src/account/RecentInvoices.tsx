@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { DocumentsResponse, formatDmy, formatInr, type DocumentRow } from '@mygronext/shared';
 import { fontFamily, t } from '../theme';
 import { Photo } from '../shop/ui';

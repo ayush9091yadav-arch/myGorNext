@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { z } from 'zod';
 import { NEW_LOGIN_ABROAD, UNKNOWN_DEVICE, loginWhen, type Me } from '@mygronext/shared';
 import { ApiError, apiDelete, apiPost } from '../api/client';

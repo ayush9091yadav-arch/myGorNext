@@ -1,4 +1,5 @@
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { visitStoreLabel, type Me } from '@mygronext/shared';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { LOGOUT_LINK, YouLinkList } from '../account/AccountScreen';

@@ -12,7 +12,6 @@ import {
 } from 'react';
 import {
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +22,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   AUDIENCE_LABEL,
@@ -686,6 +686,7 @@ export function ProductRail({
       // card's edge, so the cut-off last card reads as "scroll" (its own paddingRight keeps the gutter)
       style={bleed && cw >= RAIL_BLEED_FROM ? { marginRight: -(16 + sheetPad) } : undefined}
       contentContainerStyle={u.rail}
+      snapToInterval={width + 10}
     >
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {lead?.(width)}

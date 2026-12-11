@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AskPrice, onRequest } from './AskPrice';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   cardBadges,
   CATEGORY_NAMES,

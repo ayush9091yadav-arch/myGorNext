@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import {
   HomeRecentResponse,
@@ -169,6 +170,7 @@ export function RecentRowsView({
             // owner 11-12-2026: like every Home row, it runs to its card's own edge (clipped there)
             style={row.scroll}
             contentContainerStyle={[k.rail, row.content]}
+            snapToInterval={size.card + GAP}
           >
             {keep.map((g) => (
               <KeepCard key={g.group.slug} g={g} open={open} size={size} />

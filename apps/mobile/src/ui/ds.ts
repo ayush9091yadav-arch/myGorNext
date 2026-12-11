@@ -1,4 +1,4 @@
-import type { TextStyle, ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import { cardShadow, fontFamily, r, t, TARGET } from '../theme';
 
 /**
@@ -75,4 +75,6 @@ export const tapRow: ViewStyle = { minHeight: TARGET + 4, justifyContent: 'cente
  * tens of times a day), and gone when the finger lifts. Buttons and cards keep their own
  * `PressScale` sink and pressed colours.
  */
-export const pressedFx: ViewStyle = { opacity: 0.62 };
+// native feel (owner 11-12-2026): on Android the Material ripple (ui/Press.tsx) is the feedback,
+// so nothing dims there; iOS and the web build keep the UIKit-style dim
+export const pressedFx: ViewStyle = Platform.OS === 'android' ? {} : { opacity: 0.62 };

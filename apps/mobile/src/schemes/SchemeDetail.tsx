@@ -4,7 +4,6 @@ import { foldNext } from '../ui/motion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Linking,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -12,6 +11,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   ProductResponse,

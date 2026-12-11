@@ -5,12 +5,12 @@ import {
   ActivityIndicator,
   findNodeHandle,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { fontFamily, ink, t as tokens, TARGET } from '../theme';
 import { AlertIcon } from './icons';
 

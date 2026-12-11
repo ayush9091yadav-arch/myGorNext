@@ -250,3 +250,16 @@ Kept so existing screens keep working; they hold the new values. New code uses t
 - `light.barTop/barMid/barEnd`, `--bar-*` = `searchBand`
 
 The sign-in screens keep their own `ink` / `--color-ink*` values (docs/design/login-values.md).
+
+## Native feel (owner 11-12-2026, "like the Flipkart app")
+
+Wave 1 is JavaScript only, so it ships by OTA to the current builds. Wave 2 adds optional native
+modules that light up only in a store build that includes them (see the list at the end).
+
+- **Press feedback** (`ui/Press.tsx`): every pressable goes through `Pressable` from `ui/Press`.
+  Android draws the Material ripple (`RIPPLE`, 10% ink, drawn over the control) and nothing
+  dims (`pressedFx` is empty there); iOS and the web build dim the control to 0.62 while held
+  (`HIGHLIGHT`, or the control's own `pressedFx`). `PressScale` keeps its sink and adds the
+  ripple on Android.
+- **Sideways rows** stop quickly after a flick (`decelerationRate: 'fast'` on every horizontal
+  `EdgeScroll`); card rails snap to a card (`snapToInterval` = card width + gap).

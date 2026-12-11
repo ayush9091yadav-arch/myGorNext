@@ -1,4 +1,5 @@
-import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import Constants from 'expo-constants';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import logo from '../../assets/brand/mygronext-lockup-light.png';

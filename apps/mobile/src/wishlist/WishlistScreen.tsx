@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   cardList,

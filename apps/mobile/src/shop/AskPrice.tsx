@@ -1,4 +1,5 @@
-import { Linking, Pressable, StyleSheet, Text } from 'react-native';
+import { Linking, StyleSheet, Text } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { type PriceWithheld, type ProductPrice } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { useCallUrl } from '../contact';

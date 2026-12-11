@@ -4,12 +4,12 @@ import {
   AccessibilityInfo,
   Keyboard,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band, useEdgePad } from '../ui/Bleed';
 import {
   INVALIDATES,

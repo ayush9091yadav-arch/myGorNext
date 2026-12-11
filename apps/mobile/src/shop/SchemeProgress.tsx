@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { BarFill } from '../ui/Fill';
 import { schemeProgressOf, type SchemeProgress as Progress } from '@mygronext/shared';
 import { Icon } from '../account/icons';

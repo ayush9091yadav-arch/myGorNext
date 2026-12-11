@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
 import { useCallUrl } from '../contact';
 import { EdgeScroll } from '../ui/Bleed';
