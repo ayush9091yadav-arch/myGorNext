@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Press';
 import {
   SCHEME_WORDS,
@@ -74,18 +74,15 @@ export function ProductSchemeShort({
             pressed && pressedFx,
           ]}
         >
-          <Text
-            numberOfLines={2}
-            style={{
-              flexShrink: 1,
-              fontFamily: fontFamily.medium,
-              fontSize: 14,
-              lineHeight: 19,
-              color: t.green700,
-            }}
-          >
-            {schemeShortText(c)}
+          {/* owner 11-12-2026: always one line; the scheme's words give way, never the days left */}
+          <Text numberOfLines={1} style={[sl.line, { flexShrink: 1 }]}>
+            {`${SCHEME_WORDS.chipPrefix}: ${c.chipText}`}
           </Text>
+          {daysLeftText(c.daysLeft, 'active') && (
+            <Text numberOfLines={1} style={[sl.line, { flexShrink: 0 }]}>
+              {`· ${daysLeftText(c.daysLeft, 'active')}`}
+            </Text>
+          )}
           <Icon name="chevron" size={14} color={t.green700} />
         </Pressable>
       ))}
@@ -107,6 +104,10 @@ export function ProductSchemeShort({
     </View>
   );
 }
+
+const sl = StyleSheet.create({
+  line: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 19, color: t.green700 },
+});
 
 /**
  * The lines themselves, hook-free: the first two in the server's order (biggest reward first)

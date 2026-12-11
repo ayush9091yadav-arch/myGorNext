@@ -97,3 +97,12 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* owner 11-12-2026: a search's results are Home's tile: the photo on the card ground, the price
+   in whole rupees */
+.pgrid-tiles .ph-box {
+  background: var(--card-bg);
+}
+.pgrid-tiles .pf-p.is-zero {
+  display: none;
+}

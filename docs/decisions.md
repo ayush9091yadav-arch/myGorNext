@@ -4692,3 +4692,11 @@ app first, web to match"; presentation only, no business rule, data or API chang
   key specs, open offers and the stepper in the buy box.
 
 Undo: revert the branch's commit.
+
+(i) Owner 11-12-2026 (later): no "Customer offer" badge anywhere (product page, cards, rows; the
+badge list never carries `offer`, amending Ruling 408 and the 27-11 card rule); the offers stay in
+the product page's open "Offers for your customer". The app's search field is one clean grey field
+(no focus box inside it). The product page's scheme line is always one line: the scheme's words
+shorten with an ellipsis, "· N days left" always shows. On the web a search's results are Home's
+tile at every width (the phone's row cards and the few-result wide rows are for lists that are
+not a search).

@@ -1373,7 +1373,7 @@ describe('Ruling 408: product badges on the phone', () => {
   it('the product page shows every badge, in order', () => {
     const tree = render(ps.ProductView, { p: product(ALL), role: 'viewer', onOpen: vi.fn() });
     // product page redesign (owner 11-12-2026): "New" sits on the photo
-    expect(badgeTexts(tree)).toEqual(['Bestseller', 'Back in stock', 'Bundle', 'Customer offer']);
+    expect(badgeTexts(tree)).toEqual(['Bestseller', 'Back in stock', 'Bundle']);
   });
 
   it('the bar has a Bestsellers quick chip; on, it is a removable chip', () => {

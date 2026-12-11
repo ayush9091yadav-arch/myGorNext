@@ -65,7 +65,9 @@ export interface BadgeFacts {
 /** Every badge that applies, in priority order (the product page shows them all). */
 export function productBadges(p: BadgeFacts): ProductBadge[] {
   const on: Record<ProductBadge, boolean> = {
-    offer: p.offerCount > 0,
+    // Owner 11-12-2026: no "Customer offer" badge anywhere (cards, rows or the product page); the
+    // offers show in the product page's open "Offers for your customer" section.
+    offer: false,
     bestseller: p.isBestseller === true,
     new: p.isNew,
     back: p.isBack === true,

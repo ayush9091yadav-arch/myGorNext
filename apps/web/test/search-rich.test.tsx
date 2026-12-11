@@ -111,25 +111,17 @@ function searchApi(priced: boolean) {
 }
 
 describe('few search results (Ruling 386)', () => {
-  it('a wide row: full name, brand, group, model, part no., warranty, offers line, price, no side panel', async () => {
+  // owner 11-12-2026: a search's results are Home's tile at every size (amends the wide rows)
+  it('a few search results are Home tiles: name, model, whole-rupee price; no side panel', async () => {
     searchApi(true);
     await open('#products?q=883tu', as('owner'));
-    const rows = await screen.findByRole('list', { name: 'Products' });
-    const row = within(rows).getAllByRole('listitem')[0]!;
-    expect(within(row).getByRole('heading', { level: 2, name: longName })).toBeInTheDocument();
-    await waitFor(() => expect(row).toHaveTextContent('Part no.PN-883TU'));
-    expect(row).toHaveTextContent('ModelNB-1');
-    expect(row).toHaveTextContent('Warranty1 year onsite');
-    expect(within(row).getByRole('link', { name: 'Laptops' })).toHaveAttribute(
-      'href',
-      '#products?group=laptops',
-    );
-    expect(row).toHaveTextContent('Customer offers₹4,000 card cashback · No-cost EMI');
-    expect(row).toHaveTextContent('₹54,990.00 incl. GST');
-    // no "Buy for" figure from the dealer price (Ruling 347), no MRP or discount, no stock
-    expect(row.textContent).not.toMatch(/Buy for|MRP|% off|stock|warehouse/i);
+    const list = await screen.findByRole('list', { name: 'Products' });
+    expect(list).toHaveClass('pgrid-tiles');
+    const tile = within(list).getAllByRole('listitem')[0]!;
+    expect(tile).toHaveTextContent('NB-1');
+    expect(tile).toHaveTextContent('₹54,990');
+    expect(tile.textContent).not.toMatch(/Buy for|MRP|% off|stock|warehouse/i);
     expect(screen.queryByRole('region', { name: 'Filters' })).toBeNull();
-    expect(screen.queryByText(/Showing 1 of 1/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/partner portal/i);
   });
 
@@ -152,14 +144,14 @@ describe('few search results (Ruling 386)', () => {
     expect(screen.queryByRole('region', { name: 'Customer offers in Laptops' })).toBeNull();
   });
 
-  it('roles without prices: no figure in the row, the offers line still shows', async () => {
+  it('roles without prices: no figure on the tile', async () => {
     searchApi(false);
     await open('#products?q=883tu', as('viewer'));
-    const row = within(await screen.findByRole('list', { name: 'Products' })).getAllByRole(
+    const tile = within(await screen.findByRole('list', { name: 'Products' })).getAllByRole(
       'listitem',
     )[0]!;
-    await waitFor(() => expect(row).toHaveTextContent('₹4,000 card cashback'));
-    expect(row.textContent).not.toMatch(/₹54,990|incl\. GST|Price on request/);
+    await waitFor(() => expect(tile).toHaveTextContent('NB-1'));
+    expect(tile.textContent).not.toMatch(/₹54,990|incl\. GST|Price on request/);
   });
 });
 

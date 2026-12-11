@@ -162,6 +162,8 @@ const s = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 16,
     color: t.ink900,
+    // owner 11-12-2026: one clean field (no focus box inside the grey pill on the web build)
+    outlineWidth: 0,
   },
   glass: { width: 18, flexShrink: 0 },
   clear: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
