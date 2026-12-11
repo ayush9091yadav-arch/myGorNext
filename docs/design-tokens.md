@@ -50,9 +50,15 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
   9:1+, detail 6.9:1+, link 5.2:1+). The next slide peeks 28 pt; the pager's open dot is a 20 pt
   pill (`dotOn` `#0F1111`, others `dotOff` `#C4C9C9`).
 - `homeHero.tints`: soft section boxes on Home, third pass fewer: only Buy again (`amber #FFF5DE`)
-  and Bundles (`lilac #F1EEFA`); Schemes and New launches are white cards again. "Show all" is a
-  round dark arrow button 44 x 32 (`arrowBg` `#0F1111`, white arrow). Text links on Home are ink
-  (`ink900`, `ink700` for a quiet one), never teal.
+  and Bundles (`lilac #F1EEFA`); Schemes and New launches are white cards again. Owner 11-12-2026
+  (later): no round black arrow buttons; every Home section's link is a small text link ("See all ›"
+  / "Show all ›", 14 pt semibold `ink900`), and Home's section titles are 17 pt semibold. Text links
+  on Home are ink (`ink900`, `ink700` for a quiet one), never teal.
+- Schemes for you (Home): a sideways row of compact cards, 268 pt wide (web 272 px), at least 124
+  tall, radius 14, hairline `line300`: the name on one line (15 semibold, ellipsis), a 4 pt bar
+  (`green700` on `line200`) with "18 / 20" (12 semibold, tabular), one next-step line (13 medium,
+  ellipsis) and a days-left tag (12 on `homeHero.searchField`; the last day `red700` on `red50`).
+  The target and the estimate stay on the scheme's page.
 - Home's top (third pass): a white header (the myGroNext lockup 134 x 24, Call GroNext, the bell),
   then the search as a soft grey rounded field (`homeHero.searchField` `#F0F2F2`, radius 14, no
   border), a 36 pt "Ordering for" line (13 pt) and a one-line announcement.
@@ -68,10 +74,12 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
 - Web Home (preview): `.page.home` sets `--link` to `--ink-900`, and "See all", the card link
   and Report a problem are ink. The Total Receivable card (`.rcv-*` in `home-hero.css`): radius
   20, figure 32 px, overdue `--red-700`, ageing bar 6 px (`--red-700`, `--ink-500`, `--line-200`).
-- `tabBar`: iOS shows a floating pill bar (16 pt side inset, 32 pt radius, `glass`
-  `rgba(255,255,255,0.88)` with a `glassEdge` hairline), the open tab a filled icon on an amber pill
-  (`onPill` `#FBE3A9`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
-  amber pill behind the open tab's icon. The wide-window rail is unchanged.
+- `tabBar`: iOS shows a floating pill bar OVER the screens (owner 11-12-2026: no grey band; the
+  content scrolls behind it; page scrollers keep `pillSpace` = 6 + 64 + max(bottom inset - 6, 10)
+  - 12 pt at their foot so the last item clears it) (16 pt side inset, 32 pt radius, `glass`
+    `rgba(255,255,255,0.94)` with a `glassEdge` hairline and a soft shadow), the open tab a filled icon on an amber pill
+    (`onPill` `#FBE3A9`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
+    amber pill behind the open tab's icon. The wide-window rail is unchanged.
 
 ## Home banners (Ruling 419)
 

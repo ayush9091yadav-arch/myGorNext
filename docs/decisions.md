@@ -4626,3 +4626,10 @@ tablet shows two and a peek; web: two side by side from 1200 px, 260 px tall), n
 stretched across the window. This replaces Ruling 433's banner heights for the preview.
 
 Undo: revert the branch's commits.
+
+(e) Owner 11-12-2026 (later): Home's "Schemes for you" is a row of compact cards (name, slim bar
+with the count, one next-step line, days-left tag); the "Reach the target" and "Estimated …
+(to be confirmed by GroNext team)" lines are on the scheme's page only. Home's section links are
+small text links (no round black arrow buttons). On iOS (and the app's web build) the tab bar
+floats over the screens with the page scrollers padded by `pillSpace`; Android's Material bar is
+unchanged. The web Home gets the same compact scheme cards.

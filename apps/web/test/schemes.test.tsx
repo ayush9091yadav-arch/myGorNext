@@ -909,7 +909,7 @@ describe('scheme photos (06-12-2026)', () => {
     expect(document.querySelector('.sch-thumb, .has-thumb, .has-top')).toBeNull();
   });
 
-  it('the list card has a small thumbnail on the left; the Home card has the first photo on top', async () => {
+  it('the list card has a small thumbnail on the left; the Home card is compact, no photo (owner 11-12-2026)', async () => {
     f.api({
       'GET /schemes?tab=active': [
         list([scheme('SCH-A', { photos: [ph(1), ph(2)] }), scheme('SCH-B')]),
@@ -917,12 +917,12 @@ describe('scheme photos (06-12-2026)', () => {
     });
     await open('');
     const home = await screen.findByRole('region', { name: 'Schemes for you' });
-    const imgs = home.querySelectorAll('.sch-card-top img');
-    expect(imgs).toHaveLength(1);
-    expect(imgs[0]!.getAttribute('src')).toBe(
-      '/v1/schemes/photos/00000000-0000-4000-8000-000000000001?size=full',
-    );
-    expect(home.querySelectorAll('.has-top')).toHaveLength(1);
+    // owner 11-12-2026: compact cards in a row; the photos stay on the list and the scheme's page
+    expect(home.querySelectorAll('.sch-mini')).toHaveLength(2);
+    expect(home.querySelectorAll('img')).toHaveLength(0);
+    // one-line name, slim bar with the count, the next step, the tag; the estimate stays off Home
+    expect(home.querySelector('.sch-mini [role="progressbar"]')).not.toBeNull();
+    expect(home.textContent).not.toMatch(/Estimated|to be confirmed|Reach the target/);
     cleanup();
     f.api({
       'GET /schemes?tab=active': [list([scheme('SCH-A', { photos: [ph(1)] }), scheme('SCH-B')])],

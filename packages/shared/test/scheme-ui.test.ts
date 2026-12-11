@@ -17,6 +17,7 @@ import {
   popupSeenPath,
   promptPlan,
   schemeCardView,
+  schemeCompactView,
   schemeEarnedText,
   schemeUrgent,
   type NotificationLink,
@@ -269,5 +270,61 @@ describe('scheme usage events (04-12-2026)', () => {
     expect(ok({ kind: 'scheme_progress_view' })).toBe(true);
     expect(ok({ kind: 'scheme_progress_view', subjectId: 'SCH-1' })).toBe(false);
     expect(ok({ kind: 'scheme_join' })).toBe(false);
+  });
+});
+
+describe("Home's compact scheme card (owner 11-12-2026)", () => {
+  it('units: "14 / 18", the gap as said; the tag red only on the last day; no estimate on Home', () => {
+    const v = schemeCompactView(card());
+    expect(v).toMatchObject({
+      title: 'LED TV: buy 6, get 1 free',
+      count: '14 / 18',
+      next: 'Add 4 more for 1 free',
+      tag: '15 days left',
+      lastDay: false,
+    });
+    expect(JSON.stringify(v)).not.toMatch(/Estimated|to be confirmed|Reach the target/);
+    expect(schemeCompactView(card({ daysLeft: 0 }))).toMatchObject({
+      tag: 'Last day',
+      lastDay: true,
+    });
+    expect(schemeCompactView(card({ daysLeft: 3 })).lastDay).toBe(false);
+  });
+
+  it('a slab: "N more → reward" with credit note as CN; value schemes count in rupees', () => {
+    const slab = card({
+      progress: {
+        ...progress,
+        units: 18,
+        nextGapUnits: 2,
+        gapText: 'Add 2 more for the next slab: A trip or ₹30,000 credit note',
+      },
+    });
+    expect(schemeCompactView(slab)).toMatchObject({
+      count: '18 / 20',
+      next: '2 more → A trip or ₹30,000 CN',
+    });
+    const value = card({
+      progress: {
+        ...progress,
+        units: 0,
+        value: 112000,
+        nextGapUnits: null,
+        nextGapValue: 388000,
+        gapText: '₹3,88,000 more to the next slab: ₹25,000 credit note',
+      },
+    });
+    expect(schemeCompactView(value)).toMatchObject({
+      count: '₹1,12,000 / ₹5,00,000',
+      next: '₹3,88,000 more → ₹25,000 CN',
+    });
+  });
+
+  it('a paused scheme: no count, no next step, no tag', () => {
+    expect(schemeCompactView(card({ status: 'paused' }))).toMatchObject({
+      count: null,
+      next: null,
+      tag: null,
+    });
   });
 });

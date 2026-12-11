@@ -17,6 +17,7 @@ import {
   popupSeenPath,
   productSchemeLines,
   schemeCardView,
+  schemeCompactView,
   type SchemeCard,
   type SchemeCartHint,
   type SchemePopup,
@@ -102,6 +103,40 @@ export function SchemeCardItem({
 }
 
 /** Home: "Schemes for you", the three closest to their next reward. Nothing without schemes. */
+/**
+ * Home's compact scheme card (owner 11-12-2026, as the app): the name on one line, a slim bar
+ * with "18 / 20", one next-step line and a small days-left tag (red only on the last day). The
+ * whole card opens the scheme, where the target and the estimate (to be confirmed by GroNext
+ * team) are.
+ */
+export function SchemeMiniItem({ card }: { card: SchemeCard }) {
+  const v = schemeCompactView(card);
+  return (
+    <li className="sch-mini-li">
+      <a className="sch-mini" href={`#scheme/${v.code}`} aria-label={v.label}>
+        <span className="sch-mini-title">{v.title}</span>
+        {v.bar !== null && (
+          <span className="sch-mini-barrow">
+            <span
+              className="sch-mini-bar"
+              role="progressbar"
+              aria-label={v.title}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(v.bar * 100)}
+            >
+              <i style={{ width: `${Math.round(v.bar * 100)}%` }} />
+            </span>
+            {v.count && <span className="sch-mini-count">{v.count}</span>}
+          </span>
+        )}
+        {v.next && <span className="sch-mini-next">{v.next}</span>}
+        {v.tag && <span className={cx('sch-mini-tag', v.lastDay && 'is-last')}>{v.tag}</span>}
+      </a>
+    </li>
+  );
+}
+
 export function HomeSchemes() {
   const may = maySeeSchemes(useMe().role);
   const q = useAccountQuery(may ? '/schemes?tab=active' : null, SchemesResponse);
@@ -115,9 +150,10 @@ export function HomeSchemes() {
         href="#schemes"
         linkLabel={SCHEME_WORDS.seeAll}
       />
-      <ul className="sch-grid">
+      {/* owner 11-12-2026: compact cards in a row (the long cards looked "big and bulky") */}
+      <ul className="sch-mini-row">
         {cards.map((c) => (
-          <SchemeCardItem key={c.code} card={c} photo="top" />
+          <SchemeMiniItem key={c.code} card={c} />
         ))}
       </ul>
     </section>

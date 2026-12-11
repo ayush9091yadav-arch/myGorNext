@@ -272,7 +272,7 @@ export const homeHero = {
 /** Home hero redesign (owner 11-12-2026): the phone tab bar (iOS pill, Android Material 3). */
 export const tabBar = {
   /** The pill's near-white "glass" and its hairline. */
-  glass: 'rgba(255,255,255,0.88)',
+  glass: 'rgba(255,255,255,0.94)',
   glassEdge: 'rgba(15,17,17,0.10)',
   /** The open tab's amber pill and its ink (16:1). */
   onPill: '#FBE3A9',

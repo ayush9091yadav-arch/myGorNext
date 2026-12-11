@@ -14,7 +14,7 @@ import {
   type AgeingKey,
   type Badge,
 } from '@mygronext/shared';
-import { cardGap, cardShadow, fontFamily, home, homeHero, r, t, TARGET } from '../theme';
+import { cardGap, cardShadow, fontFamily, home, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
 import { card, cardPad, sp, type, pressedFx } from '../ui/ds';
 import { Icon } from './icons';
@@ -182,10 +182,7 @@ export function SectionHeader({
   onLink,
   accent,
   quiet = false,
-  arrow = false,
 }: {
-  /** Home hero redesign: the link is a round dark arrow button (its words are its label). */
-  arrow?: boolean;
   title: string;
   link?: string;
   onLink?: () => void;
@@ -200,24 +197,15 @@ export function SectionHeader({
   return (
     <View style={s.secHead}>
       <View style={s.secLead}>
-        {/* owner 27-11 (Amazon): no accent bar; `accent` is kept for the callers */}
-        {accent && null}
-        <Text style={[s.secTitle, quiet && s.secTitleQuiet]} accessibilityRole="header">
+        {/* owner 27-11 (Amazon): no accent bar; `accent` marks a Home section's header */}
+        <Text
+          style={[s.secTitle, accent && s.secTitleHome, quiet && s.secTitleQuiet]}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
       </View>
-      {link && onLink && arrow && (
-        <PressScale
-          accessibilityRole="link"
-          accessibilityLabel={`${link}: ${title}`}
-          onPress={onLink}
-          hitSlop={8}
-          style={s.arrowBtn}
-        >
-          <Icon name="arrow" size={18} color={homeHero.arrowInk} />
-        </PressScale>
-      )}
-      {link && onLink && !arrow && (
+      {link && onLink && (
         <Pressable
           accessibilityRole="link"
           onPress={onLink}
@@ -479,14 +467,6 @@ export const s = StyleSheet.create({
     elevation: 0,
     paddingHorizontal: 14,
   },
-  arrowBtn: {
-    width: 44,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: homeHero.arrowBg,
-  },
   sheetFlat: {
     marginHorizontal: 0,
     paddingHorizontal: 16,
@@ -546,6 +526,8 @@ export const s = StyleSheet.create({
     marginBottom: 10,
   },
   secTitle: { ...type.section, color: t.btnText },
+  // owner 11-12-2026: Home's section titles a step smaller and lighter (with the small text link)
+  secTitleHome: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22 },
   secTitleQuiet: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 21 },
   secLead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   seeAll: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },

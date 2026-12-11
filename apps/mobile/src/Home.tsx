@@ -43,7 +43,7 @@ import {
   type YouPage,
 } from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
-import { TabBar } from './account/TabBar';
+import { TabBar, barLook, pillSpace } from './account/TabBar';
 import { appHeaders } from './api/client';
 import { tokenStore } from './auth/token-store';
 import { useProtectedScreen } from './security/protect';
@@ -592,7 +592,9 @@ export function Home({ me }: { me: Me }) {
   setStatusCornerRight(corner ? insets.right : 0);
   const capH = STATUS_COLUMN_CLEAR - bodyY;
   setWindowWidth(windowWidth);
-  setBottomInset(rail > 0 ? insets.bottom : 0);
+  // owner 11-12-2026: the floating pill sits over the screens; the page scrollers keep its room
+  const pillFloat = rail === 0 && barLook() === 'pill';
+  setBottomInset(rail > 0 ? insets.bottom : pillFloat ? pillSpace(insets.bottom) : 0);
   return (
     <View style={[s.screen, rail > 0 && { paddingLeft: rail }]}>
       {/* Ruling 350 (the Amazon India top): no logo band. The search band on Home and Shop, then
@@ -977,7 +979,9 @@ export function Home({ me }: { me: Me }) {
         firmId={me.firm.id}
         left={rail > 0 ? rail : insets.left}
         right={insets.right}
-        bottom={rail > 0 ? insets.bottom + 24 : undefined}
+        bottom={
+          rail > 0 ? insets.bottom + 24 : pillFloat ? pillSpace(insets.bottom) + 8 : undefined
+        }
       />
       <TabBar tabs={tabs} current={tab} onPick={go} cartUnits={ordering?.units ?? 0} />
     </View>

@@ -72,8 +72,11 @@ Home shows, from the top:
   (with a button to its page, if it has one). The arrow at the end opens the page at once. You can close it.
 - Offer slides: big rounded cards, each in its brand's colour with its own picture. Swipe left or right for the next
   one; the dots under them show which one you are on. Tap a slide to open it.
-- Schemes for you, Buy again (in a soft amber box), Shop by category, New launches, your recently viewed items and
-  Shop by brand. The round arrow button at the right of a section's title shows all of it.
+- Schemes for you: a row of small cards you can swipe, each with the scheme's name, how far you are (for example
+  "18 / 20"), the next step ("2 more → ₹30,000 CN") and the days left (red on the last day). Tap a card for the full
+  scheme, with the target and the estimate (confirmed by the GroNext team).
+- Buy again (in a soft amber box), Shop by category, New launches, your recently viewed items and
+  Shop by brand. "See all ›" or "Show all ›" at the right of a section's title shows all of it.
 - New letters from GroNext and your brands.
 - **Total Receivable**, at the end of Home: what you owe GroNext (Dr) or GroNext owes you (Cr), what is overdue (in
   red), what falls due in the next 7 days, and a bar showing that split. Under it, one line about your orders (for
@@ -85,7 +88,7 @@ The round shortcut buttons that used to sit at the top are gone; everything they
 again and New launches on Home and in Shop, Orders, Outstanding, Letters and Wish List under **You**, customer offers
 in Shop. On a computer (the web), the bar at the top opens Orders, Outstanding, Documents, Buy again and Wish List.
 
-At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar; the open
+At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar over the page, which scrolls behind it; the open
 tab has a light amber pill). The number on **Cart** is the number of
 units in your cart, the same as "Subtotal (N items)" in the cart.
 

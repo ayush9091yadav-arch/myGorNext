@@ -119,13 +119,7 @@ function Rail({
 }) {
   return (
     <Sheet label={rail.title} tint={RAIL_TINT[rail.id]}>
-      <SectionHeader
-        title={rail.title}
-        link="Show all"
-        onLink={() => open(rail.more)}
-        accent
-        arrow
-      />
+      <SectionHeader title={rail.title} link="Show all" onLink={() => open(rail.more)} accent />
       {rail.kind === 'tiles' && (
         <CategoryTiles
           width={width - 32}

@@ -142,6 +142,14 @@ const PILL_SIDE = 16;
  * same tabs and colours, a 3 pt teal bar on the open tab's left edge). One tree always: only
  * styles change, so a fold or unfold never remounts the screens beside it.
  */
+/**
+ * Owner 11-12-2026: the iOS pill floats over the screens (content scrolls behind it, no grey band).
+ * The room the page scrollers keep at their foot so the last item clears it: the pill (64), the
+ * gap above it and under it, and a little air.
+ */
+export const pillSpace = (insetBottom: number): number =>
+  6 + 64 + Math.max(insetBottom - 6, 10) + 12;
+
 export function TabBar({
   tabs,
   current,
@@ -253,6 +261,7 @@ export function TabBar({
   return (
     <View
       accessibilityRole="tablist"
+      pointerEvents={pill ? 'box-none' : 'auto'}
       style={
         rail
           ? [
@@ -292,12 +301,19 @@ export function TabBar({
 
 const s = StyleSheet.create({
   /**
-   * Home hero redesign: the iOS floating pill. It sits on the page's own grey under the screens
-   * (not over them), so nothing scrolls behind it and no screen needs extra padding; glass is
-   * imitated with a near-white fill, a hairline and a soft shadow (real blur needs expo-blur in a
-   * store build).
+   * Home hero redesign: the iOS floating pill. Owner 11-12-2026: it floats OVER the screens (no
+   * grey band; the content scrolls behind it, and the page scrollers keep `pillSpace` at their foot
+   * so the last item clears it). Glass is imitated with a near-white fill, a hairline and a soft
+   * shadow (real blur needs expo-blur in a store build).
    */
-  pillWrap: { paddingTop: 6, backgroundColor: t.pageBg },
+  pillWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 6,
+    backgroundColor: 'transparent',
+  },
   pill: {
     flexDirection: 'row',
     height: 64,

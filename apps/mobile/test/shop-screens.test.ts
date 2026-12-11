@@ -986,11 +986,9 @@ describe('home, shop first (Rulings 127, 137)', () => {
       .filter((e) => e.props['accessibilityRole'] === 'header')
       .map(textOf);
     expect(heads).toEqual(['Buy again', 'Shop by category', 'Bundles', 'New launches']);
-    // home hero redesign (11-12): "Show all" is a round arrow button, its words its label
+    // owner 11-12-2026: "Show all ›" is a small text link again (no big black arrow button)
     const seeAll = all(tree).filter(
-      (e) =>
-        e.props['accessibilityRole'] === 'link' &&
-        String(e.props['accessibilityLabel'] ?? '').startsWith('Show all: '),
+      (e) => e.props['accessibilityRole'] === 'link' && textOf(e) === 'Show all',
     );
     (seeAll[0]?.props['onPress'] as () => void)();
     expect(open).toHaveBeenLastCalledWith({ name: 'bought' });
