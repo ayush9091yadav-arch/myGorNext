@@ -107,6 +107,14 @@ The iOS script was written for the Mac and could not be run on Linux. The first 
 - **App attestation** (`@expo/app-integrity`, pinned to one version): no new permission. iPhone builds carry the entitlement `com.apple.developer.devicecheck.appattest-environment` (`production` for `staging` and `production` builds, `development` for a local build). Android builds that should attest need `PLAY_CLOUD_PROJECT_NUMBER` in the build environment.
 - Permissions check (`aapt2 dump permissions`): run it on the first 1.1.0 release APK. The two new modules declare no permission in their own manifests, so the list should be the same as for 1.0.1; Google's Play Integrity library is linked in for the first time, so a new line there must be looked at before the upload (add it to `blockedPermissions` if the app does not need it).
 
+- **Native feel, wave 2** (owner 11-12-2026): `expo-haptics`, `expo-blur`, `expo-image`, `react-native-gesture-handler`, `react-native-reanimated` and `react-native-worklets` are dependencies, so the next store build links them. The app never imports them at the top of a file: `src/native/optional.ts` checks the binary for each native half and only then loads the library, with a JavaScript fallback for each. An OTA update built with them therefore runs on the 1.0.1 and earlier 1.1.0 binaries exactly as before. What lights up only in a store build that has them:
+  - real haptics: iOS Taptic Engine (light impact on Add, selection tick on the + and − steppers, success and error), Android haptic constants (Confirm, Reject, Segment tick) with no VIBRATE use;
+  - the iOS tab bar's real frosted glass (`expo-blur`), in place of the near-white fill;
+  - product photos through `expo-image` (disk cache, native cross-fade), in place of React Native's Image and the JavaScript fade;
+  - the gesture handler's root view (groundwork for swipe rows and a native stack); Reanimated and Worklets are linked for that later work and draw nothing yet.
+  - Not yet added: `react-native-screens` (native stack: real iOS swipe-back, Android predictive back) and `@expo/ui` (native sheets and menus). Their SDK 58 versions are younger than the repository's 7-day `minimumReleaseAge` (pnpm-workspace.yaml), so pnpm refuses them; add them once they clear it (react-native-screens 4.31 from 11-12-2026, @expo/ui 58.1 from 16-12-2026) and before the 1.1.0 build.
+  - Check on the first 1.1.0 build: `aapt2 dump permissions` as above (none of these declares a permission), then a tap on Add and on + / − (a tick, not a buzz), the iOS tab bar blurred over a scrolled photo, and a product photo that shows offline after one view.
+
 ## App attestation: set up once
 
 Ruling 533. Until all of this is done the app signs in with the security check (Turnstile) exactly as before, so 1.1.0 can ship first and attestation can be switched on later. What it does and the rules: [Security](../security.md#app-attestation-app-sign-in-from-app-110).

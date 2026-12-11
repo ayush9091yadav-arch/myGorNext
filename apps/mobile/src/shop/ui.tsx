@@ -1,5 +1,6 @@
 import { TEXT_CAP } from '../ui/ds';
 import { PressScale } from '../ui/PressScale';
+import { expoImage } from '../native/optional';
 import { MOTION, animateTo, useAnimatedValue, useReduceMotionSafe } from '../ui/motion';
 import {
   createContext,
@@ -173,6 +174,21 @@ export function Photo({
       ? ((Animated as unknown as { Image?: typeof Image } | undefined)?.Image ?? undefined)
       : undefined;
   const Img = AImage ?? Image;
+  const ExpoImg = expoImage();
+  const photoSource =
+    !id || src !== undefined
+      ? { uri: src ?? '', cache: 'force-cache' as const }
+      : {
+          // Ruling 433 (point 78): a thumbnail is the card picture trimmed to the product
+          uri: apiUrl(
+            `/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`,
+          ),
+          headers: headers ?? undefined,
+          // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always right:
+          // iOS uses its disk copy at any age (offline too); Android's image pipeline (Fresco)
+          // keeps its own disk cache by URL.
+          cache: 'force-cache' as const,
+        };
   const show = id && (src !== undefined || headers) && failed !== id;
   return (
     <View
@@ -184,33 +200,34 @@ export function Photo({
       ]}
     >
       {show ? (
-        <Img
-          source={
-            src !== undefined
-              ? { uri: src, cache: 'force-cache' }
-              : {
-                  // Ruling 433 (point 78): a thumbnail is the card picture trimmed to the product
-                  uri: apiUrl(
-                    `/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`,
-                  ),
-                  headers: headers ?? undefined,
-                  // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always
-                  // right: iOS uses its disk copy at any age (offline too); Android's image pipeline
-                  // (Fresco) keeps its own disk cache by URL.
-                  cache: 'force-cache',
-                }
-          }
-          onError={() => setFailed(id)}
-          onLoad={AImage && fade ? () => animateTo(fade, 1, 160) : undefined}
-          style={[
-            u.img,
-            blend !== undefined && u.imgBlend,
-            AImage && fade ? ({ opacity: fade } as unknown as ImageStyle) : null,
-          ]}
-          resizeMode="contain"
-          accessible={!!label}
-          accessibilityLabel={label}
-        />
+        ExpoImg ? (
+          // native feel wave 2: expo-image where the build has it (disk cache by URL, the native
+          // cross-fade); the same picture, headers and fit
+          <ExpoImg
+            source={photoSource}
+            cachePolicy="disk"
+            transition={reduce ? 0 : 160}
+            contentFit="contain"
+            onError={() => setFailed(id)}
+            style={[u.img, blend !== undefined && u.imgBlend]}
+            accessible={!!label}
+            accessibilityLabel={label}
+          />
+        ) : (
+          <Img
+            source={photoSource}
+            onError={() => setFailed(id)}
+            onLoad={AImage && fade ? () => animateTo(fade, 1, 160) : undefined}
+            style={[
+              u.img,
+              blend !== undefined && u.imgBlend,
+              AImage && fade ? ({ opacity: fade } as unknown as ImageStyle) : null,
+            ]}
+            resizeMode="contain"
+            accessible={!!label}
+            accessibilityLabel={label}
+          />
+        )
       ) : name ? (
         <Text style={u.photoName} numberOfLines={3} adjustsFontSizeToFit>
           {name}

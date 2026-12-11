@@ -1,5 +1,6 @@
 import { TEXT_CAP } from '../ui/ds';
 import { scrollTabToTop } from '../ui/tabTop';
+import { blurView } from '../native/optional';
 import { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '../ui/Press';
@@ -157,6 +158,7 @@ export function TabBar({
   /** Units in the cart (L1), for the Cart tab's badge. */
   cartUnits?: number;
 }) {
+  const Blur = barLook() === 'pill' && Platform.OS === 'ios' ? blurView() : null;
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const rail = hasRail(win.width);
@@ -298,12 +300,27 @@ export function TabBar({
       }
     >
       {/* one tree always (Ruling 471): the inner row is there in every look */}
-      <View style={pill ? s.pill : rail ? s.innerRail : s.innerBar}>{items}</View>
+      <View style={pill ? [s.pill, Blur && s.pillFrosted] : rail ? s.innerRail : s.innerBar}>
+        {/* native feel wave 2: real frosted glass where the build has expo-blur (iOS); else the
+            near-white fill */}
+        {Blur && <Blur intensity={70} tint="systemChromeMaterialLight" style={s.frost} />}
+        {items}
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  pillFrosted: { backgroundColor: tabBar.frosted },
+  frost: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 32,
+    overflow: 'hidden',
+  },
   /**
    * Home hero redesign: the iOS floating pill. Owner 11-12-2026: it floats OVER the screens (no
    * grey band; the content scrolls behind it, and the page scrollers keep `pillSpace` at their foot

@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { gestureRoot } from './native/optional';
 import { setOnNetwork, setOnUpgradeRequired } from './api/client';
 import { Home } from './Home';
 import { BrandHome } from './brand/BrandHome';
@@ -159,7 +160,10 @@ export default function App({ shortcutUrl }: { shortcutUrl?: string }) {
       sub.remove();
     };
   }, []);
-  return (
+  // native feel wave 2: the gesture handler's root view where the build has it (for swipe rows and
+  // a native stack later); an older build draws the app as before
+  const GestureRoot = gestureRoot();
+  const app = (
     <SafeAreaProvider>
       <WideFrame>
         {upgrade ? (
@@ -173,9 +177,11 @@ export default function App({ shortcutUrl }: { shortcutUrl?: string }) {
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );
+  return GestureRoot ? <GestureRoot style={s.root}>{app}</GestureRoot> : app;
 }
 
 const s = StyleSheet.create({
+  root: { flex: 1 },
   boot: {
     flex: 1,
     alignItems: 'center',

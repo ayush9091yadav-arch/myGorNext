@@ -183,3 +183,47 @@ describe('large text, photos and loading', () => {
     expect(read('ordering/ReviewScreen.tsx')).not.toMatch(/Getting your order ready/);
   });
 });
+
+describe('wave 2: optional native modules (OTA-safe)', () => {
+  const LIBS =
+    /from '(expo-haptics|expo-blur|expo-image|react-native-gesture-handler|react-native-reanimated|react-native-worklets)'/;
+  it('no file imports a wave 2 library at the top; only native/optional.ts loads them, after a probe', () => {
+    expect(files(SRC).filter((f) => LIBS.test(readFileSync(f, 'utf8')))).toEqual([]);
+    const opt = read('native/optional.ts');
+    for (const lib of ['expo-blur', 'expo-image', 'react-native-gesture-handler'])
+      expect(opt).toMatch(new RegExp(`require\\('${lib}'\\)`));
+    // each require sits behind nativeHas(...)
+    expect(
+      opt.match(/if \(!nativeHas\('(haptics|blur|image|gestures)'\)\) return null;/g),
+    ).toHaveLength(4);
+    const pkg = readFileSync(join(import.meta.dirname, '../package.json'), 'utf8');
+    for (const lib of [
+      'expo-haptics',
+      'expo-blur',
+      'expo-image',
+      'react-native-gesture-handler',
+      'react-native-reanimated',
+    ])
+      expect(pkg).toContain(`"${lib}"`);
+  });
+  it('a binary without the native half: everything reports off and the fallbacks draw', async () => {
+    const opt = await import('../src/native/optional');
+    opt.resetNative();
+    expect(opt.nativeReport()).toEqual({
+      haptics: false,
+      blur: false,
+      image: false,
+      gestures: false,
+      reanimated: false,
+    });
+    expect(opt.blurView()).toBeNull();
+    expect(opt.expoImage()).toBeNull();
+    expect(opt.gestureRoot()).toBeNull();
+    expect(opt.hapticEngine()).toBeNull();
+    expect(read('App.tsx')).toMatch(
+      /return GestureRoot \? <GestureRoot style=\{s\.root\}>\{app\}<\/GestureRoot> : app;/,
+    );
+    expect(read('account/TabBar.tsx')).toMatch(/\{Blur && <Blur intensity=\{70\}/);
+    expect(read('shop/ui.tsx')).toMatch(/ExpoImg \? \(/);
+  });
+});

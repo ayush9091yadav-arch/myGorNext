@@ -53,8 +53,9 @@ describe('haptics (Ruling 406, phone only, no new dependency)', () => {
 
   it('is wired into Add to cart, the steppers, Buy again and sending an order', () => {
     const ui = src('ordering/ui.tsx');
-    // the stepper (cart, product page and a card's line): both buttons tap
-    expect(ui.match(/tap\(\);\s*onUnits\([^;]*clampUnits\(units [-+] 1\)\)/g)).toHaveLength(2);
+    // the stepper (cart, product page and a card's line): both buttons give the selection tick
+    // (native feel wave 2: `select`, the Taptic selection / Android segment tick)
+    expect(ui.match(/select\(\);\s*onUnits\([^;]*clampUnits\(units [-+] 1\)\)/g)).toHaveLength(2);
     // Add to cart (product page), the one-unit add and a card's stepper (review P1 point 9): a
     // warning on a problem
     // (deep review F2: an add kept on the phone is not a problem, so no warning for it)
@@ -69,8 +70,11 @@ describe('haptics (Ruling 406, phone only, no new dependency)', () => {
     );
   });
 
-  it('no expo-haptics: the app adds no dependency for it', () => {
+  it('native feel wave 2: expo-haptics is an optional native module, never imported directly', () => {
     const pkg = readFileSync(join(import.meta.dirname, '../package.json'), 'utf8');
-    expect(pkg).not.toMatch(/expo-haptics/);
+    expect(pkg).toMatch(/"expo-haptics"/);
+    const own = readFileSync(join(import.meta.dirname, '../src/haptics.ts'), 'utf8');
+    expect(own).not.toMatch(/from 'expo-haptics'/);
+    expect(own).toMatch(/hapticEngine<HapticEngine>\(\)/);
   });
 });

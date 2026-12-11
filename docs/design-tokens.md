@@ -288,3 +288,19 @@ modules that light up only in a store build that includes them (see the list at 
 - **Loading** shows placeholder rows everywhere (now also Your devices and the order review).
   Long lists draw only the rows near the screen (Documents, Outstanding, Notifications on
   `EdgeList`); Your orders is paged at 10, so it needs no virtual list.
+
+### Wave 2: optional native modules (light up in the 1.1.0 store build)
+
+`src/native/optional.ts` probes the binary and loads a library only when its native half is
+there; every use has a JavaScript fallback, so OTA updates to older builds are safe.
+
+| Module                                  | In a build that has it                                                                           | Fallback (today's builds, the web)       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+| `expo-haptics`                          | iOS Taptic (Add: light impact; + / −: selection; sent: success; error), Android haptic constants | Android `Vibration` patterns, iOS silent |
+| `expo-blur`                             | the iOS tab bar is real frosted glass (`tabBar.frosted` `rgba(255,255,255,0.55)` over the blur)  | near-white `tabBar.glass`                |
+| `expo-image`                            | photos from a disk cache with a native 160 ms cross-fade                                         | React Native Image with the JS fade      |
+| `react-native-gesture-handler`          | the gesture root view                                                                            | none needed                              |
+| `react-native-reanimated` / `-worklets` | linked for the native stack and swipe rows (wave 3)                                              | nothing drawn                            |
+
+Not added yet (blocked by the 7-day package age rule): `react-native-screens` (native stack,
+real iOS swipe-back, Android predictive back) and `@expo/ui` (native sheets and menus).

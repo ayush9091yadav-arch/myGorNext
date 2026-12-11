@@ -267,6 +267,8 @@ export const homeHero = {
 export const tabBar = {
   /** The pill's near-white "glass" and its hairline. */
   glass: 'rgba(255,255,255,0.94)',
+  /** Native feel wave 2: the fill over real blur (expo-blur, iOS store build). */
+  frosted: 'rgba(255,255,255,0.55)',
   glassEdge: 'rgba(15,17,17,0.10)',
   /** The open tab's amber pill and its ink (16:1). */
   onPill: '#FDEBD3',

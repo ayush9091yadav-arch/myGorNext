@@ -9,7 +9,7 @@ import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { card, cardPad, type, pressedFx } from '../ui/ds';
-import { tap, warning } from '../haptics';
+import { select, tap, warning } from '../haptics';
 import { OrderingContext, keptOnPhone } from './context';
 import { cartBadge, clampUnits, stateTone, typedUnits } from './model';
 import { actionMaxNow } from '../ui/useLayout';
@@ -69,7 +69,8 @@ export function Stepper({
                 onDelete?.();
               }
             : () => {
-                tap();
+                // native feel: a units step is a selection tick (Taptic / Android segment tick)
+                select();
                 onUnits(min === 0 && units <= 1 ? 0 : clampUnits(units - 1));
               }
         }
@@ -103,7 +104,7 @@ export function Stepper({
         accessibilityState={{ disabled: more }}
         disabled={more}
         onPress={() => {
-          tap();
+          select();
           onUnits(clampUnits(units + 1));
         }}
         style={({ pressed }) => [o.stepBtn, more && o.stepOff, pressed && pressedFx]}
