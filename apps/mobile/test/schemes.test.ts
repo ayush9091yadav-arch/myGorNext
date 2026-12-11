@@ -237,7 +237,7 @@ describe('a scheme card', () => {
     expect(code).toMatch(/homeSchemes\(q\.data\.schemes\)/);
   });
 
-  it("Home's compact card (owner 11-12-2026): one-line name, slim bar with the count, one next-step line, the tag; no estimate", () => {
+  it("Home's compact card (owner 11-12-2026; second pass: name and next step in up to 2 lines): slim bar with the count, one next-step line, the tag; no estimate", () => {
     const onOpen = vi.fn();
     const tree = render(sc.SchemeMiniCard, { card: card(), onOpen });
     const text = textOf(tree);
@@ -252,7 +252,9 @@ describe('a scheme card', () => {
     const title = all(tree).find(
       (e) => e.type === 'Text' && textOf(e) === 'LED TV: buy 6, get 1 free',
     );
-    expect(title?.props['numberOfLines']).toBe(1);
+    expect(title?.props['numberOfLines']).toBe(2);
+    const next = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Add 4 more for 1 free');
+    expect(next?.props['numberOfLines']).toBe(2);
     const bar = all(tree).find((e) => e.props['accessibilityRole'] === 'progressbar');
     expect(flatten(bar?.props['style'] as never)['height']).toBe(4);
     (all(tree).find((e) => e.type === 'Pressable')?.props['onPress'] as () => void)();
@@ -266,7 +268,7 @@ describe('a scheme card', () => {
     expect(flatten(tag2?.props['style'] as never)['color']).not.toBe(t.red700);
     // Home uses the compact cards in a sideways row
     expect(src('schemes/SchemesScreen.tsx')).toMatch(
-      /<ScrollView\s+horizontal[\s\S]{0,200}<SchemeMiniCard/,
+      /<ScrollView\s+horizontal[\s\S]{0,300}<SchemeMiniCard[^>]*width=\{row\.width\}/,
     );
   });
 });

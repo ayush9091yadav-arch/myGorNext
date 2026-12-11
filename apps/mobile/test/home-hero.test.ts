@@ -362,3 +362,25 @@ describe('the banner without cards over its foot (a brand login)', () => {
     expect(hero.bannerCut(390)).toBe(0);
   });
 });
+
+describe('Home sections without tints, one product tile (owner 11-12-2026)', () => {
+  const read = (f: string) => readFileSync(join(import.meta.dirname, '../src', f), 'utf8');
+  it('no tinted section box anywhere: Sheet has no tint, the tokens have no tints', async () => {
+    expect(read('account/ui.tsx')).not.toMatch(/tint\??:|sheetTint/);
+    expect(read('shop/HomeRails.tsx')).not.toMatch(/RAIL_TINT|tints\./);
+    const { homeHero } = await import('@mygronext/ui');
+    expect(Object.keys(homeHero)).not.toContain('tints');
+  });
+  it('every Home product row is the one Home tile; Buy again keeps the existing one-unit add', () => {
+    const rails = read('shop/HomeRails.tsx');
+    expect(rails).not.toMatch(/LaunchRail|launchPhoto/);
+    expect(rails).toMatch(/<ProductRail\s+home\s+addable=\{rail\.id === 'buy-again'\}/);
+    const ui = read('shop/ui.tsx');
+    // the photo straight on the white card, the row clipped at the card's own edge
+    expect(ui).toMatch(
+      /<PhotoOnWhite\.Provider value>[\s\S]{0,80}<WholePrice\.Provider value>\s*<ScrollView[\s\S]{0,120}style=\{row\.scroll\}/,
+    );
+    expect(ui).toMatch(/<QuickAdd productId=\{p\.id\}/);
+    expect(read('shop/RecentRows.tsx')).toMatch(/<ProductRail\s+home/);
+  });
+});

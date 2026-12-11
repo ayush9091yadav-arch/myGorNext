@@ -13,6 +13,7 @@ import {
 import {
   Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -57,7 +58,7 @@ import { QuickAdd } from '../ordering/ui';
 import { AskPrice, onRequest } from './AskPrice';
 import { ErrorState } from '../ui/EmptyState';
 import { Icon, type IconName } from '../account/icons';
-import { istParts, useSheetPad } from '../account/ui';
+import { istParts, useCardRow, useSheetPad } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
 import { badge, cardGap, fontFamily, homeHero, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
@@ -234,9 +235,32 @@ export const MODEL_MIN_SCALE = 10 / 12;
  * and raised ("₹1,07,799⁰⁰"; "00" when the figure has none). One row the screen reader reads as
  * the figure; a figure that is not rupees shows as it is.
  */
+/** Home's tile (owner 11-12-2026): a whole-rupee price reads "₹76,110", no raised "00". */
+export const WholePrice = createContext(false);
+
+function useWholePrice(): boolean {
+  // a price drawn outside a render (a test's plain call) reads as before
+  try {
+    return useContext(WholePrice);
+  } catch {
+    return false;
+  }
+}
+
 export function PriceFig({ fig, size = 20 }: { fig: string; size?: number }) {
+  const whole = useWholePrice();
   const parts = priceParts(fig);
   const line = Math.round(size * 1.2);
+  if (parts !== null && whole && parts.paise === '00')
+    return (
+      <Text
+        style={[u.pf, { fontSize: size, lineHeight: line }]}
+        accessibilityLabel={fig}
+        testID="price"
+      >
+        {`${parts.sign}${parts.whole}`}
+      </Text>
+    );
   if (parts === null)
     return <Text style={[u.pf, { fontSize: size, lineHeight: line }]}>{fig}</Text>;
   const sup = Math.max(10, Math.round(size * 0.5));
@@ -601,6 +625,8 @@ export function ProductRail({
   badges,
   lead,
   bleed = true,
+  home = false,
+  addable = false,
 }: {
   items: readonly (ProductCard & { why?: string | null })[];
   onOpen: (id: string) => void;
@@ -610,10 +636,48 @@ export function ProductRail({
   lead?: (cardWidth: number) => ReactNode;
   /** false inside a coloured panel (the brand store's): the rail ends with the panel. */
   bleed?: boolean;
+  /**
+   * Home (owner 11-12-2026): the one Home tile, the photo straight on the white card (no grey
+   * box), two whole cards and a clean peek, the row clipped at the card's own edge.
+   */
+  home?: boolean;
+  /** Buy again on Home: the same one-unit add as Bought before's cards, under a priced card. */
+  addable?: boolean;
 }) {
   const cw = usePaneContentWidth();
   const sheetPad = useSheetPad();
-  const width = railCardWidth(cw, railVisible(cw));
+  const row = useCardRow(2, 4);
+  const width = home ? row.width : railCardWidth(cw, railVisible(cw));
+  const tiles = items.map((p) =>
+    addable && priceView(p)?.kind === 'price' ? (
+      <View key={p.id} style={[{ width }, u.cardStack]}>
+        <ProductTile p={p} onOpen={onOpen} width={-1} badges={badges?.(p)} />
+        <QuickAdd productId={p.id} name={p.name} />
+      </View>
+    ) : (
+      <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
+    ),
+  );
+  if (home)
+    return (
+      <PhotoOnWhite.Provider value>
+        <WholePrice.Provider value>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={row.scroll}
+            contentContainerStyle={row.content}
+            decelerationRate="fast"
+            snapToInterval={width + 10}
+            accessibilityLabel="Products"
+          >
+            <PrefetchFirst ids={items.map((p) => p.id)} />
+            {lead?.(width)}
+            {tiles}
+          </ScrollView>
+        </WholePrice.Provider>
+      </PhotoOnWhite.Provider>
+    );
   return (
     <EdgeScroll
       horizontal
@@ -625,9 +689,7 @@ export function ProductRail({
     >
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {lead?.(width)}
-      {items.map((p) => (
-        <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
-      ))}
+      {tiles}
     </EdgeScroll>
   );
 }

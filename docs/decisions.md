@@ -4633,3 +4633,15 @@ with the count, one next-step line, days-left tag); the "Reach the target" and "
 small text links (no round black arrow buttons). On iOS (and the app's web build) the tab bar
 floats over the screens with the page scrollers padded by `pillSpace`; Android's Material bar is
 unchanged. The web Home gets the same compact scheme cards.
+
+(f) Owner 11-12-2026 (later, "the Buy again looks like AI, the colour of it"; "the row is
+overflowing"; "the color!!!"): no tinted section boxes on Home (Buy again and Bundles are plain
+white cards; `homeHero.tints` removed); every Home product row is one tile (photo on white, no
+grey box, 2-line name, model, whole-rupee price with small incl. GST), New launches included (its
+tall cards are gone); Buy again keeps the existing Add. Every sideways Home row runs inside its
+card to the card's edge with whole cards and a 24 pt peek (1 / 2 / 3 scheme cards, 2 / 4 / 5
+product cards); scheme names and next steps wrap to 2 lines, cards in a row share one height. The
+main button, the hero link, the cart count and the open tab's pill take the logo orange
+`#F49A0F` (pressed `#DC8A0C`, dark text, AA). The new-login banner is a white card: "It was me"
+quiet white, "Not you? Log it out" red outline. The web Home's orange title bars and GroNext
+letters' amber tile fill are gone (app and web).

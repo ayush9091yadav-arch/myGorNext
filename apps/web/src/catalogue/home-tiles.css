@@ -4,19 +4,12 @@
    brand's logo in a light square on the white module, the label under it); no dark stage, glow,
    tint or rail lead tile. */
 
-/* section headers on Home: a 4 x 20 accent bar before the title */
+/* section headers on Home: the title alone, as on the app (owner 11-12-2026, "looks like AI": the
+   orange accent bar before each title is gone) */
 .page.home .sec-title {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.page.home .sec-title::before {
-  flex: none;
-  width: 4px;
-  height: 20px;
-  border-radius: 2px;
-  background: var(--home-accent);
-  content: '';
 }
 
 /* Ruling 433 (review point 77): Shop by category. Phone: two tiles a row (a 4:3 photo area on

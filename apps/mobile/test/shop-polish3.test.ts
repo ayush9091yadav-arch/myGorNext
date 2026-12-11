@@ -116,7 +116,7 @@ describe('the category band (review P1 point 28)', () => {
       ).toHaveLength(0);
       expect(textOf(t)).toContain('56 products · 4 brands');
       const go = all(t).find((e) => e.props['accessibilityLabel'] === 'See all 56 products');
-      expect(bg(go)).toBe('#ECAC3E');
+      expect(bg(go)).toBe('#F49A0F');
       const title = all(t).find((e) => e.props['accessibilityRole'] === 'header');
       expect(flat(title?.props['style'])?.['color']).not.toBe('#FFFFFF');
       expect(flat(title?.props['style'])?.['fontSize']).toBe(22);

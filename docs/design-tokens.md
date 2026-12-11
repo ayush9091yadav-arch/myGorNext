@@ -22,11 +22,11 @@ The product page keeps a white body with grey separators.
 
 | App (`t.`)            | Web                       | Value     | Use                                                                 |
 | --------------------- | ------------------------- | --------- | ------------------------------------------------------------------- |
-| `btnPrimary`          | `--btn-primary`           | `#ECAC3E` | "Add to cart" and the other main buttons (warm amber, owner 11-12)  |
-| `btnPrimaryPressed`   | `--btn-primary-pressed`   | `#DE9C2C` | Its hover / pressed state                                           |
+| `btnPrimary`          | `--btn-primary`           | `#F49A0F` | "Add to cart" and the other main buttons (logo orange, owner 11-12) |
+| `btnPrimaryPressed`   | `--btn-primary-pressed`   | `#DC8A0C` | Its hover / pressed state                                           |
 | `btnBuy`              | `--btn-buy`               | `#FFA41C` | The stronger step: Proceed to review, Send order request, Buy again |
 | `btnBuyPressed`       | `--btn-buy-pressed`       | `#FA8900` | Its hover / pressed state                                           |
-| `btnText`             | `--btn-text`              | `#0F1111` | Text and icons on every button (9.5:1 on amber, 9.6:1 on orange)    |
+| `btnText`             | `--btn-text`              | `#0F1111` | Text and icons on every button (8.5:1 on #F49A0F, 6.9:1 pressed)    |
 | `btnSecondary`        | `--btn-secondary`         | `#FFFFFF` | Secondary buttons                                                   |
 | `btnSecondaryEdge`    | `--btn-secondary-edge`    | `#D5D9D9` | Their border (also the search field's edge)                         |
 | `btnSecondaryPressed` | `--btn-secondary-pressed` | `#F7FAFA` | Their hover / pressed state                                         |
@@ -46,12 +46,20 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
   large off the right and bottom edges instead. The brand logo sits small on a white plate
   (`logoPlate`) at the top left, then a two-line semibold headline (or a big amount when the
   headline has one, "₹5,000 off"), one detail line (`onDeepSoft`) and a small "See offer ›" link
-  (`link` `#F2B84B`). The whole card is the button. Text is AA on every kit's deep tone (white
+  (`link` `#F49A0F`, the logo orange). The whole card is the button. Text is AA on every kit's deep tone (white
   9:1+, detail 6.9:1+, link 5.2:1+). The next slide peeks 28 pt; the pager's open dot is a 20 pt
   pill (`dotOn` `#0F1111`, others `dotOff` `#C4C9C9`).
-- `homeHero.tints`: soft section boxes on Home, third pass fewer: only Buy again (`amber #FFF5DE`)
-  and Bundles (`lilac #F1EEFA`); Schemes and New launches are white cards again. Owner 11-12-2026
-  (later): no round black arrow buttons; every Home section's link is a small text link ("See all ›"
+- No section tints (owner 11-12-2026, "the Buy again looks like AI, the colour of it"): every Home
+  section is the plain white card; `homeHero.tints` is gone. Colour on Home comes only from the
+  hero creatives, the orange buttons, badges and status colours. Every product row on Home (Buy
+  again, Bundles, New launches, recently viewed) is one tile: the trimmed photo straight on the
+  white card (no grey box), the name in 2 lines, the model, "₹76,110" (no raised "00") with a
+  small "incl. GST"; Buy again keeps its existing one-unit add. Every sideways row runs inside
+  its card to the card's own edge (`useCardRow`, `peekCardWidth`): whole cards and a 24 pt peek;
+  Schemes shows 1 whole card on a phone (304 / 334 / 374 pt at 360 / 390 / 430), 2 on a tablet,
+  3 on a wide window; product rows 2 / 4 / 5. Scheme names and next steps wrap to 2 lines and
+  the cards in a row share the tallest height. The web Home section titles have no orange bar.
+  Owner 11-12-2026 (later): no round black arrow buttons; every Home section's link is a small text link ("See all ›"
   / "Show all ›", 14 pt semibold `ink900`), and Home's section titles are 17 pt semibold. Text links
   on Home are ink (`ink900`, `ink700` for a quiet one), never teal.
 - Schemes for you (Home): a sideways row of compact cards, 268 pt wide (web 272 px), at least 124
@@ -77,8 +85,8 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
 - `tabBar`: iOS shows a floating pill bar OVER the screens (owner 11-12-2026: no grey band; the
   content scrolls behind it; page scrollers keep `pillSpace` = 6 + 64 + max(bottom inset - 6, 10)
   - 12 pt at their foot so the last item clears it) (16 pt side inset, 32 pt radius, `glass`
-    `rgba(255,255,255,0.94)` with a `glassEdge` hairline and a soft shadow), the open tab a filled icon on an amber pill
-    (`onPill` `#FBE3A9`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
+    `rgba(255,255,255,0.94)` with a `glassEdge` hairline and a soft shadow), the open tab a filled icon on a light
+    logo-orange pill (`onPill` `#FDEBD3`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
     amber pill behind the open tab's icon. The wide-window rail is unchanged.
 
 ## Home banners (Ruling 419)
@@ -200,10 +208,20 @@ screens keep their own approved values (`docs/design/login-values.md`).
 - **A card never runs under the right safe area** (`ui/Bleed.tsx`): a band still does.
 - **Motion is unchanged** (Ruling 547): a card or button that pressed with `PressScale` still does.
 
-## Brand amber is not a button colour
+## The logo orange is the button colour (owner 11-12-2026)
 
-`t.amber500` / `--amber-500` (`#F8A90D`) and `t.gold400` / `--gold-400` (`#FFCC00`) are for the logo's
-"my", the active tab marker, badges, dots and accent bars. Links use `t.amber800` / `--amber-800`.
+`t.amber500` / `--amber-500` is the logo's "my" orange `#F49A0F` (was `#F8A90D`). It is now also
+the main button fill (`btnPrimary`, pressed `#DC8A0C`, dark text: white text would be 2.2:1), the
+hero's "See offer ›" link, the cart count and, as the light tint `#FDEBD3`, the open tab's pill.
+`t.gold400` / `--gold-400` (`#FFCC00`) stays the logo's gold. Links use `t.amber800` /
+`--amber-800`. Red and green status colours are unchanged.
+
+## New-login card (owner 11-12-2026)
+
+The plain white card with a hairline (`line300`), a small devices icon, "New login on **another
+device**." in ink and a muted time line ("Today, 10:42 am", `loginWhen`). "It was me" is the
+quiet white button with a hairline; "Not you? Log it out" is the red outline (`red700`). No cream,
+no teal, no orange fill.
 
 ## App start-up screen (owner 09-12-2026)
 

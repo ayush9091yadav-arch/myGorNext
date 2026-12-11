@@ -10,7 +10,7 @@ import {
   type KeepShoppingGroup,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
-import { SectionHeader, Sheet } from '../account/ui';
+import { SectionHeader, Sheet, useCardRow } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { queryCache } from '../offline/cache';
 import { fontFamily, r, t, TARGET } from '../theme';
@@ -145,15 +145,15 @@ export function RecentRowsView({
   data,
   open,
   width = 390,
-  bleed = false,
 }: {
-  /** Ruling 511: the Keep shopping rail runs to its card's edge (a Fold's width and up). */
+  /** Ruling 511 (superseded 11-12-2026: every Home row now runs to its card's edge). */
   bleed?: boolean;
   data: HomeRecent | undefined;
   open: (r: ShopRoute) => void;
   /** The screen's width (the cards share it). */
   width?: number;
 }) {
+  const row = useCardRow(2);
   const keep = (data?.keepShopping ?? []).filter((g) => g.products.some((p) => p.photo !== null));
   if (!data || (keep.length === 0 && data.recentlyViewed.length === 0)) return null;
   const size = keepLayout(keep.length, width);
@@ -166,9 +166,9 @@ export function RecentRowsView({
             horizontal
             scrollEnabled={keep.length > 2}
             showsHorizontalScrollIndicator={false}
-            // Ruling 511: from a Fold's width the rail runs to its card's edge (a scroll peek)
-            style={bleed ? { marginRight: -16 } : undefined}
-            contentContainerStyle={k.rail}
+            // owner 11-12-2026: like every Home row, it runs to its card's own edge (clipped there)
+            style={row.scroll}
+            contentContainerStyle={[k.rail, row.content]}
           >
             {keep.map((g) => (
               <KeepCard key={g.group.slug} g={g} open={open} size={size} />
@@ -179,7 +179,11 @@ export function RecentRowsView({
       {data.recentlyViewed.length > 0 && (
         <Sheet label="Your recently viewed items">
           <SectionHeader accent title="Your recently viewed items" />
-          <ProductRail items={data.recentlyViewed} onOpen={(id) => open({ name: 'product', id })} />
+          <ProductRail
+            home
+            items={data.recentlyViewed}
+            onOpen={(id) => open({ name: 'product', id })}
+          />
         </Sheet>
       )}
     </>
@@ -217,7 +221,7 @@ export function RecentRows({ open }: { open: (r: ShopRoute) => void }) {
 }
 
 const k = StyleSheet.create({
-  rail: { gap: GAP, paddingRight: 16 },
+  rail: { gap: GAP },
   card: {
     minHeight: TARGET,
     padding: PAD,

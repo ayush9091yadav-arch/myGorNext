@@ -26,7 +26,7 @@ export const fontSize = {
 
 export const brand = {
   black: '#171717',
-  amber: '#F8A90D',
+  amber: '#F49A0F',
   gold: '#FFCC00',
   grey: '#888888',
   white: '#FFFFFF',
@@ -81,8 +81,8 @@ export const light: Palette = {
   border: '#E3E6E6',
   borderStrong: '#D5D9D9',
   inputEdge: '#888C8C',
-  primary: '#ECAC3E',
-  primaryHover: '#DE9C2C',
+  primary: '#F49A0F',
+  primaryHover: '#DC8A0C',
   onPrimary: '#0F1111',
   cta: '#FFA41C',
   ctaHover: '#FA8900',
@@ -161,7 +161,7 @@ export const t = {
   photoBg: '#F7F7F7',
   surface: '#FFFFFF',
   band: '#F5F5F5',
-  amber500: '#F8A90D',
+  amber500: '#F49A0F',
   amber600: '#EC9A00',
   amber100: '#FFF0C7',
   amber800: '#7A4E00',
@@ -182,8 +182,8 @@ export const t = {
   /** The band behind the search field and the top bar; the field itself is `cardBg`. */
   searchBand: '#EAEDED',
   /** "Add to cart" and the other main buttons: warm amber (owner 11-12-2026), dark text (9.5:1). */
-  btnPrimary: '#ECAC3E',
-  btnPrimaryPressed: '#DE9C2C',
+  btnPrimary: '#F49A0F',
+  btnPrimaryPressed: '#DC8A0C',
   /** The stronger step: "Proceed to review", "Send order request", "Buy again" (9.6:1). */
   btnBuy: '#FFA41C',
   btnBuyPressed: '#FA8900',
@@ -249,18 +249,12 @@ export const homeHero = {
   /** Words on a slide's deep brand tone (AA on every kit's deep tone: white 9:1+, soft 6.9:1+, link 5.2:1+). */
   onDeep: '#FFFFFF',
   onDeepSoft: '#D9DEE5',
-  /** The small "See offer" link on the deep tone (the button amber). */
-  link: '#F2B84B',
+  /** The small "See offer" link on the deep tone: the logo orange (AA, 5.2:1 or more on every deep tone). */
+  link: '#F49A0F',
   /** Home preview: the search field's soft grey (no edge), on the white header. */
   searchField: '#F0F2F2',
   /** The white plate behind a brand logo (logos are drawn for light grounds). */
   logoPlate: '#FFFFFF',
-  tints: {
-    amber: '#FFF5DE',
-    sky: '#EDF3FB',
-    mint: '#EAF6EF',
-    lilac: '#F1EEFA',
-  },
   /** The pager: the open slide's long dot and the others. */
   dotOn: '#0F1111',
   dotOff: '#C4C9C9',
@@ -275,7 +269,7 @@ export const tabBar = {
   glass: 'rgba(255,255,255,0.94)',
   glassEdge: 'rgba(15,17,17,0.10)',
   /** The open tab's amber pill and its ink (16:1). */
-  onPill: '#FBE3A9',
+  onPill: '#FDEBD3',
   onInk: '#0F1111',
   /** Android's bar: a light surface tone. */
   material: '#F6F7F7',

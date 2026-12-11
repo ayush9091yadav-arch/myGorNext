@@ -344,7 +344,8 @@ const l = StyleSheet.create({
     borderRadius: r.tile,
     backgroundColor: t.tile,
   },
-  markG: { borderColor: t.amber500, backgroundColor: t.amber100 },
+  // owner 11-12-2026 (no pastel fills on Home): GroNext's mark is the white tile with an orange edge
+  markG: { borderColor: t.amber500, backgroundColor: t.cardBg },
   markLogo: { backgroundColor: t.cardBg },
   markText: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   markTextG: { color: t.amber800 },

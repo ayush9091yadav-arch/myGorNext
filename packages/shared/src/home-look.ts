@@ -207,3 +207,25 @@ export function ordersLine(list: readonly { state: string }[]): string | null {
   ];
   return parts.length > 0 ? parts.join(' · ') : null;
 }
+
+/**
+ * The new-login card's muted time line (owner 11-12-2026): "Today, 10:42 am", "Yesterday, 9:05
+ * pm" or "9 Dec, 6:30 pm", in India time. Null for a time that does not read.
+ */
+export function loginWhen(iso: string, now: Date = new Date()): string | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  const tz = 'Asia/Kolkata';
+  const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: tz });
+  const time = at
+    .toLocaleTimeString('en-IN', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true })
+    .replace(/\s?(AM|PM)$/i, (_m, x: string) => ` ${x.toLowerCase()}`);
+  const yesterday = new Date(now.getTime() - 86_400_000);
+  const when =
+    day(at) === day(now)
+      ? 'Today'
+      : day(at) === day(yesterday)
+        ? 'Yesterday'
+        : at.toLocaleDateString('en-GB', { timeZone: tz, day: 'numeric', month: 'short' });
+  return `${when}, ${time}`;
+}

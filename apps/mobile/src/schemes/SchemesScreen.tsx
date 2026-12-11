@@ -15,7 +15,7 @@ import { useReadable } from '../ui/Readable';
 import { StackView } from '../nav/StackView';
 import { h } from '../account/HomeScreen';
 import { Icon } from '../account/icons';
-import { AsOf, Chip, PageHead, SectionHeader, s as ui } from '../account/ui';
+import { AsOf, Chip, PageHead, SectionHeader, s as ui, useCardRow } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { o_ } from '../account/OutstandingScreen';
 import { SkeletonListRows } from '../ui/Skeleton';
@@ -108,21 +108,24 @@ export function SchemeCardRow({
   );
 }
 
-/** Home's compact scheme card: about 268 x 128. */
+/** Home's compact scheme card's narrowest (a phone card is the row's width less a peek). */
 export const SCHEME_MINI_W = 268;
 
 /**
  * Owner 11-12-2026 ("very big and bulky"): one scheme on Home as a small card in a sideways row:
- * the name on one line, a slim bar with "18 / 20", one next-step line ("2 more → ₹30,000 CN") and
+ * the name in up to two lines (second pass, "the title is cut": never a one-line ellipsis), a slim bar with "18 / 20", one next-step line ("2 more → ₹30,000 CN") and
  * a small days-left tag (red only on the last day). The whole card opens the scheme, where the
  * target, the estimate and "to be confirmed by GroNext team" are.
  */
 export function SchemeMiniCard({
   card,
   onOpen,
+  width = SCHEME_MINI_W,
 }: {
   card: SchemeCard;
   onOpen: (code: string) => void;
+  /** The row's card width (useCardRow): one whole card and a clean peek on a phone. */
+  width?: number;
 }) {
   const v = schemeCompactView(card);
   return (
@@ -130,9 +133,9 @@ export function SchemeMiniCard({
       accessibilityRole="link"
       accessibilityLabel={v.label}
       onPress={() => onOpen(v.code)}
-      style={({ pressed }) => [c.mini, pressed && pressedFx]}
+      style={({ pressed }) => [c.mini, { width }, pressed && pressedFx]}
     >
-      <Text style={c.miniTitle} numberOfLines={1}>
+      <Text style={c.miniTitle} numberOfLines={2}>
         {v.title}
       </Text>
       {v.bar !== null && (
@@ -144,7 +147,7 @@ export function SchemeMiniCard({
         </View>
       )}
       {v.next && (
-        <Text style={c.miniNext} numberOfLines={1}>
+        <Text style={c.miniNext} numberOfLines={2}>
           {v.next}
         </Text>
       )}
@@ -172,6 +175,10 @@ export function HomeSchemes({
 }) {
   const q = useAccountQuery(may ? '/schemes?tab=active' : null, SchemesResponse);
   const cards = q.state === 'ok' && q.data ? homeSchemes(q.data.schemes) : [];
+  // second pass (owner, "overflowing"): the row is clipped at the card's own edge, one whole
+  // card and a clean peek on a phone, two or three whole cards on a tablet; the cards in the
+  // row stretch to the tallest one
+  const row = useCardRow(1, 2);
   if (!may || cards.length === 0) return null;
   return (
     <Band style={ui.sheet} accessibilityLabel={SCHEME_WORDS.homeTitle}>
@@ -184,11 +191,13 @@ export function HomeSchemes({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={c.miniRow}
-        style={c.miniScroll}
+        contentContainerStyle={[c.miniRow, row.content]}
+        style={row.scroll}
+        decelerationRate="fast"
+        snapToInterval={row.width + 10}
       >
         {cards.map((x) => (
-          <SchemeMiniCard key={x.code} card={x} onOpen={onOpen} />
+          <SchemeMiniCard key={x.code} card={x} onOpen={onOpen} width={row.width} />
         ))}
       </ScrollView>
     </Band>
@@ -294,10 +303,8 @@ export { SchemeScreen };
 export const c = StyleSheet.create({
   chipBand: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  miniScroll: { marginHorizontal: -16 },
-  miniRow: { gap: 10, paddingHorizontal: 16, paddingBottom: 2 },
+  miniRow: { paddingBottom: 2 },
   mini: {
-    width: SCHEME_MINI_W,
     minHeight: 124,
     padding: 12,
     gap: 8,

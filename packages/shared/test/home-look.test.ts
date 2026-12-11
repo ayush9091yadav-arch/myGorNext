@@ -135,3 +135,26 @@ describe('Ruling 433 (point 77): Shop by category as cards and tiles', () => {
     ]);
   });
 });
+
+describe('Home rows and the new-login time (owner 11-12-2026)', () => {
+  it('peekCardWidth: one whole card and a 24 pt peek inside the card, at 360, 390 and 430', () => {
+    for (const [screen, scheme, product] of [
+      [360, 304, 147],
+      [390, 334, 162],
+      [430, 374, 182],
+    ] as const) {
+      const row = screen - 12; // the white card's width (6 pt margins)
+      expect(hl.peekCardWidth(row, 1)).toBe(scheme);
+      expect(hl.peekCardWidth(row, 2)).toBe(product);
+      // the inset, the whole cards, their gaps and the peek fill the card exactly
+      expect(10 + scheme + 10 + 24).toBe(row);
+    }
+  });
+  it('loginWhen: today, yesterday or the date, in India time', () => {
+    const now = new Date('2026-12-11T08:00:00Z');
+    expect(hl.loginWhen('2026-12-11T05:12:00Z', now)).toBe('Today, 10:42 am');
+    expect(hl.loginWhen('2026-12-10T15:35:00Z', now)).toBe('Yesterday, 9:05 pm');
+    expect(hl.loginWhen('2026-12-09T13:00:00Z', now)).toBe('9 Dec, 6:30 pm');
+    expect(hl.loginWhen('not a time', now)).toBeNull();
+  });
+});

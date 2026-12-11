@@ -151,7 +151,7 @@ describe('design tokens: packages/ui and the web tokens.css agree (Ruling 210)',
   it('the brand palette is the owner palette', () => {
     expect(brand).toMatchObject({
       black: '#171717',
-      amber: '#F8A90D',
+      amber: '#F49A0F',
       gold: '#FFCC00',
       grey: '#888888',
     });

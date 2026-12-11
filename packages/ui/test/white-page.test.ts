@@ -64,9 +64,9 @@ describe('Ruling 410 (amends 387): an Amazon-style grey-white page with white ca
 });
 
 describe('Ruling 410: Amazon-style buttons', () => {
-  it('Add to cart is warm amber (owner 11-12-2026), the stronger step orange-yellow, both with dark text', () => {
-    expect(t.btnPrimary).toBe('#ECAC3E');
-    expect(t.btnPrimaryPressed).toBe('#DE9C2C');
+  it('Add to cart is the logo orange (owner 11-12-2026, was warm amber), the stronger step orange-yellow, both with dark text', () => {
+    expect(t.btnPrimary).toBe('#F49A0F');
+    expect(t.btnPrimaryPressed).toBe('#DC8A0C');
     expect(t.btnBuy).toBe('#FFA41C');
     expect(t.btnBuyPressed).toBe('#FA8900');
     expect(t.btnText).toBe('#0F1111');
@@ -88,9 +88,11 @@ describe('Ruling 410: Amazon-style buttons', () => {
     ])
       expect(contrast(t.btnText, bg), bg).toBeGreaterThanOrEqual(4.5);
   });
-  it('the brand amber stays the brand amber (logo, accents), not a button colour', () => {
-    expect(t.amber500).toBe('#F8A90D');
-    expect(t.btnPrimary).not.toBe(t.amber500);
+  it('owner 11-12-2026: the main button is the logo orange, the brand accent itself (dark text, never white)', () => {
+    expect(t.amber500).toBe('#F49A0F');
+    expect(t.btnPrimary).toBe(t.amber500);
+    expect(contrast(t.btnText, t.btnPrimary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#FFFFFF', t.btnPrimary)).toBeLessThan(4.5);
     expect(t.btnBuy).not.toBe(t.amber500);
   });
 });

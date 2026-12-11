@@ -227,3 +227,25 @@ describe('rich Home (Ruling 419, web)', () => {
 });
 
 void (null as unknown as QueuedUsageEvent);
+
+describe('Home rows and the new-login card (owner 11-12-2026)', () => {
+  const read = (f: string) => readFileSync(join(__dirname, '../src', f), 'utf8');
+  it('every sideways row runs inside its section with whole cards and a clean peek', () => {
+    const css = read('account/home-hero.css');
+    expect(css).toMatch(
+      /\.page\.home \.prail,\s*\.page\.home \.sch-mini-row \{[^}]*margin: 0 calc\(-1 \* var\(--row-in\)\)/,
+    );
+    expect(css).toMatch(/--row-peek: 24px/);
+    // the product photo straight on the white section; no card inside the section on a computer
+    expect(css).toMatch(/\.page\.home \.prail \.ph-box \{\s*background: var\(--card-bg\)/);
+    expect(css).toMatch(/-webkit-line-clamp: 2/);
+  });
+  it('the new-login card is white with a hairline; log out is the red outline, no cream', () => {
+    const css = read('account/app.css');
+    const block = css.slice(css.indexOf('/* new-login banner'), css.indexOf('.boot {'));
+    expect(block).not.toMatch(/#fff8e3|#f0d58a|--btn-primary|--link\b/);
+    expect(block).toMatch(
+      /\.new-login-out \{\s*border-color: var\(--red-700\);\s*color: var\(--red-700\)/,
+    );
+  });
+});

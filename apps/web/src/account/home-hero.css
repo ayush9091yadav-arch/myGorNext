@@ -1206,3 +1206,76 @@
 .page.home .team-report {
   color: var(--ink-900);
 }
+
+/* Owner 11-12-2026 ("the Buy again looks like AI"; "the row is overflowing"): every sideways row
+   on Home runs inside its section, from the section's inner edge to its edge (the section's
+   padding is --row-in), with whole cards and a clean 24px peek of the next one. Product tiles are
+   one Home tile: the photo straight on the card ground (no grey box, no card inside the section). */
+.page.home .mod {
+  --row-in: var(--gut);
+  --row-gap: 10px;
+  --row-peek: 24px;
+}
+.page.home .prail,
+.page.home .sch-mini-row {
+  gap: var(--row-gap);
+  margin: 0 calc(-1 * var(--row-in));
+  padding: 0 var(--row-in) 4px;
+  scroll-padding: 0 var(--row-in);
+  scroll-snap-type: x mandatory;
+}
+.page.home .prail .pc {
+  width: calc((100% + var(--row-in) - 2 * var(--row-gap) - var(--row-peek)) / 2);
+}
+.page.home .prail .ph-box {
+  background: var(--card-bg);
+}
+.page.home .sch-mini-li {
+  display: flex;
+  flex: 0 0 calc(100% + var(--row-in) - var(--row-gap) - var(--row-peek));
+  scroll-snap-align: start;
+}
+.page.home .sch-mini {
+  flex: 1;
+}
+/* the name and the next step in up to two lines (never a one-line ellipsis) */
+.page.home .sch-mini-title,
+.page.home .sch-mini-next {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+@media (min-width: 600px) {
+  .page.home .sch-mini-li {
+    flex-basis: calc((100% + var(--row-in) - 2 * var(--row-gap) - var(--row-peek)) / 2);
+  }
+}
+@media (min-width: 768px) {
+  .page.home .mod {
+    --row-in: 18px;
+  }
+  .page.home .prail .pc {
+    width: calc((100% + var(--row-in) - 4 * var(--row-gap) - var(--row-peek)) / 4);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .page.home .prail .pc:hover {
+    box-shadow: none;
+  }
+}
+@media (min-width: 1024px) {
+  .page.home .sch-mini-li {
+    flex-basis: calc((100% + var(--row-in) - 3 * var(--row-gap) - var(--row-peek)) / 3);
+  }
+}
+@media (min-width: 1200px) {
+  .page.home .prail .pc {
+    width: calc((100% + var(--row-in) - 5 * var(--row-gap) - var(--row-peek)) / 5);
+  }
+}
+/* the Home tile's whole-rupee price reads "₹76,110" (no raised "00") */
+.page.home .prail .pf-p.is-zero {
+  display: none;
+}

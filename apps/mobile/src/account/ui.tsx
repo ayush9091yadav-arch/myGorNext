@@ -13,6 +13,7 @@ import {
   type Ageing,
   type AgeingKey,
   type Badge,
+  peekCardWidth,
 } from '@mygronext/shared';
 import { cardGap, cardShadow, fontFamily, home, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
@@ -20,6 +21,9 @@ import { card, cardPad, sp, type, pressedFx } from '../ui/ds';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 import { useCallUrl } from '../contact';
+import { usePaneContentWidth } from '../ui/PaneWidth';
+import { layoutClass } from '../ui/layout';
+import type { ViewStyle } from 'react-native';
 
 /**
  * A white sheet (t.cardBg) on the grey-white page, parted by a t.cardGap band (Ruling 410,
@@ -55,20 +59,42 @@ function useFlatSheet(): boolean {
   }
 }
 
+/**
+ * Home rows (owner 11-12-2026, "the row is overflowing"): every sideways row on Home runs inside
+ * its white card, from the card's inner inset to the card's own edge (the card clips it), with
+ * whole cards and a clean ~24 pt peek of the next one. `phone` whole cards on a phone; a wide
+ * window shows `wide` (medium) or `wide + 1` (expanded). `scroll` goes on the ScrollView, `content`
+ * on its content container, `width` is each card's.
+ */
+export function useCardRow(
+  phone: number,
+  wide = phone + 1,
+): { width: number; scroll: ViewStyle; content: ViewStyle; peek: number } {
+  const cw = usePaneContentWidth();
+  const pad = useSheetPad();
+  const flat = useFlatSheet();
+  const inset = flat ? 16 : pad > 0 ? 16 + pad : sp.gutter;
+  const row = flat ? cw : cw - 2 * sp.page;
+  const c = layoutClass(cw);
+  const full = c === 'compact' ? phone : c === 'medium' ? wide : wide + 1;
+  const gap = 10;
+  const width = peekCardWidth(row, full, { inset, gap, peek: 24 });
+  return {
+    width,
+    peek: 24,
+    scroll: { marginHorizontal: -inset },
+    content: { gap, paddingHorizontal: inset },
+  };
+}
+
 export function Sheet({
   children,
   label,
   dense,
-  tint,
 }: {
   children: ReactNode;
   label?: string;
   dense?: boolean;
-  /**
-   * Home hero redesign (owner 11-12-2026): a soft tinted, rounder box (no shadow) for a Home
-   * section, so colour marks what the section is. Absent: the plain white card.
-   */
-  tint?: string;
 }) {
   const pad = useSheetPad();
   const flat = useFlatSheet();
@@ -78,7 +104,6 @@ export function Sheet({
         s.sheet,
         flat && s.sheetFlat,
         dense && s.sheetDense,
-        tint !== undefined && [s.sheetTint, { backgroundColor: tint }],
         pad > 0 && { paddingHorizontal: 16 + pad },
       ]}
       accessibilityLabel={label}
@@ -460,13 +485,6 @@ export const s = StyleSheet.create({
   // Ruling 410: white sheets on the grey-white page, with a hairline too.
   // redesign 09-12: a section is a white card on the grey page (ui/ds.ts), not an edge-to-edge band
   sheet: { ...card, ...cardPad },
-  sheetTint: {
-    marginHorizontal: 12,
-    borderRadius: 22,
-    shadowOpacity: 0,
-    elevation: 0,
-    paddingHorizontal: 14,
-  },
   sheetFlat: {
     marginHorizontal: 0,
     paddingHorizontal: 16,

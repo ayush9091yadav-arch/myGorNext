@@ -342,7 +342,9 @@ describe('Home: Keep shopping for, Your recently viewed items (Ruling 406)', () 
     const open = vi.fn();
     const tree = render(rr.RecentRowsView, { data: { ...data, keepShopping: [] }, open });
     expect(textOf(tree)).toContain('Your recently viewed items');
-    expect(src('shop/RecentRows.tsx')).toMatch(/<ProductRail\s+items=\{data\.recentlyViewed\}/);
+    expect(src('shop/RecentRows.tsx')).toMatch(
+      /<ProductRail\s+home\s+items=\{data\.recentlyViewed\}/,
+    );
     expect(textOf(tree)).not.toMatch(/₹/);
     press(byLabel(tree, 'Toshiba 43 TV'));
     expect(open).toHaveBeenLastCalledWith({ name: 'product', id: P2 });

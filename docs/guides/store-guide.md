@@ -56,7 +56,7 @@ Rules to know:
 
 Signed out with a message: if your role in a store is changed, myGroNext signs you out and says "Your role in this store was changed. Please sign in again." If your access is stopped it says "Your access to this store was stopped. Please contact GroNext team."
 
-New devices: when you sign in on a new phone or computer, your other devices show "New login on ...". Tap **Not you? Log it out** if it was not you. The app remembers up to 3 devices for you.
+New devices: when you sign in on a new phone or computer, your other devices show "New login on ..." with the time. Tap **It was me** if it was you, or **Not you? Log it out** (in red) if it was not you. The app remembers up to 3 devices for you.
 
 ## 4. Home
 
@@ -75,7 +75,7 @@ Home shows, from the top:
 - Schemes for you: a row of small cards you can swipe, each with the scheme's name, how far you are (for example
   "18 / 20"), the next step ("2 more → ₹30,000 CN") and the days left (red on the last day). Tap a card for the full
   scheme, with the target and the estimate (confirmed by the GroNext team).
-- Buy again (in a soft amber box), Shop by category, New launches, your recently viewed items and
+- Buy again (with Add to cart on each product), Shop by category, New launches, your recently viewed items and
   Shop by brand. "See all ›" or "Show all ›" at the right of a section's title shows all of it.
 - New letters from GroNext and your brands.
 - **Total Receivable**, at the end of Home: what you owe GroNext (Dr) or GroNext owes you (Cr), what is overdue (in

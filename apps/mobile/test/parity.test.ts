@@ -478,6 +478,32 @@ describe('new-login banner (Ruling 216)', () => {
     expect(textOf(failed)).toContain('That did not go through. Try again.');
   });
 
+  it('owner 11-12-2026 ("the color!!!"): a white card, a muted time, "It was me" quiet, log out in red; no cream, no teal', () => {
+    const tree = render(nb.NewLoginBannerView, {
+      label: 'Unknown device',
+      at: new Date().toISOString(),
+      busy: false,
+      error: '',
+      onOut: vi.fn(),
+      onMe: vi.fn(),
+    });
+    expect(textOf(tree)).toMatch(/Today, \d{1,2}:\d{2} (am|pm)/);
+    const card = flatten((tree as El).props['style'] as never);
+    expect(card['backgroundColor']).toBe('#FFFFFF');
+    const pressables = all(tree).filter((e) => e.type === 'Pressable');
+    const look = (e: El | undefined) =>
+      flatten((e?.props['style'] as (s: { pressed: boolean }) => never)({ pressed: false }));
+    const [me, out] = pressables;
+    expect(textOf(me)).toBe('It was me');
+    expect(look(me)['backgroundColor']).toBe('#FFFFFF');
+    expect(textOf(out)).toBe('Not you? Log it out');
+    expect(look(out)['borderColor']).toBe('#B42318');
+    expect(look(out)['backgroundColor']).toBe('#FFFFFF');
+    const code = src('account/NewLoginBanner.tsx');
+    expect(code).not.toMatch(/noteBg|noteEdge|btnPrimary|t\.link/);
+    expect(code).toMatch(/borderColor: t\.red700/);
+  });
+
   it('Ruling 511: an unnamed device reads "another device"', () => {
     const tree = render(nb.NewLoginBannerView, {
       label: 'Unknown device',

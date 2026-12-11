@@ -88,7 +88,7 @@ describe('tab bar', () => {
     expect(m.youPageOf('account')).toBeNull();
   });
 
-  it('the Cart tab carries a small amber count of its lines', () => {
+  it('the Cart tab carries a small logo-orange count of its lines', () => {
     const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
       tabs: m.tabsFor('owner', true),
       current: 'home',
@@ -98,7 +98,7 @@ describe('tab bar', () => {
     const els = walk(tree);
     const badges = els.filter((e) => e.props['testID'] === 'tab-badge');
     expect(badges).toHaveLength(1);
-    expect(flatten(badges[0]?.props['style'] as never)['backgroundColor']).toBe('#F8A90D');
+    expect(flatten(badges[0]?.props['style'] as never)['backgroundColor']).toBe('#F49A0F');
     const cart = els.find((e) => e.props['accessibilityLabel'] === 'Cart, 3 items');
     expect(cart).toBeDefined();
     const none = (TabBar as (p: object) => ReturnType<typeof createElement>)({
@@ -110,7 +110,7 @@ describe('tab bar', () => {
     expect(walk(none).filter((e) => e.props['testID'] === 'tab-badge')).toHaveLength(0);
   });
 
-  it('marks the open tab with an amber pill behind it and a bold label (home hero redesign 11-12, iOS pill)', () => {
+  it('marks the open tab with a light logo-orange pill behind it and a bold label (home hero redesign 11-12, iOS pill)', () => {
     const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
       tabs: m.tabsFor('owner', true),
       current: 'account',
@@ -130,7 +130,7 @@ describe('tab bar', () => {
       top: 6,
       bottom: 6,
       borderRadius: 26,
-      backgroundColor: '#FBE3A9',
+      backgroundColor: '#FDEBD3',
     });
     // the other labels black (#171717); the open one ink and bold
     const labels = els

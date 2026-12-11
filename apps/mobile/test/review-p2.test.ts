@@ -268,7 +268,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     expect(textOf(tree)).toMatch(/Your cart has 2 items for Mehta Infotech\. They stay saved/);
     const btns = all(tree).filter((e) => e.type === 'Pressable');
     const sw = btns.find((b) => textOf(b) === 'Switch');
-    expect(flatten(sw?.props['style'] as never)['backgroundColor']).toBe('#ECAC3E');
+    expect(flatten(sw?.props['style'] as never)['backgroundColor']).toBe('#F49A0F');
     press(sw);
     press(btns.find((b) => textOf(b) === 'Stay'));
     expect(onSwitch).toHaveBeenCalled();
