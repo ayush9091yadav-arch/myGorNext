@@ -11,6 +11,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { confirmNative } from '../ui/confirm';
 import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import { ToastIn } from '../ui/Toast';
@@ -358,7 +359,18 @@ export function FirmSheet({
         <FirmSheetBody
           v={v}
           onTerm={setTerm}
-          onPick={(x) => (items > 0 ? setAsking(x) : go(x))}
+          onPick={(x) => {
+            if (items === 0) return go(x);
+            // native feel: the phone's own dialog; the in-sheet question on the web build
+            const asked = confirmNative({
+              title: 'Switch store?',
+              message: switchConfirmText(items, me.firm.name, x.name),
+              ok: 'Switch',
+              cancel: 'Stay',
+              onOk: () => go(x),
+            });
+            if (!asked) setAsking(x);
+          }}
           onSwitch={() => asking && go(asking)}
           onStay={() => setAsking(null)}
           onClose={onClose}

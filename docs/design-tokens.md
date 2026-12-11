@@ -268,3 +268,11 @@ modules that light up only in a store build that includes them (see the list at 
   account page head is Android's top app bar (56 dp, the arrow, the title beside it) or iOS's
   navigation bar ("‹ You" at the left, 17 pt; the title centred, 17 pt semibold; a back label
   over 12 letters reads "Back").
+- **Snackbar and banner** (`ui/Snack.tsx`): a short confirmation with at most one action.
+  Android: the Material 3 snackbar at the foot (inverse surface `#313033`, 4 dp corners, the
+  action in `#FFB95C`, 8.1:1). iOS and the web build: a white banner that comes down from the
+  top (16 pt corners, soft shadow, green tick, the action as a small orange pill). "Added to
+  cart" carries "View cart".
+- **Questions** (`ui/confirm.ts`): "Log out all devices?" and "Switch store?" use the phone's own
+  dialog (cancel first, a step that cannot be undone marked destructive); the web build keeps
+  the in-page question.

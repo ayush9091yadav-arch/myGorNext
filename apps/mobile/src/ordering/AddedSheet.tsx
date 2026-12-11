@@ -7,6 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Snack } from '../ui/Snack';
 import { Pressable } from '../ui/Press';
 import {
   ProductResponse,
@@ -37,7 +38,6 @@ import { closeAdded, useAdded, type Added } from './added-store';
 import { o } from './ui';
 import { SHEET_MAX, isWide, sheetActionMax } from '../ui/layout';
 import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
-import { ToastIn } from '../ui/Toast';
 import { SwapIn } from '../ui/Fill';
 
 /** Ruling 497: the wide Added-to-cart panel's width (Amazon's side panel is about this). */
@@ -231,21 +231,29 @@ export function AddedSheetView(p: AddedSheetViewProps) {
 }
 
 /**
- * The small dark toast (nothing to suggest, or while the suggestions load). It sits above the
- * product page's sticky Add to cart bar (review S6) and leaves with its own exit.
+ * "Added to cart" (nothing to suggest, or while the suggestions load). Native feel (owner
+ * 11-12-2026): Android's snackbar above the product page's sticky bar (review S6) with "View
+ * cart"; iOS's banner from the top with the same one action. It leaves with its own exit.
  */
-export function AddedToast({ show = true, bottom }: { show?: boolean; bottom?: number }) {
+export function AddedToast({
+  show = true,
+  bottom,
+  top = 8,
+  onCart,
+}: {
+  show?: boolean;
+  bottom?: number;
+  top?: number;
+  onCart?: () => void;
+}) {
   return (
-    <ToastIn
+    <Snack
       show={show}
-      style={[x.toastWrap, bottom !== undefined && { paddingBottom: bottom }]}
-      pointerEvents="none"
-    >
-      <View style={x.toast}>
-        <Icon name="check" size={20} color="#fff" />
-        <Text style={x.toastText}>Added to cart</Text>
-      </View>
-    </ToastIn>
+      text="Added to cart"
+      action={onCart ? { label: 'View cart', onPress: onCart } : undefined}
+      top={top}
+      bottom={bottom ?? 0}
+    />
   );
 }
 
@@ -377,7 +385,12 @@ function Shown({
   };
   return (
     <>
-      <AddedToast show={toastOn} bottom={TOAST_BOTTOM + insets.bottom} />
+      <AddedToast
+        show={toastOn}
+        bottom={TOAST_BOTTOM + insets.bottom}
+        top={insets.top + 8}
+        onCart={go(onCart)}
+      />
       {sheet && shown.current && (
         // Ruling 553 (review B1): the shared sheet, so it rises when it first shows and every
         // close (✕, a tap outside, a swipe, Back, Cart, Proceed) plays its exit

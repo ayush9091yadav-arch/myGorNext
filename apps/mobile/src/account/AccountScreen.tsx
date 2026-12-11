@@ -3,6 +3,7 @@ import { MOTION } from '../ui/motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { Image, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { confirmNative } from '../ui/confirm';
 import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import { z } from 'zod';
@@ -202,7 +203,17 @@ function Devices({
       {devices && devices.length > 0 && !confirm && (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setConfirm(true)}
+          onPress={() => {
+            // native feel: the phone's own dialog; the in-page question on the web build
+            const asked = confirmNative({
+              title: 'Log out all devices?',
+              message: 'You will need a new code on every device, this one too.',
+              ok: 'Log out everywhere',
+              destructive: true,
+              onOk: () => void logOutAll(),
+            });
+            if (!asked) setConfirm(true);
+          }}
           style={({ pressed }) => [a.act, a.danger, pressed && pressedFx]}
         >
           <Text style={[a.actText, h.red]}>Log out all devices</Text>

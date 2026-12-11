@@ -5,6 +5,7 @@ import { flatten, rnMock } from './rn-shim';
 
 // Native feel (owner 11-12-2026, "like the Flipkart app"): wave 1, JS only (OTA-safe).
 vi.mock('react-native', () => rnMock());
+vi.mock('react-native-svg', () => ({ default: 'Svg', Path: 'Path', Circle: 'Circle', Rect: 'Rect' }));
 
 const SRC = join(import.meta.dirname, '../src');
 const files = (d: string): string[] =>
@@ -67,5 +68,53 @@ describe('platform back and share', () => {
     const head = read('account/ui.tsx');
     expect(head).toMatch(/pageRowAndroid: \{ minHeight: 56/);
     expect(head).toMatch(/\{backWords\(backLabel\)\}/);
+  });
+});
+
+describe('snackbar / banner and native dialogs', () => {
+  const lum = (h: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const l = c.map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * l[0]! + 0.7152 * l[1]! + 0.0722 * l[2]!;
+  };
+  const cr = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x! + 0.05) / (y! + 0.05);
+  };
+  it('Android: the Material snackbar with one action; iOS: the banner; "View cart" after an add', async () => {
+    const sn = await import('../src/ui/Snack');
+    expect(sn.snackLook('android')).toBe('snackbar');
+    expect(sn.snackLook('ios')).toBe('banner');
+    expect(cr(sn.SNACK_ACTION, sn.SNACK_BG)).toBeGreaterThanOrEqual(4.5);
+    const onPress = vi.fn();
+    const bar = sn.SnackView({
+      text: 'Added to cart',
+      action: { label: 'View cart', onPress },
+      look: 'snackbar',
+    }) as {
+      props: { style: unknown; children: unknown[] };
+    };
+    expect(flatten(bar.props.style as never)).toMatchObject({
+      borderRadius: 4,
+      backgroundColor: sn.SNACK_BG,
+    });
+    expect(JSON.stringify(bar)).toContain('View cart');
+    const added = read('ordering/AddedSheet.tsx');
+    expect(added).toMatch(
+      /action=\{onCart \? \{ label: 'View cart', onPress: onCart \} : undefined\}/,
+    );
+    expect(added).toMatch(/onCart=\{go\(onCart\)\}/);
+    expect(read('ui/Snack.tsx')).toMatch(/from=\{bar \? 'bottom' : 'top'\}/);
+  });
+  it('a question uses the native dialog on a phone, the in-page one elsewhere', async () => {
+    const { confirmNative } = await import('../src/ui/confirm');
+    const q = { title: 'Switch store?', ok: 'Switch', onOk: vi.fn() };
+    expect(confirmNative(q, 'web')).toBe(false);
+    // the node shim has no Alert: falls back too
+    expect(confirmNative(q, 'ios')).toBe(false);
+    expect(read('account/AccountScreen.tsx')).toMatch(
+      /confirmNative\(\{\s*title: 'Log out all devices\?'[\s\S]{0,200}destructive: true/,
+    );
+    expect(read('home/FirmSwitch.tsx')).toMatch(/confirmNative\(\{\s*title: 'Switch store\?'/);
   });
 });
