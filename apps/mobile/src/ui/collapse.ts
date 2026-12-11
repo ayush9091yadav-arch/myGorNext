@@ -21,6 +21,8 @@ export interface FoldState {
 
 export function nextCollapsed(s: FoldState, y: number): FoldState {
   const dy = y - s.lastY;
+  // a repeated event at the same offset (the web and Android send them) must not end the run
+  if (dy === 0) return s;
   const run = Math.sign(dy) === Math.sign(s.run) || s.run === 0 ? s.run + dy : dy;
   let collapsed = s.collapsed;
   if (y < FOLD.TOP) collapsed = false;

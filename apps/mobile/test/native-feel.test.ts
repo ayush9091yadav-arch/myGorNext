@@ -155,6 +155,10 @@ describe('the open tab to the top, and the folding Home header', () => {
     s = nextCollapsed(nextCollapsed(s, 400), 420);
     expect(s.collapsed).toBe(true);
     expect(nextCollapsed(s, 30).collapsed).toBe(false); // near the top
+    // repeated events at the same offset (web, Android) do not end an upward run
+    let r = s;
+    for (const y of [400, 400, 380, 380, 360, 360]) r = nextCollapsed(r, y);
+    expect(r.collapsed).toBe(false);
     const home = readFileSync(join(SRC, 'Home.tsx'), 'utf8');
     expect(home).toMatch(/searchOnTop && tab === 'home' && !foldedHome &&/);
     expect(read('account/HomeScreen.tsx')).toMatch(/onScroll=\{onHomeScroll\}/);
