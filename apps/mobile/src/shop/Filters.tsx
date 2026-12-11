@@ -38,6 +38,15 @@ import { pressedFx } from '../ui/ds';
 
 type Facets = ProductsResponse['data']['facets'];
 
+/** Search redesign (owner 11-12-2026): the slim row's facets, each its own bottom sheet. */
+export type FacetKey = 'sort' | 'brand' | 'category' | 'price';
+export const FACET_TITLE: Readonly<Record<FacetKey, string>> = {
+  sort: 'Sort by',
+  brand: 'Brand',
+  category: 'Category',
+  price: 'Price',
+};
+
 /** The sheet's working copy: the filter, and the price boxes as typed. */
 export interface FilterDraft {
   query: ListQuery;
@@ -151,6 +160,7 @@ export function FilterSheetView({
   rightInset = 0,
   headRight = 0,
   pane = false,
+  only,
 }: {
   role: Role;
   draft: FilterDraft;
@@ -178,6 +188,11 @@ export function FilterSheetView({
   headRight?: number;
   /** Ruling 483: the persistent left pane of an expanded window: no Close button. */
   pane?: boolean;
+  /**
+   * Search redesign (owner 11-12-2026): one facet only, as a bottom sheet from the slim row
+   * (Sort, Brand, Category, Price); absent: every section.
+   */
+  only?: FacetKey;
 }) {
   const q = draft.query;
   const set = (next: ListQuery) => onDraft({ ...draft, query: next });
@@ -191,17 +206,19 @@ export function FilterSheetView({
   const showPrice = mayPrice(role) && !priceOff;
   const band = priceRange(withPriceRange(q, rupeesOf(draft.minText), rupeesOf(draft.maxText)));
   const n = chosenFilterCount(draftQuery(draft, role));
+  const on = (k: FacetKey) => only === undefined || only === k;
   return (
     <View
       style={[
         f.sheet,
+        only !== undefined && f.sheetPart,
         { paddingTop: topInset },
         (leftInset > 0 || rightInset > 0) && { paddingLeft: leftInset, paddingRight: rightInset },
       ]}
     >
       <View style={[f.head, headRight > 0 && { marginRight: headRight }]}>
         <Text style={f.title} accessibilityRole="header">
-          Filters{n > 0 ? ` (${n})` : ''}
+          {only !== undefined ? FACET_TITLE[only] : `Filters${n > 0 ? ` (${n})` : ''}`}
         </Text>
         {!pane && (
           <Pressable
@@ -215,16 +232,24 @@ export function FilterSheetView({
         )}
       </View>
       <EdgeScroll
-        style={f.scroll}
+        style={only !== undefined ? f.scrollPart : f.scroll}
         contentContainerStyle={f.body}
         keyboardShouldPersistTaps="handled"
       >
-        <Section title="Sort by">
-          {sorts.map((s) => (
-            <Choice key={s} round label={SORT_CHIP[s]} on={sort === s} onPress={() => onSort(s)} />
-          ))}
-        </Section>
-        {(facets.categories.length > 1 || q.category) && (
+        {on('sort') && (
+          <Section title="Sort by">
+            {sorts.map((s) => (
+              <Choice
+                key={s}
+                round
+                label={SORT_CHIP[s]}
+                on={sort === s}
+                onPress={() => onSort(s)}
+              />
+            ))}
+          </Section>
+        )}
+        {on('category') && (facets.categories.length > 1 || q.category) && (
           <Section title="Category">
             {facets.categories.map((c) => (
               <Choice
@@ -243,7 +268,7 @@ export function FilterSheetView({
             ))}
           </Section>
         )}
-        {(facets.groups.length > 1 || groups.length > 0) && (
+        {on('category') && (facets.groups.length > 1 || groups.length > 0) && (
           <Section title="Product type">
             {[
               ...groupRows,
@@ -262,7 +287,7 @@ export function FilterSheetView({
             )}
           </Section>
         )}
-        {(facets.brands.length > 1 || brands.length > 0) && (
+        {on('brand') && (facets.brands.length > 1 || brands.length > 0) && (
           <Section title="Brand">
             {[
               ...brandRows,
@@ -281,7 +306,7 @@ export function FilterSheetView({
             )}
           </Section>
         )}
-        {showPrice && (
+        {on('price') && showPrice && (
           <Section title="Price (incl. GST)">
             <View style={f.chips}>
               {PRICE_BANDS.map((b) => {
@@ -342,33 +367,35 @@ export function FilterSheetView({
             <Text style={f.hint}>Price-on-request products are left out of a price range.</Text>
           </Section>
         )}
-        <Section title="Show only">
-          <Choice
-            label="Bestsellers"
-            on={q.best === '1'}
-            onPress={() => set({ ...q, best: q.best ? undefined : '1' })}
-          />
-          <Choice
-            label="New launches"
-            on={q.new === '1'}
-            onPress={() => set({ ...q, new: q.new ? undefined : '1' })}
-          />
-          {bundles && (
+        {only === undefined && (
+          <Section title="Show only">
             <Choice
-              label="Bundles"
-              on={q.has === 'bundle'}
-              onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
+              label="Bestsellers"
+              on={q.best === '1'}
+              onPress={() => set({ ...q, best: q.best ? undefined : '1' })}
             />
-          )}
-          {/* review P0 point 19: the customer offer is last */}
-          {!q.offer && (
             <Choice
-              label="With customer offer"
-              on={q.has === 'offer'}
-              onPress={() => set({ ...q, has: q.has === 'offer' ? undefined : 'offer' })}
+              label="New launches"
+              on={q.new === '1'}
+              onPress={() => set({ ...q, new: q.new ? undefined : '1' })}
             />
-          )}
-        </Section>
+            {bundles && (
+              <Choice
+                label="Bundles"
+                on={q.has === 'bundle'}
+                onPress={() => set({ ...q, has: q.has === 'bundle' ? undefined : 'bundle' })}
+              />
+            )}
+            {/* review P0 point 19: the customer offer is last */}
+            {!q.offer && (
+              <Choice
+                label="With customer offer"
+                on={q.has === 'offer'}
+                onPress={() => set({ ...q, has: q.has === 'offer' ? undefined : 'offer' })}
+              />
+            )}
+          </Section>
+        )}
       </EdgeScroll>
       <View style={[f.foot, { paddingBottom: 12 + bottomInset }]}>
         <Pressable
@@ -401,6 +428,35 @@ export function FilterSheet(
   const usable = contentWidth(win.width) - insets.left - insets.right;
   const cap = readableCapped(usable) ? centrePad(win.width, usable, SHEET_MAX) : 0;
   const corner = useStatusCorner();
+  if (props.only !== undefined)
+    return (
+      <Modal
+        visible={visible}
+        transparent
+        // Ruling 553: a sheet's dim layer never slides
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={props.onClose}
+      >
+        <View style={f.dim}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={props.onClose}
+            style={f.dimTap}
+          />
+          <View style={[f.bottom, cap > 0 && { marginHorizontal: cap }]}>
+            <View style={f.grabber} />
+            <FilterSheetView
+              {...rest}
+              bottomInset={insets.bottom}
+              leftInset={insets.left}
+              rightInset={insets.right}
+            />
+          </View>
+        </View>
+      </Modal>
+    );
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={props.onClose}>
       <WideFrame>
@@ -436,6 +492,108 @@ export function SortPill({ label, onPress }: { label: string; onPress: () => voi
     >
       <Text style={f.quickText}>Sort: {label}</Text>
     </Pressable>
+  );
+}
+
+/**
+ * Search redesign (owner 11-12-2026): the results' slim row, kept at the top while the list
+ * scrolls: Sort, Brand, Category and Price, each opening its own bottom sheet, then "Filters"
+ * for the whole sheet. A facet in use is dark and names what is chosen. There is no stock filter
+ * (decision 104: never stock or availability to a store).
+ */
+export function SlimFilterBar({
+  query,
+  facets,
+  sortLabel,
+  priced,
+  onFacet,
+  onFilters,
+}: {
+  query: ListQuery;
+  facets: Facets;
+  sortLabel: string | null;
+  /** A price role while prices are not withheld: the Price chip shows. */
+  priced: boolean;
+  onFacet: (k: FacetKey) => void;
+  onFilters: () => void;
+}) {
+  const brands = listValues(query.brand);
+  const groups = listValues(query.group);
+  const price = priceRange(query);
+  const n = chosenFilterCount(query);
+  const name = (slug: string, list: readonly { slug: string; name: string }[]) =>
+    list.find((x) => x.slug === slug)?.name ?? fromSlug(slug);
+  const chips: { key: FacetKey; label: string; on: boolean }[] = [
+    ...(sortLabel !== null ? [{ key: 'sort' as const, label: sortLabel, on: false }] : []),
+    {
+      key: 'brand',
+      on: brands.length > 0,
+      label:
+        brands.length === 0
+          ? 'Brand'
+          : brands.length === 1
+            ? name(brands[0] as string, facets.brands)
+            : `Brand (${brands.length})`,
+    },
+    {
+      key: 'category',
+      on: groups.length > 0 || query.category !== undefined,
+      label:
+        groups.length === 1
+          ? name(groups[0] as string, facets.groups)
+          : groups.length > 1
+            ? `Category (${groups.length})`
+            : query.category
+              ? CATEGORY_NAMES[query.category]
+              : 'Category',
+    },
+    ...(priced
+      ? [
+          {
+            key: 'price' as const,
+            on: price.min !== undefined || price.max !== undefined,
+            label:
+              price.min !== undefined || price.max !== undefined
+                ? priceRangeLabel(price.min, price.max)
+                : 'Price',
+          },
+        ]
+      : []),
+  ];
+  return (
+    <View style={f.slim} accessibilityLabel="Sort and filter">
+      <EdgeScroll
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={f.slimRow}
+      >
+        {chips.map((c) => (
+          <Pressable
+            key={c.key}
+            accessibilityRole="button"
+            accessibilityLabel={
+              c.key === 'sort' ? `Sort by, ${c.label}` : `${FACET_TITLE[c.key]}: ${c.label}`
+            }
+            onPress={() => onFacet(c.key)}
+            style={({ pressed }) => [f.slimChip, c.on && f.slimChipOn, pressed && pressedFx]}
+          >
+            <Text style={[f.slimText, c.on && f.slimTextOn]} numberOfLines={1}>
+              {c.label}
+            </Text>
+            <Icon name="down" size={14} color={c.on ? '#FFFFFF' : t.ink900} />
+          </Pressable>
+        ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={n > 0 ? `Filters, ${n} on` : 'Filters'}
+          onPress={onFilters}
+          style={({ pressed }) => [f.slimChip, pressed && pressedFx]}
+        >
+          <Icon name="filter" size={15} color={t.ink900} />
+          <Text style={f.slimText}>Filters{n > 0 ? ` (${n})` : ''}</Text>
+        </Pressable>
+      </EdgeScroll>
+    </View>
   );
 }
 
@@ -563,6 +721,47 @@ export function FilterBar({
 
 const f = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: t.surface },
+  // Search redesign (owner 11-12-2026): a facet's bottom sheet and the slim row
+  sheetPart: { flex: 0, flexShrink: 1, backgroundColor: 'transparent' },
+  scrollPart: { flexGrow: 0, flexShrink: 1 },
+  dim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.4)' },
+  dimTap: { flex: 1 },
+  bottom: {
+    maxHeight: '78%',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    backgroundColor: t.surface,
+    overflow: 'hidden',
+  },
+  grabber: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    marginTop: 8,
+    borderRadius: 2,
+    backgroundColor: t.line300,
+  },
+  slim: {
+    backgroundColor: t.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.line300,
+  },
+  slimRow: { gap: 8, paddingHorizontal: 16, paddingVertical: 8, alignItems: 'center' },
+  slimChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 34,
+    maxWidth: 200,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.surface,
+  },
+  slimChipOn: { borderColor: t.ink900, backgroundColor: t.ink900 },
+  slimText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 13, color: t.ink900 },
+  slimTextOn: { color: '#FFFFFF' },
   head: {
     flexDirection: 'row',
     alignItems: 'center',

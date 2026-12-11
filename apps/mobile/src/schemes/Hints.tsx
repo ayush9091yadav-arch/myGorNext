@@ -15,6 +15,7 @@ import {
   type SchemeChip,
 } from '@mygronext/shared';
 import { useAccountQuery } from '../account/useAccountQuery';
+import { Icon } from '../account/icons';
 import { apiPost } from '../api/client';
 import { SchemeProgress } from '../shop/SchemeProgress';
 import { fontFamily, t, TARGET } from '../theme';
@@ -25,16 +26,86 @@ export function ProductSchemes({
   id,
   role,
   onOpen,
+  compact = false,
 }: {
   id: string;
   role: Role;
   /** A scheme's code; null opens the schemes list ("+N more schemes"). */
   onOpen: (code: string | null) => void;
+  /** Product page redesign (owner 11-12-2026): one text line a scheme, under the price. */
+  compact?: boolean;
 }) {
   const may = maySeeSchemes(role);
   const q = useAccountQuery(may ? `/schemes/for-item/${id}` : null, SchemesForItemResponse);
   if (!may || q.state !== 'ok' || !q.data) return null;
+  if (compact) return <ProductSchemeShort chips={q.data.schemes} onOpen={onOpen} />;
   return <ProductSchemeLines chips={q.data.schemes} onOpen={onOpen} />;
+}
+
+/** "Scheme: Special support ₹1,000 / unit · 18 days left" (the chevron says it opens). */
+export const schemeShortText = (c: Pick<SchemeChip, 'chipText' | 'daysLeft'>): string =>
+  [`${SCHEME_WORDS.chipPrefix}: ${c.chipText}`, daysLeftText(c.daysLeft, 'active')]
+    .filter(Boolean)
+    .join(' · ');
+
+/**
+ * Product page redesign (owner 11-12-2026): the schemes under the price as one compact line each
+ * (no box, no bar), the first two, then "+N more schemes". Each opens its scheme.
+ */
+export function ProductSchemeShort({
+  chips,
+  onOpen,
+}: {
+  chips: readonly SchemeChip[];
+  onOpen: (code: string | null) => void;
+}) {
+  const lines = productSchemeLines(chips);
+  if (lines.shown.length === 0) return null;
+  return (
+    <View style={{ marginTop: 6 }}>
+      {lines.shown.map((c) => (
+        <Pressable
+          key={c.code}
+          accessibilityRole="link"
+          accessibilityLabel={`${schemeShortText(c)}. Opens the scheme`}
+          onPress={() => onOpen(c.code)}
+          style={({ pressed }) => [
+            { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
+            pressed && pressedFx,
+          ]}
+        >
+          <Text
+            numberOfLines={2}
+            style={{
+              flexShrink: 1,
+              fontFamily: fontFamily.medium,
+              fontSize: 14,
+              lineHeight: 19,
+              color: t.green700,
+            }}
+          >
+            {schemeShortText(c)}
+          </Text>
+          <Icon name="chevron" size={14} color={t.green700} />
+        </Pressable>
+      ))}
+      {lines.more && (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => onOpen(null)}
+          hitSlop={8}
+          style={({ pressed }) => [
+            { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
+            pressed && pressedFx,
+          ]}
+        >
+          <Text style={{ color: t.link, fontFamily: fontFamily.regular, fontSize: 14 }}>
+            {lines.more}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
 }
 
 /**

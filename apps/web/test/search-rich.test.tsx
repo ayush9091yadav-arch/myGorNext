@@ -181,16 +181,18 @@ describe('a search with no results (Ruling 386)', () => {
     });
     await open('#products?q=zzqx');
     expect(
-      await screen.findByRole('heading', { name: 'No products match “zzqx”' }),
+      await screen.findByRole('heading', { name: 'No results for “zzqx”' }),
     ).toBeInTheDocument();
-    const types = within(await screen.findByRole('region', { name: 'Popular types' }));
+    // search redesign (owner 11-12-2026): plain chips, as the app
+    const types = within(await screen.findByRole('list', { name: 'Popular categories' }));
     expect(types.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
       '#products?group=laptops',
       '#products?group=monitors',
       '#products?group=refrigerators',
     ]);
-    const brands = within(await screen.findByRole('region', { name: 'Shop by brand' }));
-    expect(brands.getAllByRole('link')[0]).toHaveTextContent('Nimbus 20 products');
+    const brands = within(await screen.findByRole('list', { name: 'Brands' }));
+    expect(brands.getAllByRole('link')[0]).toHaveTextContent('Nimbus');
+    expect(brands.getAllByRole('link')[0]).toHaveAttribute('href', '#brand/nimbus');
     expect(await screen.findByRole('region', { name: 'New arrivals' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(BANNED_CATALOGUE_WORDS);
   });

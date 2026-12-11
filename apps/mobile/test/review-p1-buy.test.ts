@@ -317,20 +317,24 @@ describe('Ruling 435: the phone search box suggests words, stores and trending, 
     ]);
     expect(all(tree).some((e) => e.type === shopUi.Photo)).toBe(false);
     expect(textOf(tree)).not.toContain('₹');
-    // the typed part plain, the rest bold
+    // owner 11-12-2026 (amends Ruling 435): the typed part bold, the rest plain
     const row = byLabel(tree, 'Search nova laptop i5');
     const bold = all(row).filter(
       (e) => e.type === 'Text' && JSON.stringify(e.props['style'] ?? '').includes('700Bold'),
     );
-    expect(bold.map(textOf)).toEqual([' laptop i5']);
+    expect(bold.map(textOf)).toEqual(['nova']);
     // a completion searches; the store opens
     press(byLabel(tree, 'Search nova laptop i5'));
     expect(p.onPick).toHaveBeenCalledWith('nova laptop i5');
     press(byLabel(tree, 'NOVA Store'));
     expect(p.onStore).toHaveBeenCalledWith({ slug: 'nova', name: 'NOVA' });
-    // nothing is read while typing: no product read in the panel's source
+    // search redesign (owner 11-12-2026): products while typing come only from the suggest read
+    // (never recorded as a search), and only when a product can be opened
     const src = readFileSync(join(import.meta.dirname, '../src/shop/SearchHistory.tsx'), 'utf8');
-    expect(src).not.toMatch(/ProductsResponse|suggestPath|\/catalogue\/products/);
+    expect(src).toMatch(
+      /useAccountQuery\(onProduct \? suggestProductsPath\(settled\) : null, ProductsResponse\)/,
+    );
+    expect(src).not.toMatch(/\/catalogue\/products/);
   });
 
   it('"in <group>" lines under the first completion when no brand is typed', async () => {
@@ -370,13 +374,16 @@ describe('Ruling 435: the phone search box suggests words, stores and trending, 
     const heads = all(tree)
       .filter((e) => e.props['accessibilityRole'] === 'header')
       .map(textOf);
+    // search redesign (owner 11-12-2026): popular brands next, as plain text chips
     expect(heads).toEqual([
       'Your recent searches',
-      'Trending',
       'Popular brands',
+      'Trending',
       'Shop by category',
     ]);
-    expect(labels(tree).slice(-4)).toEqual(['NOVA Store', 'ORBIT Store', 'Laptop', 'AIO']);
+    expect(labels(tree)).toContain('NOVA Store');
+    expect(labels(tree).indexOf('NOVA Store')).toBeLessThan(labels(tree).indexOf('ORBIT Store'));
+    expect(labels(tree).slice(-2)).toEqual(['Laptop', 'AIO']);
     press(byLabel(tree, 'Laptop'));
     expect(p.onList).toHaveBeenCalledWith({ group: 'laptop' });
   });

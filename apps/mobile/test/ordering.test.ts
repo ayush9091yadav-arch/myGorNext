@@ -259,7 +259,7 @@ describe('who sees ordering (Rulings 241, 260)', () => {
     }
   });
 
-  it('with ordering off the product page and the cards are as before', () => {
+  it('with ordering off the product page and the cards are as before', async () => {
     const p: Product = {
       specLine: null,
       id: ID,
@@ -283,29 +283,21 @@ describe('who sees ordering (Rulings 241, 260)', () => {
     const off = render(ps.ProductView, { p, role: 'owner', onOffer: vi.fn() });
     expect(textOf(off)).not.toMatch(catalogueBannedWords(false));
     expect(all(off).some((e) => e.type === ui.AddToCart)).toBe(false);
-    const on = render(ps.ProductView, {
-      p,
-      role: 'owner',
-      onOffer: vi.fn(),
-      add: createElement(ui.AddToCartView, {
-        units: 1,
-        onUnits: vi.fn(),
-        onAdd: vi.fn(),
-        busy: false,
-        note: null,
-        onCart: vi.fn(),
-      }),
+    // product page redesign (owner 11-12-2026): the add bar is its own fixed bar over the nav
+    const bars = await import('../src/ordering/ProductBars');
+    const on = render(bars.AddBarView, {
+      units: 1,
+      onUnits: vi.fn(),
+      onAdd: vi.fn(),
+      busy: false,
+      problem: null,
     });
     expect(textOf(on)).toContain('Add to cart');
     expect(textOf(on)).not.toMatch(catalogueBannedWords(true));
-    // no add block without a price (Price on request, withheld, or a role without prices)
-    const ask = render(ps.ProductView, {
-      p: { ...p, price: { amountInclGst: null, from: null } },
-      role: 'owner',
-      onOffer: vi.fn(),
-      add: createElement('View', null, 'ADD'),
-    });
-    expect(textOf(ask)).not.toContain('ADD');
+    // the page itself never carries an add block
+    expect(textOf(render(ps.ProductView, { p, role: 'owner', onOffer: vi.fn() }))).not.toContain(
+      'Add to cart',
+    );
     const grid = render(shopUi.ProductGrid, {
       items: [{ ...p, price: undefined }],
       onOpen: vi.fn(),

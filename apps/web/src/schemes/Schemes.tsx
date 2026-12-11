@@ -258,13 +258,35 @@ export function SchemePage({ code }: { code: string }) {
 }
 
 /** The product page: the live schemes naming this product, as the slot's line (Amazon's bar). */
-export function ProductSchemes({ id }: { id: string }) {
+export function ProductSchemes({ id, line = false }: { id: string; line?: boolean }) {
   const may = maySeeSchemes(useMe().role);
   const q = useAccountQuery(may ? `/schemes/for-item/${id}` : null, SchemesForItemResponse);
   // Biggest reward first (the server's order), two lines, then "+N more schemes" (ruling 07-12-2026).
   const lines = productSchemeLines(q.state === 'ok' && q.data ? q.data.schemes : []);
   const chips = lines.shown;
   if (!may || chips.length === 0) return null;
+  // Web product page: the best scheme as ONE compact line under the price
+  if (line) {
+    const c = chips[0]!;
+    const left = daysLeftText(c.daysLeft, 'active');
+    const rest = (q.state === 'ok' && q.data ? q.data.schemes.length : 1) - 1;
+    return (
+      <p className="pp-scheme">
+        <a href={`#scheme/${c.code}`}>
+          {SCHEME_WORDS.chipPrefix}: {c.chipText}
+          {left ? ` · ${left}` : ''} <span aria-hidden="true">›</span>
+        </a>
+        {rest > 0 && (
+          <>
+            {' '}
+            <a className="pp-scheme-more" href="#schemes">
+              +{rest} more {rest === 1 ? 'scheme' : 'schemes'}
+            </a>
+          </>
+        )}
+      </p>
+    );
+  }
   return (
     <div className="sch-chips">
       {chips.map((c) => (

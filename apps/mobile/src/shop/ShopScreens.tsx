@@ -76,9 +76,11 @@ import {
   FilterBar,
   FilterSheet,
   FilterSheetView,
+  SlimFilterBar,
   SortPill,
   draftOf,
   draftQuery,
+  type FacetKey,
   type FilterDraft,
 } from './Filters';
 import { PaneWidthContext } from '../ui/PaneWidth';
@@ -144,8 +146,11 @@ export function ShopSearch({
   right,
   focusKey,
   activeQuery,
+  band = true,
 }: {
   nav: Pick<ShopNav, 'open'>;
+  /** Product page redesign: false hides the box (the page's own bar opens the search). */
+  band?: boolean;
   right?: ReactNode;
   /** App shortcuts: a new value opens the search (Ruling 439). */
   focusKey?: number;
@@ -182,13 +187,15 @@ export function ShopSearch({
   };
   return (
     <>
-      <SearchField
-        right={right}
-        value={text}
-        onChange={setText}
-        onSubmit={() => search(text)}
-        onOpen={() => setOpen(true)}
-      />
+      {band && (
+        <SearchField
+          right={right}
+          value={text}
+          onChange={setText}
+          onSubmit={() => search(text)}
+          onOpen={() => setOpen(true)}
+        />
+      )}
       {open && (
         <SearchScreen
           value={text}
@@ -212,6 +219,10 @@ export function ShopSearch({
             onPick={(q) => {
               setText(q);
               search(q);
+            }}
+            onProduct={(id) => {
+              close();
+              nav.open({ name: 'product', id });
             }}
           />
         </SearchScreen>
@@ -708,7 +719,10 @@ export function ProductListView({
   bundles = false,
   filtersInPane = false,
   empty,
+  barOutside = false,
 }: {
+  /** Search redesign (owner 11-12-2026): the screen draws the slim sticky row itself. */
+  barOutside?: boolean;
   role: Role;
   query: ListQuery;
   data: ProductsData['data'];
@@ -747,7 +761,9 @@ export function ProductListView({
   const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
   const docTerm = query.q !== undefined && DOC_NUMBER_RE.test(query.q) ? query.q : null;
   const filtered = filterCount(query) > 0;
-  const rows = wideRows(items.length) && !next;
+  // Search redesign (owner 11-12-2026): a search's results are Home's tiles, always
+  const search = query.q !== undefined && query.q !== '';
+  const rows = wideRows(items.length) && !next && !search;
   return (
     <>
       {docTerm !== null && onFindDocument && (
@@ -762,7 +778,7 @@ export function ProductListView({
           </Pressable>
         </Band>
       )}
-      {(data.total > 0 || filtered) && (
+      {!barOutside && (data.total > 0 || filtered) && (
         <Band style={m_.filters}>
           {/* Ruling 424: one row: Filters, the Sort pill, quick filters, applied filters */}
           <FilterBar
@@ -809,7 +825,13 @@ export function ProductListView({
                   ))}
                 </View>
               ) : (
-                <ProductGrid items={items} onOpen={onOpen} addable={addable} rows />
+                <ProductGrid
+                  items={items}
+                  onOpen={onOpen}
+                  addable={addable || (search && rowsAddable)}
+                  rows={!search}
+                  home={search}
+                />
               )}
               {next && (
                 <Pressable
@@ -908,7 +930,10 @@ export function ProductListScreen({
   const next = more ? more.next : (first?.nextCursor ?? null);
   // Ruling 386: a few results are wide rows with each product's own read.
   const [details, reportDetail] = useDetails();
-  const rowIds = wideRows(items.length) && !next ? items.map((p) => p.id) : [];
+  const searching = query.q !== undefined && query.q !== '';
+  const rowIds = wideRows(items.length) && !next && !searching ? items.map((p) => p.id) : [];
+  // Search redesign (owner 11-12-2026): a facet of the slim row open as its own bottom sheet
+  const [facet, setFacet] = useState<FacetKey | null>(null);
   const withheld = items.some((p) => p.priceWithheld !== undefined);
 
   const showMore = async (): Promise<boolean> => {
@@ -963,6 +988,9 @@ export function ProductListScreen({
       ? (shownData?.facets.brands.find((x) => x.slug === brandSlugs[0]) ?? null)
       : null;
   const priceOrderOff = priceOff || withheld;
+  const sorts = sortChips(role, { ...query, sort }, priceOrderOff);
+  // the slim row: a search's results on a phone (a wide window keeps its filter pane)
+  const slimBar = searching && !paneOn && !!first && (first.total > 0 || filterCount(query) > 0);
   return (
     <View style={[m_.fill, paneOn && m_.row]}>
       {paneOn ? (
@@ -993,37 +1021,60 @@ export function ProductListScreen({
         </View>
       ) : null}
       <PaneWidthContext.Provider value={paneOn ? resultsWidth(paneTotal(win.width)) : null}>
-        <EdgeScroll style={m_.scroll} contentContainerStyle={m_.body}>
-          <BackRow join label={nav.backLabel} onPress={nav.back} />
-          <Band style={[m_.head, m_.headTight]}>
-            {/* Ruling 424: the title and the count on one line */}
-            <Text style={m_.titleLine}>
-              <Text style={m_.titleSm} accessibilityRole="header">
-                {title}
-              </Text>
-              {first && (
-                <Text style={m_.sub}>
-                  {'  '}
-                  {countText(first.total, 'item', 'items')}
+        <EdgeScroll
+          style={m_.scroll}
+          contentContainerStyle={m_.body}
+          // Search redesign: the slim sort and filter row stays at the top while the list scrolls
+          stickyHeaderIndices={slimBar ? [1] : undefined}
+        >
+          <View>
+            <BackRow join label={nav.backLabel} onPress={nav.back} />
+            <Band style={[m_.head, m_.headTight]}>
+              {/* Ruling 424: the title and the count on one line */}
+              <Text style={m_.titleLine}>
+                <Text style={m_.titleSm} accessibilityRole="header">
+                  {title}
                 </Text>
+                {first && (
+                  <Text style={m_.sub}>
+                    {'  '}
+                    {countText(first.total, 'item', 'items')}
+                  </Text>
+                )}
+              </Text>
+              {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
+              {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
+              {oneBrand && (
+                <TextLink
+                  label={visitStoreLabel(oneBrand.name)}
+                  onPress={() =>
+                    nav.open({ name: 'brand', slug: oneBrand.slug, title: oneBrand.name })
+                  }
+                />
               )}
-            </Text>
-            {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
-            {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
-            {oneBrand && (
-              <TextLink
-                label={visitStoreLabel(oneBrand.name)}
-                onPress={() =>
-                  nav.open({ name: 'brand', slug: oneBrand.slug, title: oneBrand.name })
-                }
+            </Band>
+            {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
+            {first?.store && !oneBrand && (
+              <StoreCard
+                store={first.store}
+                onOpen={(b) => nav.open({ name: 'brand', slug: b.slug, title: b.name })}
               />
             )}
-          </Band>
-          {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
-          {first?.store && !oneBrand && (
-            <StoreCard
-              store={first.store}
-              onOpen={(b) => nav.open({ name: 'brand', slug: b.slug, title: b.name })}
+          </View>
+          {slimBar && first && (
+            <SlimFilterBar
+              query={query}
+              facets={first.facets}
+              sortLabel={sorts.length > 1 ? SORT_CHIP[sort] : null}
+              priced={mayPrice(role) && !priceOrderOff}
+              onFacet={(k) => {
+                setFacet(k);
+                setSheet(draftOf(query));
+              }}
+              onFilters={() => {
+                setFacet(null);
+                setSheet(draftOf(query));
+              }}
             />
           )}
           {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
@@ -1056,6 +1107,7 @@ export function ProductListScreen({
               rowsAddable={ordering !== null}
               bundles={bundles}
               filtersInPane={paneOn}
+              barOutside={slimBar}
               empty={
                 query.q && filterCount(query) === 0 ? (
                   <NoResults term={query.q} nav={nav} />
@@ -1087,6 +1139,7 @@ export function ProductListScreen({
       {shownData && (
         <FilterSheet
           visible={sheet !== null}
+          only={facet ?? undefined}
           role={role}
           draft={sheet ?? draftOf(query)}
           facets={shownData.facets}
@@ -1097,14 +1150,25 @@ export function ProductListScreen({
           allGroups={allGroups}
           allBrands={allBrands}
           onDraft={setSheet}
-          onSort={(s) => setSheet((d) => (d ? { ...d, query: { ...d.query, sort: s } } : d))}
+          onSort={(s) => {
+            // a sort picked in its own sheet applies at once
+            if (facet === 'sort') {
+              setQuery({ ...query, sort: s });
+              setSheet(null);
+              setFacet(null);
+            } else setSheet((d) => (d ? { ...d, query: { ...d.query, sort: s } } : d));
+          }}
           onAllGroups={() => setAllGroups((x) => !x)}
           onAllBrands={() => setAllBrands((x) => !x)}
-          onClose={() => setSheet(null)}
+          onClose={() => {
+            setSheet(null);
+            setFacet(null);
+          }}
           onClear={() => setSheet(draftOf(withoutFilters(sheet?.query ?? query)))}
           onShow={() => {
             if (sheet) setQuery(draftQuery(sheet, role));
             setSheet(null);
+            setFacet(null);
           }}
         />
       )}

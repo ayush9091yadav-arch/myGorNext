@@ -89,6 +89,29 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
     logo-orange pill (`onPill` `#FDEBD3`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
     amber pill behind the open tab's icon. The wide-window rail is unchanged.
 
+## Search and product page (owner 11-12-2026, preview)
+
+- Search screen: a white top bar with a hairline under it; the field is Home's
+  (`homeHero.searchField` `#F0F2F2`, radius 14, no border). Group labels while typing are 13 pt
+  semibold `ink600`; a product suggestion is a 52 pt photo, a 15/20 name (typed part bold) and a
+  13 pt `ink600` "model · price" line. Popular brands are plain text chips (radius 18 web / pill
+  app, 1 px `line300`, white). Bought before cards are 96 pt wide.
+- Results: Home's tile (`PhotoOnWhite`, `WholePrice`). The slim filter row is white with a
+  hairline, 34 pt chips (radius 17, 1 px `line300`, 13 pt medium); a chip in use is `ink900` with
+  white text. A facet's sheet is a white bottom sheet, radius 16 at the top, a 36 x 4 grabber,
+  at most 78% of the screen, on a `rgba(15,17,17,0.4)` dim (fades, never slides; Ruling 553).
+- No results: white card, title 18 pt semibold, tips 14 pt `ink700`, chips 36 pt tall.
+- Product top bar: 52 pt, white, hairline under; icons 44 pt targets; the cart count is the tab
+  bar's orange badge (`#F49A0F`, dark text).
+- Gallery: full width, height `min(width x 0.82, 400)`, white; slim dots (6 pt, the open one 16
+  pt wide); "New" a `green700` tag on the photo. Viewer: white, zoom 1x to 4x, double tap 2.5x.
+- Title block: store link 14 pt `ink700` with a chevron; title 19/25 semibold; model line 14 pt
+  `ink600`; price figure 28 pt in whole rupees with "incl. GST" 14 pt; the scheme line
+  `green700`, 14 pt medium. Key specs: a two-column grid, label 12 pt `ink600`, value 15 pt.
+- Add bar: white, 66 pt plus the tab bar's space, a hairline on top; the stepper and the orange
+  Add to cart (`#F49A0F`, dark text); "Ask the price" is the same orange, full width.
+- Web: `pdp-web.css`, `results-web.css`, `.sh-group`, `.nores-*` follow the same values.
+
 ## Home banners (Ruling 419)
 
 | App (`hero.`) | Web                             | Value                 | Use                                       |

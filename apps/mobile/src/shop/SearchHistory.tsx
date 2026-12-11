@@ -1,7 +1,6 @@
-import { Fragment, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Fragment, useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Press';
-import { MEDIUM_FROM } from '../ui/layout';
 import { useStatusColumn, useStatusCorner } from '../ui/useLayout';
 import {
   INVALIDATES,
@@ -13,16 +12,24 @@ import {
   topGroups,
   type ListQuery,
   SearchHistoryResponse,
-  hasBrandLogo,
   matchStore,
   rememberSearch,
   storeLabel,
   storesOf,
   type BrandStoreHit,
+  type ProductCard,
+  SUGGEST_PRODUCTS,
+  suggestProductsPath,
+  ProductsResponse,
+  CatalogueHome,
+  byLastBought,
+  typedGroups,
+  typedParts,
+  modelText,
   type BrandStoreLink,
   type SearchHistory,
 } from '@mygronext/shared';
-import { BrandLogo } from './BrandLogo';
+import { Photo, PhotoOnWhite, priceView, productGlyph } from './ui';
 import { apiPost, request } from '../api/client';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
@@ -60,7 +67,15 @@ export function SearchHistoryPanel({
   typed = '',
   onStore,
   onList,
+  products = [],
+  bought = [],
+  onProduct,
 }: {
+  /** Search redesign (owner 11-12-2026): the products matching what is typed (suggest read). */
+  products?: readonly ProductCard[];
+  /** Before typing: what the store bought before (the Home read), when there is any. */
+  bought?: readonly ProductCard[];
+  onProduct?: (id: string) => void;
   history: SearchHistory | undefined;
   onPick: (q: string) => void;
   onRemove: (q: string) => void;
@@ -73,7 +88,6 @@ export function SearchHistoryPanel({
   /** Ruling 435: an "in <group>" line or a category: opens that list. */
   onList?: (q: ListQuery) => void;
 }) {
-  const wideTiles = useWindowDimensions().width >= MEDIUM_FROM;
   // Ruling 500 (owner 02-12-2026, "where is the right side"): the panel spans the screen to its
   // edge on the Duo; only what sits beside the clock keeps clear of it: open, the "Clear all"
   // head; folded (the column reaches lower), the recent searches with their ✕
@@ -94,7 +108,14 @@ export function SearchHistoryPanel({
   const stores = onStore ? (sug?.stores ?? []) : [];
   const popular = empty && onStore && read ? popularStores(read.brands ?? []) : [];
   const groups = empty && onList ? topGroups(read?.groups) : [];
+  // Search redesign (owner 11-12-2026): typing shows products, brands and categories, grouped
+  const found = !empty && onProduct ? products.slice(0, SUGGEST_PRODUCTS) : [];
+  const cats = !empty && onList ? typedGroups(typed, read?.groups) : [];
+  const boughtRow = empty && onProduct ? bought.slice(0, 10) : [];
   if (
+    found.length === 0 &&
+    cats.length === 0 &&
+    boughtRow.length === 0 &&
     searchFor === null &&
     recent.length === 0 &&
     trending.length === 0 &&
@@ -105,16 +126,26 @@ export function SearchHistoryPanel({
     groups.length === 0
   )
     return null;
-  /** The words with what is typed plain and the rest bold (typing); plain when empty. */
+  /**
+   * The words with what is typed in bold (owner 11-12-2026, amending Ruling 435's "the rest
+   * bold"); plain when empty or when the words do not hold what is typed.
+   */
+  const marked = (w: string) =>
+    empty
+      ? w
+      : boldRest(w, typed).map((p, i) => (
+          <Text key={i} style={p.bold ? undefined : h.bold}>
+            {p.text}
+          </Text>
+        ));
   const text = (w: string) => (
     <Text style={h.word} numberOfLines={1}>
-      {empty
-        ? w
-        : boldRest(w, typed).map((p, i) => (
-            <Text key={i} style={p.bold ? h.bold : undefined}>
-              {p.text}
-            </Text>
-          ))}
+      {marked(w)}
+    </Text>
+  );
+  const head = (title: string) => (
+    <Text style={h.groupHead} accessibilityRole="header">
+      {title}
     </Text>
   );
   return (
@@ -123,217 +154,318 @@ export function SearchHistoryPanel({
       keyboardShouldPersistTaps="handled"
       accessibilityLabel="Search suggestions"
     >
-      {recent.length > 0 && (
-        <View style={[h.section, clearSection]}>
-          {empty && (
-            <View style={[h.head, clearHead]}>
-              <Text style={h.title} accessibilityRole="header">
-                Your recent searches
+      <PhotoOnWhite.Provider value>
+        {recent.length > 0 && (
+          <View style={[h.section, clearSection]}>
+            {empty && (
+              <View style={[h.head, clearHead]}>
+                <Text style={h.title} accessibilityRole="header">
+                  Your recent searches
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear all your recent searches"
+                  accessibilityState={{ disabled: offline }}
+                  disabled={offline}
+                  onPress={onClear}
+                  style={({ pressed }) => [h.clear, pressed && pressedFx]}
+                  hitSlop={4}
+                >
+                  <Text style={[h.link, offline && h.off]}>Clear all</Text>
+                </Pressable>
+              </View>
+            )}
+            {recent.map((q) => (
+              <View key={q} style={h.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Search ${q}`}
+                  onPress={() => onPick(q)}
+                  style={({ pressed }) => [h.pick, pressed && pressedFx]}
+                >
+                  <Icon name="clock" size={18} color={t.ink600} />
+                  {text(q)}
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${q} from your searches`}
+                  accessibilityState={{ disabled: offline }}
+                  disabled={offline}
+                  onPress={() => onRemove(q)}
+                  style={({ pressed }) => [h.remove, pressed && pressedFx]}
+                >
+                  <Icon name="close" size={16} color={offline ? t.line300 : t.ink600} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
+        {/* Ruling 438: a model code typed: this line only */}
+        {searchFor !== null && (
+          <View style={h.section}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Search for ${searchFor}`}
+              onPress={() => onPick(searchFor)}
+              style={({ pressed }) => [h.trend, pressed && pressedFx]}
+            >
+              <Icon name="search" size={18} color={t.ink600} />
+              <Text style={h.word} numberOfLines={1}>
+                Search for <Text style={h.bold}>‘{searchFor}’</Text>
               </Text>
+            </Pressable>
+          </View>
+        )}
+        {found.length > 0 && (
+          <View style={h.section} accessibilityLabel="Matching products">
+            {head('Products')}
+            {found.map((p) => {
+              const v = priceView(p);
+              const model = modelText(p.model);
+              return (
+                <Pressable
+                  key={p.id}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${p.name}${model ? `, model ${model}` : ''}${v?.kind === 'price' ? `, ${v.fig} incl. GST` : ''}`}
+                  onPress={() => onProduct?.(p.id)}
+                  style={({ pressed }) => [h.prod, pressed && pressedFx]}
+                >
+                  <Photo
+                    id={p.photo?.id}
+                    size="thumb"
+                    label={p.name}
+                    glyph={productGlyph(p.name, p.category)}
+                    style={h.prodPhoto}
+                  />
+                  <View style={h.prodText}>
+                    <Text style={h.prodName} numberOfLines={2}>
+                      {typedParts(p.name, typed).map((x, i) => (
+                        <Text key={i} style={x.typed ? h.bold : undefined}>
+                          {x.text}
+                        </Text>
+                      ))}
+                    </Text>
+                    <Text style={h.prodSub} numberOfLines={1}>
+                      {[
+                        model,
+                        v?.kind === 'price'
+                          ? `${v.fig} incl. GST`
+                          : v?.kind === 'ask'
+                            ? 'Price on request'
+                            : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        {/* Ruling 438: Trending searches that match, after the recent ones */}
+        {hot.length > 0 && (
+          <View style={h.section} accessibilityLabel="Trending searches">
+            {hot.map((q) => (
               <Pressable
+                key={q}
                 accessibilityRole="button"
-                accessibilityLabel="Clear all your recent searches"
-                accessibilityState={{ disabled: offline }}
-                disabled={offline}
-                onPress={onClear}
-                style={({ pressed }) => [h.clear, pressed && pressedFx]}
-                hitSlop={4}
-              >
-                <Text style={[h.link, offline && h.off]}>Clear all</Text>
-              </Pressable>
-            </View>
-          )}
-          {recent.map((q) => (
-            <View key={q} style={h.row}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Search ${q}`}
+                accessibilityLabel={`Search ${q}, trending`}
                 onPress={() => onPick(q)}
-                style={({ pressed }) => [h.pick, pressed && pressedFx]}
+                style={({ pressed }) => [h.trend, pressed && pressedFx]}
               >
-                <Icon name="clock" size={18} color={t.ink600} />
+                <Icon name="trend" size={18} color={t.ink600} />
                 {text(q)}
               </Pressable>
+            ))}
+          </View>
+        )}
+        {/* Ruling 438: the brand's store near the top, before the completions */}
+        {stores.length > 0 && (
+          <View style={h.section}>
+            {head('Brands')}
+            {stores.map((b) => (
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${q} from your searches`}
-                accessibilityState={{ disabled: offline }}
-                disabled={offline}
-                onPress={() => onRemove(q)}
-                style={({ pressed }) => [h.remove, pressed && pressedFx]}
+                key={b.slug}
+                accessibilityRole="link"
+                accessibilityLabel={storeLabel(b.name)}
+                onPress={() => onStore?.(b)}
+                style={({ pressed }) => [h.trend, pressed && pressedFx]}
               >
-                <Icon name="close" size={16} color={offline ? t.line300 : t.ink600} />
+                <Icon name="shop" size={18} color={t.ink600} />
+                <Text style={h.word} numberOfLines={1}>
+                  {marked(storeLabel(b.name))}
+                </Text>
               </Pressable>
-            </View>
-          ))}
-        </View>
-      )}
-      {/* Ruling 438: a model code typed: this line only */}
-      {searchFor !== null && (
-        <View style={h.section}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Search for ${searchFor}`}
-            onPress={() => onPick(searchFor)}
-            style={({ pressed }) => [h.trend, pressed && pressedFx]}
-          >
-            <Icon name="search" size={18} color={t.ink600} />
-            <Text style={h.word} numberOfLines={1}>
-              Search for <Text style={h.bold}>‘{searchFor}’</Text>
-            </Text>
-          </Pressable>
-        </View>
-      )}
-      {/* Ruling 438: Trending searches that match, after the recent ones */}
-      {hot.length > 0 && (
-        <View style={h.section} accessibilityLabel="Trending searches">
-          {hot.map((q) => (
-            <Pressable
-              key={q}
-              accessibilityRole="button"
-              accessibilityLabel={`Search ${q}, trending`}
-              onPress={() => onPick(q)}
-              style={({ pressed }) => [h.trend, pressed && pressedFx]}
-            >
-              <Icon name="trend" size={18} color={t.ink600} />
-              {text(q)}
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {/* Ruling 438: the brand's store near the top, before the completions */}
-      {stores.length > 0 && (
-        <View style={h.section}>
-          {stores.map((b) => (
-            <Pressable
-              key={b.slug}
-              accessibilityRole="link"
-              accessibilityLabel={storeLabel(b.name)}
-              onPress={() => onStore?.(b)}
-              style={({ pressed }) => [h.trend, pressed && pressedFx]}
-            >
-              <View style={h.logo}>
-                {hasBrandLogo(b.slug) ? (
-                  <BrandLogo slug={b.slug} box={{ w: 56, h: 22 }} fill={0.5} />
-                ) : (
-                  <Icon name="shop" size={18} color={t.ink600} />
-                )}
-              </View>
-              <Text style={[h.word, h.store]} numberOfLines={1}>
-                {storeLabel(b.name)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {/* Ruling 435: search completions; "in <group>" lines under the first */}
-      {words.length > 0 && (
-        <View style={h.section} accessibilityLabel="Search suggestions for what is typed">
-          {words.map((q, i) => (
-            <Fragment key={q}>
+            ))}
+          </View>
+        )}
+        {cats.length > 0 && (
+          <View style={h.section}>
+            {head('Categories')}
+            {cats.map((g) => (
               <Pressable
+                key={g.slug}
+                accessibilityRole="link"
+                accessibilityLabel={`${g.label}, category`}
+                onPress={() => onList?.({ group: g.slug })}
+                style={({ pressed }) => [h.trend, pressed && pressedFx]}
+              >
+                <Icon name="menu" size={18} color={t.ink600} />
+                {text(g.label)}
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {/* Ruling 435: search completions; "in <group>" lines under the first */}
+        {words.length > 0 && (
+          <View style={h.section} accessibilityLabel="Search suggestions for what is typed">
+            {(found.length > 0 || stores.length > 0 || cats.length > 0) && head('Searches')}
+            {words.map((q, i) => (
+              <Fragment key={q}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Search ${q}`}
+                  onPress={() => onPick(q)}
+                  style={({ pressed }) => [h.trend, pressed && pressedFx]}
+                >
+                  <Icon name="search" size={18} color={t.ink600} />
+                  {text(q)}
+                </Pressable>
+                {i === 0 &&
+                  scoped.map((s) => (
+                    <Pressable
+                      key={`in-${s.query.group}`}
+                      accessibilityRole="link"
+                      accessibilityLabel={`${s.q} in ${s.label}`}
+                      onPress={() => onList?.(s.query)}
+                      style={({ pressed }) => [h.trend, h.scoped, pressed && pressedFx]}
+                    >
+                      <Text style={h.inWord} numberOfLines={1}>
+                        in <Text style={h.inGroup}>{s.label}</Text>
+                      </Text>
+                    </Pressable>
+                  ))}
+              </Fragment>
+            ))}
+          </View>
+        )}
+        {/* Ruling 435: every brand store, A to Z (no brand first); owner 11-12-2026: plain text
+          chips in one row, no logos */}
+        {popular.length > 0 && (
+          <View style={h.section}>
+            <View style={h.head}>
+              <Text style={h.title} accessibilityRole="header">
+                Popular brands
+              </Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={h.brandRow}
+            >
+              {popular.map((b) => (
+                <Pressable
+                  key={b.slug}
+                  accessibilityRole="link"
+                  accessibilityLabel={storeLabel(b.name)}
+                  onPress={() => onStore?.(b)}
+                  style={({ pressed }) => [h.chip, pressed && pressedFx]}
+                >
+                  <Text style={h.chipText} numberOfLines={1}>
+                    {b.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+        {/* Search redesign (owner 11-12-2026): what the store bought before, a short row */}
+        {boughtRow.length > 0 && (
+          <View style={h.section}>
+            <View style={h.head}>
+              <Text style={h.title} accessibilityRole="header">
+                Bought before
+              </Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              decelerationRate="fast"
+              snapToInterval={BOUGHT_W + 10}
+              contentContainerStyle={h.boughtRow}
+            >
+              {boughtRow.map((p) => (
+                <Pressable
+                  key={p.id}
+                  accessibilityRole="link"
+                  accessibilityLabel={p.name}
+                  onPress={() => onProduct?.(p.id)}
+                  style={({ pressed }) => [h.boughtCard, pressed && pressedFx]}
+                >
+                  <Photo
+                    id={p.photo?.id}
+                    size="thumb"
+                    label={p.name}
+                    glyph={productGlyph(p.name, p.category)}
+                    style={h.boughtPhoto}
+                  />
+                  <Text style={h.boughtName} numberOfLines={2}>
+                    {p.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+        {trending.length > 0 && (
+          <View style={h.section}>
+            <View style={h.head}>
+              <Text style={h.title} accessibilityRole="header">
+                Trending
+              </Text>
+            </View>
+            {trending.map((q) => (
+              <Pressable
+                key={q}
                 accessibilityRole="button"
                 accessibilityLabel={`Search ${q}`}
                 onPress={() => onPick(q)}
                 style={({ pressed }) => [h.trend, pressed && pressedFx]}
               >
                 <Icon name="search" size={18} color={t.ink600} />
-                {text(q)}
+                <Text style={h.word} numberOfLines={1}>
+                  {q}
+                </Text>
               </Pressable>
-              {i === 0 &&
-                scoped.map((s) => (
-                  <Pressable
-                    key={`in-${s.query.group}`}
-                    accessibilityRole="link"
-                    accessibilityLabel={`${s.q} in ${s.label}`}
-                    onPress={() => onList?.(s.query)}
-                    style={({ pressed }) => [h.trend, h.scoped, pressed && pressedFx]}
-                  >
-                    <Text style={h.inWord} numberOfLines={1}>
-                      in <Text style={h.inGroup}>{s.label}</Text>
-                    </Text>
-                  </Pressable>
-                ))}
-            </Fragment>
-          ))}
-        </View>
-      )}
-      {trending.length > 0 && (
-        <View style={h.section}>
-          <View style={h.head}>
-            <Text style={h.title} accessibilityRole="header">
-              Trending
-            </Text>
+            ))}
           </View>
-          {trending.map((q) => (
-            <Pressable
-              key={q}
-              accessibilityRole="button"
-              accessibilityLabel={`Search ${q}`}
-              onPress={() => onPick(q)}
-              style={({ pressed }) => [h.trend, pressed && pressedFx]}
-            >
-              <Icon name="search" size={18} color={t.ink600} />
-              <Text style={h.word} numberOfLines={1}>
-                {q}
+        )}
+        {groups.length > 0 && (
+          <View style={h.section}>
+            <View style={h.head}>
+              <Text style={h.title} accessibilityRole="header">
+                Shop by category
               </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {/* Ruling 435: every brand store, A to Z (no brand first) */}
-      {popular.length > 0 && (
-        <View style={h.section}>
-          <View style={h.head}>
-            <Text style={h.title} accessibilityRole="header">
-              Popular brands
-            </Text>
-          </View>
-          <View style={[h.tiles, wideTiles && h.tilesWide]}>
-            {popular.map((b) => (
-              <Cell key={b.slug} wide={wideTiles}>
+            </View>
+            <View style={h.chips}>
+              {groups.map((g) => (
                 <Pressable
-                  key={b.slug}
+                  key={g.slug}
                   accessibilityRole="link"
-                  accessibilityLabel={storeLabel(b.name)}
-                  onPress={() => onStore?.(b)}
-                  style={({ pressed }) => [h.tile, wideTiles && h.tileWide, pressed && pressedFx]}
+                  accessibilityLabel={g.label}
+                  onPress={() => onList?.({ group: g.slug })}
+                  style={({ pressed }) => [h.chip, pressed && pressedFx]}
                 >
-                  {hasBrandLogo(b.slug) ? (
-                    <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} />
-                  ) : (
-                    <Text style={h.tileName} numberOfLines={1}>
-                      {b.name}
-                    </Text>
-                  )}
+                  <Text style={h.chipText}>{g.label}</Text>
                 </Pressable>
-              </Cell>
-            ))}
+              ))}
+            </View>
           </View>
-        </View>
-      )}
-      {groups.length > 0 && (
-        <View style={h.section}>
-          <View style={h.head}>
-            <Text style={h.title} accessibilityRole="header">
-              Shop by category
-            </Text>
-          </View>
-          <View style={h.chips}>
-            {groups.map((g) => (
-              <Pressable
-                key={g.slug}
-                accessibilityRole="link"
-                accessibilityLabel={g.label}
-                onPress={() => onList?.({ group: g.slug })}
-                style={({ pressed }) => [h.chip, pressed && pressedFx]}
-              >
-                <Text style={h.chipText}>{g.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      )}
+        )}
+      </PhotoOnWhite.Provider>
     </ScrollView>
   );
 }
@@ -379,24 +511,41 @@ export async function clearSearches(): Promise<void> {
   keep(await request('DELETE', SEARCHES_PATH, SearchHistoryResponse));
 }
 
-/** Ruling 499: a wide window's store tile sits in a fifth-width cell (edges flush). */
-function Cell({ wide, children }: { wide: boolean; children: ReactNode }) {
-  return wide ? <View style={h.cellWide}>{children}</View> : <>{children}</>;
-}
-
 /** The read (only while the panel shows, so only once the field is focused) and the panel. */
 export function SearchHistoryRows({
   onPick,
   typed = '',
   onStore,
   onList,
+  onProduct,
 }: {
   onPick: (q: string) => void;
   typed?: string;
   onStore?: (store: BrandStoreLink) => void;
   onList?: (q: ListQuery) => void;
+  /** Search redesign (owner 11-12-2026): a suggested or bought-before product opens its page. */
+  onProduct?: (id: string) => void;
 }) {
   const q = useAccountQuery(SEARCHES_PATH, SearchHistoryResponse);
+  // the products matching what is typed, read a moment after the typing stops (suggest=1: never
+  // recorded as a search); the last answer stays while the next is read
+  const [settled, setSettled] = useState(typed);
+  useEffect(() => {
+    const tm = setTimeout(() => setSettled(typed), SUGGEST_WAIT_MS);
+    return () => clearTimeout(tm);
+  }, [typed]);
+  const sq = useAccountQuery(onProduct ? suggestProductsPath(settled) : null, ProductsResponse);
+  const [shown, setShown] = useState<readonly ProductCard[]>([]);
+  const got = sq.state === 'ok' ? sq.data?.items : undefined;
+  useEffect(() => {
+    if (got) setShown(got);
+  }, [got]);
+  // before typing: what the store bought before (the Home read; a brand login has none)
+  const home = useAccountQuery(
+    onProduct && !isBrandView() ? '/catalogue/home' : null,
+    CatalogueHome,
+  );
+  const bought = home.state === 'ok' ? byLastBought(home.data?.boughtBefore ?? []) : [];
   const { offline } = useOfflineStatus();
   const [busy, setBusy] = useState(false);
   // A failed Remove or Clear all keeps the list as it was (no message: it can be tried again).
@@ -420,11 +569,47 @@ export function SearchHistoryRows({
       typed={typed}
       onStore={onStore}
       onList={onList}
+      onProduct={onProduct}
+      products={typed.trim().length >= 2 ? shown : []}
+      bought={bought}
     />
   );
 }
 
+export { typedParts } from '@mygronext/shared';
+
+/** How long the typing rests before the products are read (ms). */
+export const SUGGEST_WAIT_MS = 250;
+
+const BOUGHT_W = 96;
+
 const h = StyleSheet.create({
+  // Search redesign (owner 11-12-2026)
+  groupHead: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 2,
+    fontFamily: fontFamily.semibold,
+    fontSize: 13,
+    color: t.ink600,
+  },
+  prod: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 64,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  prodPhoto: { width: 52, height: 52, borderRadius: 6 },
+  prodText: { flex: 1, gap: 2 },
+  prodName: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  prodSub: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
+  brandRow: { gap: 8, paddingHorizontal: 16, paddingBottom: 4 },
+  boughtRow: { gap: 10, paddingHorizontal: 16, paddingBottom: 4 },
+  boughtCard: { width: BOUGHT_W, gap: 6 },
+  boughtPhoto: { width: BOUGHT_W, height: BOUGHT_W, borderRadius: 8 },
+  boughtName: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink900 },
   // Ruling 424: a brand store suggestion's logo box
   logo: {
     width: 64,

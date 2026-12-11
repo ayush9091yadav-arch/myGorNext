@@ -264,17 +264,9 @@ describe('add to cart (Ruling 263)', () => {
     const user = await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
     expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '#cart');
-    // owner 27-11 (Amazon's buy box): "Quantity:" lists 1 to 9, then "10+" opens a box to type in
-    const units = screen.getByRole('combobox', { name: /Quantity/ });
-    expect(
-      within(units)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual([...Array.from({ length: 9 }, (_, i) => String(i + 1)), '10+']);
-    expect(units).toHaveValue('1');
-    await user.selectOptions(units, 'more');
-    const box = screen.getByRole('textbox', { name: 'Quantity' });
-    expect(box).toHaveValue('10');
+    // web redesign: the buy area has the − n + stepper next to Add to cart
+    const box = screen.getByRole('textbox', { name: 'Units' });
+    expect(box).toHaveValue('1');
     await user.clear(box);
     await user.type(box, '75');
     await user.tab();

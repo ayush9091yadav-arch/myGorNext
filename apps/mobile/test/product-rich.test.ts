@@ -32,7 +32,8 @@ const ui = await import('../src/shop/ui');
 const ps = await import('../src/shop/ProductScreen');
 
 /** Composites with hooks stay leaves; every other composite is called, so its text shows. */
-const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName, ui.SpecText]);
+const ord = await import('../src/ordering/ui');
+const LEAVES = new Set<unknown>([ui.Photo, ui.ClampedName, ui.SpecText, ord.QuickAdd]);
 
 interface El {
   type: unknown;
@@ -157,7 +158,7 @@ describe('product page on the phone (Ruling 387)', () => {
       },
     });
     const text = textOf(tree);
-    expect(text).toContain('Products related to this item');
+    expect(text).toContain('Similar products');
     expect(text).toContain('More from Nova');
     expect(text).not.toContain('Customer offers in Laptops');
     expect(text).not.toContain('Nova Book 1');
@@ -167,7 +168,7 @@ describe('product page on the phone (Ruling 387)', () => {
     // Ruling 424: the spec line (SpecText, cut only between specs)
     expect(all(tree).map((e) => e.props['line'])).toContain('Core 3 · 8 GB · 256 GB · 15.6"');
     expect(text).not.toContain('Matched by product type');
-    expect(headers(tree)).toEqual(['Products related to this item', 'More from Nova']);
+    expect(headers(tree)).toEqual(['Similar products', 'More from Nova']);
   });
 
   it('a role without prices: the same rails, no figure', () => {
@@ -182,7 +183,7 @@ describe('product page on the phone (Ruling 387)', () => {
     });
     const text = textOf(tree);
     // review P1 point 38: no "Customer offers in <group>" rail at the foot
-    expect(headers(tree)).toEqual(['Products related to this item']);
+    expect(headers(tree)).toEqual(['Similar products']);
     expect(text).not.toMatch(/₹|Buy for/);
     const view = textOf(
       render(ps.ProductView, { p: product({ price: undefined }), role: 'viewer', onOpen: vi.fn() }),
@@ -233,6 +234,6 @@ describe('similar products and spec chips on the phone (Ruling 415)', () => {
       like: like([{ ...card(2), why: 'x' }]),
       seen: {},
     });
-    expect(headers(none)).not.toContain('Products related to this item');
+    expect(headers(none)).not.toContain('Similar products');
   });
 });

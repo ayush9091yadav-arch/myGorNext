@@ -62,6 +62,7 @@ import { useListViewPref } from './viewPref';
 import { NoResults, ResultRows, SearchFix, UnderRails } from './ResultRows';
 import { BrandLogo } from './BrandLogo';
 import './catalogue.css';
+import './results-web.css';
 import { useListView } from '../usage';
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);

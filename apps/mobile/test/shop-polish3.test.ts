@@ -167,17 +167,14 @@ const product = (over: Partial<Product> = {}): Product =>
   }) as Product;
 
 describe('the product page (Ruling 429)', () => {
-  it("Visit the HP store: the brand's 4 px colour block and its logo on a white chip", () => {
+  // product page redesign (owner 11-12-2026): a small ink link over the title, no logo or block
+  it('Visit the HP store: a plain small ink link over the title', () => {
     const t = render(ps.ProductView, { p: product(), role: 'owner', onOpen: vi.fn() });
     const link = all(t).find(
       (e) => e.props['accessibilityLabel'] === 'Visit the GroNext HP store',
     )!;
-    const st = flat(link.props['style']);
-    expect(st?.['borderLeftWidth']).toBe(4);
-    expect(st?.['borderLeftColor']).toBe('#024AD8');
-    expect(all(link).some((e) => e.type === bl.ArtPicture && e.props['label'] === 'HP logo')).toBe(
-      true,
-    );
+    expect(flat(link.props['style'])?.['borderLeftWidth']).toBeUndefined();
+    expect(all(link).some((e) => e.type === bl.ArtPicture)).toBe(false);
   });
 
   it('a brand without a kit: no block, no logo chip', () => {

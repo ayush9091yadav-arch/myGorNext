@@ -1,20 +1,10 @@
 import { foldNext } from '../ui/motion';
-import { Turn } from '../ui/Turn';
 import { EmptyState } from '../ui/EmptyState';
-import { AskPrice } from './AskPrice';
 import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import {
-  Platform,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { shareIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
-import { EdgeScroll, useEdgePad } from '../ui/Bleed';
+import { EdgeScroll } from '../ui/Bleed';
 import {
   CATEGORY_NAMES,
   HomeRecentResponse,
@@ -31,6 +21,7 @@ import {
   customerOffers,
   brandSlugOf,
   formatDmy,
+  lastBoughtText,
   gstLine,
   productPath,
   productRailItems,
@@ -44,123 +35,53 @@ import {
   type ProductCard,
   type Role,
   productStoreLabel,
-  brandRule,
   modelText,
   productShare,
   type ShareableProduct,
 } from '@mygronext/shared';
 import { CategoryTeam } from '../account/Team';
 import { OrderingContext } from '../ordering/context';
-import { AddToCart, QuickAdd } from '../ordering/ui';
 import { BoughtTogether } from '../ordering/BoughtTogether';
-import { WishButton } from '../wishlist/WishlistScreen';
 import { FlatSheetContext, SectionHeader, Sheet } from '../account/ui';
 import { StackView } from '../nav/StackView';
 import { ReportScreen } from '../account/ReportScreen';
 import { ShareCardSheet } from './ShareCardSheet';
 import { SheetPresence } from '../ui/Sheet';
-import { AboutView, DeskLine, FamilyPicker, Highlights } from './ProductParts';
+import { AboutView, FamilyPicker, Highlights } from './ProductParts';
 import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpParts';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { ProductSchemes } from '../schemes/Hints';
 import { isBrandView, useBrandView } from '../brand/brandView';
 import { fontFamily, lift, t } from '../theme';
-import { BrandLogo, hasLogo } from './BrandLogo';
 import { PageBadges } from './Badges';
 import { mayPrice, type ShopNav, type ShopRoute } from './model';
 import { RailFetch, RailSheet } from './Landing';
-import { m_ } from './ShopScreens';
+import { m_, useCatalogueHome } from './ShopScreens';
 import {
-  BackRow,
-  productGlyph,
   CatalogueNotice,
-  ExplainLink,
   Note,
-  Photo,
   PriceFig,
   ProductRail,
   UpdatedLine,
+  WholePrice,
   priceView,
 } from './ui';
 import { useUsageView } from '../usage';
 import { SkeletonProductPage } from '../ui/Skeleton';
-import { useContentWidth, useCreaseRoom, useWindow } from '../ui/useLayout';
-import { columnPad, galleryWidth, photoSide } from '../ui/layout';
-import { SheetPadContext } from '../account/ui';
+import { useContentWidth, useWindow } from '../ui/useLayout';
+import { columnPad, galleryWidth } from '../ui/layout';
+import { SheetPadContext, useSheetPad } from '../account/ui';
+import { ADD_BAR_H, ProductAddBar, ProductTopBar } from '../ordering/ProductBars';
+import { PhotoViewer, ProductGallery } from './ProductGallery';
+import type { ScrollViewInstance } from 'react-native';
 import { pressedFx } from '../ui/ds';
 
-/** Photos: swipe with dots (one photo: no dots). */
-function Gallery({ p }: { p: Product }) {
-  const width = useContentWidth();
-  const win = useWindow();
-  // Ruling 467: on a wide window the gallery is the product page's left column
-  // Ruling 511: below the wide layout the photo is held to 360 pt (centred) from a Fold's width
-  const w = win.wide ? galleryWidth(win.width, win.height) : photoSide(width);
-  const centred = !win.wide && w < width - 32;
-  // Our own photos first, then HP's extra pictures (their https link is the id and the source).
-  const hpPics = (p.hp?.pictures ?? []).map((x) => x.url);
-  const ids = [
-    ...(p.photos.length > 0 ? p.photos.map((x) => x.id) : p.photo ? [p.photo.id] : []),
-    ...hpPics,
-  ];
-  const srcOf = (id: string) => (hpPics.includes(id) ? id : undefined);
-  const [at, setAt] = useState(0);
-  const glyph = productGlyph(p.name, p.category);
-  if (ids.length <= 1)
-    return (
-      <View style={[{ width: w }, centred && p_.centred]}>
-        <Photo
-          id={ids[0]}
-          src={ids[0] === undefined ? undefined : srcOf(ids[0])}
-          size="full"
-          glyph={glyph}
-          label={p.name}
-          similar={p.photos[0]?.similar}
-        />
-      </View>
-    );
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
-    setAt(Math.round(e.nativeEvent.contentOffset.x / w));
-  return (
-    <View>
-      <EdgeScroll
-        horizontal
-        pagingEnabled
-        // the strip is one photo wide at every width: unsized, it grew to all its photos side by
-        // side on a wide window and squeezed the facts column to a letter a line (v3 audit)
-        style={centred ? [{ width: w }, p_.centred] : { width: w }}
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onScroll}
-        accessibilityLabel="Photos"
-      >
-        {ids.map((id) => (
-          <View key={id} style={{ width: w }}>
-            <Photo
-              id={id}
-              src={srcOf(id)}
-              size="full"
-              glyph={glyph}
-              label={p.name}
-              similar={p.photos.find((x) => x.id === id)?.similar}
-            />
-          </View>
-        ))}
-      </EdgeScroll>
-      <View style={p_.dots}>
-        {ids.map((id, i) => (
-          <View
-            key={id}
-            accessibilityLabel={`Photo ${i + 1} of ${ids.length}`}
-            style={[p_.dot, i === at && p_.dotOn]}
-          />
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** Decision 102: one GST-inclusive indicative figure, or why there is none. */
+/**
+ * Decision 102: one GST-inclusive indicative figure, or why there is none. Product page redesign
+ * (owner 11-12-2026): "₹60,210 incl. GST" in whole rupees (no raised paise), the date it holds
+ * from in small grey under it; "Price on request" leaves the asking to the add bar.
+ */
 export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
   const v = priceView(p);
   let body: ReactNode;
@@ -169,10 +90,12 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
       <>
         {p.bundle && <Text style={p_.label}>Bundle price</Text>}
         <View style={p_.figLine}>
-          <PriceFig fig={v.fig} size={30} />
+          <WholePrice.Provider value>
+            <PriceFig fig={v.fig} size={28} />
+          </WholePrice.Provider>
           <Text style={p_.gst}> incl. GST</Text>
         </View>
-        {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
+        {/* review P1 point 39: the taxable value and the rate the store was last billed; with no
             known rate only "incl. GST" */}
         {p.gstPct && p.price?.amountInclGst ? (
           <Text style={p_.taxable}>{gstLine(p.price.amountInclGst, p.gstPct)}</Text>
@@ -180,14 +103,7 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         {p.price?.from && <Text style={p_.from}>Price since {formatDmy(p.price.from)}</Text>}
       </>
     );
-  else if (v?.kind === 'ask')
-    // Ruling 433 (review point 30): the same next step as a card
-    body = (
-      <>
-        <Text style={p_.ask}>Price on request</Text>
-        <AskPrice name={p.name} />
-      </>
-    );
+  else if (v?.kind === 'ask') body = <Text style={p_.ask}>Price on request</Text>;
   else if (v?.kind === 'held') body = <Text style={p_.note}>{v.text}</Text>;
   else if (!priced) body = <Note>{NO_PRICE_ROLE}</Note>;
   else return null;
@@ -243,91 +159,94 @@ function BenefitTile({ c, onOpen }: { c: BenefitCard; onOpen: (id: string) => vo
       )}
       <View style={p_.bcMore}>
         <Text style={p_.bcMoreText}>See offer</Text>
-        <Icon name="chevron" size={12} color={t.link} />
+        <Icon name="chevron" size={12} color={t.ink900} />
       </View>
     </Pressable>
   );
 }
 
 /**
- * Ruling 344 (owner 23-11): "Offers" on the product page, a row of cards, one per benefit of
- * the live brand offers covering this product, then "See all offers". Consumer offers: no figure is
- * worked out from GroNext's price (Ruling 347); nothing when there are no offers.
+ * Ruling 344 (owner 23-11): the live brand offers covering this product, one card per benefit,
+ * then "See all offers". Consumer offers: no figure is worked out from GroNext's price (Ruling
+ * 347); nothing when there are no offers. Product page redesign (owner 11-12-2026): shown open
+ * (no closed row), with "Explain to customer" and the customer card's share beside "See all".
  */
 export function ProductOffers({
   p,
   role,
   onOpen,
-  open = false,
-  onToggle,
+  onShareCard,
 }: {
   p: Product;
   role: Role;
   onOpen: (r: ShopRoute) => void;
-  /** Review P0 point 37: the row is closed until tapped (the screen holds the state). */
-  open?: boolean;
-  onToggle?: () => void;
+  /** The customer card's share sheet (absent: no share, a brand login). */
+  onShareCard?: () => void;
 }) {
-  // review P0 point 37: one closed row under the specifications, never under the price (that
-  // space is kept for GroNext's own scheme later).
   if (p.offers.length === 0) return null;
   // The price only picks the cashback slab this product reaches (Ruling 380).
   const cards = benefitCards(p.offers, mayPrice(role) ? (p.price?.amountInclGst ?? null) : null);
   const all = seeAllOffers(p.offers);
   const openOffer = (id: string) => onOpen({ name: 'offer', id });
-  // A brand login has no customers of its own: the row is named as the Offers page is.
+  // A brand login has no customers of its own: the section is named as the Offers page is.
   const name = isBrandView() ? 'Customer offers' : 'Offers for your customer';
-  const title = `${name} (${p.offers.length})`;
+  // Ruling 416: never for partner-only offers (customerOffers).
+  // a brand login never (the explainer is a store's selling tool)
+  const explain = !isBrandView() && customerOffers(p.offers).length > 0;
   return (
     <Sheet label={name}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={title}
-        onPress={onToggle}
-        style={({ pressed }) => [p_.custRow, pressed && pressedFx]}
-      >
-        <Text style={[p_.blockTitleIn, p_.custTitle]}>{title}</Text>
-        <Turn open={open} closed="90deg" opened="-90deg">
-          <Icon name="chevron" size={18} color={t.ink700} />
-        </Turn>
-      </Pressable>
-      {open && (
-        <View style={p_.custBody}>
-          {cards.length > 0 ? (
-            <EdgeScroll
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={p_.brow}
+      <SectionHeader
+        title={name}
+        link="See all"
+        onLink={() =>
+          onOpen(
+            'offerId' in all
+              ? { name: 'offer', id: all.offerId }
+              : { name: 'offers', filter: all.brand ? { brand: all.brand } : {} },
+          )
+        }
+      />
+      {cards.length > 0 ? (
+        <EdgeScroll
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={230}
+          contentContainerStyle={p_.brow}
+        >
+          {cards.map((c) => (
+            <BenefitTile key={c.key} c={c} onOpen={openOffer} />
+          ))}
+        </EdgeScroll>
+      ) : (
+        p.offers.map((o) => (
+          <Text key={o.id} style={p_.item} onPress={() => openOffer(o.id)}>
+            {o.brand.name}: {o.headline}
+          </Text>
+        ))
+      )}
+      {(explain || onShareCard) && (
+        <View style={p_.offerActions}>
+          {explain && (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => onOpen({ name: 'explain', product: p.id })}
+              style={({ pressed }) => [p_.offerAct, pressed && pressedFx]}
             >
-              {cards.map((c) => (
-                <BenefitTile key={c.key} c={c} onOpen={openOffer} />
-              ))}
-            </EdgeScroll>
-          ) : (
-            p.offers.map((o) => (
-              <Text key={o.id} style={p_.item} onPress={() => openOffer(o.id)}>
-                {o.brand.name}: {o.headline}
-              </Text>
-            ))
+              <Text style={p_.offerActText}>Explain to customer</Text>
+              <Icon name="chevron" size={14} color={t.ink900} />
+            </Pressable>
           )}
-          <Pressable
-            accessibilityRole="link"
-            onPress={() =>
-              onOpen(
-                'offerId' in all
-                  ? { name: 'offer', id: all.offerId }
-                  : { name: 'offers', filter: all.brand ? { brand: all.brand } : {} },
-              )
-            }
-            style={({ pressed }) => [p_.seeAll, pressed && pressedFx]}
-          >
-            <Text style={p_.seeAllText}>See all offers</Text>
-            <Icon name="chevron" size={14} color={t.link} />
-          </Pressable>
-          {/* Ruling 416: never for partner-only offers (customerOffers). */}
-          {customerOffers(p.offers).length > 0 && (
-            <ExplainLink onPress={() => onOpen({ name: 'explain', product: p.id })} />
+          {onShareCard && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share a card with your customer"
+              onPress={onShareCard}
+              style={({ pressed }) => [p_.offerAct, pressed && pressedFx]}
+            >
+              <Icon name={shareIcon()} size={16} color={t.ink900} />
+              <Text style={p_.offerActText}>Share card</Text>
+            </Pressable>
           )}
         </View>
       )}
@@ -335,24 +254,90 @@ export function ProductOffers({
   );
 }
 
-/** The product's facts, hook-free: brand, name, chips, price, bundle, offers, specifications. */
+/** At most this many key specs near the top (owner 11-12-2026: "4-6 most useful"). */
+export const KEY_SPECS_MAX = 6;
+
+/**
+ * Product page redesign (owner 11-12-2026): the key specs at a glance, from what the product
+ * already carries: HP's own key specifications, else the specs read from the item's name, then
+ * the warranty. Nothing is guessed; the whole table stays under "Specifications".
+ */
+export function keySpecRows(p: Product): [string, string][] {
+  const own: [string, string][] =
+    (p.hp?.keySpecs.length ?? 0) > 0
+      ? (p.hp?.keySpecs ?? []).map((k): [string, string] => [k.name, k.value])
+      : (p.specs ?? []).map((c): [string, string] => [c.label, c.value]);
+  const warranty = specValue(p.warranty);
+  const rows: [string, string][] = [
+    ...own,
+    ...(own.length === 0 ? [['Product type', p.group.name] as [string, string]] : []),
+    ...(warranty ? [['Warranty', warranty] as [string, string]] : []),
+  ];
+  return rows.filter(([, v]) => v.trim() !== '').slice(0, KEY_SPECS_MAX);
+}
+
+/** The key specs as a compact two-column list, then "All specifications". */
+export function KeySpecs({ rows, onAll }: { rows: [string, string][]; onAll?: () => void }) {
+  if (rows.length === 0) return null;
+  return (
+    <View style={p_.keyWrap} accessibilityLabel="Key specifications">
+      <View style={p_.keyGrid}>
+        {rows.map(([k, v]) => (
+          <View key={k} style={p_.keyCell}>
+            <Text style={p_.keyK} numberOfLines={1}>
+              {k}
+            </Text>
+            <Text style={p_.keyV} numberOfLines={2}>
+              {v}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {onAll && (
+        <Pressable
+          accessibilityRole="link"
+          onPress={onAll}
+          hitSlop={6}
+          style={({ pressed }) => [p_.allSpecs, pressed && pressedFx]}
+        >
+          <Text style={p_.allSpecsText}>All specifications</Text>
+          <Icon name="chevron" size={14} color={t.ink900} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** "Model AU-LA298A · Part AU-LA298A-1742" as one grey line (no chips); null with neither. */
+export function modelPartLine(p: Pick<Product, 'model' | 'partNo'>): string | null {
+  const model = modelText(p.model);
+  const part = specValue(p.partNo);
+  const bits = [model && `Model ${model}`, part && `Part ${part}`].filter(Boolean);
+  return bits.length > 0 ? bits.join(' · ') : null;
+}
+
+/**
+ * The product's facts, hook-free. Product page redesign (owner 11-12-2026): the photos on white
+ * across the page, then the store link, the title, the model and part line, the price with the
+ * scheme line under it, "Last bought", the family, the key specs; then About this item, the
+ * customer offers (open), Frequently bought together and the whole Specifications table.
+ */
 export function ProductView({
   p,
   role,
   onOpen,
   gallery,
-  add,
-  offersOpen = false,
-  onToggleOffers,
   family,
-  deskLine,
   aboutOpen = false,
   hpSpecsOpen = false,
   onToggleHpSpecs,
   onToggleAbout,
   together,
-  onReport,
   onScheme,
+  onShareCard,
+  bought,
+  onAllSpecs,
+  onSpecsAt,
 }: {
   p: Product;
   role: Role;
@@ -360,16 +345,9 @@ export function ProductView({
   /** Schemes (owner 04-12-2026): a scheme line under the price opens its scheme; null opens the
    * schemes list ("+N more schemes", ruling 07-12-2026). */
   onScheme?: (code: string | null) => void;
-  /** Review P0 point 37: whether the customer-offers row is open. */
-  offersOpen?: boolean;
-  onToggleOffers?: () => void;
   gallery?: ReactNode;
-  /** Plan 13: the add block, shown under a price only (the screen passes it while ordering is on). */
-  add?: ReactNode;
   /** Owner 27-11 (Amazon): "Other models in this family" (the screen's read), under the price. */
   family?: ReactNode;
-  /** Owner 27-11: the buy box's "Call GroNext IT desk" line. */
-  deskLine?: ReactNode;
   /** Owner 27-11: About this item folds after ABOUT_SHOWN points (the screen holds the state). */
   aboutOpen?: boolean;
   onToggleAbout?: () => void;
@@ -378,79 +356,59 @@ export function ProductView({
   onToggleHpSpecs?: () => void;
   /** Frequently bought together, before the Specifications (owner 27-11: specs below). */
   together?: ReactNode;
-  /** Owner 27-11: "Report an issue with this product" (opens the report screen). */
-  onReport?: () => void;
+  /** The customer card's share sheet, from the offers section. */
+  onShareCard?: () => void;
+  /** "Last bought …" when the store's invoices have this product. */
+  bought?: ReactNode;
+  /** "All specifications": the screen scrolls to the table. */
+  onAllSpecs?: () => void;
+  /** Where the Specifications table starts in the page (for "All specifications"). */
+  onSpecsAt?: (y: number) => void;
 }) {
   // Ruling 387: placeholders ("#", "-", "NA", "0") are no value, so their rows are left out.
   const specs = productSpecs(p, CATEGORY_NAMES[p.category]);
-  const model = modelText(p.model);
-  const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
-  const rule = brandRule(p.brandSlug);
   const wide = useWindow().wide;
+  const pad = useSheetPad();
+  const line = modelPartLine(p);
+  const keys = keySpecRows(p);
+  // the photo carries "New"; the other badges (Bestseller, Back in stock, Bundle, Customer offer)
+  // stay under the title
+  const badges = { ...p, isNew: false };
   const facts = (
     <>
-      {/* Ruling 418: Amazon's "Visit the HP store" under the gallery. */}
+      {/* Ruling 418: Amazon's "Visit the HP store", now a small link above the title */}
       {p.brandSlug ? (
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={productStoreLabel(p.brand)}
           hitSlop={8}
           onPress={() => onOpen({ name: 'brand', slug: p.brandSlug ?? '', title: p.brand })}
-          style={({ pressed }) => [
-            p_.storeRow,
-            rule !== null && { borderLeftWidth: 4, borderLeftColor: rule, paddingLeft: 10 },
-            pressed && pressedFx,
-          ]}
+          style={({ pressed }) => [p_.storeRow, pressed && pressedFx]}
         >
-          {/* Ruling 429: the brand's 4 px colour block and its logo on a white chip */}
-          {hasLogo(p.brandSlug) && (
-            <View style={p_.storeChip}>
-              <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} />
-            </View>
-          )}
-          <Text style={[p_.brand, p_.store, p_.storeText]}>{productStoreLabel(p.brand)}</Text>
+          <Text style={p_.storeText} numberOfLines={1}>
+            {productStoreLabel(p.brand)}
+          </Text>
+          <Icon name="chevron" size={13} color={t.ink700} />
         </Pressable>
       ) : (
         <Text style={p_.brand}>{p.brand}</Text>
       )}
-      {/* review P1 point 40: brand, family and model; the whole name for screen readers and in
-            the Specifications table; never cut */}
-      {/* owner 28-11: the item's whole SAP name as the title */}
+      {/* owner 28-11: the item's whole SAP name as the title, never cut */}
       <Text style={p_.name} accessibilityRole="header">
         {p.name}
       </Text>
-      {/* Ruling 408: every badge that applies. */}
-      <PageBadges p={p} />
-      {(model || partNo) && (
-        <View style={p_.chips}>
-          {model && (
-            <Text style={p_.chip}>
-              <Text style={p_.chipKey}>Model </Text>
-              {model}
-            </Text>
-          )}
-          {partNo && (
-            <Text style={p_.chip}>
-              <Text style={p_.chipKey}>Part </Text>
-              {partNo}
-            </Text>
-          )}
-        </View>
+      {line && <Text style={p_.modelLine}>{line}</Text>}
+      {/* Ruling 408: every badge that applies (New is on the photo) */}
+      <PageBadges p={badges} />
+      <PriceBlock p={p} priced={mayPrice(role)} />
+      {/* M3 (UX review 09-12-2026): no scheme nudge on a product that cannot be added */}
+      {onScheme && priceView(p)?.kind === 'price' && (
+        <ProductSchemes id={p.id} role={role} onOpen={onScheme} compact />
       )}
-      {/* Ruling 429: the price box as a floating white card */}
-      <View style={p_.buyCard}>
-        <PriceBlock p={p} priced={mayPrice(role)} />
-        {add !== undefined && priceView(p)?.kind === 'price' && add}
-        {/* M3 (UX review 09-12-2026): no "Add n more" nudge on a product that cannot be added
-            (price on request, or no price shown) */}
-        {onScheme && priceView(p)?.kind === 'price' && (
-          <ProductSchemes id={p.id} role={role} onOpen={onScheme} />
-        )}
-        {deskLine}
-      </View>
-      {/* owner 27-11 (Amazon, phone order): the family's buttons, then Top highlights */}
+      {bought}
       {family}
+      <KeySpecs rows={keys} onAll={specs.length > keys.length ? onAllSpecs : undefined} />
       <Highlights p={p} />
       <BundleBlock p={p} />
     </>
@@ -458,12 +416,19 @@ export function ProductView({
   return (
     <>
       <Sheet label="Product">
-        {/* Ruling 467: wide, photos left and the facts right. Ruling 471: the same three Views on a
-            phone (plain columns), so a fold or unfold keeps the gallery's photo and the buy box */}
-        <View style={wide ? p_.twoCol : undefined}>
-          <View style={wide ? p_.colGallery : undefined}>{gallery}</View>
-          <View style={wide ? p_.colFacts : undefined}>{facts}</View>
-        </View>
+        {/* Ruling 467: wide, photos left and the facts right; a phone: the photos across the
+            page (out to the screen's edges), the facts under them */}
+        {wide ? (
+          <View style={p_.twoCol}>
+            <View style={p_.colGallery}>{gallery}</View>
+            <View style={p_.colFacts}>{facts}</View>
+          </View>
+        ) : (
+          <>
+            <View style={{ marginHorizontal: -(16 + pad), marginTop: -16 }}>{gallery}</View>
+            {facts}
+          </>
+        )}
       </Sheet>
       {about.length > 0 && (
         <Sheet label="About this item">
@@ -471,37 +436,22 @@ export function ProductView({
         </Sheet>
       )}
       <HpAbout hp={p.hp} />
-      <ProductOffers
-        p={p}
-        role={role}
-        onOpen={onOpen}
-        open={offersOpen}
-        onToggle={onToggleOffers}
-      />
-      {onReport && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onReport}
-          hitSlop={6}
-          style={({ pressed }) => [p_.report, pressed && pressedFx]}
-        >
-          <Icon name="help" size={16} color={t.ink700} />
-          <Text style={p_.reportText}>Report an issue with this product</Text>
-        </Pressable>
-      )}
+      <ProductOffers p={p} role={role} onOpen={onOpen} onShareCard={onShareCard} />
       {together}
       {/* owner 27-11: the specifications in their own section, below the fold */}
-      <Sheet label="Specifications">
-        <Text style={p_.blockTitle} accessibilityRole="header">
-          Specifications
-        </Text>
-        {specs.map(([k, v], i) => (
-          <View key={k} style={[p_.spec, i % 2 === 0 && p_.specOdd]}>
-            <Text style={p_.specKey}>{k}</Text>
-            <Text style={p_.specVal}>{v}</Text>
-          </View>
-        ))}
-      </Sheet>
+      <View onLayout={(e) => onSpecsAt?.(e.nativeEvent.layout.y)}>
+        <Sheet label="Specifications">
+          <Text style={p_.blockTitle} accessibilityRole="header">
+            Specifications
+          </Text>
+          {specs.map(([k, v], i) => (
+            <View key={k} style={[p_.spec, i === specs.length - 1 && p_.specLast]}>
+              <Text style={p_.specKey}>{k}</Text>
+              <Text style={p_.specVal}>{v}</Text>
+            </View>
+          ))}
+        </Sheet>
+      </View>
       <HpSpecs hp={p.hp} open={hpSpecsOpen} onToggle={onToggleHpSpecs} />
       <HpDocuments hp={p.hp} />
       <HpGoesWith hp={p.hp} onOpen={(id) => onOpen({ name: 'product', id })} />
@@ -512,7 +462,7 @@ export function ProductView({
 /** Ruling 415: what a lower-confidence "Similar products" row says (no specs could be read). */
 export const SIMILAR_BY_TYPE = 'Matched by product type, not by specs';
 /** Owner 27-11: Amazon's "Products related to this item" (the API's spec match). */
-export const RELATED_TITLE = 'Products related to this item';
+export const RELATED_TITLE = 'Similar products';
 
 /** Owner 27-11: "Your recently viewed items" under the product (never the product itself). */
 export function RecentlyViewedView({
@@ -529,7 +479,7 @@ export function RecentlyViewedView({
   return (
     <Sheet label="Your recently viewed items">
       <SectionHeader title="Your recently viewed items" />
-      <ProductRail items={shown} onOpen={(id) => nav.open({ name: 'product', id })} />
+      <ProductRail items={shown} onOpen={(id) => nav.open({ name: 'product', id })} home addable />
     </Sheet>
   );
 }
@@ -576,6 +526,7 @@ export function ProductRailsView({
           items={items[r.id] ?? []}
           nav={nav}
           note={r.id === 'similar' && like.basis === 'group' ? SIMILAR_BY_TYPE : undefined}
+          home
         />
       ))}
     </>
@@ -688,6 +639,27 @@ export function ShareProductButton({
   );
 }
 
+/** "Last bought 12-11-2026 · 3 units ›" from the store's own invoices (Bought before). */
+function BoughtLine({ id, onOpen }: { id: string; onOpen: () => void }) {
+  const q = useCatalogueHome();
+  const hit = q.state === 'ok' ? q.data?.boughtBefore.find((x) => x.id === id) : undefined;
+  const text = lastBoughtText(hit?.lastBought);
+  if (!text) return null;
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${text}. Opens what you bought before`}
+      onPress={onOpen}
+      hitSlop={4}
+      style={({ pressed }) => [p_.bought, pressed && pressedFx]}
+    >
+      <Icon name="repeat" size={16} color={t.ink700} />
+      <Text style={p_.boughtText}>{text}</Text>
+      <Icon name="chevron" size={14} color={t.ink700} />
+    </Pressable>
+  );
+}
+
 export function ProductScreen({
   id,
   role,
@@ -710,40 +682,42 @@ export function ProductScreen({
   // Ruling 398: the screen shown is the view (a fetch ahead never is).
   useUsageView('product_view', id);
   const ordering = useContext(OrderingContext);
-  // Ruling 424: where the buy block ends (in the scroll content), and whether it is scrolled past
-  const top = useRef(0);
-  const inSheet = useRef(0);
-  const [past, setPast] = useState(false);
-  const [offersOpen, setOffersOpen] = useState(false);
+  const scroll = useRef<ScrollViewInstance | null>(null);
+  const specsAt = useRef(0);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [hpSpecsOpen, setHpSpecsOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [wishError, setWishError] = useState('');
   const v = p ? priceView(p) : null;
   const model = p ? modelText(p.model) : null;
   const pageWin = useWindow();
+  const width = useContentWidth();
   // Ruling 511: a Fold's column is centred at COMFORT_MAX; the white sheets still reach the edges
   const colPad = columnPad(pageWin.width, pageWin.height);
-  const photoBox =
-    !pageWin.wide && pageWin.width >= 520
-      ? { width: photoSide(pageWin.width), alignSelf: 'center' as const }
-      : undefined;
+  const galleryW = pageWin.wide ? galleryWidth(pageWin.width, pageWin.height) : width;
+  // the add bar shows for a price (while ordering is on) and for a price on request
+  const bar = !!p && (v?.kind === 'ask' || (v?.kind === 'price' && ordering !== null));
   const page = (
     <View style={p_.screen}>
+      <ProductTopBar
+        label={nav.backLabel}
+        onBack={nav.back}
+        onSearch={nav.search}
+        onShare={p && !brand ? () => setSharing(true) : undefined}
+        productId={p && !brand ? p.id : undefined}
+        onCart={nav.cart}
+        onWishError={setWishError}
+      />
+      {wishError !== '' && (
+        <Text style={p_.wishError} accessibilityRole="alert" onPress={() => setWishError('')}>
+          {wishError}
+        </Text>
+      )}
       <FlatSheetContext.Provider value>
         <SheetPadContext.Provider value={colPad}>
-          <EdgeScroll
-            style={m_.scroll}
-            contentContainerStyle={m_.body}
-            scrollEventThrottle={64}
-            onScroll={(e) => {
-              const y = e.nativeEvent.contentOffset.y;
-              const next = inSheet.current > 0 && y > top.current + inSheet.current;
-              if (next !== past) setPast(next);
-            }}
-          >
-            {/* Ruling 450: Back reads "Back to Home" (never a second Home button); Share is on the photo */}
-            <BackRow label={nav.backLabel} onPress={nav.back} spelled />
+          <EdgeScroll ref={scroll} style={m_.scroll} contentContainerStyle={m_.body}>
             {/* review P1 point 41: the standard empty state, not a bare line */}
             {q.state === 'not_found' ? (
               <EmptyState kind="productGone" onGo={() => nav.open({ name: 'shop' })} />
@@ -751,60 +725,45 @@ export function ProductScreen({
               <CatalogueNotice q={q} loading={<SkeletonProductPage />} />
             )}
             {p && (
-              <View onLayout={(e) => (top.current = e.nativeEvent.layout.y)}>
-                <ProductView
-                  p={p}
-                  role={role}
-                  onOpen={nav.open}
-                  offersOpen={offersOpen}
-                  onToggleOffers={() => {
-                    foldNext();
-                    setOffersOpen((x) => !x);
-                  }}
-                  aboutOpen={aboutOpen}
-                  onToggleAbout={() => {
-                    foldNext();
-                    setAboutOpen((x) => !x);
-                  }}
-                  hpSpecsOpen={hpSpecsOpen}
-                  onToggleHpSpecs={() => {
-                    foldNext();
-                    setHpSpecsOpen((x) => !x);
-                  }}
-                  family={
-                    <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
-                  }
-                  deskLine={<DeskLine />}
-                  {...(!brand && { onScheme: nav.scheme, onReport: () => setReporting(true) })}
-                  together={
-                    <BoughtTogether
-                      key={p.id}
-                      p={p}
-                      role={role}
-                      onOpen={(pid) => nav.open({ name: 'product', id: pid })}
-                    />
-                  }
-                  gallery={
-                    <View style={photoBox}>
-                      <Gallery p={p} />
-                      <View style={p_.shareOn}>
-                        {!brand && <ShareProductButton p={p} onPress={() => setSharing(true)} />}
-                      </View>
-                    </View>
-                  }
-                  add={
-                    <View
-                      onLayout={(e) =>
-                        (inSheet.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height)
-                      }
-                    >
-                      {ordering && <AddToCart productId={p.id} />}
-                      {/* Ruling 400: every role may keep a Wish List. */}
-                      {!brand && <WishButton productId={p.id} />}
-                    </View>
-                  }
-                />
-              </View>
+              <ProductView
+                p={p}
+                role={role}
+                onOpen={nav.open}
+                aboutOpen={aboutOpen}
+                onToggleAbout={() => {
+                  foldNext();
+                  setAboutOpen((x) => !x);
+                }}
+                hpSpecsOpen={hpSpecsOpen}
+                onToggleHpSpecs={() => {
+                  foldNext();
+                  setHpSpecsOpen((x) => !x);
+                }}
+                family={
+                  <FamilyPicker p={p} onOpen={(pid) => nav.open({ name: 'product', id: pid })} />
+                }
+                {...(!brand && {
+                  onScheme: nav.scheme,
+                  onShareCard: () => setSharing(true),
+                  bought: <BoughtLine id={p.id} onOpen={() => nav.open({ name: 'bought' })} />,
+                })}
+                onAllSpecs={() =>
+                  scroll.current?.scrollTo?.({
+                    y: Math.max(0, specsAt.current - 8),
+                    animated: true,
+                  })
+                }
+                onSpecsAt={(y) => (specsAt.current = y)}
+                together={
+                  <BoughtTogether
+                    key={p.id}
+                    p={p}
+                    role={role}
+                    onOpen={(pid) => nav.open({ name: 'product', id: pid })}
+                  />
+                }
+                gallery={<ProductGallery p={p} width={galleryW} onZoom={setZoom} />}
+              />
             )}
             {p && <ProductRails p={p} nav={nav} />}
             {p && !brand && (
@@ -812,13 +771,34 @@ export function ProductScreen({
                 <CategoryTeam category={p.category} lead="Need details?" />
               </View>
             )}
+            {/* Owner 27-11: "Report an issue with this product"; owner 11-12-2026: a small link
+                at the very foot of the page */}
+            {p && !brand && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setReporting(true)}
+                hitSlop={6}
+                style={({ pressed }) => [p_.report, pressed && pressedFx]}
+              >
+                <Text style={p_.reportText}>Report an issue with this product</Text>
+              </Pressable>
+            )}
             <UpdatedLine asOf={q.asOf} what="Catalogue" />
-            {/* room for the bar */}
-            {ordering && v?.kind === 'price' && <View style={p_.barRoom} />}
+            {/* room for the add bar */}
+            {bar && <View style={{ height: ADD_BAR_H }} />}
           </EdgeScroll>
         </SheetPadContext.Provider>
       </FlatSheetContext.Provider>
-      {p && ordering && past && v?.kind === 'price' && <StickyBuy p={p} fig={v.fig} />}
+      {p && <ProductAddBar p={p} />}
+      {p && zoom !== null && (
+        <PhotoViewer
+          p={p}
+          at={zoom}
+          width={pageWin.width}
+          height={pageWin.height}
+          onClose={() => setZoom(null)}
+        />
+      )}
       <SheetPresence show={!!p && sharing}>
         {p && sharing && (
           <ShareCardSheet
@@ -858,44 +838,8 @@ export function ProductScreen({
   );
 }
 
-/**
- * Ruling 424: once the buy block has scrolled up out of sight, a slim bar keeps the price and
- * "Add to cart" (one unit) in reach. Only with a figure, while ordering is on; never for price on
- * request or a withheld price. A plain absolutely placed View (no new dependency).
- */
-export function StickyBuy({ p, fig }: { p: Product; fig: string }) {
-  const wide = useWindow().wide;
-  // Ruling 471: on a wide window the price and button sit together at the right edge, so the button
-  // is never on the open foldable's centre line. The same elements in the same places on a phone.
-  const room = useCreaseRoom(16);
-  const edgePad = useEdgePad();
-  return (
-    <View
-      style={[p_.bar, wide && p_.barWide, edgePad(p_.bar)]}
-      accessibilityLabel="Add to cart bar"
-    >
-      <View style={[p_.barFig, wide && { maxWidth: Math.max(0, room - 168 - 12) }]}>
-        <PriceFig fig={fig} size={18} />
-        <Text style={p_.barGst}> incl. GST</Text>
-      </View>
-      <View style={p_.barAdd}>
-        <QuickAdd productId={p.id} name={p.name} big />
-      </View>
-    </View>
-  );
-}
-
 const p_ = StyleSheet.create({
-  taxable: {
-    marginTop: 2,
-    fontFamily: fontFamily.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: t.ink700,
-    fontVariant: ['tabular-nums'],
-  },
-  // Ruling 450: Share on the photo's top-right corner, a white disc over the photo
-  shareOn: { position: 'absolute', top: 8, right: 8, zIndex: 2 },
+  // Ruling 450: Share as a white disc (ShareProductButton, kept for other screens)
   share: {
     width: 44,
     height: 44,
@@ -907,7 +851,7 @@ const p_ = StyleSheet.create({
     borderColor: 'rgba(15,17,17,0.12)',
     ...lift,
   },
-  // Ruling 415: key spec chips under the title.
+  // Ruling 415: key spec chips (SpecChips)
   specChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   specChip: {
     paddingHorizontal: 10,
@@ -920,28 +864,87 @@ const p_ = StyleSheet.create({
     color: t.ink900,
   },
   specChipKey: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingTop: 10 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.line300 },
-  dotOn: { backgroundColor: t.ink900 },
-  // Ruling 418: the store link reads as a link (amber ink, sentence case).
-  store: { letterSpacing: 0, textTransform: 'none', fontSize: 14, color: t.link },
-  storeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
-  storeText: { marginTop: 0, flexShrink: 1 },
-  storeChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: t.line200,
-    backgroundColor: t.cardBg,
+  // Product page redesign (owner 11-12-2026)
+  storeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
+    minHeight: 28,
+    marginTop: 12,
   },
-  buyCard: {
+  storeText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink700 },
+  name: {
+    marginTop: 2,
+    fontFamily: fontFamily.semibold,
+    fontSize: 19,
+    lineHeight: 25,
+    color: t.ink900,
+  },
+  modelLine: {
+    marginTop: 4,
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: t.ink600,
+  },
+  from: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  ask: { fontFamily: fontFamily.semibold, fontSize: 20, color: t.ink900 },
+  bought: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, marginTop: 4 },
+  boughtText: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
+  keyWrap: {
     marginTop: 14,
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-    borderRadius: 8,
-    backgroundColor: t.cardBg,
-    ...lift,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: t.line300,
+  },
+  keyGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
+  keyCell: { width: '50%', paddingRight: 12 },
+  keyK: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
+  keyV: { marginTop: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
+  allSpecs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
+    minHeight: 40,
+    marginTop: 4,
+  },
+  allSpecsText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
+  offerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 20, marginTop: 6 },
+  offerAct: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40 },
+  offerActText: { fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
+  wishError: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    fontFamily: fontFamily.medium,
+    fontSize: 13,
+    color: t.red700,
+    backgroundColor: t.surface,
+  },
+  report: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  reportText: {
+    fontFamily: fontFamily.regular,
+    fontSize: 13,
+    color: t.ink700,
+    textDecorationLine: 'underline',
+  },
+  spec: {
+    flexDirection: 'row',
+    gap: 12,
+    minHeight: 40,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.line300,
+  },
+  specLast: { borderBottomWidth: 0 },
+  taxable: {
+    marginTop: 2,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: t.ink700,
+    fontVariant: ['tabular-nums'],
   },
   brand: {
     marginTop: 14,
@@ -951,25 +954,6 @@ const p_ = StyleSheet.create({
     textTransform: 'uppercase',
     color: t.ink700,
   },
-  name: {
-    marginTop: 4,
-    fontFamily: fontFamily.bold,
-    fontSize: 20,
-    lineHeight: 26,
-    color: t.ink900,
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  chip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: t.line300,
-    borderRadius: 4,
-    fontFamily: fontFamily.medium,
-    fontSize: 12,
-    color: t.ink900,
-  },
-  chipKey: { color: t.ink600 },
 
   price: { marginTop: 14, gap: 2 },
   label: { fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink700 },
@@ -983,37 +967,11 @@ const p_ = StyleSheet.create({
   gst: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
   figLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
   screen: { flex: 1 },
-  centred: { alignSelf: 'center' },
   // Ruling 467: the wide product page's two columns (the gallery column sizes itself)
   twoCol: { flexDirection: 'row', alignItems: 'flex-start', gap: 24 },
   colGallery: { flexShrink: 0 },
   colFacts: { flex: 1, minWidth: 0 },
-  barRoom: { height: 64 },
-  // Ruling 424: the sticky Add to cart bar (phone), above the tab bar
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: t.line300,
-    backgroundColor: t.surface,
-  },
-  barWide: { justifyContent: 'flex-end' },
-  barFig: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
-  barGst: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 }, // review P1 point 11
-  barAdd: { width: 168 },
-  barAddFull: { flex: 1 },
   note: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink600 },
-  from: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
-  ask: { fontFamily: fontFamily.semibold, fontSize: 18, color: t.ink700 },
   block: {
     marginTop: 16,
     paddingTop: 14,
@@ -1023,9 +981,6 @@ const p_ = StyleSheet.create({
   },
   blockTitle: { marginBottom: 6, fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   bhead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  custRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
-  custTitle: { flex: 1, fontSize: 16 },
-  custBody: { gap: 4, paddingTop: 6 },
   blockTitleIn: { fontFamily: fontFamily.bold, fontSize: 18, color: t.ink900 },
   brow: { gap: 10, paddingRight: 16, paddingVertical: 2 },
   bc: {
@@ -1042,9 +997,7 @@ const p_ = StyleSheet.create({
   bcText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink900 },
   bcBank: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   bcMore: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 'auto', paddingTop: 2 },
-  bcMoreText: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.link },
-  seeAll: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 10, minHeight: 32 },
-  seeAllText: { fontFamily: fontFamily.regular, fontSize: 14, color: t.link },
+  bcMoreText: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: t.ink900 },
   item: { fontFamily: fontFamily.regular, fontSize: 15, lineHeight: 22, color: t.ink900 },
   point: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 3 },
   pointDot: {
@@ -1060,24 +1013,6 @@ const p_ = StyleSheet.create({
     fontSize: 15,
     lineHeight: 21,
     color: t.ink900,
-  },
-  report: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: 16,
-  },
-  reportText: { fontFamily: fontFamily.regular, fontSize: 13, color: t.ink700 },
-  specOdd: { backgroundColor: t.tile },
-  spec: {
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 8,
-    minHeight: 40,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line200,
   },
   // Ruling 424: label 40% wide, semibold grey; value 14px; rows at least 40 tall
   specKey: { width: '40%', fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink600 },

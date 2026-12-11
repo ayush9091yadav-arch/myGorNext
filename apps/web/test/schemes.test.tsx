@@ -534,7 +534,8 @@ describe('the product page and the cart', () => {
     await open(`#product/${PID(1)}`);
     const chip = await screen.findByRole('link', { name: /Scheme: Add 4 more for 1 free/ });
     expect(chip).toHaveAttribute('href', '#scheme/SCH-A');
-    expect(within(chip).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
+    // web redesign: one compact line under the price, days left and a chevron
+    expect(chip).toHaveTextContent('15 days left');
   });
 
   it('three schemes on a product: two lines in the server order, then "+1 more scheme" to the list', async () => {
@@ -564,9 +565,9 @@ describe('the product page and the cart', () => {
     });
     await open(`#product/${PID(1)}`);
     await screen.findByRole('link', { name: /Special support ₹1,500 \/ unit/ });
-    expect(screen.getByRole('link', { name: /Special support ₹400 \/ unit/ })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /₹400/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /₹100/ })).toBeNull();
-    expect(screen.getByRole('link', { name: '+1 more scheme' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '+2 more schemes' })).toHaveAttribute(
       'href',
       '#schemes',
     );

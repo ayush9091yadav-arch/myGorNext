@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flatten, rnMock } from './rn-shim';
+import type { Product } from '@mygronext/shared';
 
 const os = { OS: 'ios' as 'ios' | 'android' };
 vi.mock('react-native', () => ({
@@ -157,12 +158,89 @@ describe('share a product: details and photo (Ruling 450, phone)', () => {
     );
   });
 
-  it('sits on the photo (top right), not in the Back row; Back reads "Back to …"', () => {
+  // product page redesign (owner 11-12-2026): one native top bar carries Back, search, share,
+  // the heart and the cart; Back reads as the platform's
+  it('sits in the product top bar, with Back, search, the heart and the cart', () => {
     const src = readFileSync(join(__dirname, '../src/shop/ProductScreen.tsx'), 'utf8');
-    expect(src).not.toMatch(/topRow/);
-    expect(src).toMatch(
-      /<Gallery p=\{p\} \/>\s*<View style=\{p_\.shareOn\}>\s*\{!brand && \(?\s*<ShareProductButton p=\{p\} onPress=\{\(\) => setSharing\(true\)\} \/>/,
+    expect(src).toMatch(/<ProductTopBar\s+label=\{nav\.backLabel\}\s+onBack=\{nav\.back\}/);
+    expect(src).toContain('onShare={p && !brand ? () => setSharing(true) : undefined}');
+    const bars = readFileSync(join(__dirname, '../src/ordering/ProductBars.tsx'), 'utf8');
+    expect(bars).toMatch(/shareIcon\(\)/);
+    expect(bars).toMatch(/<WishButton productId=\{productId\} icon/);
+  });
+});
+
+// Product page and search redesign (owner 11-12-2026): the pure helpers
+describe('product page and search redesign helpers (owner 11-12-2026)', () => {
+  const base = {
+    ...p,
+    group: { slug: 'laptops', name: 'Laptops' },
+    specs: [],
+    warranty: '',
+    hp: undefined,
+  } as unknown as Product;
+
+  it('key specs: HP first, else the specs read, else the product type; then the warranty; at most 6', () => {
+    expect(ps.keySpecRows({ ...base, warranty: '1 year onsite' })).toEqual([
+      ['Product type', base.group.name],
+      ['Warranty', '1 year onsite'],
+    ]);
+    const many = Array.from({ length: 9 }, (_, i) => ({ label: `L${i}`, value: `V${i}` }));
+    const rows = ps.keySpecRows({ ...base, specs: many } as unknown as Product);
+    expect(rows).toHaveLength(ps.KEY_SPECS_MAX);
+    expect(rows[0]).toEqual(['L0', 'V0']);
+  });
+
+  it('one grey "Model X · Part Y" line, no chips; nothing when neither is known', () => {
+    expect(ps.modelPartLine({ model: 'AU-LA298A', partNo: 'AU-LA298A-1742' })).toBe(
+      'Model AU-LA298A · Part AU-LA298A-1742',
     );
-    expect(src).toMatch(/<BackRow label=\{nav\.backLabel\} onPress=\{nav\.back\} spelled \/>/);
+    expect(ps.modelPartLine({ model: '', partNo: '' })).toBeNull();
+  });
+
+  it('zoom: double tap to 2.5x and back; the pan never leaves the photo', async () => {
+    const g = await import('../src/shop/ProductGallery');
+    expect(g.panLimit(400, 1)).toBe(0);
+    expect(g.panLimit(400, 2)).toBe(200);
+    const z = g.doubleTapTarget(1, { x: 100, y: 0 }, { w: 400, h: 400 });
+    expect(z.scale).toBe(g.ZOOM.doubleTap);
+    expect(Math.abs(z.x)).toBeLessThanOrEqual(g.panLimit(400, z.scale));
+    expect(g.doubleTapTarget(2.5, { x: 0, y: 0 }, { w: 400, h: 400 })).toEqual({
+      scale: 1,
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it('the compact scheme line', async () => {
+    const h = await import('../src/schemes/Hints');
+    expect(h.schemeShortText({ chipText: 'Special support ₹1,000 / unit', daysLeft: 18 })).toBe(
+      'Scheme: Special support ₹1,000 / unit · 18 days left',
+    );
+  });
+
+  it('typing: the typed words marked at a word start, the rest plain', async () => {
+    const sh = await import('../src/shop/SearchHistory');
+    expect(sh.typedParts('Laptop i5 8GB', 'lapt')).toEqual([
+      { text: 'Lapt', typed: true },
+      { text: 'op i5 8GB', typed: false },
+    ]);
+    // inside a word is not a match ("top" in "Laptop")
+    expect(sh.typedParts('Laptop', 'top')).toEqual([{ text: 'Laptop', typed: false }]);
+    expect(sh.typedParts('Laptop', '')).toEqual([{ text: 'Laptop', typed: false }]);
+  });
+
+  it('product suggestions use the suggest read (never a recorded search), from 2 letters', async () => {
+    const shared = await import('@mygronext/shared');
+    expect(shared.suggestProductsPath('l')).toBeNull();
+    expect(shared.suggestProductsPath(' lap  top ')).toBe(
+      '/catalogue/products?q=lap%20top&suggest=1',
+    );
+    expect(
+      shared.typedGroups('lap', [
+        { slug: 'laptops', name: 'Laptops', n: 4 },
+        { slug: 'monitors', name: 'Monitors', n: 2 },
+      ]),
+    ).toEqual([{ slug: 'laptops', label: 'Laptops' }]);
   });
 });

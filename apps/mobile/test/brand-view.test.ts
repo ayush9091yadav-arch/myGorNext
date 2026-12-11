@@ -218,9 +218,11 @@ describe('brand view: the reduced app', () => {
 
   it('the product page hides the store-only parts in a brand login', () => {
     const src = readFileSync(join(__dirname, '../src/shop/ProductScreen.tsx'), 'utf8');
-    expect(src).toContain('{!brand && <WishButton');
-    expect(src).toContain('{!brand && <ShareProductButton');
+    // product page redesign (owner 11-12-2026): share and the heart sit in the top bar
+    expect(src).toContain('onShare={p && !brand ? () => setSharing(true) : undefined}');
+    expect(src).toContain('productId={p && !brand ? p.id : undefined}');
     expect(src).toContain('{!brand && <RecentlyViewed');
-    expect(src).toMatch(/!brand && \{ onScheme: nav\.scheme, onReport/);
+    expect(src).toMatch(/\{\.\.\.\(!brand && \{\s+onScheme: nav\.scheme,/);
+    expect(src).toMatch(/\{p && !brand && \(\s+<Pressable[\s\S]{0,200}setReporting\(true\)/);
   });
 });

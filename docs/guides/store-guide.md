@@ -103,15 +103,26 @@ units in your cart, the same as "Subtotal (N items)" in the cart.
 
 ## 5. Search
 
-1. Tap **Shop**, then the search box.
-2. Type a word, brand or model, for example `i5 16gb 512`. Spelling mistakes are fixed for you.
-3. If the app fixed your spelling, it says "Showing results for ...". Tap "Search instead for ..." to search exactly what you typed.
-4. Use filters and sorting. Sorting and filtering by price work only while prices are up to date.
-5. Tap the heart on a product to keep it in your **Wish List** (You, Wish List).
+1. Tap **Shop**, then the search box. The keyboard opens straight away.
+2. Before you type you see your recent searches (tap **Clear all** to remove them), popular brands, and the products your store bought before.
+3. Type a word, brand or model, for example `i5 16gb 512`. As you type, the app suggests products (with photo, model and price), brands, categories and searches. The letters you typed show in bold. Tap a product to open it, or press Search to see every result. Spelling mistakes are fixed for you.
+4. If the app fixed your spelling, it says "Showing results for ...". Tap "Search instead for ...", and the app searches exactly what you typed.
+5. The results show the same product cards as Home, with **Add to cart** on each. The row at the top (Sort, Brand, Category, Price, Filters) stays in view as you scroll. Tap one to choose in a sheet. Sorting and filtering by price work only while prices are up to date.
+6. If nothing matches, the app says "No results for ..." and shows popular categories and brands to try.
+7. Tap the heart on a product to keep it in your **Wish List** (You, Wish List).
 
 ## 6. A product page and prices
 
-The product page shows photos, the key specs and the offers on that product. Under the brand's logo is **Visit the GroNext HP store** (the brand's own name in place of HP): tap it to open the brand's store.
+The product page shows photos, the key specs and the offers on that product.
+
+- The bar at the top has Back, search, Share, the heart (Wish List) and your cart with its count.
+- Swipe the photos sideways. Tap a photo to see it full screen, then pinch or double-tap to zoom.
+- Above the name is **Visit the GroNext HP store** (the brand's own name in place of HP): tap it to open the brand's store. Under the name is one line with the model and part number.
+- Under the price you may see a scheme line, for example "Scheme: Special support ₹1,000 / unit · 18 days left". Tap it to open the scheme. "You bought 4 · last on ..." shows if your store bought this product before.
+- The main specs are near the top. Tap **All specifications** to jump to the full table.
+- **Offers for your customer** shows the offers as cards, with **Explain to customer** and **Share card**.
+- The bar at the bottom, just above the tabs, has the quantity and **Add to cart** (or **Ask the price** when there is no price). After you add, "Added to cart · View cart" shows for a moment.
+- **Similar products** and **More from** the brand are at the end. **Report an issue with this product** is the small link at the very bottom.
 
 On the web, **Shop by brand** on Home shows every brand, A to Z. Tap a brand to open its store.
 

@@ -507,7 +507,7 @@ describe('catalogue: product list', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Results for “zzz qqq”' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/No products match/)).toBeInTheDocument();
+    expect(await screen.findByText(/No results for/)).toBeInTheDocument();
   });
 });
 
@@ -524,7 +524,7 @@ describe('catalogue: product page', () => {
     expect(price).not.toHaveTextContent(/Indicative|invoice price/);
     expect(price).toHaveTextContent('Price since 01-11-2026');
 
-    const specs = within(screen.getByRole('table', { name: 'Specifications' }));
+    const specs = within(screen.getByRole('table', { name: 'All specifications' }));
     const row = (h: string) => specs.getByRole('rowheader', { name: h }).closest('tr');
     expect(row('Brand')).toHaveTextContent('Nimbus');
     expect(row('Category')).toHaveTextContent('IT');

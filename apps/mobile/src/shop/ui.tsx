@@ -619,7 +619,10 @@ export function ProductGrid({
   addable = false,
   rows = false,
   showLastBought = false,
+  home = false,
 }: {
+  /** Search redesign (owner 11-12-2026): Home's tile (photo on white, whole-rupee price). */
+  home?: boolean;
   items: readonly ProductCard[];
   onOpen: (id: string) => void;
   /** Plan 13: a one-unit add under each card with a price (only while ordering is on). */
@@ -648,6 +651,14 @@ export function ProductGrid({
           />
         ))}
       </Band>
+    );
+  if (home)
+    return (
+      <PhotoOnWhite.Provider value>
+        <WholePrice.Provider value>
+          <ProductGrid items={items} onOpen={onOpen} addable={addable} />
+        </WholePrice.Provider>
+      </PhotoOnWhite.Provider>
     );
   return (
     <View style={[u.grid, wide && u.gridWide]} accessibilityLabel="Products">

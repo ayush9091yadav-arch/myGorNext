@@ -53,18 +53,15 @@ describe('Ruling 429: Shop, product, cart', () => {
     expect(light.getAttribute('style')).toBeNull();
   });
 
-  it("the product's store link carries the brand's colour block and its logo on a chip", async () => {
+  it("the product's store link is a small plain ink link above the title", async () => {
     f.api({
       [`GET /catalogue/products/${card(1).id}`]: [catProduct({ brand: 'HP', brandSlug: 'hp' })],
     });
     await open(`#product/${card(1).id}`);
     const link = await screen.findByRole('link', { name: 'Visit the GroNext HP store' });
     expect(link).toHaveAttribute('href', '#brand/hp');
-    expect(link).toHaveClass('has-rule');
-    expect(link.style.getPropertyValue('--pp-rule')).toBe('#024AD8');
-    const logo = link.querySelector('img')!;
-    expect(logo.getAttribute('alt')).toBe('');
-    expect(logo.getAttribute('src')).toMatch(/logo-hp\.svg$/);
+    expect(link).toHaveClass('pp-store-link');
+    expect(link.querySelector('img')).toBeNull();
   });
 
   it('a brand without a kit: the plain link, no colour block, no logo', async () => {
@@ -86,7 +83,7 @@ describe('Ruling 429: Shop, product, cart', () => {
     expect(go).toHaveAttribute('href', '#shop');
     expect(go).toHaveClass('btn', 'primary');
     cleanup();
-    render(<EmptyState kind="noResults" title="No products match “zzqx”" />);
-    expect(screen.getByRole('heading', { name: 'No products match “zzqx”' })).toBeInTheDocument();
+    render(<EmptyState kind="noResults" title="No results for “zzqx”" />);
+    expect(screen.getByRole('heading', { name: 'No results for “zzqx”' })).toBeInTheDocument();
   });
 });

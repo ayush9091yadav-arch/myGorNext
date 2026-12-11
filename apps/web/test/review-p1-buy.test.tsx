@@ -342,7 +342,7 @@ describe('review P1 40: the product title', () => {
     await open(`#product/${PID(1)}`);
     const h = await screen.findByRole('heading', { level: 1, name });
     expect(h.textContent).toBe(name);
-    const table = screen.getByRole('table', { name: 'Specifications' });
+    const table = screen.getByRole('table', { name: 'All specifications' });
     expect(within(table).getByRole('rowheader', { name: 'Full name' })).toBeInTheDocument();
     expect(within(table).getByText(name)).toBeInTheDocument();
   });

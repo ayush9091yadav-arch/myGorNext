@@ -84,6 +84,24 @@ export function CartButton({ current }: { current: boolean }) {
   );
 }
 
+/** The product page's slim bar: "Cart" with the units, a plain ink link. */
+export function CartButtonLink() {
+  const firmId = useMe().firm.id;
+  const { cart } = useCartState();
+  useEffect(() => loadCart(firmId), [firmId]);
+  const n = cart?.units ?? 0;
+  return (
+    <a
+      className="pdp-cart"
+      href="#cart"
+      aria-label={n > 0 ? `View cart, ${n} ${n === 1 ? 'unit' : 'units'}` : 'View cart'}
+    >
+      <Icon name="cart" size={20} />
+      {n > 0 && <span className="pdp-cart-n">{n > 99 ? '99+' : n}</span>}
+    </a>
+  );
+}
+
 /** One busy flag and the cart's error words for a line's buttons. */
 function useRun(onError: (msg: string | null) => void) {
   const [busy, setBusy] = useState(false);

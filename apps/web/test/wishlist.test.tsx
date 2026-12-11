@@ -208,13 +208,8 @@ describe('the heart (Ruling 400)', () => {
     const on = await screen.findByRole('button', {
       name: /Remove Nimbus Book 1 .* from your Wish List/,
     });
-    expect(on).toHaveTextContent('On your Wish List');
     expect(on).toHaveAttribute('aria-pressed', 'true');
     expect(bodies('POST', '/wishlist')).toEqual([{ productId: PID(1) }]);
-    expect(screen.getByRole('link', { name: 'See your Wish List' })).toHaveAttribute(
-      'href',
-      '#wishlist',
-    );
     await user.click(on);
     await screen.findByRole('button', { name: /Add Nimbus Book 1 .* to your Wish List/ });
     expect(visible()).not.toMatch(catalogueBannedWords(true));

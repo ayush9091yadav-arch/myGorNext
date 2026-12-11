@@ -118,7 +118,7 @@ describe('review P0 37: customer offers on the product page', () => {
     expect(document.querySelector('.pp-buy')!.contains(strip)).toBe(false);
     expect(strip.closest('details')).toBeNull();
     expect(screen.queryByText('Offers for your customer (1)')).toBeNull();
-    const specs = screen.getByRole('heading', { name: 'Specifications' });
+    const specs = screen.getByRole('heading', { name: 'All specifications' });
     expect(document.querySelector('.pdp-below')!.contains(specs)).toBe(true);
     expect(within(strip).getByRole('link', { name: /See all offers/ })).toBeInTheDocument();
     expect(strip.textContent).not.toMatch(/buy for/i);

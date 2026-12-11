@@ -4650,3 +4650,45 @@ letters' amber tile fill are gone (app and web).
 hh:mm and may not include today's latest entries." box (the over-an-hour note, C20) is gone from
 the app and the web wherever it showed; figures over an hour old keep only the small grey
 "Updated dd-mm-yyyy, hh:mm" line.
+
+(h) Owner 11-12-2026 ("redesign item search and the product page to match the new Home and nav,
+app first, web to match"; presentation only, no business rule, data or API change):
+
+- Search. The search screen opens with the field focused (the keyboard's Search key, off while the
+  box is empty). Before typing: recent searches with Clear all, then **Popular brands** as one
+  row of plain text chips (no logos), then **Bought before** (the Home read's bought-before items,
+  only when there are any; a brand login has none), then Trending and Shop by category. While
+  typing, the panel is grouped: **Products** (up to 4, photo, name, model and price incl. GST;
+  read from the existing products list with `suggest=1`, 250 ms after the typing rests, from 2
+  letters, so the words are never recorded as a search), **Brands**, **Categories** (item groups
+  whose name has a word starting with what is typed) and **Searches**. The typed part is now
+  bold and the rest plain (amends Ruling 435's "the rest bold"). A typed model code still shows
+  only "Search for …" (Ruling 438); search logic and the API are unchanged, so model-number
+  search stays exact.
+- Results. A search's results are Home's product tile (photo on white, 2-line name, model,
+  whole-rupee price incl. GST, Add or the quantity stepper), always in the grid (amends Ruling
+  386's wide rows for 1 to 4 results; a list that is not a search keeps them). On the phone a
+  slim row stays at the top while the list scrolls: Sort, Brand, Category, Price (price roles,
+  while prices are current) and Filters; each opens its own bottom sheet (the full Filters sheet
+  as before). There is no stock filter (decision 104). The count stays by the title. No results:
+  "No results for “X”", what to try, Popular categories and Brands as plain chips, then New
+  arrivals. The announcement bar is not shown over a search's results or a product page.
+- Product page. One top bar: Back (iOS chevron with the word, Android arrow), then search, share,
+  the Wish List heart and the cart with its count (brand logins: no share or heart). Photos run
+  full width on white with a slim dot pager and "New" on the photo; a tap opens a white
+  full-screen viewer (pinch or double-tap to zoom, swipe between photos). No grey placeholder: the
+  brand's logo or initial. Then a small ink link "Visit the GroNext <Brand> store", the title,
+  one grey "Model X · Part Y" line (no chips), the badges, the price "₹60,210 incl. GST" in whole
+  rupees with Price since, a compact "Scheme: … · N days left ›" line, "You bought N · last on
+  …", up to 6 key specs with **All specifications ›**, then About, **Offers for your customer**
+  open (cards, See all, Explain to customer, Share card), Frequently bought together, the full
+  specifications, **Similar products** (renamed from "Products related to this item") and More
+  from <Brand> as Home's tiles, and **Report an issue with this product** as a small link at the
+  foot. The add bar (quantity stepper and the orange Add to cart, or **Ask the price**) is fixed
+  directly above the floating tab bar, inside the safe area; the tab bar stays on every screen.
+  The Desk line no longer sits in the buy box.
+- Web matches: the same search panel groups and typed-part bold, the slim sticky filter row from
+  768 px, the same no-results page, and the product page's top bar, title block, scheme line,
+  key specs, open offers and the stepper in the buy box.
+
+Undo: revert the branch's commit.

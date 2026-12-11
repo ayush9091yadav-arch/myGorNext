@@ -222,9 +222,10 @@ describe('prices (decision 102, Ruling 114)', () => {
       }),
     );
     // an offer from an older API without lines: its headline, and See all offers
-    expect(withOffer).toContain('Offers for your customer (1)');
+    // product page redesign (owner 11-12-2026): the offers show open, the title without a count
+    expect(withOffer).toContain('Offers for your customer');
     expect(withOffer).toContain('Nova: ₹2,000 cashback');
-    expect(withOffer).toContain('See all offers');
+    expect(withOffer).toContain('See all');
   });
 });
 
@@ -905,10 +906,7 @@ describe('product page offers (Ruling 344)', () => {
   it('every role: the cashback details as the brand stated them, never a computed price (Ruling 347)', () => {
     for (const role of ['owner', 'viewer', 'accounts'] as const) {
       const onOpen = vi.fn();
-      // review P0 point 37: closed, it is one row with the count
-      expect(textOf(render(ps.ProductOffers, { p, role, onOpen }))).toBe(
-        'Offers for your customer (1)',
-      );
+      // product page redesign (owner 11-12-2026): always open, never a closed row
       const tree = render(ps.ProductOffers, { p, role, onOpen, open: true });
       const text = textOf(tree);
       for (const w of [
@@ -918,7 +916,7 @@ describe('product page offers (Ruling 344)', () => {
         '₹700 cashback',
         'No-cost EMI',
         'up to 3 months',
-        'See all offers',
+        'See all',
       ])
         expect(text, role).toContain(w);
       expect(text, role).not.toMatch(/Buy for|EMI ₹|× \dm|98,000|93,100|4,900/);
@@ -1170,10 +1168,35 @@ describe('few search results (Ruling 386)', () => {
     expect(text).not.toMatch(/₹|incl\. GST|Price on request/);
   });
 
+  // search redesign (owner 11-12-2026): a search's results are always Home's tiles; a list that
+  // is not a search keeps Ruling 386's rows
   it('a list of 1 to 4 shows rows (no "Showing"), 5 or more the grid', () => {
-    const base = {
+    const searched = render(ss.ProductListView, {
       role: 'owner',
       query: { q: 'nova' },
+      onQuery: () => {},
+      onFilters: () => {},
+      sort: 'relevance',
+      onSort: () => {},
+      priceOrderOff: false,
+      refusedNote: false,
+      next: null,
+      moreBusy: false,
+      moreError: '',
+      onMore: () => {},
+      onOpen: () => {},
+      data: {
+        items: [],
+        nextCursor: null,
+        total: 1,
+        facets: { brands: [], categories: [], groups: [] },
+      },
+      items: [card()],
+    });
+    expect(textOf(searched)).not.toContain('Part no.');
+    const base = {
+      role: 'owner',
+      query: { group: 'laptops' },
       onQuery: () => {},
       onFilters: () => {},
       sort: 'relevance',
@@ -1236,8 +1259,8 @@ describe('few search results (Ruling 386)', () => {
         nav: { open: () => {} },
       }),
     );
-    expect(text).toContain('No products match “zzqx”');
-    expect(text).toContain('Popular types');
+    expect(text).toContain('No results for “zzqx”');
+    expect(text).toContain('Popular categories');
     expect(text.indexOf('Laptops')).toBeLessThan(text.indexOf('Monitors'));
     expect(text.indexOf('Nova')).toBeLessThan(text.indexOf('Orbit'));
     expect(text).toContain('New arrivals');
@@ -1294,7 +1317,7 @@ describe('Ruling 407: product photos on a light grey box, Amazon-style', () => {
       'wishlist/WishlistScreen.tsx',
       'ordering/OrdersScreen.tsx',
       'account/DocumentDetail.tsx',
-      'shop/ProductScreen.tsx',
+      'shop/ProductGallery.tsx',
       'shop/Results.tsx',
     ]) {
       const s = readFileSync(join(dir, f), 'utf8');
@@ -1349,13 +1372,8 @@ describe('Ruling 408: product badges on the phone', () => {
 
   it('the product page shows every badge, in order', () => {
     const tree = render(ps.ProductView, { p: product(ALL), role: 'viewer', onOpen: vi.fn() });
-    expect(badgeTexts(tree)).toEqual([
-      'Bestseller',
-      'New',
-      'Back in stock',
-      'Bundle',
-      'Customer offer',
-    ]);
+    // product page redesign (owner 11-12-2026): "New" sits on the photo
+    expect(badgeTexts(tree)).toEqual(['Bestseller', 'Back in stock', 'Bundle', 'Customer offer']);
   });
 
   it('the bar has a Bestsellers quick chip; on, it is a removable chip', () => {
@@ -1570,11 +1588,24 @@ describe('Ruling 424: the product page on the phone', () => {
     expect(text).toContain('RAM16 GB');
   });
 
-  it('the sticky bar: the price "incl. GST" and a one-unit Add to cart', () => {
-    const tree = render(ps.StickyBuy, { p: product({ price }), fig: '₹54,990' });
-    expect(textOf(tree)).toBe('₹54,99000 incl. GST');
-    const add = all(tree).find((e) => e.type === ordUi.QuickAdd);
-    expect(add?.props['big']).toBe(true);
+  // product page redesign (owner 11-12-2026): the price in the title block in whole rupees; the
+  // fixed bar over the nav is the stepper and Add to cart
+  it('the price "₹54,990 incl. GST" in whole rupees, and the add bar', async () => {
+    const text = textOf(
+      render(ps.ProductView, { p: product({ price }), role: 'owner', onOpen: vi.fn() }),
+    );
+    expect(text).toContain('₹54,990');
+    expect(text).toContain('incl. GST');
+    const bars = await import('../src/ordering/ProductBars');
+    const bar = render(bars.AddBarView, {
+      units: 1,
+      onUnits: vi.fn(),
+      onAdd: vi.fn(),
+      busy: false,
+      problem: null,
+    });
+    expect(textOf(bar)).toBe('−+Add to cart');
+    expect(textOf(bar)).toContain('Add to cart');
   });
 });
 

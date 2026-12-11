@@ -175,7 +175,9 @@ describe('F9: the long lists are virtualised', () => {
       'account/NotificationsScreen.tsx',
     ])
       expect(src(f)).toMatch(/<EdgeList/);
-    expect(src('ui/Bleed.tsx')).toMatch(/<FlatList \{\.\.\.useEdgeScrollProps\(props\)\} ref=\{ref\} \/>/);
+    expect(src('ui/Bleed.tsx')).toMatch(
+      /<FlatList \{\.\.\.useEdgeScrollProps\(props\)\} ref=\{ref\} \/>/,
+    );
   });
 
   it("Documents: each month's head, then its rows", () => {

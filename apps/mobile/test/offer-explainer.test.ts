@@ -217,7 +217,7 @@ describe('Ruling 416: the entry points', () => {
       const onOpen = vi.fn();
       const tree = render(ps.ProductOffers, { p: product, role: 'purchaser', onOpen, open: true });
       expect(pressable(tree, 'Explain to customer')).toBeUndefined();
-      expect(textOf(tree)).toContain(`Customer offers (${product.offers.length})`);
+      expect(textOf(tree)).toContain('Customer offers');
       expect(textOf(tree)).not.toContain('Offers for your customer');
       const page = render(os.OfferView, {
         o,

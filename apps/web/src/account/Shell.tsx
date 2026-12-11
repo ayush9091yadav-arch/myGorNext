@@ -700,6 +700,10 @@ export function Shell() {
                 onPick={searchAgain}
                 onStore={openStore}
                 onList={openSuggestedList}
+                onProduct={() => {
+                  setOffer(false);
+                  searchRef.current?.blur();
+                }}
               />
               {offer && docLike && (
                 <div className="search-offer">

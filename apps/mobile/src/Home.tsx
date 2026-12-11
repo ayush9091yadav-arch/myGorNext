@@ -556,6 +556,11 @@ export function Home({ me }: { me: Me }) {
   // Search first, then "Deliver to", on Home and on Shop (owner 23-11-2026).
   const searchOnTop = (tab === 'home' || tab === 'shop') && mayShop && !notifying && !orderTop;
   const strip = phoneShowsStrip({ tab, page, orderTop, notifying, reporting });
+  // Product page redesign (owner 11-12-2026): a product page draws its own top bar (back, search,
+  // share, the heart and the cart), so the search band, the store line and the announcement give
+  // way to it; the search screen stays mounted for the bar's search
+  const productTop =
+    tab === 'shop' && page === null && !notifying && !orderTop && stack.at(-1)?.name === 'product';
   // native feel (owner 11-12-2026, "like Flipkart"): on Home, scrolled down, the logo row and the
   // "Ordering for" line fold away and the search stays at the top with the bell beside it
   const foldedHome = useHomeCollapsed() && tab === 'home' && searchOnTop;
@@ -563,7 +568,12 @@ export function Home({ me }: { me: Me }) {
     if (tab !== 'home' || notifying) resetHomeFold();
   }, [tab, notifying]);
   // Ruling 411: the announcement bar, under "Deliver to", on Home and Shop only.
-  const barOn = (tab === 'home' || tab === 'shop') && !notifying && !orderTop;
+  // search redesign (owner 11-12-2026): nor over a search's results (the slim filter row is there)
+  const top = stack.at(-1);
+  const resultsTop =
+    tab === 'shop' && page === null && top?.name === 'products' && (top.query.q ?? '') !== '';
+  const barOn =
+    (tab === 'home' || tab === 'shop') && !notifying && !orderTop && !productTop && !resultsTop;
 
   /** Where an announcement's link goes; a page this role lacks does nothing (the API drops it). */
   const openAnnouncement = (l: AnnouncementLink) => {
@@ -627,6 +637,7 @@ export function Home({ me }: { me: Me }) {
                 }
                 focusKey={searchFocus}
                 activeQuery={tab === 'shop' ? resultsQuery(stack[stack.length - 1]) : undefined}
+                band={!productTop}
               />
             </PhotoAuth.Provider>
           </View>
@@ -639,7 +650,7 @@ export function Home({ me }: { me: Me }) {
           { paddingLeft: left, paddingRight: insets.right },
           // Ruling 495: the firm line too (You, Letters…), not only the "Ordering for" strip
           (left > 0 || insets.right > 0) && s.stripInset,
-          foldedHome && s.folded,
+          (foldedHome || productTop) && s.folded,
         ]}
       >
         {/* Ruling 495: the row's divider carries on under the status column to the screen edge */}
@@ -787,6 +798,8 @@ export function Home({ me }: { me: Me }) {
                             firmCity={me.firms.find((f) => f.id === me.firm.id)?.city ?? null}
                             firmPhone={me.mobile ?? ''}
                             bundles={me.features.bundles === true}
+                            openSearch={() => setSearchFocus((n) => n + 1)}
+                            openCart={ordering ? () => go('cart') : undefined}
                           />
                         )}
                         {tab === 'cart' && ordering && (

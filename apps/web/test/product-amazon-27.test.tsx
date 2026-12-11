@@ -184,9 +184,14 @@ describe('product page as Amazon (owner 27-11)', () => {
     await screen.findByRole('heading', { level: 1 });
     const box = document.querySelector('.pp-buy') as HTMLElement;
     const buy = within(box);
-    expect(buy.getByRole('combobox', { name: /Quantity/ })).toHaveValue('1');
+    expect(buy.getByRole('textbox', { name: 'Units' })).toHaveValue('1');
     expect(buy.getByRole('button', { name: 'Add to cart' })).toBeInTheDocument();
-    expect(buy.getByRole('button', { name: /Wish List/ })).toBeInTheDocument();
+    // the heart lives in the slim top bar now
+    expect(
+      within(document.querySelector('.pdp-bar') as HTMLElement).getByRole('button', {
+        name: /Wish List/,
+      }),
+    ).toBeInTheDocument();
     const call = await buy.findByRole('link', { name: /Call GroNext/ });
     expect(call).toHaveAttribute('href', 'tel:+917926000000');
     expect(call).toHaveTextContent('+91 79260 00000');
@@ -199,7 +204,7 @@ describe('product page as Amazon (owner 27-11)', () => {
   it('the specifications are one table in their own section under the sheet', async () => {
     f.api({ [`GET /catalogue/products/${PID(1)}`]: [product()] });
     await open(`#product/${PID(1)}`);
-    const table = await screen.findByRole('table', { name: 'Specifications' });
+    const table = await screen.findByRole('table', { name: 'All specifications' });
     expect(document.querySelector('.pdp-below')!.contains(table)).toBe(true);
     expect(document.querySelector('.pdp-top')!.contains(table)).toBe(false);
     expect(within(table).getByRole('rowheader', { name: 'Processor' })).toBeInTheDocument();

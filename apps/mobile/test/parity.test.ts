@@ -386,7 +386,7 @@ describe('Find document (Ruling 214)', () => {
   });
 
   it('the Shop tab passes it down; a document notice opens Documents searched for its number', () => {
-    expect(src('shop/ShopTab.tsx')).toMatch(/findDocument,\n\s+\};/);
+    expect(src('shop/ShopTab.tsx')).toMatch(/findDocument,\n\s+search: openSearch,/);
     expect(src('shop/ShopScreens.tsx')).toMatch(/onFindDocument=\{nav\.findDocument\}/);
     const home = src('Home.tsx');
     expect(home).toMatch(/l\.page === 'documents'\) \{[\s\S]*findDocument\(r\.number, r\.note\)/);

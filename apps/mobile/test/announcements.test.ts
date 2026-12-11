@@ -181,8 +181,9 @@ describe('announcement bar (Ruling 411, phone)', () => {
     expect(search).toBeGreaterThan(0);
     expect(deliver).toBeGreaterThan(search);
     expect(ann).toBeGreaterThan(deliver);
+    // search redesign (owner 11-12-2026): not over a product page or a search's results
     expect(home).toMatch(
-      /const barOn = \(tab === 'home' \|\| tab === 'shop'\) && !notifying && !orderTop;/,
+      /const barOn =\s+\(tab === 'home' \|\| tab === 'shop'\) && !notifying && !orderTop && !productTop && !resultsTop;/,
     );
     expect(home).toMatch(/\{barOn && <AnnouncementBar onOpen=\{openAnnouncement\} \/>\}/);
     expect(home.match(/<AnnouncementBar\b/g)).toHaveLength(1);
