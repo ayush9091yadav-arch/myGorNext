@@ -56,7 +56,7 @@ Rules to know:
 
 Signed out with a message: if your role in a store is changed, myGroNext signs you out and says "Your role in this store was changed. Please sign in again." If your access is stopped it says "Your access to this store was stopped. Please contact GroNext team."
 
-New devices: when you sign in on a new phone or computer, your other devices show "New login on ...". Tap **Not you? Log it out** if it was not you. The app remembers up to 3 devices for you.
+New devices: when you sign in on a new phone or computer, your other devices show "New login on ..." for a few seconds (at the top on iPhone, at the bottom on Android and the web). Tap **Not you? Log it out** if it was not you, or **It was me** if it was. Touching the notice keeps it open; left alone it goes away by itself and does not come back. The new device stays listed under You > Devices, where you can always log it out. The app remembers up to 3 devices for you.
 
 ## 4. Home
 

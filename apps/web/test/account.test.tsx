@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Me } from '@mygronext/shared';
-import { NEW_LOGIN_ABROAD } from '@mygronext/shared';
+import { NEW_LOGIN_ABROAD, NEW_LOGIN_TOAST_MS } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { PrivacyStep } from '../src/login/PrivacyStep';
@@ -503,7 +503,11 @@ describe('devices, edge cases', () => {
 });
 
 describe('new-login banner', () => {
-  const banner = { id: NEW_DEVICE, label: 'Safari on iPhone', at: '2026-11-18T08:35:00.000Z' };
+  const banner = {
+    id: NEW_DEVICE,
+    label: 'Safari on iPhone',
+    at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+  };
 
   it('banner logs out the new device or acknowledges it', async () => {
     const user = await signedIn(me({ newDevice: banner }));
@@ -551,6 +555,33 @@ describe('new-login banner', () => {
     });
     await user.click(screen.getByRole('button', { name: 'It was me' }));
     await waitFor(() => expect(screen.getByText(NEW_LOGIN_ABROAD)).toBeInTheDocument());
+    expect(screen.getByRole('region', { name: 'New login' })).toBeInTheDocument();
+  });
+
+  it('banner hides once the sign-in is older than 24 h (Ruling 555)', async () => {
+    const old = { ...banner, at: new Date(Date.now() - 25 * 3_600_000).toISOString() };
+    await signedIn(me({ newDevice: old }));
+    expect(screen.queryByRole('region', { name: 'New login' })).toBeNull();
+  });
+
+  it('banner goes away by itself after 8 s and is marked seen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      api({ [`POST /me/devices/${NEW_DEVICE}/seen`]: [noContent] });
+      await signedIn(me({ newDevice: banner }));
+      expect(screen.getByRole('region', { name: 'New login' })).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(NEW_LOGIN_TOAST_MS + 100);
+      });
+      expect(screen.queryByRole('region', { name: 'New login' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('banner still shows at 23 h', async () => {
+    const recent = { ...banner, at: new Date(Date.now() - 23 * 3_600_000).toISOString() };
+    await signedIn(me({ newDevice: recent }));
     expect(screen.getByRole('region', { name: 'New login' })).toBeInTheDocument();
   });
 

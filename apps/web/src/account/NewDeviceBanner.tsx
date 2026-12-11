@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { NEW_LOGIN_ABROAD } from '@mygronext/shared';
+import { useEffect, useState } from 'react';
+import { NEW_LOGIN_ABROAD, NEW_LOGIN_TOAST_MS, newLoginAlertOpen } from '@mygronext/shared';
 import { z } from 'zod';
 import { ApiError, apiDelete, apiPost } from '../api/client';
 import { useMe, useSession } from '../session';
 
 /**
- * "New login on <label>." shown once a new device signs in, until the partner answers.
+ * "New login on <label>." shown once a new device signs in, until the partner answers, for 24 h at most.
  * "Not you? Log it out" removes that device (DELETE); "It was me" acknowledges it.
  */
 export function NewDeviceBanner() {
@@ -14,8 +14,22 @@ export function NewDeviceBanner() {
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [paused, setPaused] = useState(false);
   const nd = me.newDevice;
-  if (!nd || gone === nd.id) return null;
+  const hidden = !nd || gone === nd.id || !newLoginAlertOpen(nd.at);
+  const ndId = nd?.id;
+
+  // Ruling 555: shown once for about 8 s (paused while the pointer or focus is on it), then marked seen.
+  useEffect(() => {
+    if (hidden || ndId === undefined || paused || busy || error !== '') return;
+    const timer = setTimeout(() => {
+      setGone(ndId);
+      void apiPost(`/me/devices/${ndId}/seen`, {}, z.unknown()).catch(() => undefined);
+    }, NEW_LOGIN_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [hidden, ndId, paused, busy, error]);
+
+  if (!nd || hidden) return null;
 
   const act = async (fn: () => Promise<unknown>) => {
     if (busy) return;
@@ -40,7 +54,14 @@ export function NewDeviceBanner() {
   };
 
   return (
-    <section className="new-login" aria-labelledby="new-login-t">
+    <section
+      className="new-login"
+      aria-labelledby="new-login-t"
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
       <h2 id="new-login-t" className="sr-only">
         New login
       </h2>

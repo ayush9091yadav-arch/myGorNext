@@ -519,6 +519,11 @@ describe('new-login banner (Ruling 216)', () => {
     expect(src('Home.tsx')).toMatch(
       /<NewLoginBanner device=\{me\.newDevice\} reload=\{reload\} \/>/,
     );
+    // Ruling 555: a notice for about 8 s, then marked seen on the server; expired ones never show
+    const banner = src('account/NewLoginBanner.tsx');
+    expect(banner).toMatch(/NEW_LOGIN_TOAST_MS/);
+    expect(banner).toMatch(/\/seen`/);
+    expect(banner).toMatch(/newLoginAlertOpen\(device\.at\)/);
   });
 });
 

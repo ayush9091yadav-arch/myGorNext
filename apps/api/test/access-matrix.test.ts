@@ -57,6 +57,7 @@ const BEFORE_PLAN_13: Readonly<Record<string, Cell>> = {
   'POST /v1/events': ALL,
   'POST /v1/issues': ALL,
   'POST /v1/me/devices/:id/ack': ALL,
+  'POST /v1/me/devices/:id/seen': ALL,
   'POST /v1/me/firm': ALL,
   'POST /v1/me/logout-all': ALL,
   'POST /v1/me/screen-capture': ALL,
