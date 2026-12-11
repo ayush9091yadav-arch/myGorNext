@@ -120,7 +120,7 @@ describe('the bell (Ruling 195)', () => {
       'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /notifications/count': [b.reply],
     });
-    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Switch store$/ })[0]!);
     await user.click(screen.getByRole('button', { name: (n) => n.startsWith(`${FIRM_B.name},`) }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     expect(bell()).toHaveAccessibleName('Notifications');

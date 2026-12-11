@@ -1,5 +1,7 @@
+import { TEXT_CAP } from '../ui/ds';
 import { PressScale } from '../ui/PressScale';
-import { MOTION } from '../ui/motion';
+import { expoImage } from '../native/optional';
+import { MOTION, animateTo, useAnimatedValue, useReduceMotionSafe } from '../ui/motion';
 import {
   createContext,
   useContext,
@@ -11,17 +13,21 @@ import {
   type Ref,
 } from 'react';
 import {
+  Animated,
   Image,
-  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type ImageStyle,
   type StyleProp,
   type TextInputInstance,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { backIcon } from '../ui/platform';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
   AUDIENCE_LABEL,
@@ -57,9 +63,9 @@ import { QuickAdd } from '../ordering/ui';
 import { AskPrice, onRequest } from './AskPrice';
 import { ErrorState } from '../ui/EmptyState';
 import { Icon, type IconName } from '../account/icons';
-import { istParts, useSheetPad } from '../account/ui';
+import { istParts, useCardRow, useSheetPad } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
-import { badge, cardGap, fontFamily, light, r, t, TARGET } from '../theme';
+import { badge, cardGap, fontFamily, homeHero, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
@@ -122,9 +128,10 @@ export const PhotoAuth = createContext<Record<string, string> | null>(null);
 
 /**
  * Ruling 440: inside a brand store, product photos sit on white (Amazon's store pages); a box
- * without a photo stays the light grey with its category's outline icon.
+ * without a photo stays the light grey with its category's outline icon. Home-hero redesign
+ * (owner 11-12-2026): photos sit on white on every screen, as Home's tiles do (was false).
  */
-export const PhotoOnWhite = createContext(false);
+export const PhotoOnWhite = createContext(true);
 
 /** A product photo on a square tile; no photo, or one that fails, shows the glyph. */
 export function Photo({
@@ -159,6 +166,30 @@ export function Photo({
   const headers = useContext(PhotoAuth);
   const white = useContext(PhotoOnWhite);
   const [failed, setFailed] = useState<string | null>(null);
+  // native feel (owner 11-12-2026): a photo fades in as it arrives (160 ms) instead of popping
+  // in; Reduce Motion shows it at once. Without a renderer it is the plain Image.
+  const fade = useAnimatedValue(0);
+  const reduce = useReduceMotionSafe();
+  const AImage =
+    fade && !reduce
+      ? ((Animated as unknown as { Image?: typeof Image } | undefined)?.Image ?? undefined)
+      : undefined;
+  const Img = AImage ?? Image;
+  const ExpoImg = expoImage();
+  const photoSource =
+    !id || src !== undefined
+      ? { uri: src ?? '', cache: 'force-cache' as const }
+      : {
+          // Ruling 433 (point 78): a thumbnail is the card picture trimmed to the product
+          uri: apiUrl(
+            `/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`,
+          ),
+          headers: headers ?? undefined,
+          // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always right:
+          // iOS uses its disk copy at any age (offline too); Android's image pipeline (Fresco)
+          // keeps its own disk cache by URL.
+          cache: 'force-cache' as const,
+        };
   const show = id && (src !== undefined || headers) && failed !== id;
   return (
     <View
@@ -170,28 +201,34 @@ export function Photo({
       ]}
     >
       {show ? (
-        <Image
-          source={
-            src !== undefined
-              ? { uri: src, cache: 'force-cache' }
-              : {
-                  // Ruling 433 (point 78): a thumbnail is the card picture trimmed to the product
-                  uri: apiUrl(
-                    `/catalogue/photos/${encodeURIComponent(id)}?size=${size}${size === 'thumb' ? '&fit=trim' : ''}`,
-                  ),
-                  headers: headers ?? undefined,
-                  // Ruling 396: a photo's id changes when its bytes do, so a saved copy is always
-                  // right: iOS uses its disk copy at any age (offline too); Android's image pipeline
-                  // (Fresco) keeps its own disk cache by URL.
-                  cache: 'force-cache',
-                }
-          }
-          onError={() => setFailed(id)}
-          style={[u.img, blend !== undefined && u.imgBlend]}
-          resizeMode="contain"
-          accessible={!!label}
-          accessibilityLabel={label}
-        />
+        ExpoImg ? (
+          // native feel wave 2: expo-image where the build has it (disk cache by URL, the native
+          // cross-fade); the same picture, headers and fit
+          <ExpoImg
+            source={photoSource}
+            cachePolicy="disk"
+            transition={reduce ? 0 : 160}
+            contentFit="contain"
+            onError={() => setFailed(id)}
+            style={[u.img, blend !== undefined && u.imgBlend]}
+            accessible={!!label}
+            accessibilityLabel={label}
+          />
+        ) : (
+          <Img
+            source={photoSource}
+            onError={() => setFailed(id)}
+            onLoad={AImage && fade ? () => animateTo(fade, 1, 160) : undefined}
+            style={[
+              u.img,
+              blend !== undefined && u.imgBlend,
+              AImage && fade ? ({ opacity: fade } as unknown as ImageStyle) : null,
+            ]}
+            resizeMode="contain"
+            accessible={!!label}
+            accessibilityLabel={label}
+          />
+        )
       ) : name ? (
         <Text style={u.photoName} numberOfLines={3} adjustsFontSizeToFit>
           {name}
@@ -234,18 +271,58 @@ export const MODEL_MIN_SCALE = 10 / 12;
  * and raised ("₹1,07,799⁰⁰"; "00" when the figure has none). One row the screen reader reads as
  * the figure; a figure that is not rupees shows as it is.
  */
+/** Home's tile (owner 11-12-2026): a whole-rupee price reads "₹76,110", no raised "00". */
+export const WholePrice = createContext(false);
+
+function useWholePrice(): boolean {
+  // a price drawn outside a render (a test's plain call) reads as before
+  try {
+    return useContext(WholePrice);
+  } catch {
+    return false;
+  }
+}
+
 export function PriceFig({ fig, size = 20 }: { fig: string; size?: number }) {
+  const whole = useWholePrice();
   const parts = priceParts(fig);
   const line = Math.round(size * 1.2);
+  if (parts !== null && whole && parts.paise === '00')
+    return (
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.ui}
+        style={[u.pf, { fontSize: size, lineHeight: line }]}
+        accessibilityLabel={fig}
+        testID="price"
+      >
+        {`${parts.sign}${parts.whole}`}
+      </Text>
+    );
   if (parts === null)
-    return <Text style={[u.pf, { fontSize: size, lineHeight: line }]}>{fig}</Text>;
+    return (
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.ui}
+        style={[u.pf, { fontSize: size, lineHeight: line }]}
+      >
+        {fig}
+      </Text>
+    );
   const sup = Math.max(10, Math.round(size * 0.5));
   const supStyle = { fontSize: sup, lineHeight: sup + 2, marginTop: Math.round(size * 0.1) };
   return (
     <View style={u.pfRow} accessible accessibilityLabel={fig} testID="price">
-      <Text style={[u.pfSup, supStyle]}>{parts.sign}</Text>
-      <Text style={[u.pf, { fontSize: size, lineHeight: line }]}>{parts.whole}</Text>
-      <Text style={[u.pfSup, supStyle]}>{parts.paise}</Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[u.pfSup, supStyle]}>
+        {parts.sign}
+      </Text>
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.ui}
+        style={[u.pf, { fontSize: size, lineHeight: line }]}
+      >
+        {parts.whole}
+      </Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[u.pfSup, supStyle]}>
+        {parts.paise}
+      </Text>
     </View>
   );
 }
@@ -265,12 +342,27 @@ export function CardPrice({
 }) {
   const v = priceView(p);
   if (!v) return null;
-  if (v.kind === 'ask') return <Text style={u.ask}>Price on request</Text>;
-  if (v.kind === 'held') return <Text style={u.held}>{v.text}</Text>;
+  if (v.kind === 'ask')
+    return (
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={u.ask}>
+        Price on request
+      </Text>
+    );
+  if (v.kind === 'held')
+    return (
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={u.held}>
+        {v.text}
+      </Text>
+    );
   return (
     <View style={u.priceLine}>
       <PriceFig fig={v.fig} size={size} />
-      {!plain && <Text style={u.gst}> incl. GST</Text>}
+      {!plain && (
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={u.gst}>
+          {' '}
+          incl. GST
+        </Text>
+      )}
     </View>
   );
 }
@@ -528,7 +620,10 @@ export function ProductGrid({
   addable = false,
   rows = false,
   showLastBought = false,
+  home = false,
 }: {
+  /** Search redesign (owner 11-12-2026): Home's tile (photo on white, whole-rupee price). */
+  home?: boolean;
   items: readonly ProductCard[];
   onOpen: (id: string) => void;
   /** Plan 13: a one-unit add under each card with a price (only while ordering is on). */
@@ -557,6 +652,14 @@ export function ProductGrid({
           />
         ))}
       </Band>
+    );
+  if (home)
+    return (
+      <PhotoOnWhite.Provider value>
+        <WholePrice.Provider value>
+          <ProductGrid items={items} onOpen={onOpen} addable={addable} />
+        </WholePrice.Provider>
+      </PhotoOnWhite.Provider>
     );
   return (
     <View style={[u.grid, wide && u.gridWide]} accessibilityLabel="Products">
@@ -601,6 +704,8 @@ export function ProductRail({
   badges,
   lead,
   bleed = true,
+  home = false,
+  addable = false,
 }: {
   items: readonly (ProductCard & { why?: string | null })[];
   onOpen: (id: string) => void;
@@ -610,10 +715,48 @@ export function ProductRail({
   lead?: (cardWidth: number) => ReactNode;
   /** false inside a coloured panel (the brand store's): the rail ends with the panel. */
   bleed?: boolean;
+  /**
+   * Home (owner 11-12-2026): the one Home tile, the photo straight on the white card (no grey
+   * box), two whole cards and a clean peek, the row clipped at the card's own edge.
+   */
+  home?: boolean;
+  /** Buy again on Home: the same one-unit add as Bought before's cards, under a priced card. */
+  addable?: boolean;
 }) {
   const cw = usePaneContentWidth();
   const sheetPad = useSheetPad();
-  const width = railCardWidth(cw, railVisible(cw));
+  const row = useCardRow(2, 4);
+  const width = home ? row.width : railCardWidth(cw, railVisible(cw));
+  const tiles = items.map((p) =>
+    addable && priceView(p)?.kind === 'price' ? (
+      <View key={p.id} style={[{ width }, u.cardStack]}>
+        <ProductTile p={p} onOpen={onOpen} width={-1} badges={badges?.(p)} />
+        <QuickAdd productId={p.id} name={p.name} />
+      </View>
+    ) : (
+      <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
+    ),
+  );
+  if (home)
+    return (
+      <PhotoOnWhite.Provider value>
+        <WholePrice.Provider value>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={row.scroll}
+            contentContainerStyle={row.content}
+            decelerationRate="fast"
+            snapToInterval={width + 10}
+            accessibilityLabel="Products"
+          >
+            <PrefetchFirst ids={items.map((p) => p.id)} />
+            {lead?.(width)}
+            {tiles}
+          </ScrollView>
+        </WholePrice.Provider>
+      </PhotoOnWhite.Provider>
+    );
   return (
     <EdgeScroll
       horizontal
@@ -622,12 +765,11 @@ export function ProductRail({
       // card's edge, so the cut-off last card reads as "scroll" (its own paddingRight keeps the gutter)
       style={bleed && cw >= RAIL_BLEED_FROM ? { marginRight: -(16 + sheetPad) } : undefined}
       contentContainerStyle={u.rail}
+      snapToInterval={width + 10}
     >
       <PrefetchFirst ids={items.map((p) => p.id)} />
       {lead?.(width)}
-      {items.map((p) => (
-        <ProductTile key={p.id} p={p} onOpen={onOpen} width={width} badges={badges?.(p)} />
-      ))}
+      {tiles}
     </EdgeScroll>
   );
 }
@@ -671,9 +813,9 @@ export function OfferTile({
       onPress={() => onOpen(o.id)}
       style={[u.oc, inStore && u.ocStore, width !== undefined ? { width } : null]}
     >
-      {inStore ? (
-        <Text style={u.ocBadge}>Customer offer</Text>
-      ) : (
+      {/* owner 11-12-2026: no "Customer offer" badge anywhere (in a brand's store the brand is
+          already known, so the card starts with the headline) */}
+      {inStore ? null : (
         // Ruling 423: the brand's logo where it has one (the card's label reads its name)
         <View style={u.ocLogo}>
           {hasLogoFile(o.brand.slug) ? (
@@ -934,6 +1076,7 @@ export function SearchField({
       >
         <Icon name="search" size={20} color={t.ink700} />
         <TextInput
+          maxFontSizeMultiplier={TEXT_CAP.ui}
           editable={!onOpen}
           ref={(el) => {
             input.current = el;
@@ -987,7 +1130,7 @@ export function BackRow({
       onPress={onPress}
       style={({ pressed }) => [bleed(join ? [u.back, u.backJoin] : u.back), pressed && pressedFx]}
     >
-      <Icon name="back" size={18} color={t.link} />
+      <Icon name={backIcon()} size={18} color={t.link} />
       <Text style={u.backText} numberOfLines={1}>
         {spelled && !/^back\b/i.test(label) ? `Back to ${label}` : label}
       </Text>
@@ -1202,7 +1345,10 @@ export const u = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: r.badge,
     overflow: 'hidden',
-    backgroundColor: t.tile,
+    // home-hero redesign: an outlined chip, no grey fill
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
     fontFamily: fontFamily.medium,
     fontSize: 12, // review P1 point 11
     color: t.ink700,
@@ -1211,9 +1357,12 @@ export const u = StyleSheet.create({
   oc: {
     gap: 6,
     padding: 14,
-    // redesign 09-12: a filled tile inside its card, no second outline
+    // home-hero redesign (owner 11-12-2026): no grey box inside the card; a white tile with a
+    // hairline edge (was the `band` fill)
     borderRadius: r.tile,
-    backgroundColor: t.band,
+    borderWidth: 1,
+    borderColor: t.line200,
+    backgroundColor: t.cardBg,
   },
   ocBrand: {
     fontFamily: fontFamily.semibold,
@@ -1296,15 +1445,15 @@ export const u = StyleSheet.create({
    * inside it, centred on the field, one colour and one hairline. Ruling 410: the band is the
    * light search band (t.searchBand) and the field is white (t.cardBg) with a grey edge.
    */
+  // Home preview (owner 11-12-2026): a white band, a soft grey rounded field, no edges
   searchBand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: t.searchBand,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line300,
+    paddingHorizontal: 12,
+    paddingTop: 2,
+    paddingBottom: 8,
+    backgroundColor: t.cardBg,
   },
   /** On Home the band is the top bar itself, which already draws the hairline. */
   searchBandTop: { paddingRight: 2, borderBottomWidth: 0 },
@@ -1318,11 +1467,9 @@ export const u = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     height: az.searchHeight,
-    paddingHorizontal: 10,
-    borderRadius: az.searchRadius,
-    borderWidth: 1,
-    borderColor: az.searchEdge,
-    backgroundColor: t.cardBg,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: homeHero.searchField,
   },
   searchInput: {
     flex: 1,

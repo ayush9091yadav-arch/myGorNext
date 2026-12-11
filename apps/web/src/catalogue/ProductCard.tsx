@@ -135,7 +135,7 @@ export function PriceFig({ amount, className }: { amount: string; className?: st
   return (
     <b className={cx('pf', className)}>
       {rupees(amount)}
-      <sup className="pf-p">
+      <sup className={cx('pf-p', paise === '00' && 'is-zero')}>
         <span className="pf-dot">.</span>
         {paise}
       </sup>

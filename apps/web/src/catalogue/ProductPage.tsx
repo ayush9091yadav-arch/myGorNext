@@ -19,7 +19,6 @@ import {
   SimilarResponse,
   aboutItem,
   accessoryGroups,
-  brandRule,
   brandSlugOf,
   callUrl,
   can,
@@ -29,6 +28,7 @@ import {
   shownFamilyValues,
   formatPhone,
   gstLine,
+  lastBoughtText,
   modelText,
   productRailItems,
   productRails,
@@ -42,17 +42,18 @@ import {
   type SimilarProduct,
 } from '@mygronext/shared';
 import { formatDmy } from '../account/format';
-import { Icon, type IconName } from '../account/icons';
+import { Icon } from '../account/icons';
 import { Report } from '../account/Report';
 import { CategoryTeamCard } from '../account/Team';
 import { useContactPhone } from '../contact';
 import { cx } from '../account/ui';
 import { useMe } from '../session';
+import { orderingOf } from '../orders/cart';
 import { AddToCart } from '../orders/AddToCart';
 import { BoughtTogether } from './BoughtTogether';
 import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpContent';
-import { BrandLogo } from './BrandLogo';
-import { WishButton } from '../orders/wish';
+import { WishHeart } from '../orders/wish';
+import { CartButtonLink } from '../orders/CartPage';
 import { ShareButton } from './ShareButton';
 import { PageBadges } from './Badges';
 import { BundleBlock, OfferStrip } from './BundleBlock';
@@ -82,6 +83,7 @@ import {
 import './catalogue.css';
 import './product-v2.css';
 import './pp-fill.css';
+import './pdp-web.css';
 import { useUsageView } from '../usage';
 
 /**
@@ -230,10 +232,19 @@ function Gallery({ p }: { p: Product }) {
   const track = useRef<HTMLUListElement>(null);
   const glyph = productGlyph(p.name, p.category);
 
+  const isNew = p.isNew ? (
+    <span className="gal-new" data-new="">
+      New
+    </span>
+  ) : null;
   if (ids.length === 0)
     return (
-      <div className="gal">
-        <Photo id={null} alt={p.name} glyph={glyph} className="gal-one" />
+      <div className="gal gal-none">
+        {/* no photo: the brand's initial on white, never a grey box */}
+        <div className="gal-initial" role="img" aria-label={p.name}>
+          {(p.brand.trim().charAt(0) || glyph.charAt(0)).toUpperCase()}
+        </div>
+        {isNew}
       </div>
     );
 
@@ -311,6 +322,7 @@ function Gallery({ p }: { p: Product }) {
             ))}
           </ul>
         )}
+        {isNew}
         <button type="button" className="gal-fullview" onClick={() => setFull(at)}>
           Click to see full view
         </button>
@@ -332,16 +344,26 @@ function Gallery({ p }: { p: Product }) {
 function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
   let body: ReactNode;
   if (p.price && p.price.amountInclGst !== null) {
+    const bought = lastBoughtText(p.lastBought);
     body = (
       <>
         {p.bundle && <p className="pp-label">Bundle price</p>}
+        {/* whole rupees, no raised paise digits */}
         <p className="pp-fig">
-          <PriceFig amount={p.price.amountInclGst} /> <span className="pp-gst">incl. GST</span>
+          <b className="pp-fig-n">{rupees(p.price.amountInclGst)}</b>{' '}
+          <span className="pp-gst">incl. GST</span>
         </p>
-        {/* review P1 point 39: the taxable value and the rate the firm was last billed; with no
-            known rate only "incl. GST" */}
         {p.gstPct ? <p className="pp-taxable">{gstLine(p.price.amountInclGst, p.gstPct)}</p> : null}
         {p.price.from && <p className="pp-from">Price since {formatDmy(p.price.from)}</p>}
+        <ProductSchemes id={p.id} line />
+        {bought && p.lastBought && p.lastBought.units !== null && (
+          <p className="pp-bought">
+            <a href="#bought">
+              You bought {p.lastBought.units} · last on {formatDmy(p.lastBought.on)}{' '}
+              <span aria-hidden="true">›</span>
+            </a>
+          </p>
+        )}
       </>
     );
   } else if (p.price) {
@@ -361,6 +383,32 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
     <section className="pp-price" aria-label="Price">
       {body}
     </section>
+  );
+}
+
+/** The slim top bar: back on the left; share, wish list heart and the cart with its count. */
+function TopBar({
+  p,
+  back,
+  ordering,
+}: {
+  p: Product;
+  back: { href: string; label: string };
+  ordering: boolean;
+}) {
+  return (
+    <div className="pdp-bar">
+      {/* Ruling 450: a back link that reads as one ("Back to Home") */}
+      <a className="crumb" href={back.href}>
+        <Icon name="chevron" size={16} className="crumb-ic" />
+        {backText(back.label)}
+      </a>
+      <div className="pdp-bar-r">
+        <ShareButton product={p} />
+        <WishHeart productId={p.id} name={p.name} inline />
+        {ordering && <CartButtonLink />}
+      </div>
+    </div>
   );
 }
 
@@ -626,28 +674,13 @@ function Together({ p }: { p: Product }) {
   return <BoughtTogether key={p.id} p={p} others={picks} title="Accessories for this item" />;
 }
 
-/**
- * Owner 28-11 (amazon.in's icon row under the offers): what buying from GroNext gives, facts only.
- */
-function ServiceRow({ warranty }: { warranty: string | null }) {
+/** What buying from GroNext gives, facts only, as one grey line. */
+function ServiceLine({ warranty }: { warranty: string | null }) {
   const w = specValue(warranty);
-  const items: { icon: IconName; text: string }[] = [
-    { icon: 'truck', text: 'Delivered by GroNext' },
-    { icon: 'invoice', text: 'GST invoice' },
-    { icon: 'check', text: w ? `Warranty ${w}` : 'Brand warranty' },
-    { icon: 'repeat', text: 'Service help via GroNext team' },
-  ];
   return (
-    <ul className="pp-svc" aria-label="With this product">
-      {items.map((x) => (
-        <li key={x.text}>
-          <span className="pp-svc-ic" aria-hidden="true">
-            <Icon name={x.icon} size={20} />
-          </span>
-          <span className="pp-svc-t">{x.text}</span>
-        </li>
-      ))}
-    </ul>
+    <p className="pp-svc-line">
+      Delivered by GroNext · GST invoice · {w ? `Warranty ${w}` : 'Brand warranty'}
+    </p>
   );
 }
 
@@ -702,131 +735,78 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   const specs = productSpecs(p, CATEGORY_NAME[p.category]);
   const partNo = specValue(p.partNo);
   const about = aboutItem(p.name);
-  const rule = brandRule(p.brandSlug);
+  const glance = specs.filter(([k]) => k !== 'Full name').slice(0, 6);
   return (
     <article className="page pp pdp" aria-labelledby="t-product">
-      {/* Ruling 450: a back link that reads as one ("Back to Home"), never a second Home button
-          beside the tab bar's */}
-      <a className="crumb" href={back.href}>
-        <Icon name="chevron" size={16} className="crumb-ic" />
-        {backText(back.label)}
-      </a>
+      <TopBar p={p} back={back} ordering={orderingOf(me).place} />
       <div className="pp-top pdp-top">
         <div className="pp-media">
           <Gallery p={p} />
-          {/* Ruling 450: Share on the photo's top-right corner, as Amazon's */}
-          <ShareButton product={p} />
         </div>
         <div className="pp-info">
-          <div className="pp-brandrow">
-            {/* Ruling 418: Amazon's "Visit the HP store" under the brand's name. */}
-            {p.brandSlug ? (
-              <a
-                className={cx('pp-brand pp-store', rule !== null && 'has-rule')}
-                href={brandHash(p.brandSlug)}
-                style={rule !== null ? ({ '--pp-rule': rule } as CSSProperties) : undefined}
-              >
-                {/* Ruling 429: the brand's 4 px colour block and its logo on a chip */}
-                <BrandLogo slug={p.brandSlug} box={{ w: 52, h: 18 }} fill={0.9} decorative />
-                <span className="pp-store-label">{productStoreLabel(p.brand)}</span>
-              </a>
-            ) : (
-              <p className="pp-brand">{p.brand}</p>
-            )}
-          </div>
-          {/* review P1 point 40: brand, family and model; the whole name for screen readers and
-              in the Specifications table */}
-          {/* owner 28-11 ("proper description from SAP, complete item name"): the item's whole SAP
-              name as the title, as amazon.in shows the full listing title */}
+          {/* Ruling 418: "Visit the GroNext HP store" as a small ink link above the title */}
+          {p.brandSlug ? (
+            <a className="pp-store-link" href={brandHash(p.brandSlug)}>
+              {productStoreLabel(p.brand)}
+            </a>
+          ) : (
+            <p className="pp-brand">{p.brand}</p>
+          )}
+          {/* owner 28-11: the item's whole SAP name as the title */}
           <h1 id="t-product" className="pp-name" tabIndex={-1}>
             {p.name}
           </h1>
-          {/* Ruling 408: every badge that applies. */}
-          <PageBadges p={p} />
           {(model || partNo) && (
-            <ul className="pp-chips" aria-label="Identifiers">
-              {model && (
-                <li className="pp-chip">
-                  <span>Model</span> {model}
-                </li>
-              )}
-              {partNo && (
-                <li className="pp-chip">
-                  <span>Part</span> {partNo}
-                </li>
-              )}
-            </ul>
+            <p className="pp-ids">
+              {[model && `Model ${model}`, partNo && `Part ${partNo}`].filter(Boolean).join(' · ')}
+            </p>
           )}
-          {/* owner 28-11 ("ours looks very empty", amazon.in): the price under the title too, and
-              the product's key facts as Amazon's short table, before the offers */}
-          {priced && !p.priceWithheld && p.price?.amountInclGst != null && (
-            <div className="pp-cprice">
-              <p className="pp-cprice-fig">
-                <PriceFig amount={p.price.amountInclGst} />{' '}
-                <span className="pp-gst">incl. GST</span>
-              </p>
-              {p.gstPct ? (
-                <p className="pp-cprice-tax">{gstLine(p.price.amountInclGst, p.gstPct)}</p>
-              ) : null}
-            </div>
-          )}
-          {specs.length > 0 && (
+          {/* Ruling 408: every badge that applies ("New" sits over the photo instead). */}
+          <PageBadges p={{ ...p, isNew: false }} />
+          <PriceBlock p={p} priced={priced} />
+          <ServiceLine warranty={p.warranty} />
+          {glance.length > 0 && (
             <table className="pp-keys" aria-label="Key facts">
               <tbody>
-                {specs
-                  .filter(([k]) => k !== 'Full name')
-                  .slice(0, 8)
-                  .map(([k, v]) => (
-                    <tr key={k}>
-                      <th scope="row">{k}</th>
-                      <td>{v}</td>
-                    </tr>
-                  ))}
+                {glance.map(([k, v]) => (
+                  <tr key={k}>
+                    <th scope="row">{k}</th>
+                    <td>{v}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           )}
           <OfferStrip p={p} />
-          <ServiceRow warranty={p.warranty} />
+          <FamilyPicker p={p} />
         </div>
-        {/* Ruling 424 / owner 27-11: the buy box, Amazon style */}
+        {/* Ruling 424 / owner 27-11: the buy box, held in view */}
         <div className="pp-buy" ref={buyBox}>
-          <PriceBlock p={p} priced={priced} />
-          {/* owner 28-11 (Amazon's "Ships from / Sold by"): who sends and bills it */}
+          {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
+          <AddToCart
+            productId={p.id}
+            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+          />
           <dl className="pp-sold">
             <dt>Ships from</dt>
             <dd>GroNext</dd>
             <dt>Sold by</dt>
             <dd>GroNext, GST invoice</dd>
           </dl>
-          {/* GroNext's scheme line (owner 04-12-2026): the live schemes naming this product */}
-          <ProductSchemes id={p.id} />
-          {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
-          <AddToCart
-            select
-            productId={p.id}
-            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
-          />
-          {/* Ruling 400: every role may keep a Wish List. */}
-          <WishButton productId={p.id} name={p.name} />
           <CallDesk />
         </div>
         <div className="pp-mid">
-          <FamilyPicker p={p} />
           <TopHighlights p={p} />
           <AboutItem points={about} />
           <HpAbout hp={p.hp} />
           <ProductExtras product={p} />
-          <button type="button" className="pp-report" onClick={() => setReporting(true)}>
-            <Icon name="help" size={16} />
-            Report an issue with this product
-          </button>
         </div>
       </div>
       <div className="pdp-below">
         <Together p={p} />
         <section className="pp-specs pdp-sec" aria-labelledby="h-specs">
           <h2 id="h-specs" className="pdp-sec-title">
-            Specifications
+            All specifications
           </h2>
           {/* one table; a computer lays its rows out in two columns (CSS), top to bottom */}
           <table
@@ -848,6 +828,11 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
         <HpDocuments hp={p.hp} />
         <HpGoesWith hp={p.hp} />
         <ProductRails p={p} />
+        <p className="pp-report-row">
+          <button type="button" className="pp-report" onClick={() => setReporting(true)}>
+            Report an issue with this product
+          </button>
+        </p>
       </div>
       <CategoryTeamCard category={p.category} lead="Need details?" />
       <CatalogueAsOf asOf={q.asOf} />

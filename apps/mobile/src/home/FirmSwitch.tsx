@@ -4,7 +4,6 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,8 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { confirmNative } from '../ui/confirm';
+import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import { ToastIn } from '../ui/Toast';
 import {
@@ -62,7 +63,7 @@ export function OrderingForRow({
 }) {
   const body = (
     <>
-      <Icon name="building" size={18} color={t.ink700} />
+      <Icon name="building" size={16} color={t.ink700} />
       <Text style={f.lineText} numberOfLines={1}>
         <Text style={f.lineLabel}>{label} </Text>
         <Text style={f.lineName}>{name}</Text>
@@ -358,7 +359,18 @@ export function FirmSheet({
         <FirmSheetBody
           v={v}
           onTerm={setTerm}
-          onPick={(x) => (items > 0 ? setAsking(x) : go(x))}
+          onPick={(x) => {
+            if (items === 0) return go(x);
+            // native feel: the phone's own dialog; the in-sheet question on the web build
+            const asked = confirmNative({
+              title: 'Switch store?',
+              message: switchConfirmText(items, me.firm.name, x.name),
+              ok: 'Switch',
+              cancel: 'Stay',
+              onOk: () => go(x),
+            });
+            if (!asked) setAsking(x);
+          }}
           onSwitch={() => asking && go(asking)}
           onStay={() => setAsking(null)}
           onClose={onClose}
@@ -488,17 +500,18 @@ const f = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     // Owner 27-11 (Amazon's "Deliver to" line): 40 pt, white, an 18 pt icon and 14 pt words
-    minHeight: 40,
-    paddingLeft: 14,
+    // Home preview (owner 11-12-2026): one small line under the search, in the white header
+    minHeight: 36,
+    paddingLeft: 16,
     paddingRight: 4,
     backgroundColor: t.surface,
     borderBottomWidth: 1,
     borderBottomColor: t.line200,
   },
-  lineMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
-  lineText: { flexShrink: 1, fontSize: 14 },
-  lineLabel: { fontFamily: fontFamily.regular, fontSize: 14, color: GREY },
-  lineName: { fontFamily: fontFamily.semibold, fontSize: 14, color: INK },
+  lineMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  lineText: { flexShrink: 1, fontSize: 13 },
+  lineLabel: { fontFamily: fontFamily.regular, fontSize: 13, color: GREY },
+  lineName: { fontFamily: fontFamily.semibold, fontSize: 13, color: INK },
   caret: { transform: [{ rotate: '90deg' }] },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,17,17,0.45)' },
   outside: { flex: 1 },

@@ -1,7 +1,10 @@
+import { TEXT_CAP } from '../ui/ds';
 import { MOTION } from '../ui/motion';
 import { PressScale } from '../ui/PressScale';
 import { createContext, useContext, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { backIcon, backWords, isAndroid } from '../ui/platform';
+import { Pressable } from '../ui/Press';
 import { Band } from '../ui/Bleed';
 import {
   AGEING_KEYS,
@@ -13,6 +16,7 @@ import {
   type Ageing,
   type AgeingKey,
   type Badge,
+  peekCardWidth,
 } from '@mygronext/shared';
 import { cardGap, cardShadow, fontFamily, home, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
@@ -20,6 +24,9 @@ import { card, cardPad, sp, type, pressedFx } from '../ui/ds';
 import { Icon } from './icons';
 import type { AccountQuery } from './useAccountQuery';
 import { useCallUrl } from '../contact';
+import { usePaneContentWidth } from '../ui/PaneWidth';
+import { layoutClass } from '../ui/layout';
+import type { ViewStyle } from 'react-native';
 
 /**
  * A white sheet (t.cardBg) on the grey-white page, parted by a t.cardGap band (Ruling 410,
@@ -53,6 +60,34 @@ function useFlatSheet(): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Home rows (owner 11-12-2026, "the row is overflowing"): every sideways row on Home runs inside
+ * its white card, from the card's inner inset to the card's own edge (the card clips it), with
+ * whole cards and a clean ~24 pt peek of the next one. `phone` whole cards on a phone; a wide
+ * window shows `wide` (medium) or `wide + 1` (expanded). `scroll` goes on the ScrollView, `content`
+ * on its content container, `width` is each card's.
+ */
+export function useCardRow(
+  phone: number,
+  wide = phone + 1,
+): { width: number; scroll: ViewStyle; content: ViewStyle; peek: number } {
+  const cw = usePaneContentWidth();
+  const pad = useSheetPad();
+  const flat = useFlatSheet();
+  const inset = flat ? 16 : pad > 0 ? 16 + pad : sp.gutter;
+  const row = flat ? cw : cw - 2 * sp.page;
+  const c = layoutClass(cw);
+  const full = c === 'compact' ? phone : c === 'medium' ? wide : wide + 1;
+  const gap = 10;
+  const width = peekCardWidth(row, full, { inset, gap, peek: 24 });
+  return {
+    width,
+    peek: 24,
+    scroll: { marginHorizontal: -inset },
+    content: { gap, paddingHorizontal: inset },
+  };
 }
 
 export function Sheet({
@@ -144,25 +179,39 @@ export function PageHead({
   backLabel?: string;
   children?: ReactNode;
 }) {
+  // native feel (owner 11-12-2026): Android's top app bar (an arrow, the title beside it, 56 dp);
+  // iOS's navigation bar ("‹ You" at the left, the title centred)
+  const android = isAndroid();
   return (
     <Band style={s.pageHead}>
-      <View style={s.pageRow}>
+      <View style={[s.pageRow, android ? s.pageRowAndroid : onBack && s.pageRowIos]}>
         {onBack && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Back to ${backLabel}`}
             onPress={onBack}
-            style={({ pressed }) => [s.pageBack, pressed && pressedFx]}
+            style={({ pressed }) => [s.pageBack, !android && s.pageBackIos, pressed && pressedFx]}
             hitSlop={4}
           >
-            <Icon name="back" size={20} color={t.ink900} />
+            <Icon name={backIcon()} size={android ? 24 : 22} color={t.ink900} />
+            {!android && (
+              <Text style={s.pageBackText} numberOfLines={1}>
+                {backWords(backLabel)}
+              </Text>
+            )}
           </Pressable>
         )}
-        <Text style={s.pageTitle} accessibilityRole="header" numberOfLines={1}>
+        <Text
+          style={[s.pageTitle, !android && onBack && s.pageTitleIos]}
+          accessibilityRole="header"
+          numberOfLines={1}
+        >
           {title}
         </Text>
       </View>
-      {sub !== undefined && <Text style={[s.pageSub, onBack && s.pageSubIn]}>{sub}</Text>}
+      {sub !== undefined && (
+        <Text style={[s.pageSub, onBack && android && s.pageSubIn]}>{sub}</Text>
+      )}
       {children}
     </Band>
   );
@@ -190,9 +239,12 @@ export function SectionHeader({
   return (
     <View style={s.secHead}>
       <View style={s.secLead}>
-        {/* owner 27-11 (Amazon): no accent bar; `accent` is kept for the callers */}
-        {accent && null}
-        <Text style={[s.secTitle, quiet && s.secTitleQuiet]} accessibilityRole="header">
+        {/* owner 27-11 (Amazon): no accent bar; `accent` marks a Home section's header */}
+        <Text
+          maxFontSizeMultiplier={TEXT_CAP.ui}
+          style={[s.secTitle, accent && s.secTitleHome, quiet && s.secTitleQuiet]}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
       </View>
@@ -203,8 +255,10 @@ export function SectionHeader({
           style={({ pressed }) => [s.seeAll, pressed && pressedFx]}
           hitSlop={6}
         >
-          <Text style={[s.seeAllText, quiet && s.seeAllQuiet]}>{link}</Text>
-          <Icon name="chevron" size={16} color={quiet ? t.link : t.link} />
+          <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[s.seeAllText, quiet && s.seeAllQuiet]}>
+            {link}
+          </Text>
+          <Icon name="chevron" size={16} color={quiet ? t.link : t.ink900} />
         </Pressable>
       )}
     </View>
@@ -337,22 +391,17 @@ export function istParts(iso: string): { date: string; time: string } {
   return { date: formatDmy(d.slice(0, 10)), time: d.slice(11, 16) };
 }
 
-/** A quiet "Updated" line; a tinted note only when the figures are over an hour old (C20). */
+/**
+ * A quiet "Updated dd-mm-yyyy, hh:mm" line when the figures are over an hour old (C20). Owner
+ * 11-12-2026 ("No need to show this"): the tinted "These figures were last updated … may not
+ * include today's latest entries." box is gone; only the grey line stays.
+ */
 export function AsOf({ asOf }: { asOf: string }) {
   const { date, time } = istParts(asOf);
   const old = Date.now() - new Date(asOf).getTime() > HOUR_MS;
   if (!old) return null;
   return (
     <View style={s.asof}>
-      {old && (
-        <View style={s.note} accessibilityRole="alert">
-          <Icon name="clock" size={18} color={t.amber800} />
-          <Text style={s.noteText}>
-            These figures were last updated at {time} and may not include today&apos;s latest
-            entries.
-          </Text>
-        </View>
-      )}
       <Text style={s.asofLine}>
         Updated {date}, {time}
       </Text>
@@ -407,8 +456,14 @@ export function Chip({
       onPress={onPress}
       style={[s.chip, on && s.chipOn]}
     >
-      <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>
-      {count != null && <Text style={[s.chipN, on && s.chipNOn]}>{count}</Text>}
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[s.chipText, on && s.chipTextOn]}>
+        {label}
+      </Text>
+      {count != null && (
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[s.chipN, on && s.chipNOn]}>
+          {count}
+        </Text>
+      )}
     </PressScale>
   );
 }
@@ -431,7 +486,9 @@ export function Pill({
       onPress={onPress}
       style={s.pill}
     >
-      <Text style={s.pillText}>{busy ? 'Please wait…' : label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={s.pillText}>
+        {busy ? 'Please wait…' : label}
+      </Text>
     </PressScale>
   );
 }
@@ -494,6 +551,21 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
   },
   pageTitle: { flexShrink: 1, ...type.title },
+  // Android's top app bar: 56 dp, the arrow in a 48 dp target, the title 16 dp after it
+  pageRowAndroid: { minHeight: 56, gap: 8 },
+  // iOS's navigation bar: the back at the left, the title centred over the whole bar
+  pageRowIos: { justifyContent: 'center', minHeight: 44 },
+  pageBackIos: {
+    position: 'absolute',
+    left: 0,
+    zIndex: 1,
+    width: 'auto',
+    flexDirection: 'row',
+    paddingRight: 8,
+    gap: 0,
+  },
+  pageBackText: { fontFamily: fontFamily.regular, fontSize: 17, color: t.ink900, maxWidth: 110 },
+  pageTitleIos: { paddingHorizontal: 100, textAlign: 'center', fontSize: 17, lineHeight: 22 },
   pageSub: {
     paddingLeft: 8,
     fontFamily: fontFamily.regular,
@@ -510,10 +582,13 @@ export const s = StyleSheet.create({
     marginBottom: 10,
   },
   secTitle: { ...type.section, color: t.btnText },
+  // owner 11-12-2026: Home's section titles a step smaller and lighter (with the small text link)
+  secTitleHome: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22 },
   secTitleQuiet: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 21 },
   secLead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   seeAll: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
-  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  // Home preview (owner 11-12-2026): links on Home are dark, not teal
+  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   seeAllQuiet: { fontFamily: fontFamily.medium, color: t.link },
   tchip: {
     minWidth: 30,

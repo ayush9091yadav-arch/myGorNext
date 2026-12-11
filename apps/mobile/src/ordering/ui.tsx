@@ -1,13 +1,15 @@
+import { TEXT_CAP } from '../ui/ds';
 import { PressScale } from '../ui/PressScale';
 import { SwapIn } from '../ui/Fill';
 import { useContext, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { Band } from '../ui/Bleed';
 import { LINE_MAX_UNITS, ORDER_STATE_LABELS, type OrderState } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { card, cardPad, type, pressedFx } from '../ui/ds';
-import { tap, warning } from '../haptics';
+import { select, tap, warning } from '../haptics';
 import { OrderingContext, keptOnPhone } from './context';
 import { cartBadge, clampUnits, stateTone, typedUnits } from './model';
 import { actionMaxNow } from '../ui/useLayout';
@@ -67,13 +69,20 @@ export function Stepper({
                 onDelete?.();
               }
             : () => {
-                tap();
+                // native feel: a units step is a selection tick (Taptic / Android segment tick)
+                select();
                 onUnits(min === 0 && units <= 1 ? 0 : clampUnits(units - 1));
               }
         }
         style={({ pressed }) => [o.stepBtn, less && o.stepOff, pressed && pressedFx]}
       >
-        {bin ? <Icon name="trash" size={20} /> : <Text style={o.stepSign}>−</Text>}
+        {bin ? (
+          <Icon name="trash" size={20} />
+        ) : (
+          <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={o.stepSign}>
+            −
+          </Text>
+        )}
       </Pressable>
       {/* uncontrolled: a new figure from the cart remounts it (key) */}
       <TextInput
@@ -95,12 +104,14 @@ export function Stepper({
         accessibilityState={{ disabled: more }}
         disabled={more}
         onPress={() => {
-          tap();
+          select();
           onUnits(clampUnits(units + 1));
         }}
         style={({ pressed }) => [o.stepBtn, more && o.stepOff, pressed && pressedFx]}
       >
-        <Text style={o.stepSign}>+</Text>
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={o.stepSign}>
+          +
+        </Text>
       </Pressable>
     </View>
   );
@@ -142,7 +153,9 @@ export function Btn({
         maxW !== undefined && { maxWidth: maxW },
       ]}
     >
-      <Text style={o.btnText}>{label}</Text>
+      <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={o.btnText}>
+        {label}
+      </Text>
     </PressScale>
   );
 }
@@ -282,7 +295,7 @@ export function QuickAdd({
       ]}
     >
       <SwapIn swap={state}>
-        <Text style={[o.quickText, big && o.quickBigText]}>
+        <Text maxFontSizeMultiplier={TEXT_CAP.ui} style={[o.quickText, big && o.quickBigText]}>
           {state === 'busy'
             ? 'Adding…'
             : state === 'added'

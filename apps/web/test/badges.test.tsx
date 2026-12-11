@@ -94,15 +94,10 @@ describe('Ruling 408: badges on product cards (web)', () => {
     await screen.findByRole('heading', { level: 1 });
     const list = screen.getByRole('list', { name: 'Product badges' });
     expect(list).toHaveClass('bdg-page');
-    expect(badgesOf(list)).toEqual([
-      'Bestseller',
-      'New',
-      'Back in stock',
-      'Bundle',
-      'Customer offer',
-    ]);
-    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
-    expect(within(list).getByText('New launch')).toHaveClass('sr-only');
+    expect(badgesOf(list)).toEqual(['Bestseller', 'Back in stock', 'Bundle']);
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    // web redesign: "New" sits over the photo, not in the badge list
+    expect(document.querySelector('.gal-new')).toHaveTextContent('New');
   });
 
   it('the Bestsellers quick chip and Show only box filter the list (best=1)', async () => {

@@ -542,3 +542,95 @@
     display: none;
   }
 }
+
+/* Home's compact scheme cards (owner 11-12-2026): a row of small cards, about 272 x 128 */
+.sch-mini-row {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 4px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.sch-mini-row::-webkit-scrollbar {
+  display: none;
+}
+.sch-mini-li {
+  flex: 0 0 272px;
+}
+.sch-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 124px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-200);
+  border-radius: 14px;
+  background: var(--card-bg);
+  color: var(--ink-900);
+  text-decoration: none;
+  transition: border-color 160ms;
+}
+.sch-mini:hover {
+  border-color: var(--ink-500);
+}
+.sch-mini:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.sch-mini-title {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sch-mini-barrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sch-mini-bar {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-200);
+}
+.sch-mini-bar i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--green-700);
+}
+.sch-mini-count {
+  color: var(--ink-700);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sch-mini-next {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sch-mini-tag {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--line-200);
+  color: var(--ink-700);
+  font-size: 12px;
+  font-weight: 500;
+}
+.sch-mini-tag.is-last {
+  background: var(--red-50);
+  color: var(--red-700);
+  font-weight: 600;
+}

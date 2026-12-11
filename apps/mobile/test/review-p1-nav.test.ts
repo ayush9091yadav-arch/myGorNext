@@ -204,7 +204,7 @@ describe('review P1 point 64: one error block', () => {
       /q\.state === 'error'\)\s*return \(\s*<Sheet label="Shop">\s*<SectionHeader title="Shop" \/>\s*<ErrorState what="The catalogue"/,
     );
     expect(src('account/HomeScreen.tsx')).toMatch(
-      /<Sheet label="Your account">\s*<SectionHeader accent title="Your account" \/>\s*<Notice q=\{q\} \/>/,
+      /<Sheet label="Total Receivable">\s*<SectionHeader accent title="Total Receivable" \/>\s*<Notice q=\{q\} \/>/,
     );
     const orders = src('ordering/OrdersScreen.tsx');
     expect(orders).toMatch(/<ErrorState what="Your orders"/);
@@ -214,11 +214,11 @@ describe('review P1 point 64: one error block', () => {
 });
 
 describe('review P1 point 66 and the busy screen: the standard yellow main button', () => {
-  it('the login Button is #FFD814 (btnPrimary), pressed #F7CA00, never the logo gold', () => {
+  it('the login Button is #F49A0F (btnPrimary, the logo orange, owner 11-12), pressed #DC8A0C, never the logo gold', () => {
     const tree = render(login.Button, { label: 'Get code', onPress: vi.fn() });
     const btn = all(tree).find((e) => e.type === 'Pressable');
-    expect(styleOf(btn)['backgroundColor']).toBe('#FFD814');
-    expect(styleOf(btn, true)['backgroundColor']).toBe('#F7CA00');
+    expect(styleOf(btn)['backgroundColor']).toBe('#F49A0F');
+    expect(styleOf(btn, true)['backgroundColor']).toBe('#DC8A0C');
     const label = all(tree).find((e) => e.type === 'Text');
     expect(flatten(label?.props['style'] as never)['color']).toBe(t.btnText);
     expect(src('login/ui.tsx')).not.toMatch(/ink\.yellow|#F7A70B/);

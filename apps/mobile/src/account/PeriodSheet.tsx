@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { formatDmy, rangeLabel } from '@mygronext/shared';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';

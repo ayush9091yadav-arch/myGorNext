@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import Svg, { Circle, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import {

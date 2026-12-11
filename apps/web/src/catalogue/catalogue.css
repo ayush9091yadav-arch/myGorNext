@@ -17,6 +17,11 @@
 /* Ruling 422: the photo fills the box whatever its shape (a phone card's box is 5:4), so a tall
    photo is shown whole, never cut at the bottom. Ruling 433 (point 78): the thumbnail is trimmed to
    the product, so the product's longer side fills 86% of the box, centred */
+/* home-hero redesign (owner 11-12-2026): a photo sits on white everywhere, as Home's tiles; a box
+   with no photo keeps the grey with its icon */
+.ph-box:has(> img) {
+  background: var(--card-bg, #fff);
+}
 .ph-box img {
   position: absolute;
   inset: 0;

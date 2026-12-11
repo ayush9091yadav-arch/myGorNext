@@ -451,7 +451,10 @@ describe('the screens on the stack (Ruling 388)', () => {
     // Push/pop, the tab fade and the swipe's settle (one helper since Ruling 449).
     expect(view.match(/useNativeDriver: true/g)?.length).toBeGreaterThanOrEqual(3);
     const pkg = readFileSync(join(import.meta.dirname, '../package.json'), 'utf8');
-    expect(pkg).not.toMatch(/react-navigation|gesture-handler|reanimated|expo-router/);
+    expect(pkg).not.toMatch(/react-navigation|expo-router/);
+    // native feel wave 2 (owner 11-12-2026): gesture-handler and reanimated are optional native
+    // modules, loaded only through native/optional.ts, never imported by the stack
+    expect(view).not.toMatch(/gesture-handler|reanimated/);
   });
 
   it('no pull-to-refresh anywhere, like Amazon (owner 23-11-2026)', () => {

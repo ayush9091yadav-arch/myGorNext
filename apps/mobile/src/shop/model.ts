@@ -219,6 +219,10 @@ export interface ShopNav {
   /** Schemes (owner 04-12-2026): open a scheme (the product page's scheme line). */
   /** Null opens the schemes list ("+N more schemes", ruling 07-12-2026). */
   scheme?: (code: string | null) => void;
+  /** Product page redesign (owner 11-12-2026): the top bar's search (opens the search screen). */
+  search?: () => void;
+  /** Product page redesign: the top bar's cart (the Cart tab). */
+  cart?: () => void;
 }
 
 /**

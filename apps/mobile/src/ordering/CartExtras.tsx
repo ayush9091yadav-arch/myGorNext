@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   HomeRecentResponse,
   ProductResponse,

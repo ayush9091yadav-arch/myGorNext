@@ -10,8 +10,6 @@ import {
 } from 'react';
 import {
   Image,
-  Platform,
-  Pressable,
   Share,
   StyleSheet,
   Text,
@@ -20,6 +18,8 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
+import { shareIcon } from '../ui/platform';
+import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
@@ -895,7 +895,7 @@ function Bar({
         onPress={() => void shareStore(d)}
         style={({ pressed }) => [b.iconBtn, pressed && pressedFx]}
       >
-        <Icon name={Platform.OS === 'android' ? 'share-android' : 'share'} size={22} />
+        <Icon name={shareIcon()} size={22} />
       </Pressable>
       <SheetPresence show={menu}>
         {menu && (

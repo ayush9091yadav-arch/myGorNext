@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useReadable } from '../ui/Readable';
 import { HowToPay, HowToPayGeneral } from './HowToPay';
 import { RecentInvoices } from './RecentInvoices';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { Band, EdgeList, EdgeScroll } from '../ui/Bleed';
 import {
   OutstandingResponse,

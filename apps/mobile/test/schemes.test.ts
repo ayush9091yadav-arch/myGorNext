@@ -8,7 +8,8 @@ import {
   type SchemeCard,
   type SchemePopup,
 } from '@mygronext/shared';
-import { rnMock } from './rn-shim';
+import { flatten, rnMock } from './rn-shim';
+import { t } from '@mygronext/ui';
 
 // GroNext Schemes on the phone (owner 04-12-2026). Every code and figure is synthetic.
 
@@ -234,6 +235,41 @@ describe('a scheme card', () => {
     );
     expect(code).toMatch(/if \(!may \|\| cards\.length === 0\) return null;/);
     expect(code).toMatch(/homeSchemes\(q\.data\.schemes\)/);
+  });
+
+  it("Home's compact card (owner 11-12-2026; second pass: name and next step in up to 2 lines): slim bar with the count, one next-step line, the tag; no estimate", () => {
+    const onOpen = vi.fn();
+    const tree = render(sc.SchemeMiniCard, { card: card(), onOpen });
+    const text = textOf(tree);
+    for (const w of [
+      'LED TV: buy 6, get 1 free',
+      '14 / 18',
+      'Add 4 more for 1 free',
+      '15 days left',
+    ])
+      expect(text).toContain(w);
+    expect(text).not.toMatch(/Estimated|to be confirmed|Reach the target|Valid till/);
+    const title = all(tree).find(
+      (e) => e.type === 'Text' && textOf(e) === 'LED TV: buy 6, get 1 free',
+    );
+    expect(title?.props['numberOfLines']).toBe(2);
+    const next = all(tree).find((e) => e.type === 'Text' && textOf(e) === 'Add 4 more for 1 free');
+    expect(next?.props['numberOfLines']).toBe(2);
+    const bar = all(tree).find((e) => e.props['accessibilityRole'] === 'progressbar');
+    expect(flatten(bar?.props['style'] as never)['height']).toBe(4);
+    (all(tree).find((e) => e.type === 'Pressable')?.props['onPress'] as () => void)();
+    expect(onOpen).toHaveBeenCalledWith('SCH-A');
+    // red only on the last day
+    const last = render(sc.SchemeMiniCard, { card: card({ daysLeft: 0 }), onOpen });
+    const tag = all(last).find((e) => e.type === 'Text' && textOf(e) === 'Last day');
+    expect(flatten(tag?.props['style'] as never)['color']).toBe(t.red700);
+    const soon = render(sc.SchemeMiniCard, { card: card({ daysLeft: 2 }), onOpen });
+    const tag2 = all(soon).find((e) => e.type === 'Text' && textOf(e) === '2 days left');
+    expect(flatten(tag2?.props['style'] as never)['color']).not.toBe(t.red700);
+    // Home uses the compact cards in a sideways row
+    expect(src('schemes/SchemesScreen.tsx')).toMatch(
+      /<ScrollView\s+horizontal[\s\S]{0,300}<SchemeMiniCard[^>]*width=\{row\.width\}/,
+    );
   });
 });
 

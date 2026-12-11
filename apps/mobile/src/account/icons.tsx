@@ -13,6 +13,7 @@ export type IconName =
   | 'phone'
   | 'bell'
   | 'chevron'
+  | 'arrow'
   | 'invoice'
   | 'creditNote'
   | 'goodsReturn'
@@ -44,6 +45,7 @@ export type IconName =
   | 'monitor'
   | 'box'
   | 'back'
+  | 'arrow-back'
   | 'download'
   | 'close'
   | 'trash'
@@ -193,6 +195,8 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Path {...st} d="M18.5 15.5v4M16.5 17.5h4" />
           </>
         );
+      case 'arrow':
+        return <Path {...st} d="M5 12h13.5M13 6.5l5.5 5.5-5.5 5.5" />;
       case 'chevron':
         return <Path {...st} d="m9.5 6 6 6-6 6" />;
       case 'invoice':
@@ -446,6 +450,9 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
         );
       case 'back':
         return <Path {...st} d="m14.5 6-6 6 6 6" />;
+      // native feel: Android's back (Material "arrow_back"); iOS keeps the chevron above
+      case 'arrow-back':
+        return <Path {...st} d="M19.5 12h-15M10.5 18l-6-6 6-6" />;
       case 'download':
         return <Path {...st} d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />;
       case 'close':

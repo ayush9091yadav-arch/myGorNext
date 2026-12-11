@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   BOUGHT_TOGETHER_MIN,
   boughtTogetherSelection,

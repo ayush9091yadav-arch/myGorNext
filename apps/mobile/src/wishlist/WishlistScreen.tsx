@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   cardList,
@@ -19,7 +20,16 @@ import { queryCache } from '../offline/cache';
 import { OrderingContext, keptOnPhone } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
-import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
+import {
+  BackRow,
+  CATEGORY_GLYPH,
+  CardPrice,
+  ClampedName,
+  Photo,
+  SpecText,
+  WholePrice,
+  u,
+} from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
 import { EmptyState } from '../ui/EmptyState';
 import { SkeletonListRows } from '../ui/Skeleton';
@@ -93,8 +103,45 @@ export function WishButtonView({
   );
 }
 
+/**
+ * Product page redesign (owner 11-12-2026): the heart alone in the page's top bar, red and filled
+ * when the product is on the Wish List. A problem's words go to `onError` (the page shows them).
+ */
+export function WishHeartView({
+  on,
+  busy,
+  onPress,
+}: {
+  on: boolean;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={on ? 'Remove from your Wish List' : 'Add to Wish List'}
+      accessibilityState={{ selected: on, busy, disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => [w.heart, pressed && pressedFx]}
+    >
+      <Icon name="heart" size={22} color={on ? t.red700 : t.ink900} filled={on} />
+    </Pressable>
+  );
+}
+
 /** The product page's heart, with its state from the list. */
-export function WishButton({ productId }: { productId: string }) {
+export function WishButton({
+  productId,
+  icon = false,
+  onError,
+}: {
+  productId: string;
+  /** The top bar's heart alone (no words). */
+  icon?: boolean;
+  onError?: (text: string) => void;
+}) {
   const q = useWishlist();
   const row = wishRowOf(q.data, productId);
   const [busy, setBusy] = useState(false);
@@ -108,10 +155,12 @@ export function WishButton({ productId }: { productId: string }) {
       else await wishlistApi.add(productId);
     } catch (err) {
       setError(wishErrorText(err));
+      onError?.(wishErrorText(err));
     } finally {
       setBusy(false);
     }
   };
+  if (icon) return <WishHeartView on={row !== null} busy={busy} onPress={() => void toggle()} />;
   return (
     <WishButtonView on={row !== null} busy={busy} error={error} onPress={() => void toggle()} />
   );
@@ -219,8 +268,9 @@ export function WishlistView({
   onRemove: (item: WishItem) => void;
 }) {
   const n = list.items.length;
+  // home-hero redesign (owner 11-12-2026): prices in whole rupees, as Home's tiles
   return (
-    <>
+    <WholePrice.Provider value>
       <Band style={o.head}>
         <Text style={o.title} accessibilityRole="header">
           Your Wish List
@@ -258,7 +308,7 @@ export function WishlistView({
           ))}
         </Block>
       )}
-    </>
+    </WholePrice.Provider>
   );
 }
 
@@ -335,6 +385,7 @@ export function WishlistScreen({
 
 const w = StyleSheet.create({
   btnWrap: { marginTop: 12, gap: 6 },
+  heart: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',

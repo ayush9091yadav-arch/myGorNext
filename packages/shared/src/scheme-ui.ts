@@ -371,3 +371,65 @@ export function promptPlan(o: {
   if (o.pushAskDue) return 'push_ask';
   return o.maySchemes ? 'scheme_popup' : 'none';
 }
+
+/** Home's compact scheme card (owner 11-12-2026: the long cards looked "big and bulky"). */
+export interface SchemeCompactView {
+  code: string;
+  /** One line, the app ellipsises it. */
+  title: string;
+  /** 0..1, or null (no bar). */
+  bar: number | null;
+  /** "18 / 20" (units) or "₹1,12,000 / ₹5,00,000" (value); null without a next target. */
+  count: string | null;
+  /** "2 more → ₹30,000 CN"; null when nothing to chase. */
+  next: string | null;
+  /** "23 days left" / "Last day"; null while paused. */
+  tag: string | null;
+  /** Red only on the last day. */
+  lastDay: boolean;
+  /** One sentence for a screen reader. */
+  label: string;
+}
+
+/** The server's reward words, short: "credit note" reads "CN" (GroNext's own term). */
+const shortReward = (t: string): string =>
+  t
+    .replace(/\bcredit notes?\b/gi, 'CN')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Home's compact card from the server's words: the count from the units (or the value) and the
+ * gap to the next reward, the next step as "N more → reward" (the part of `gapText` after its
+ * colon), else `gapText` as it is. The estimate and "Reach the target" stay on the scheme's page
+ * (GroNext confirms an estimate there); nothing here is a new figure.
+ */
+export function schemeCompactView(c: SchemeCard): SchemeCompactView {
+  const v = schemeCardView(c);
+  const p = c.progress;
+  const live = c.status === 'active';
+  const count = !live
+    ? null
+    : p.nextGapUnits !== null && p.nextGapUnits > 0
+      ? `${p.units} / ${p.units + p.nextGapUnits}`
+      : p.nextGapValue !== null && p.nextGapValue > 0
+        ? `${schemeRupees(p.value)} / ${schemeRupees(p.value + p.nextGapValue)}`
+        : null;
+  let next: string | null = null;
+  if (v.gap) {
+    const colon = v.gap.indexOf(':');
+    const reward = colon >= 0 ? shortReward(v.gap.slice(colon + 1)) : '';
+    const more =
+      p.nextGapUnits !== null && p.nextGapUnits > 0
+        ? `${p.nextGapUnits} more`
+        : p.nextGapValue !== null && p.nextGapValue > 0
+          ? `${schemeRupees(p.nextGapValue)} more`
+          : null;
+    next = more !== null && reward !== '' ? `${more} → ${reward}` : shortReward(v.gap);
+  }
+  const lastDay = live && c.daysLeft === 0;
+  const label = [v.title, count && `${count} so far`, v.gap, v.daysLeft]
+    .filter((x): x is string => typeof x === 'string' && x !== '')
+    .join('. ');
+  return { code: c.code, title: v.title, bar: v.bar, count, next, tag: v.daysLeft, lastDay, label };
+}

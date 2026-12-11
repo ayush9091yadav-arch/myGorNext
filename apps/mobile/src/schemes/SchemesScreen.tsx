@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   SCHEME_WORDS,
   SchemesResponse,
   homeSchemes,
   maySeeSchemes,
   schemeCardView,
+  schemeCompactView,
   schemePhotosOf,
   type SchemeCard,
 } from '@mygronext/shared';
@@ -14,11 +16,11 @@ import { useReadable } from '../ui/Readable';
 import { StackView } from '../nav/StackView';
 import { h } from '../account/HomeScreen';
 import { Icon } from '../account/icons';
-import { AsOf, Chip, PageHead, SectionHeader, s as ui } from '../account/ui';
+import { AsOf, Chip, PageHead, SectionHeader, s as ui, useCardRow } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { o_ } from '../account/OutstandingScreen';
 import { SkeletonListRows } from '../ui/Skeleton';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { fontFamily, homeHero, r, t, TARGET } from '../theme';
 import { recordUsage } from '../usage';
 import { SchemeScreen } from './SchemeDetail';
 import { SchemeThumb } from './SchemePhotos';
@@ -26,17 +28,26 @@ import { pressedFx } from '../ui/ds';
 import { BarFill } from '../ui/Fill';
 
 /** The bar of a scheme card (nothing when the scheme has no bar). */
-export function SchemeBar({ value, label }: { value: number | null; label: string }) {
+export function SchemeBar({
+  value,
+  label,
+  slim = false,
+}: {
+  value: number | null;
+  label: string;
+  /** Home's compact card: a 4 pt bar. */
+  slim?: boolean;
+}) {
   if (value === null) return null;
   const pct = Math.round(value * 100);
   return (
     <View
-      style={c.bar}
+      style={[c.bar, slim && c.barSlim]}
       accessibilityRole="progressbar"
       accessibilityLabel={label}
       accessibilityValue={{ min: 0, max: 100, now: pct }}
     >
-      <BarFill style={c.fill} fraction={pct / 100} />
+      <BarFill style={[c.fill, slim && c.barSlim]} fraction={pct / 100} />
     </View>
   );
 }
@@ -98,7 +109,62 @@ export function SchemeCardRow({
   );
 }
 
-/** Home: "Schemes for you", the three closest to their next reward. Nothing without schemes. */
+/** Home's compact scheme card's narrowest (a phone card is the row's width less a peek). */
+export const SCHEME_MINI_W = 268;
+
+/**
+ * Owner 11-12-2026 ("very big and bulky"): one scheme on Home as a small card in a sideways row:
+ * the name in up to two lines (second pass, "the title is cut": never a one-line ellipsis), a slim bar with "18 / 20", one next-step line ("2 more → ₹30,000 CN") and
+ * a small days-left tag (red only on the last day). The whole card opens the scheme, where the
+ * target, the estimate and "to be confirmed by GroNext team" are.
+ */
+export function SchemeMiniCard({
+  card,
+  onOpen,
+  width = SCHEME_MINI_W,
+}: {
+  card: SchemeCard;
+  onOpen: (code: string) => void;
+  /** The row's card width (useCardRow): one whole card and a clean peek on a phone. */
+  width?: number;
+}) {
+  const v = schemeCompactView(card);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={v.label}
+      onPress={() => onOpen(v.code)}
+      style={({ pressed }) => [c.mini, { width }, pressed && pressedFx]}
+    >
+      <Text style={c.miniTitle} numberOfLines={2}>
+        {v.title}
+      </Text>
+      {v.bar !== null && (
+        <View style={c.miniBarRow}>
+          <View style={c.miniBarBox}>
+            <SchemeBar value={v.bar} label={v.title} slim />
+          </View>
+          {v.count && <Text style={c.miniCount}>{v.count}</Text>}
+        </View>
+      )}
+      {v.next && (
+        <Text style={c.miniNext} numberOfLines={2}>
+          {v.next}
+        </Text>
+      )}
+      {v.tag && (
+        <View style={[c.miniTag, v.lastDay && c.miniTagLast]}>
+          <Text style={[c.miniTagText, v.lastDay && c.miniTagTextLast]}>{v.tag}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/**
+ * Home: "Schemes for you", the three closest to their next reward, as a sideways row of compact
+ * cards (owner 11-12-2026). Nothing without schemes.
+ */
 export function HomeSchemes({
   may,
   onAll,
@@ -110,6 +176,10 @@ export function HomeSchemes({
 }) {
   const q = useAccountQuery(may ? '/schemes?tab=active' : null, SchemesResponse);
   const cards = q.state === 'ok' && q.data ? homeSchemes(q.data.schemes) : [];
+  // second pass (owner, "overflowing"): the row is clipped at the card's own edge, one whole
+  // card and a clean peek on a phone, two or three whole cards on a tablet; the cards in the
+  // row stretch to the tallest one
+  const row = useCardRow(1, 2);
   if (!may || cards.length === 0) return null;
   return (
     <Band style={ui.sheet} accessibilityLabel={SCHEME_WORDS.homeTitle}>
@@ -119,9 +189,18 @@ export function HomeSchemes({
         link={SCHEME_WORDS.seeAll}
         onLink={onAll}
       />
-      {cards.map((x, i) => (
-        <SchemeCardRow key={x.code} card={x} onOpen={onOpen} first={i === 0} photo="top" />
-      ))}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={[c.miniRow, row.content]}
+        style={row.scroll}
+        decelerationRate="fast"
+        snapToInterval={row.width + 10}
+      >
+        {cards.map((x) => (
+          <SchemeMiniCard key={x.code} card={x} onOpen={onOpen} width={row.width} />
+        ))}
+      </ScrollView>
     </Band>
   );
 }
@@ -225,6 +304,37 @@ export { SchemeScreen };
 export const c = StyleSheet.create({
   chipBand: { backgroundColor: t.surface, borderBottomWidth: 1, borderBottomColor: t.line300 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  miniRow: { paddingBottom: 2 },
+  mini: {
+    minHeight: 124,
+    padding: 12,
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
+  },
+  miniTitle: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.ink900 },
+  miniBarRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  miniBarBox: { flex: 1 },
+  miniCount: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    color: t.ink700,
+    fontVariant: ['tabular-nums'],
+  },
+  miniNext: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: t.ink900 },
+  miniTag: {
+    alignSelf: 'flex-start',
+    marginTop: 'auto',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: homeHero.searchField,
+  },
+  miniTagLast: { backgroundColor: t.red50 },
+  miniTagText: { fontFamily: fontFamily.medium, fontSize: 12, color: t.ink700 },
+  miniTagTextLast: { fontFamily: fontFamily.semibold, color: t.red700 },
   cardTop: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
   rowFlex: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -245,6 +355,7 @@ export const c = StyleSheet.create({
   pillText: { fontFamily: fontFamily.bold, fontSize: 12, color: t.ink900 },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.line200 },
   fill: { height: 8, borderRadius: 4, backgroundColor: t.green700 },
+  barSlim: { height: 4, borderRadius: 2 },
   gap: { fontFamily: fontFamily.semibold, fontSize: 14, lineHeight: 20, color: t.ink900 },
   earned: { fontFamily: fontFamily.bold, fontSize: 13, color: t.ink900 },
   reward: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink700 },

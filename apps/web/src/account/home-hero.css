@@ -759,3 +759,523 @@
 .hh-empty {
   color: var(--amber-800);
 }
+
+/* ==== Home preview, second pass (owner 11-12-2026): the brand-creative slides, as the app ====
+   Rounded cards (20 px) with the next one peeking on a phone and a tablet, two side by side on a
+   computer with round arrows; a pager under them. Each slide's ground is a deep tone of its
+   brand's colour (--hh-deep, set on the slide); its picture fades into it under the words. */
+.hh-carousel.hh-v2 {
+  width: auto;
+  margin-inline: 0;
+  padding-top: 12px;
+}
+.hh-v2 .hh-track {
+  gap: 10px;
+  padding: 0 16px;
+  scroll-padding-inline: 16px;
+}
+.hh-v2 .hh-slide {
+  flex: 0 0 calc(100% - 54px);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 42% 80% at 78% 55%, var(--hh-glow), transparent 70%), var(--hh-deep);
+}
+.hh-v2 .hh-slide.look-picture {
+  background: var(--hh-deep);
+}
+.hh-v2 .hh-slide a {
+  height: 180px;
+  color: var(--hh-on-deep);
+}
+.hh-v2 .hh-pic {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 72%;
+}
+.hh-v2 .hh-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hh-v2 .hh-pic::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    90deg,
+    var(--hh-deep) 0%,
+    color-mix(in srgb, var(--hh-deep) 90%, transparent) 32%,
+    transparent 75%
+  );
+}
+.hh-v2 .hh-cutout {
+  position: absolute;
+  right: -4%;
+  bottom: -12%;
+  height: 112%;
+  aspect-ratio: 1;
+}
+.hh-v2 .hh-cutout img,
+.hh-v2 .hh-plainpic .ph-box {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hh-v2 .hh-plainpic {
+  position: absolute;
+  right: -12px;
+  bottom: -18px;
+  width: 170px;
+  height: 170px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.hh-v2 .hh-words {
+  position: absolute;
+  inset: 0 auto 0 0;
+  top: 0;
+  justify-content: space-between;
+  width: 58%;
+  padding: 16px 0 14px 18px;
+}
+.hh-v2 .hh-logo {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--hh-logo-plate);
+}
+.hh-v2 .hh-brand {
+  color: var(--hh-on-deep-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.hh-v2 .hh-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hh-v2 .hh-head {
+  max-width: none;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 25px;
+  letter-spacing: -0.01em;
+}
+.hh-v2 .hh-amount {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hh-v2 .hh-rest {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.hh-v2 .hh-fact {
+  margin: 0;
+  color: var(--hh-on-deep-soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+.hh-v2 .hh-link {
+  color: var(--hh-link);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.hh-v2 .hh-slide a:hover .hh-link {
+  text-decoration: underline;
+}
+/* press feedback (Emil Kowalski: every control answers a press), transform only, ease-out */
+.hh-v2 .hh-slide {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.hh-v2 .hh-slide:active {
+  transform: scale(0.985);
+}
+.hh2-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+}
+.hh2-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hh-dot-off);
+  transition:
+    width 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 200ms;
+}
+.hh2-dot.is-on {
+  width: 20px;
+  background: var(--hh-dot-on);
+}
+.hh2-arrow {
+  display: none;
+}
+.hh-stage.is-v2 .hh-cards {
+  margin-top: 8px;
+}
+
+@media (min-width: 768px) {
+  .hh-carousel.hh-v2 {
+    width: auto;
+    margin-inline: 0;
+  }
+  .hh-v2 .hh-track {
+    gap: 14px;
+    padding: 0 24px;
+    scroll-padding-inline: 24px;
+  }
+  .hh-v2 .hh-slide {
+    flex: 0 0 min(620px, calc(100% - 110px));
+  }
+  .hh-v2 .hh-slide a {
+    height: 230px;
+  }
+  .hh-v2 .hh-words {
+    padding: 22px 0 20px 26px;
+  }
+  .hh-v2 .hh-head {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .hh-v2 .hh-amount {
+    font-size: 38px;
+    line-height: 42px;
+  }
+  .hh-v2 .hh-rest {
+    font-size: 17px;
+    line-height: 23px;
+  }
+  .hh-v2 .hh-fact {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .hh-v2 .hh-link {
+    font-size: 14px;
+  }
+}
+
+/* a computer: two slides side by side in the page column, round arrows at its edges */
+@media (min-width: 1200px) {
+  .hh-carousel.hh-v2 {
+    width: auto;
+    margin-inline: 0;
+    padding-top: 16px;
+  }
+  .hh-v2 .hh-track {
+    gap: 16px;
+    padding: 0;
+    scroll-padding-inline: 0;
+  }
+  .hh-v2 .hh-slide {
+    flex: 0 0 calc((100% - 16px) / 2);
+  }
+  .hh-v2 .hh-slide a {
+    height: 260px;
+  }
+  .hh-v2 .hh-words {
+    padding: 26px 0 24px 30px;
+  }
+  .hh-v2 .hh-head {
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .hh-v2 .hh-amount {
+    font-size: 42px;
+    line-height: 46px;
+  }
+  .hh2-arrow {
+    position: absolute;
+    top: calc(16px + 130px - 20px);
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--card-bg);
+    box-shadow: var(--hero-step-shadow);
+    color: var(--color-text);
+    cursor: pointer;
+    transition:
+      opacity 160ms,
+      transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .hh2-arrow:active {
+    transform: scale(0.96);
+  }
+  .hh2-arrow:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .hh2-arrow.is-prev {
+    left: -20px;
+  }
+  .hh2-arrow.is-prev .ic {
+    transform: rotate(180deg);
+  }
+  .hh2-arrow.is-next {
+    right: -20px;
+  }
+  .hh2-arrow:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hh2-dot,
+  .hh-v2 .hh-slide,
+  .hh2-arrow {
+    transition: none;
+  }
+}
+
+/* ==== Home preview (11-12-2026, as the app): links on Home are ink, never teal ==== */
+.page.home {
+  --link: var(--ink-900);
+  --link-hover: var(--ink-900);
+}
+
+/* the slides' box while they load (one slide's size) */
+.hh-v2 .hh2-skel {
+  width: calc(100% - 70px);
+  height: 180px;
+  margin: 0 0 22px 16px;
+  border-radius: 20px;
+}
+@media (min-width: 768px) {
+  .hh-v2 .hh2-skel {
+    width: min(620px, calc(100% - 134px));
+    height: 230px;
+    margin-left: 24px;
+  }
+}
+@media (min-width: 1200px) {
+  .hh-v2 .hh2-skel {
+    width: 100%;
+    height: 260px;
+    margin-left: 0;
+  }
+}
+
+/* ==== the Total Receivable card, the last block of Home ==== */
+.page.home .acct-mod.rcv,
+.page.home .acct-mod.rcv.is-bad {
+  border-left: 0;
+  border-radius: 20px;
+}
+.rcv-top {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink-900);
+  text-decoration: none;
+}
+.rcv-top:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+.rcv-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--ink-700);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.rcv-fig {
+  margin-top: 2px;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 38px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.rcv-note {
+  color: var(--ink-700);
+  font-size: 12px;
+  line-height: 16px;
+}
+.rcv-line {
+  display: flex;
+  justify-content: space-between;
+  max-width: 420px;
+  margin-top: 6px;
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.rcv-line b {
+  color: var(--ink-900);
+  font-weight: 600;
+}
+.rcv-due {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 12px;
+  color: var(--ink-700);
+  font-size: 14px;
+  line-height: 20px;
+}
+.rcv-due b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rcv-od {
+  color: var(--red-700);
+}
+.rcv-wk b {
+  color: var(--ink-900);
+}
+.rcv-bar {
+  display: flex;
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-200);
+}
+.rcv-bar i {
+  display: block;
+  flex-basis: 0;
+  height: 6px;
+}
+.rcv-bar i.is-od {
+  background: var(--red-700);
+}
+.rcv-bar i.is-wk {
+  background: var(--ink-500);
+}
+.rcv-orders {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line-200);
+  border-bottom: 1px solid var(--line-200);
+  color: var(--ink-900);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.rcv-orders span {
+  flex: 1;
+}
+.rcv-orders:hover span {
+  text-decoration: underline;
+}
+.rcv-top:active,
+.rcv-orders:active {
+  opacity: 0.8;
+}
+
+/* the figure stands alone (nothing to line up with): "Dr" right after it, not in a fixed slot */
+.rcv-fig .sfx {
+  display: inline;
+  width: auto;
+  min-width: 0;
+}
+/* "See all" and the card's link: ink, as the app (no amber-brown or teal text links on Home) */
+.page.home .see-all,
+.page.home .count-link,
+.page.home .team-report {
+  color: var(--ink-900);
+}
+
+/* Owner 11-12-2026 ("the Buy again looks like AI"; "the row is overflowing"): every sideways row
+   on Home runs inside its section, from the section's inner edge to its edge (the section's
+   padding is --row-in), with whole cards and a clean 24px peek of the next one. Product tiles are
+   one Home tile: the photo straight on the card ground (no grey box, no card inside the section). */
+.page.home .mod {
+  --row-in: var(--gut);
+  --row-gap: 10px;
+  --row-peek: 24px;
+}
+.page.home .prail,
+.page.home .sch-mini-row {
+  gap: var(--row-gap);
+  margin: 0 calc(-1 * var(--row-in));
+  padding: 0 var(--row-in) 4px;
+  scroll-padding: 0 var(--row-in);
+  scroll-snap-type: x mandatory;
+}
+.page.home .prail .pc {
+  width: calc((100% + var(--row-in) - 2 * var(--row-gap) - var(--row-peek)) / 2);
+}
+.page.home .prail .ph-box {
+  background: var(--card-bg);
+}
+.page.home .sch-mini-li {
+  display: flex;
+  flex: 0 0 calc(100% + var(--row-in) - var(--row-gap) - var(--row-peek));
+  scroll-snap-align: start;
+}
+.page.home .sch-mini {
+  flex: 1;
+}
+/* the name and the next step in up to two lines (never a one-line ellipsis) */
+.page.home .sch-mini-title,
+.page.home .sch-mini-next {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+@media (min-width: 600px) {
+  .page.home .sch-mini-li {
+    flex-basis: calc((100% + var(--row-in) - 2 * var(--row-gap) - var(--row-peek)) / 2);
+  }
+}
+@media (min-width: 768px) {
+  .page.home .mod {
+    --row-in: 18px;
+  }
+  .page.home .prail .pc {
+    width: calc((100% + var(--row-in) - 4 * var(--row-gap) - var(--row-peek)) / 4);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .page.home .prail .pc:hover {
+    box-shadow: none;
+  }
+}
+@media (min-width: 1024px) {
+  .page.home .sch-mini-li {
+    flex-basis: calc((100% + var(--row-in) - 3 * var(--row-gap) - var(--row-peek)) / 3);
+  }
+}
+@media (min-width: 1200px) {
+  .page.home .prail .pc {
+    width: calc((100% + var(--row-in) - 5 * var(--row-gap) - var(--row-peek)) / 5);
+  }
+}
+/* the Home tile's whole-rupee price reads "₹76,110" (no raised "00") */
+.page.home .prail .pf-p.is-zero {
+  display: none;
+}

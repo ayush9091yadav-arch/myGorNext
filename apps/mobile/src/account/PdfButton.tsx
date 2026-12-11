@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { fontFamily, r, t, TARGET } from '../theme';
 import { Icon } from './icons';
 import { openPdf, pdfMessage, type FileType, type PdfAction } from './pdf';

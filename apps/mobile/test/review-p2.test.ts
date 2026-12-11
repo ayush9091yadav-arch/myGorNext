@@ -74,10 +74,9 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
       /q\.state === 'loading' \?[\s\S]{0,400}<SkeletonAccountCard \/>/,
     );
     const hero = src('home/HomeHero.tsx');
-    expect(hero).toMatch(/height=\{Math\.round\(width \/ BANNER_ASPECT\)\}/);
-    expect(hero).toMatch(
-      /banners\.length > 0 \|\| loadingHero[\s\S]{0,120}marginTop: -BANNER_CARD_OVERLAP \* \(width \/ 390\)/,
-    );
+    // home hero redesign (11-12): a slide-sized box while the banners load; no overlap
+    expect(hero).toMatch(/<SkeletonHero width=\{heroSlideWidth\(full\)\} height=\{BASE_H\} \/>/);
+    expect(hero).not.toMatch(/BANNER_CARD_OVERLAP/);
   });
 });
 
@@ -88,12 +87,13 @@ describe('point 30: "Ask the price" on the phone', () => {
     expect(ask).toMatch(/useCallUrl\(\)/);
     // M3 (UX review 09-12-2026): no number set says to ask the salesperson (never a dead end)
     expect(ask).toMatch(
-      /if \(!callUrl\) return <Text style=\{a\.plain\}>\{ASK_SALESPERSON_TEXT\}<\/Text>;/,
+      /if \(!callUrl\) return <Text style=\{\[a\.plain, big && a\.plainBig\]\}>\{ASK_SALESPERSON_TEXT\}<\/Text>;/,
     );
     const ui = src('shop/ui.tsx');
     expect(ui.match(/onRequest\(p\) && /g)).toHaveLength(2);
     expect(src('shop/Results.tsx')).toMatch(/onRequest\(p\) && <AskPrice/);
-    expect(src('shop/ProductScreen.tsx')).toMatch(/<AskPrice name=\{p\.name\} \/>/);
+    // product page redesign (owner 11-12-2026): the fixed bar's big "Ask the price"
+    expect(src('ordering/ProductBars.tsx')).toMatch(/<AskPrice name=\{p\.name\} big \/>/);
   });
 });
 
@@ -189,9 +189,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
       onPress,
     });
     const btn = all(tree).find((e) => e.type === 'Pressable');
-    expect(btn?.props['accessibilityLabel']).toBe(
-      'Ordering for: Mehta Infotech. Switch Business Partner',
-    );
+    expect(btn?.props['accessibilityLabel']).toBe('Ordering for: Mehta Infotech. Switch store');
     expect(btn?.props['hitSlop']).toEqual({ top: 4, bottom: 4 }); // 36 + 8 = 44 pt
     expect(textOf(tree)).toMatch(/Ordering for: \|Mehta Infotech/);
     press(btn);
@@ -205,7 +203,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     const onPick = vi.fn();
     const tree = body(view(), { onPick });
     const text = textOf(tree);
-    expect(text).toMatch(/Switch Business Partner/);
+    expect(text).toMatch(/Switch store/);
     expect(text).toMatch(/You can work for 3 Business Partners\./);
     expect(text).not.toMatch(/firm/i);
     const rows = rowsOf(tree);
@@ -271,7 +269,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     expect(textOf(tree)).toMatch(/Your cart has 2 items for Mehta Infotech\. They stay saved/);
     const btns = all(tree).filter((e) => e.type === 'Pressable');
     const sw = btns.find((b) => textOf(b) === 'Switch');
-    expect(flatten(sw?.props['style'] as never)['backgroundColor']).toBe('#FFD814');
+    expect(flatten(sw?.props['style'] as never)['backgroundColor']).toBe('#F49A0F');
     press(sw);
     press(btns.find((b) => textOf(b) === 'Stay'));
     expect(onSwitch).toHaveBeenCalled();
@@ -297,7 +295,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     const tree = render(fs.PartnerCard, { me, onPress });
     const btn = all(tree).find((e) => e.type === 'Pressable');
     expect(btn?.props['accessibilityLabel']).toBe(
-      `Business Partner: ${LONG}, C-DEV-0001, Owner. Switch Business Partner`,
+      `Business Partner: ${LONG}, C-DEV-0001, Owner. Switch store`,
     );
     expect(flatten(btn?.props['style'] as never)['minHeight']).toBeGreaterThanOrEqual(44);
     const name = all(tree).find((e) => e.type === 'Text' && e.props.children === LONG);

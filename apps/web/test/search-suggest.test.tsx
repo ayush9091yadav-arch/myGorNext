@@ -7,8 +7,8 @@ import { App } from '../src/App';
 import { clearAccountCache } from '../src/account/useAccountQuery';
 import { card, catHome, catList, fakeApi, me, ok } from './helpers/fake-api';
 
-// Ruling 435 (owner 25-11-2026): the search box suggests words, stores and trending, never
-// products (web). Synthetic brands and words only.
+// Ruling 435 (owner 25-11-2026): the search box suggests words, stores and trending, and
+// (owner 11-12-2026) up to four products with the existing read plus suggest=1. Synthetic brands and words only.
 const AS_OF = '2026-11-25T05:45:00.000Z';
 let f: ReturnType<typeof fakeApi>;
 beforeEach(() => {
@@ -52,6 +52,9 @@ async function open(hash = '#') {
     'GET /me': [ok(me())],
     'GET /catalogue/home': [catHome()],
     [`GET ${SEARCHES_PATH}`]: [history()],
+    'GET /catalogue/products?q=nim&suggest=1': [
+      catList(Array.from({ length: 6 }, (_, i) => card(i + 1))),
+    ],
   });
   render(<App />);
   await screen.findByRole('banner');
@@ -64,17 +67,21 @@ const productReads = () =>
     /\/catalogue\/products\?(.*&)?(q|suggest)=/.test(u),
   ).length;
 
-describe('Ruling 435: search suggestions, no products (web)', () => {
-  it('typing: no product rows and no product read; recent, completions, "in" lines, store', async () => {
+describe('Ruling 435: search suggestions (web)', () => {
+  it('typing: four products read with suggest=1, then recent, completions, "in" lines, store', async () => {
     const user = await open();
     await user.click(box());
     await user.type(box(), 'nim');
     const p = await panel();
     await new Promise((r) => setTimeout(r, 400)); // past any old typing rest
-    expect(productReads()).toBe(0);
-    expect(p.querySelector('img:not([src*="logo"])')).toBeNull();
-    expect(within(p).queryByText(/₹/)).toBeNull();
-    expect(within(p).queryByRole('list', { name: 'Products' })).toBeNull();
+    expect(productReads()).toBe(1);
+    const reads = (globalThis.fetch as unknown as { mock: { calls: [string][] } }).mock.calls
+      .map(([u]) => u)
+      .filter((u) => /\/catalogue\/products\?/.test(u));
+    expect(reads[0]).toContain('suggest=1');
+    expect(
+      within(await screen.findByRole('list', { name: 'Products' })).getAllByRole('link'),
+    ).toHaveLength(4);
     const recent = within(p).getByRole('list', { name: 'Your recent searches' });
     expect(within(recent).getByRole('button', { name: 'nimbus laptop 16gb' })).toBeInTheDocument();
     expect(
@@ -107,13 +114,14 @@ describe('Ruling 435: search suggestions, no products (web)', () => {
     expect(within(p).getByRole('button', { name: 'NIMBUS Store' })).toBeInTheDocument();
   });
 
-  it('a completion bolds the rest of the words, the typed part plain', async () => {
+  // owner 11-12-2026 (amends Ruling 435): the typed part bold, the rest plain
+  it('a completion bolds the typed part, the rest plain', async () => {
     const user = await open();
     await user.click(box());
     await user.type(box(), 'nimbus l');
     const p = await panel();
     const row = within(p).getByRole('button', { name: 'nimbus laptop i5' });
-    expect(row.querySelector('.sh-done')?.innerHTML).toBe('nimbus l<b>aptop i5</b>');
+    expect(row.querySelector('.sh-done')?.innerHTML).toBe('<b>nimbus l</b>aptop i5');
   });
 
   it('tapping a completion searches it; an "in" line opens its group; Enter still lists products', async () => {

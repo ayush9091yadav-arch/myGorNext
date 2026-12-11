@@ -74,9 +74,6 @@ export function OfferStrip({ p }: { p: Product }) {
   return (
     <section className="pp-ostrip" aria-labelledby="h-ostrip">
       <h2 id="h-ostrip" className="pp-ostrip-head">
-        <span className="pp-ostrip-ic" aria-hidden="true">
-          <Icon name="percent" size={16} />
-        </span>
         Offers for your customer
       </h2>
       {cards.length > 0 ? (

@@ -157,7 +157,8 @@ describe("app cart as Amazon's Shopping Cart (owner 27-11)", () => {
     expect(said).toContain('Shopping Cart');
     expect(said).toContain('Subtotal (2 items): ₹1,06,49000incl. GST');
     expect(said).toContain('Subtotal (2 items): ₹1,06,490');
-    expect(said).toContain('Nova · NB-1');
+    // cart redesign (owner 11-12-2026): the model under the name, as Home's tile
+    expect(said).toContain('NB-1');
     expect(said).not.toMatch(/MRP|% off|in stock|credit limit|NLC/i);
   });
 

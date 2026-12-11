@@ -338,3 +338,17 @@ export function railCardWidth(screen: number, visible = 2.5, padding = 16, gap =
   const w = (screen - padding - gap * Math.floor(visible)) / visible;
   return Math.max(112, Math.floor(w));
 }
+
+/**
+ * Home rows (owner 11-12-2026, "the row is overflowing"): a sideways row runs inside its white
+ * card, from the card's inner inset to its edge, with `full` whole cards and a clean `peek` of
+ * the next one (never a half-cut word line). `row` is the card's own width.
+ */
+export function peekCardWidth(
+  row: number,
+  full: number,
+  { inset = 10, gap = 10, peek = 24 }: { inset?: number; gap?: number; peek?: number } = {},
+): number {
+  const n = Math.max(1, Math.floor(full));
+  return Math.max(112, Math.floor((row - inset - gap * n - peek) / n));
+}

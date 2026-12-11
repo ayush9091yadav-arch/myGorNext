@@ -29,7 +29,7 @@ vi.mock('react-native-svg', () => ({
 const inset = { top: 47, bottom: 34, left: 0, right: 0 };
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => inset }));
 
-const { TabBar } = await import('../src/account/TabBar');
+const { TabBar, pillSpace } = await import('../src/account/TabBar');
 
 const phoneWidths = [320, 360, 375, 390, 412, 430, 480, 540, 599];
 
@@ -93,15 +93,27 @@ const shape = (tree: unknown): string[] =>
   walk(tree).map((e) => `${String(e.type)}:${String(e.props['accessibilityRole'] ?? '')}`);
 
 describe('the tab bar becomes a rail without changing its tree', () => {
-  it('a phone: the bottom bar, the 3 x 48 marker on the top edge', () => {
+  it('a phone: the floating pill bar (home hero redesign 11-12), the amber pill marker', async () => {
     win.width = 390;
     const els = walk(bar());
     const list = els.find((e) => e.props['accessibilityRole'] === 'tablist');
     const st = flatten(list?.props['style'] as never);
-    expect(st['flexDirection']).toBe('row');
-    expect(st['position']).toBeUndefined();
+    // owner 11-12-2026: the pill floats over the screens, the wrapper passes touches through
+    expect(st).toMatchObject({ position: 'absolute', bottom: 0, backgroundColor: 'transparent' });
+    expect(list?.props['pointerEvents']).toBe('box-none');
+    // the page scrollers keep the pill's room at their foot (the last item clears it)
+    expect(pillSpace(34)).toBe(6 + 64 + 28 + 12);
+    expect(pillSpace(0)).toBe(6 + 64 + 10 + 12);
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const home = readFileSync(join(import.meta.dirname, '../src/Home.tsx'), 'utf8');
+    expect(home).toContain(
+      'setBottomInset(rail > 0 ? insets.bottom : pillFloat ? pillSpace(insets.bottom) : 0);',
+    );
+    const row = flatten((walk(list).at(1)?.props['style'] ?? {}) as never);
+    expect(row).toMatchObject({ flexDirection: 'row', borderRadius: 32 });
     const m = flatten(els.find((e) => e.props['testID'] === 'tab-marker')?.props['style'] as never);
-    expect(m).toMatchObject({ top: -1, width: 48, height: 3 });
+    expect(m).toMatchObject({ top: 6, borderRadius: 26 });
   });
 
   it('wide: a left rail, full height, with a 3 pt marker on the left edge', () => {

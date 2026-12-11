@@ -62,6 +62,7 @@ import { useListViewPref } from './viewPref';
 import { NoResults, ResultRows, SearchFix, UnderRails } from './ResultRows';
 import { BrandLogo } from './BrandLogo';
 import './catalogue.css';
+import './results-web.css';
 import { useListView } from '../usage';
 
 const PRICE_SORTS: ReadonlySet<ProductSort> = new Set(['price_asc', 'price_desc']);
@@ -87,21 +88,24 @@ export function ProductGrid({
   items,
   label,
   showLastBought,
+  tiles = false,
 }: {
+  /** Owner 11-12-2026: Home's tile (photo on white, whole rupees), never the phone row. */
+  tiles?: boolean;
   items: readonly Card[];
   label: string;
   /** Review P1 point 25: Bought before's "Last bought …" line on each card. */
   showLastBought?: boolean;
 }) {
   return (
-    <ul className="pgrid pgrid-rows" aria-label={label}>
+    <ul className={tiles ? 'pgrid pgrid-tiles' : 'pgrid pgrid-rows'} aria-label={label}>
       {items.map((p, i) => (
         <ProductCard
           key={p.id}
           p={p}
           eager={i < 4}
           prefetch={i < PREFETCH_MAX}
-          row
+          row={!tiles}
           showLastBought={showLastBought}
         />
       ))}
@@ -271,7 +275,9 @@ export function ProductList({
   const docLike = query.q !== undefined && DOC_NUMBER_RE.test(query.q) && onFindDocument;
   // Ruling 386: a few results (or none) need no side panel; the filters stay on top as chips.
   const few = (data ?? last) !== undefined && (data ?? last)!.total <= FEW_RESULTS;
-  const rows = wideRows(items.length) && !next;
+  // owner 11-12-2026: a search's results are Home's tile (no wide rows, no phone row cards)
+  const searched = query.q !== undefined && query.q !== '';
+  const rows = wideRows(items.length) && !next && !searched;
   const bandTop = useBandHeight();
   // Ruling 433 (review point 23): Grid | List at 1024 px and up, remembered per viewer
   const view = useListViewPref();
@@ -442,7 +448,7 @@ export function ProductList({
                   ) : rows ? (
                     <ResultRows items={items} />
                   ) : (
-                    <ProductGrid items={items} label="Products" />
+                    <ProductGrid items={items} label="Products" tiles={searched} />
                   )}
                   <div className="plist-foot">
                     {next && (

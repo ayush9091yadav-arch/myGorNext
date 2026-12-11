@@ -1,6 +1,7 @@
 import { PressScale } from '../ui/PressScale';
 import { useContext, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { buyAgainSummary, type BuyAgain } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { tap, warning } from '../haptics';

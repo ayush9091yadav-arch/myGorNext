@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { fontFamily, t, TARGET } from '../theme';
 import { foldNext } from '../ui/motion';
 import { createUndoSlot, undoName, type Removed } from './cart-undo';

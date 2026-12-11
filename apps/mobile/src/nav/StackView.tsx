@@ -1,3 +1,4 @@
+import { TabScroll } from '../ui/tabTop';
 import {
   createContext,
   useContext,
@@ -375,7 +376,8 @@ export function TabFade({ tab, children }: { tab: string; children: ReactNode })
     <Animated.View
       style={[s.fill, inset > 0 && { marginRight: -inset, paddingRight: inset }, { opacity }]}
     >
-      {children}
+      {/* native feel: the tab's page scrollers register for "tap the open tab: to the top" */}
+      <TabScroll.Provider value={tab}>{children}</TabScroll.Provider>
     </Animated.View>
   );
 }

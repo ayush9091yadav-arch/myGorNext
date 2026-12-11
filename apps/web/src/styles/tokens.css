@@ -1,4 +1,4 @@
-/* Design tokens. myGroNext brand (logo option A, 21-11-2026): black #171717, amber #F8A90D,
+/* Design tokens. myGroNext brand (logo option A, 21-11-2026): black #171717, orange #F49A0F (logo "my"; buttons since owner 11-12-2026),
    gold #FFCC00, grey #888888. Light theme (owner 21-11-2026: "super light, attractive", in the
    manner of a big shopping app). Ruling 410 (owner 23-11-2026: "Amazon is grey-white with yellow
    buttons"; amends Ruling 387's white page): a grey-white page (--page-bg) with content in white
@@ -23,8 +23,8 @@
   --color-input-edge: #888c8c; /* field edges, 3.4:1 (non-text) */
 
   /* colour: actions */
-  --color-primary: #ffd814; /* Amazon yellow pill: the main action (Ruling 410) */
-  --color-primary-hover: #f7ca00;
+  --color-primary: #f49a0f; /* logo orange pill (owner 11-12-2026, was warm amber): the main action (Ruling 410) */
+  --color-primary-hover: #dc8a0c;
   --color-on-primary: #0f1111;
   --color-cta: #ffa41c; /* orange-yellow pill: the stronger step (Ruling 410) */
   --color-cta-hover: #fa8900;
@@ -42,9 +42,10 @@
   --color-note-edge: #f3dc9b;
   /* owner 27-11 (checkout "looks like AI"): Amazon's chosen row, a light tint and a thin peach
      edge; the filled radio says it is chosen, the tint only marks the row. Nothing else uses it. */
-  --color-select-bg: #fcf5ee;
-  --color-select-edge: #fbd8b4;
-  --color-select-chip-edge: #e3a35f; /* a chosen day or time chip */
+  /* owner 11-12-2026 (home-hero, no tints): the chosen row is white with an ink edge */
+  --color-select-bg: #ffffff;
+  --color-select-edge: #171717;
+  --color-select-chip-edge: #171717; /* a chosen day or time chip */
   --color-tab-active: #b87400; /* the open tab's bar, 3.8:1 on the white bar */
 
   /* the top bar: the light search band with a hairline under it (Ruling 410) */
@@ -77,7 +78,7 @@
   --photo-bg: #f7f7f7; /* Ruling 407: the box behind every product photo, Amazon-style */
   --surface: #ffffff;
   --band: #f5f5f5; /* section bands (the money band): light neutral grey, never cream */
-  --amber-500: #f8a90d; /* the one button colour (black text, 9.1:1); never text on white */
+  --amber-500: #f49a0f; /* the one button colour (black text, 9.1:1); never text on white */
   --amber-600: #ec9a00; /* its hover */
   --amber-100: #fff0c7; /* icon circles, "due soon" badge */
   --amber-800: #7a4e00; /* links and "See all" (7.2:1 on white) */
@@ -90,7 +91,7 @@
   --green-50: #e7f3ec;
 
   /* Ruling 410: the Amazon-style page, cards and buttons. The single place these colours live;
-     screens use these names, never a hex. AA: --btn-text is 13.5:1 on --btn-primary, 9.6:1 on
+     screens use these names, never a hex. AA: --btn-text is 9.5:1 on --btn-primary, 9.6:1 on
      --btn-buy. */
   /* Ruling 419: Home banner tones (a soft wash each), the fade into the page, dots, arrows */
   --hero-1-from: #fff3d1;
@@ -106,6 +107,14 @@
   /* Ruling 427: the banners' stages (dark only inside a banner) */
   /* Ruling 433 (review point 13): the Home hero's box, ONE place for the hero and its skeleton. */
   --hero-h-wide: 420px;
+  /* Home preview (owner 11-12-2026): the brand-creative slides (as the app's homeHero tokens);
+     the slide's ground comes from its brand (@mygronext/shared slideTone) */
+  --hh-on-deep: #ffffff;
+  --hh-on-deep-soft: #d9dee5;
+  --hh-link: #f49a0f;
+  --hh-logo-plate: #ffffff;
+  --hh-dot-on: #0f1111;
+  --hh-dot-off: #c4c9c9;
   /* Ruling 433 (review points 69 to 75, option A): the slider's box by width (phone web 320,
      768 to 1199 340, a computer 420), its light stages (the colours themselves come from
      @mygronext/shared HERO_STAGES), the products' shadows and the fade into the page */
@@ -119,7 +128,7 @@
   --hero-floor: rgb(15 17 17 / 20%);
   --hero-dot-off: rgb(15 17 17 / 35%);
   --hero-step-shadow: 0 2px 8px rgb(15 17 17 / 18%);
-  --btn-primary-edge: #f7ca00;
+  --btn-primary-edge: #dc8a0c;
   --stage-base: #0b0f14;
   --stage-ink: #ffffff;
   --stage-scrim-strong: rgb(11 15 20 / 94%);
@@ -149,8 +158,8 @@
   --card-bg: #ffffff; /* cards and sections on the page */
   --card-gap: 8px; /* the gap between cards */
   --search-band: #eaeded; /* the band behind the search field; the field is --card-bg */
-  --btn-primary: #ffd814; /* Add to cart and the other main buttons */
-  --btn-primary-pressed: #f7ca00;
+  --btn-primary: #f49a0f; /* Add to cart and the other main buttons */
+  --btn-primary-pressed: #dc8a0c;
   --btn-buy: #ffa41c; /* Ruling 432: only the final "Send order request" */
   --btn-buy-pressed: #fa8900;
   --btn-text: #0f1111; /* text on btn-primary and btn-buy */
@@ -159,8 +168,8 @@
   --btn-secondary-pressed: #f7fafa;
   /* Ruling 452: links on You, the Switch Business Partner sheet and Orders: a sober teal, never
      amber (amber is the logo, the active tab and badges). 5.2:1 on white, 4.6:1 on the page. */
-  --link: #007185;
-  --link-hover: #005a6a;
+  --link: #171717; /* owner 11-12-2026: links are ink, never teal */
+  --link-hover: #3f3b35;
 
   --r-badge: 4px;
   --r-tile: 10px;

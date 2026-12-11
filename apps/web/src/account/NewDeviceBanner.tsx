@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { NEW_LOGIN_ABROAD } from '@mygronext/shared';
+import { NEW_LOGIN_ABROAD, loginWhen } from '@mygronext/shared';
 import { z } from 'zod';
 import { ApiError, apiDelete, apiPost } from '../api/client';
 import { useMe, useSession } from '../session';
+import { Icon } from './icons';
 
 /**
  * "New login on <label>." shown once a new device signs in, until the partner answers.
- * "Not you? Log it out" removes that device (DELETE); "It was me" acknowledges it.
+ * "Not you? Log it out" removes that device (DELETE); "It was me" acknowledges it. Owner
+ * 11-12-2026 ("the color!!!"): the plain white card with a hairline, a devices icon, ink words
+ * and a muted time line; "It was me" the quiet white button, "Log it out" the red outline.
  */
 export function NewDeviceBanner() {
   const me = useMe();
@@ -16,6 +19,7 @@ export function NewDeviceBanner() {
   const [error, setError] = useState('');
   const nd = me.newDevice;
   if (!nd || gone === nd.id) return null;
+  const when = loginWhen(nd.at);
 
   const act = async (fn: () => Promise<unknown>) => {
     if (busy) return;
@@ -44,25 +48,31 @@ export function NewDeviceBanner() {
       <h2 id="new-login-t" className="sr-only">
         New login
       </h2>
-      <p>
-        New login on <b>{nd.label}</b>.
-      </p>
+      <div className="new-login-top">
+        <Icon name="devices" size={20} className="new-login-icon" />
+        <div>
+          <p>
+            New login on <b>{nd.label}</b>.
+          </p>
+          {when && <p className="new-login-when">{when}</p>}
+        </div>
+      </div>
       <div className="new-login-acts">
         <button
           type="button"
-          className="btn act"
-          disabled={busy}
-          onClick={() => void act(() => apiDelete(`/me/devices/${nd.id}`))}
-        >
-          Not you? Log it out
-        </button>
-        <button
-          type="button"
-          className="link"
+          className="new-login-me"
           disabled={busy}
           onClick={() => void act(() => apiPost(`/me/devices/${nd.id}/ack`, {}, z.unknown()))}
         >
           It was me
+        </button>
+        <button
+          type="button"
+          className="new-login-out"
+          disabled={busy}
+          onClick={() => void act(() => apiDelete(`/me/devices/${nd.id}`))}
+        >
+          Not you? Log it out
         </button>
       </div>
       {error && (

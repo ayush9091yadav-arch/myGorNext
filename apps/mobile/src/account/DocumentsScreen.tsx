@@ -3,7 +3,8 @@ import { useReadable } from '../ui/Readable';
 import { PaneWidthContext } from '../ui/PaneWidth';
 import { listDetailSplit, listDetailWidths, paneTotal } from '../ui/panes';
 import { EdgeInsetContext, useWindow } from '../ui/useLayout';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeList, EdgeScroll, Band } from '../ui/Bleed';
 import {
   DocumentsResponse,

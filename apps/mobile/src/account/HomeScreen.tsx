@@ -1,6 +1,8 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
+import { onHomeScroll } from '../ui/collapse';
 import {
   AccountSummaryResponse,
   OutstandingResponse,
@@ -16,13 +18,16 @@ import {
   type DocumentRow,
   type Me,
   type OpenItem,
+  ordersLine,
+  type OrderSummary,
 } from '@mygronext/shared';
+import { orderingApi } from '../ordering/api';
 import { CatalogueBrands, CatalogueRails } from '../shop/HomeRails';
 import { RecentRows } from '../shop/RecentRows';
 import { PushReminder } from '../push/PushReminder';
 import type { ShopRoute } from '../shop/model';
 import { HomeHero } from '../home/HomeHero';
-import { cardGap, fontFamily, home, lift, r, t } from '../theme';
+import { cardGap, fontFamily, lift, r, t } from '../theme';
 import { StackView } from '../nav/StackView';
 import { SkeletonAccountCard } from '../ui/Skeleton';
 import { DocumentDetailScreen } from './DocumentDetail';
@@ -113,6 +118,100 @@ export function DueCard({
 }
 
 /**
+ * The Total Receivable card at the foot of Home (owner 11-12-2026: "kept at last"; one card, not
+ * a summary slider under the hero). The label is always "Total Receivable". The figure with Dr/Cr
+ * (cheques in hand included), the bills and credits lines when there are credits (Ruling 431(k)),
+ * "₹X overdue" in red when any, "₹Y due in 7 days", a thin ageing bar (the red share overdue),
+ * the orders' line; then the children (the oldest bills). The top opens Outstanding.
+ */
+export function ReceivableCard({
+  sum,
+  split,
+  onOpen,
+  ordersLine: line,
+  onOrders,
+  children,
+}: {
+  sum: { outstanding: string; overdue: string };
+  split: { overdue: string; week: string; later: string; credits: string; total: string } | null;
+  onOpen: () => void;
+  ordersLine: string | null;
+  onOrders?: () => void;
+  children?: ReactNode;
+}) {
+  const lines = accountLines(sum, split);
+  const extra = lines.filter((l) => l.key === 'bills' || l.key === 'credits');
+  const overdue = split ? split.overdue : sum.overdue;
+  const week = split?.week ?? '0.00';
+  const od = Number(toPaise(overdue));
+  const wk = Number(toPaise(week));
+  const later = Number(toPaise(split?.later ?? '0.00'));
+  const owed = Math.max(1, od + wk + later);
+  return (
+    <View style={h.rc} accessibilityLabel="Total Receivable">
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`Total Receivable ${formatDrCr(sum.outstanding)}${
+          od > 0 ? `, ${formatInr(overdue)} overdue` : ''
+        }${wk > 0 ? `, ${formatInr(week)} due in 7 days` : ''}. Opens Outstanding.`}
+        onPress={onOpen}
+        style={({ pressed }) => [pressed && pressedFx]}
+      >
+        <View style={h.rcHead}>
+          <Text style={h.rcLabel}>Total Receivable</Text>
+          <Icon name="chevron" size={18} color={t.ink700} />
+        </View>
+        <Text style={h.rcFig}>{formatDrCr(sum.outstanding)}</Text>
+        <Text style={h.rcNote}>incl. cheques in hand · amounts include GST</Text>
+        {extra.map((l) => (
+          <View key={l.key} style={h.rcLine}>
+            <Text style={h.rcLineLabel}>{l.label}</Text>
+            <Text style={h.rcLineFig}>
+              {l.credit ? `−${formatInr(l.money)}` : formatInr(l.money)}
+            </Text>
+          </View>
+        ))}
+        {(od > 0 || wk > 0) && (
+          <View style={h.rcDue}>
+            {od > 0 && (
+              <Text style={[h.rcDueText, h.red]}>
+                <Text style={h.rcDueFig}>{formatInr(overdue)}</Text> overdue
+              </Text>
+            )}
+            {wk > 0 && (
+              <Text style={h.rcDueText}>
+                <Text style={[h.rcDueFig, h.ink]}>{formatInr(week)}</Text> due in 7 days
+              </Text>
+            )}
+          </View>
+        )}
+        {/* the ageing bar: overdue red, due in 7 days dark grey, later light grey */}
+        <View style={h.rcBar} accessible={false}>
+          {od > 0 && <View style={[h.rcSeg, h.rcSegBad, { flex: od / owed }]} />}
+          {wk > 0 && <View style={[h.rcSeg, h.rcSegWeek, { flex: wk / owed }]} />}
+          <View style={{ flex: Math.max(0, later / owed) }} />
+        </View>
+      </Pressable>
+      {line !== null && onOrders && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Your orders: ${line}`}
+          onPress={onOrders}
+          style={({ pressed }) => [h.rcOrders, pressed && pressedFx]}
+        >
+          <Icon name="orders" size={18} color={t.ink700} />
+          <Text style={h.rcOrdersText} numberOfLines={1}>
+            {line}
+          </Text>
+          <Icon name="chevron" size={16} color={t.ink700} />
+        </Pressable>
+      )}
+      {children}
+    </View>
+  );
+}
+
+/**
  * Home, shop first (Rulings 127, 137; review P1 points 7, 8, 15): the hero, then Buy again, Shop
  * by category, Bundles, New launches (each only when it has something), Keep shopping for,
  * Recently viewed, Shop by brand, then the account card (Total Receivable Dr/Cr, overdue in red
@@ -160,6 +259,21 @@ export function HomeScreen({
   const [doc, setDoc] = useState<DocumentRow | null>(null);
   const [finding, setFinding] = useState<string | null>(null);
   const [note, setNote] = useState<{ at: string; text: string } | null>(null);
+  // Home preview (owner 11-12-2026): the orders' one line in the Total Receivable card
+  const [orderList, setOrderList] = useState<OrderSummary[] | null>(null);
+  const mayOrders = orders !== undefined && !brand;
+  useEffect(() => {
+    if (!mayOrders) return;
+    let live = true;
+    orderingApi.orders().then(
+      (x) => live && setOrderList(x),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [mayOrders]);
+  const orderLine = orderList ? ordersLine(orderList) : null;
   const openItem = async (i: OpenItem) => {
     if (finding !== null) return;
     setNote(null);
@@ -183,6 +297,9 @@ export function HomeScreen({
                 style={h.scroll}
                 contentContainerStyle={h.body}
                 keyboardShouldPersistTaps="handled"
+                // native feel: the header folds into a compact sticky search as Home scrolls
+                onScroll={onHomeScroll}
+                scrollEventThrottle={16}
               >
                 {/* Ruling 419: shortcuts, the banner carousel and the cards over its foot (they
                     replace Ruling 350's summary cards), then the rails. */}
@@ -213,14 +330,14 @@ export function HomeScreen({
                 />
                 {/* review P1 point 64: a failed read keeps the account card's box */}
                 {q.state === 'error' || q.state === 'not_found' ? (
-                  <Sheet label="Your account">
-                    <SectionHeader accent title="Your account" />
+                  <Sheet label="Total Receivable">
+                    <SectionHeader accent title="Total Receivable" />
                     <Notice q={q} />
                   </Sheet>
                 ) : q.state === 'loading' ? (
                   // Ruling 433 (review point 13): the card's skeleton, not a loading line
-                  <Sheet label="Your account">
-                    <SectionHeader accent title="Your account" />
+                  <Sheet label="Total Receivable">
+                    <SectionHeader accent title="Total Receivable" />
                     <SkeletonAccountCard />
                   </Sheet>
                 ) : (
@@ -229,35 +346,13 @@ export function HomeScreen({
                 {(q.state === 'ok' || q.state === 'loading') && (
                   <>
                     {sum && (
-                      <Sheet label="Your account">
-                        <SectionHeader accent title="Your account" />
-                        <View
-                          style={[
-                            h.acctEdge,
-                            {
-                              borderLeftColor: accountLines(sum, split).some((l) => l.bad)
-                                ? home.bad
-                                : home.ok,
-                            },
-                          ]}
-                        >
-                          {accountLines(sum, split).map((l) => (
-                            <View key={l.key} style={[h.acctLine, l.total && h.acctFirst]}>
-                              <Text style={[h.acctLabel, l.bad && h.red]}>
-                                {l.label}
-                                {l.total && <Text style={h.figSub}> (incl. cheques in hand)</Text>}
-                              </Text>
-                              <Text style={[h.acctFig, l.total && h.acctBig, l.bad && h.red]}>
-                                {l.credit
-                                  ? `−${formatInr(l.money)}`
-                                  : l.total
-                                    ? formatDrCr(l.money)
-                                    : formatInr(l.money)}
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
-                        <Text style={h.sub}>Amounts include GST</Text>
+                      <ReceivableCard
+                        sum={sum}
+                        split={split}
+                        onOpen={() => go('outstanding')}
+                        ordersLine={orderLine}
+                        onOrders={orders}
+                      >
                         {/* Review P1 point 7: the oldest open bills (was its own "Open bills") */}
                         <View style={h.bills} accessibilityLabel="Oldest open bills">
                           <Text style={h.billsTitle} accessibilityRole="header">
@@ -283,7 +378,6 @@ export function HomeScreen({
                                 />
                               ))}
                         </View>
-                        {/* one link to Outstanding (Fable 24-11) */}
                         <Pressable
                           accessibilityRole="link"
                           onPress={() => go('outstanding')}
@@ -291,11 +385,11 @@ export function HomeScreen({
                         >
                           <Text style={h.countText}>
                             {owed.length > HOME_BILLS
-                              ? `Show all ${owed.length} open items`
-                              : 'View outstanding'}
+                              ? `Show all ${owed.length} open items ›`
+                              : 'View outstanding ›'}
                           </Text>
                         </Pressable>
-                      </Sheet>
+                      </ReceivableCard>
                     )}
                   </>
                 )}
@@ -399,7 +493,54 @@ export const h = StyleSheet.create({
   dueNo: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink700 },
   dueAmt: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.ink900 },
   count: { minHeight: 44, justifyContent: 'center', marginTop: 4 },
-  countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  countText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  rc: {
+    marginHorizontal: 12,
+    padding: 18,
+    borderRadius: 20,
+    backgroundColor: t.cardBg,
+  },
+  rcHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rcLabel: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  rcFig: {
+    marginTop: 2,
+    fontFamily: fontFamily.bold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.5,
+    color: t.ink900,
+    fontVariant: ['tabular-nums'],
+  },
+  rcNote: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, color: t.ink600 },
+  rcLine: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
+  rcLineLabel: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
+  rcLineFig: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
+  rcDue: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2, marginTop: 12 },
+  rcDueText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  rcDueFig: { fontFamily: fontFamily.semibold, fontVariant: ['tabular-nums'] },
+  ink: { color: t.ink900 },
+  rcBar: {
+    flexDirection: 'row',
+    height: 6,
+    marginTop: 10,
+    borderRadius: 3,
+    overflow: 'hidden',
+    backgroundColor: t.line200,
+  },
+  rcSeg: { height: 6 },
+  rcSegBad: { backgroundColor: t.red700 },
+  rcSegWeek: { backgroundColor: t.ink500 },
+  rcOrders: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 48,
+    marginTop: 14,
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
+  },
+  rcOrdersText: { flex: 1, fontFamily: fontFamily.medium, fontSize: 14, color: t.ink900 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tile: { width: '31.5%', gap: 2 },
   tileArt: {

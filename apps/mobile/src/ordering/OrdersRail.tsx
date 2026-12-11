@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import { Photo } from '../shop/ui';
 import type { OrderSummary } from '@mygronext/shared';

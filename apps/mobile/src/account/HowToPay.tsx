@@ -1,4 +1,5 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { payToLines, type PayTo } from '@mygronext/shared';
 import { Icon } from './icons';
 import { fontFamily, t } from '../theme';

@@ -88,10 +88,10 @@ describe('product page (Ruling 387)', () => {
       '15.6" FHD',
       'Silver',
     ]);
-    const specs = within(screen.getByRole('table', { name: 'Specifications' }));
+    const specs = within(screen.getByRole('table', { name: 'All specifications' }));
     expect(specs.queryByRole('rowheader', { name: 'Warranty' })).toBeNull();
     expect(specs.queryByRole('rowheader', { name: 'Part number' })).toBeNull();
-    expect(screen.getByRole('table', { name: 'Specifications' })).not.toHaveTextContent('#');
+    expect(screen.getByRole('table', { name: 'All specifications' })).not.toHaveTextContent('#');
 
     // Similar (Ruling 415): the API's spec match in its order, each with its spec line.
     await screen.findByRole('region', { name: 'Products related to this item' });
@@ -131,7 +131,7 @@ describe('product page (Ruling 387)', () => {
     await screen.findByRole('heading', { level: 1, name: NAME });
     expect(await screen.findByRole('region', { name: 'About this item' })).toBeInTheDocument();
     expect(
-      within(screen.getByRole('table', { name: 'Specifications' })).getByRole('rowheader', {
+      within(screen.getByRole('table', { name: 'All specifications' })).getByRole('rowheader', {
         name: 'Warranty',
       }),
     ).toBeInTheDocument();

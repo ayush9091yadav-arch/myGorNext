@@ -1,11 +1,17 @@
-import { Fragment, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import {
+  CatalogueHome,
   INVALIDATES,
+  ProductsResponse,
+  modelText,
+  productsPath,
   SEARCHES_PATH,
   boldRest,
   emptyPanel,
   popularStores,
   suggestWords,
+  typedParts,
+  typedGroups,
   topGroups,
   type ListQuery,
   SearchHistoryResponse,
@@ -17,6 +23,8 @@ import {
   storesOf,
 } from '@mygronext/shared';
 import { BrandLogo } from './BrandLogo';
+import { Photo, PriceFig, productGlyph } from './ProductCard';
+import { productHash } from './useCatalogue';
 import { apiDeleteFor, apiPost } from '../api/client';
 import { Icon } from '../account/icons';
 import { queryCache, useAccountQuery } from '../account/useAccountQuery';
@@ -65,6 +73,34 @@ async function send(
   }
 }
 
+/** Bought before, only when Home already read it (never a read of its own). */
+function boughtBeforeHeld() {
+  const e = queryCache.peek<CatalogueHome>('/catalogue/home');
+  return (e?.data.data.boughtBefore ?? []).slice(0, 3);
+}
+
+/**
+ * The search box's products while typing: the existing products read with `suggest=1` (not a
+ * search the person made, so never recorded), 250 ms after the last key, 2 letters or more, the
+ * first four.
+ */
+function useSuggestedProducts(typed: string) {
+  const words = typed.trim().replace(/\s+/g, ' ');
+  const [rested, setRested] = useState('');
+  useEffect(() => {
+    if (words.length < 2) {
+      setRested('');
+      return;
+    }
+    const t = setTimeout(() => setRested(words), 250);
+    return () => clearTimeout(t);
+  }, [words]);
+  const path =
+    rested !== '' && rested === words ? `${productsPath({ q: rested })}&suggest=1` : null;
+  const r = useAccountQuery(path, ProductsResponse);
+  return r.state === 'ok' && path !== null ? (r.data?.items ?? []).slice(0, 4) : [];
+}
+
 /**
  * Ruling 406: under the band search while it is focused and empty, the person's last searches
  * (each searches again; × removes it; Clear all) and what is trending. Read only while shown,
@@ -84,6 +120,7 @@ export function SearchHistory({
   onPick,
   onStore,
   onList,
+  onProduct,
 }: {
   open: boolean;
   /** Ruling 424: what is typed: brand stores to suggest ("HP Store"); empty: history. */
@@ -94,8 +131,12 @@ export function SearchHistory({
   onStore?: (slug: string) => void;
   /** Ruling 435: an "in <group>" line or a category: opens that list. */
   onList?: (q: ListQuery) => void;
+  /** A product row was picked: the panel is closed by the caller. */
+  onProduct?: () => void;
 }) {
   const q = useAccountQuery(open ? SEARCHES_PATH : null, SearchHistoryResponse);
+  const found = useSuggestedProducts(open ? typed : '');
+  const bought = open && typed.trim() === '' ? boughtBeforeHeld() : [];
   const panel = useRef<HTMLElement>(null);
   const h = q.state === 'ok' ? q.data : undefined;
   const empty = typed.trim() === '';
@@ -111,14 +152,19 @@ export function SearchHistory({
   const stores = onStore ? (sug?.stores ?? []) : [];
   const popular = empty && onStore ? popularStores(h?.brands ?? []) : [];
   const groups = empty && onList ? topGroups(h?.groups) : [];
+  // search redesign (owner 11-12-2026): the categories whose name starts like what is typed
+  const cats = !empty && onList ? typedGroups(typed, h?.groups) : [];
   const shown =
     open &&
-    (searchFor !== null ||
+    (found.length > 0 ||
+      bought.length > 0 ||
+      searchFor !== null ||
       recent.length > 0 ||
       trending.length > 0 ||
       hot.length > 0 ||
       words.length > 0 ||
       stores.length > 0 ||
+      cats.length > 0 ||
       popular.length > 0 ||
       groups.length > 0);
 
@@ -177,8 +223,9 @@ export function SearchHistory({
       <span className="sh-text">{w}</span>
     ) : (
       <span className="sh-text sh-done">
+        {/* owner 11-12-2026 (amends Ruling 435): the typed part bold, the rest plain */}
         {boldRest(w, typed).map((p, i) =>
-          p.bold ? <b key={i}>{p.text}</b> : <Fragment key={i}>{p.text}</Fragment>,
+          p.bold ? <Fragment key={i}>{p.text}</Fragment> : <b key={i}>{p.text}</b>,
         )}
       </span>
     );
@@ -190,6 +237,50 @@ export function SearchHistory({
       aria-label="Search suggestions"
       onKeyDown={onKeyDown}
     >
+      {found.length > 0 && (
+        <div className="sh-sec">
+          <p className="sh-group">Products</p>
+          <ul aria-label="Products">
+            {found.map((c) => {
+              const model = modelText(c.model);
+              return (
+                <li key={c.id} className="sh-row">
+                  <a
+                    className="sh-pick sh-prod"
+                    href={productHash(c.id)}
+                    data-row=""
+                    onMouseDown={hold}
+                    onClick={() => onProduct?.()}
+                  >
+                    <span className="sh-ph">
+                      <Photo
+                        id={c.photo?.id}
+                        alt=""
+                        glyph={productGlyph(c.name, c.category)}
+                        className="sh-ph-img"
+                      />
+                    </span>
+                    <span className="sh-prod-t">
+                      <span className="sh-prod-name">
+                        {typedParts(c.name, typed).map((x, i) =>
+                          x.typed ? <b key={i}>{x.text}</b> : <Fragment key={i}>{x.text}</Fragment>,
+                        )}
+                      </span>
+                      {model && <span className="sh-prod-model">{model}</span>}
+                    </span>
+                    {c.price?.amountInclGst != null && !c.priceWithheld && (
+                      <span className="sh-prod-price">
+                        <PriceFig amount={c.price.amountInclGst} />
+                        <span className="sr-only"> incl. GST</span>
+                      </span>
+                    )}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       {recent.length > 0 && (
         <div className="sh-sec">
           {empty && (
@@ -280,6 +371,7 @@ export function SearchHistory({
       {/* Ruling 438: the brand's store near the top, before the completions */}
       {stores.length > 0 && (
         <div className="sh-sec">
+          <p className="sh-group">Brands</p>
           <ul aria-label="Brand stores">
             {stores.map((b) => (
               <li key={b.slug} className="sh-row">
@@ -305,8 +397,31 @@ export function SearchHistory({
         </div>
       )}
       {/* Ruling 435: search completions; "in <group>" lines under the first */}
+      {cats.length > 0 && (
+        <div className="sh-sec">
+          <p className="sh-group">Categories</p>
+          <ul aria-label="Categories">
+            {cats.map((g) => (
+              <li key={g.slug} className="sh-row">
+                <button
+                  type="button"
+                  className="sh-pick"
+                  data-row=""
+                  onMouseDown={hold}
+                  onClick={() => onList?.({ group: g.slug })}
+                >
+                  {text(g.label)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {words.length > 0 && (
         <div className="sh-sec">
+          {(found.length > 0 || stores.length > 0 || cats.length > 0) && (
+            <p className="sh-group">Searches</p>
+          )}
           <ul aria-label="Search suggestions for what is typed">
             {words.map((w, i) => (
               <Fragment key={w}>
@@ -379,23 +494,61 @@ export function SearchHistory({
               Popular brands
             </p>
           </div>
-          <ul className="sh-tiles" aria-labelledby="sh-stores">
+          <ul className="sh-chips sh-brands" aria-labelledby="sh-stores">
             {popular.map((b) => (
               <li key={b.slug}>
                 <button
                   type="button"
-                  className="sh-tile"
+                  className="sh-chip"
                   data-row=""
                   aria-label={storeLabel(b.name)}
                   onMouseDown={hold}
                   onClick={() => onStore?.(b.slug)}
                 >
-                  {hasBrandLogo(b.slug) ? (
-                    <BrandLogo slug={b.slug} box={{ w: 72, h: 26 }} fill={0.55} decorative />
-                  ) : (
-                    <span className="sh-tile-name">{b.name}</span>
-                  )}
+                  {b.name}
                 </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {bought.length > 0 && (
+        <div className="sh-sec">
+          <div className="sh-head">
+            <p className="sh-title" id="sh-bought">
+              Bought before
+            </p>
+            <a className="sh-clear" href="#bought" onMouseDown={hold} onClick={() => onProduct?.()}>
+              See all
+            </a>
+          </div>
+          <ul aria-labelledby="sh-bought">
+            {bought.map((c) => (
+              <li key={c.id} className="sh-row">
+                <a
+                  className="sh-pick sh-prod"
+                  href={productHash(c.id)}
+                  data-row=""
+                  onMouseDown={hold}
+                  onClick={() => onProduct?.()}
+                >
+                  <span className="sh-ph">
+                    <Photo
+                      id={c.photo?.id}
+                      alt=""
+                      glyph={productGlyph(c.name, c.category)}
+                      className="sh-ph-img"
+                    />
+                  </span>
+                  <span className="sh-prod-t">
+                    <span className="sh-prod-name">
+                      <span className="sh-text">{c.name}</span>
+                    </span>
+                    {modelText(c.model) && (
+                      <span className="sh-prod-model">{modelText(c.model)}</span>
+                    )}
+                  </span>
+                </a>
               </li>
             ))}
           </ul>

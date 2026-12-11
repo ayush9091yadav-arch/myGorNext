@@ -201,14 +201,14 @@
   padding: 0 14px;
   border: 0;
   border-radius: 999px;
-  background: #ffd814;
+  background: var(--btn-primary);
   color: #0f1111;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
 }
 .ad-add:hover {
-  background: #f7ca00;
+  background: var(--btn-primary-pressed);
 }
 .ad-add.is-done {
   background: #e8f5ee;

@@ -340,7 +340,7 @@ describe('band search history (Ruling 406)', () => {
 
   it('nothing shows when both lists are empty; arrow keys reach the rows', async () => {
     f.api({
-      'GET /catalogue/home': [catHome()],
+      'GET /catalogue/home': [catHome({ boughtBefore: [] })],
       [`GET ${SEARCHES_PATH}`]: [history([], [])],
     });
     const user = await open('#');

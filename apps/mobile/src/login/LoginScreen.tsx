@@ -8,13 +8,13 @@ import {
   KeyboardAvoidingView,
   Linking,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { contentWidth, formGutter } from '../ui/layout';
 import {

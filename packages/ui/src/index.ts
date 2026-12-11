@@ -26,7 +26,7 @@ export const fontSize = {
 
 export const brand = {
   black: '#171717',
-  amber: '#F8A90D',
+  amber: '#F49A0F',
   gold: '#FFCC00',
   grey: '#888888',
   white: '#FFFFFF',
@@ -81,8 +81,8 @@ export const light: Palette = {
   border: '#E3E6E6',
   borderStrong: '#D5D9D9',
   inputEdge: '#888C8C',
-  primary: '#FFD814',
-  primaryHover: '#F7CA00',
+  primary: '#F49A0F',
+  primaryHover: '#DC8A0C',
   onPrimary: '#0F1111',
   cta: '#FFA41C',
   ctaHover: '#FA8900',
@@ -161,7 +161,7 @@ export const t = {
   photoBg: '#F7F7F7',
   surface: '#FFFFFF',
   band: '#F5F5F5',
-  amber500: '#F8A90D',
+  amber500: '#F49A0F',
   amber600: '#EC9A00',
   amber100: '#FFF0C7',
   amber800: '#7A4E00',
@@ -181,9 +181,9 @@ export const t = {
   cardBg: '#FFFFFF',
   /** The band behind the search field and the top bar; the field itself is `cardBg`. */
   searchBand: '#EAEDED',
-  /** "Add to cart" and the other main buttons: Amazon yellow, dark text (13.5:1). */
-  btnPrimary: '#FFD814',
-  btnPrimaryPressed: '#F7CA00',
+  /** "Add to cart" and the other main buttons: warm amber (owner 11-12-2026), dark text (9.5:1). */
+  btnPrimary: '#F49A0F',
+  btnPrimaryPressed: '#DC8A0C',
   /** The stronger step: "Proceed to review", "Send order request", "Buy again" (9.6:1). */
   btnBuy: '#FFA41C',
   btnBuyPressed: '#FA8900',
@@ -194,16 +194,19 @@ export const t = {
   btnSecondaryEdge: '#D5D9D9',
   btnSecondaryPressed: '#F7FAFA',
   /** Ruling 452: links on You, the Switch Business Partner sheet and Orders (5.2:1 on white). */
-  link: '#007185',
-  linkPressed: '#005A6A',
+  // owner 11-12-2026 (home-hero redesign): text links are ink, never teal (was #007185 / #005A6A)
+  link: '#171717',
+  linkPressed: '#3F3B35',
   /**
    * Owner 27-11 (checkout "looks like AI"): Amazon's chosen radio row, a light tint and a thin
    * peach edge; the filled radio is the sign, the tint only marks the row. A chosen day or time
    * chip takes the edge a step darker (`selectChipEdge`) so a lone chip still reads as chosen.
    */
-  selectBg: '#FCF5EE',
-  selectEdge: '#FBD8B4',
-  selectChipEdge: '#E3A35F',
+  // owner 11-12-2026 (home-hero redesign, no tints): the chosen row stays white with an ink edge
+  // (was #FCF5EE / #FBD8B4 / #E3A35F)
+  selectBg: '#FFFFFF',
+  selectEdge: '#171717',
+  selectChipEdge: '#171717',
 } as const;
 
 /**
@@ -235,6 +238,46 @@ export const stage = {
   dots: 'rgba(15,17,17,0.45)',
   dot: 'rgba(255,255,255,0.55)',
   dotOn: '#FFFFFF',
+} as const;
+
+/**
+ * Home hero redesign (owner 11-12-2026, preview): the hero slides' grounds (a deep tone of the
+ * banner's brand colour) and their words, and the soft tinted section boxes under them. Colour lives here, in the slides, the boxes and the amber buttons; the
+ * page stays grey-white.
+ */
+export const homeHero = {
+  /** A slide's ground when its banner has no brand kit (GroNext navy); `ink` deepens a brand colour. */
+  ground: '#232F3E',
+  ink: '#0B0F14',
+  /** Words on a slide's deep brand tone (AA on every kit's deep tone: white 9:1+, soft 6.9:1+, link 5.2:1+). */
+  onDeep: '#FFFFFF',
+  onDeepSoft: '#D9DEE5',
+  /** The small "See offer" link on the deep tone: the logo orange (AA, 5.2:1 or more on every deep tone). */
+  link: '#F49A0F',
+  /** Home preview: the search field's soft grey (no edge), on the white header. */
+  searchField: '#F0F2F2',
+  /** The white plate behind a brand logo (logos are drawn for light grounds). */
+  logoPlate: '#FFFFFF',
+  /** The pager: the open slide's long dot and the others. */
+  dotOn: '#0F1111',
+  dotOff: '#C4C9C9',
+  /** The round "Show all" arrow in a section's header. */
+  arrowBg: '#0F1111',
+  arrowInk: '#FFFFFF',
+} as const;
+
+/** Home hero redesign (owner 11-12-2026): the phone tab bar (iOS pill, Android Material 3). */
+export const tabBar = {
+  /** The pill's near-white "glass" and its hairline. */
+  glass: 'rgba(255,255,255,0.94)',
+  /** Native feel wave 2: the fill over real blur (expo-blur, iOS store build). */
+  frosted: 'rgba(255,255,255,0.55)',
+  glassEdge: 'rgba(15,17,17,0.10)',
+  /** The open tab's amber pill and its ink (16:1). */
+  onPill: '#FDEBD3',
+  onInk: '#0F1111',
+  /** Android's bar: a light surface tone. */
+  material: '#F6F7F7',
 } as const;
 
 /** Ruling 428: Home below the hero (the web's tokens of the same names). */

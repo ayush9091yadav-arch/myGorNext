@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { useContentWidth, useLayoutClass, useWindow } from '../ui/useLayout';
 import { quadCardWidth, quadCell } from '../ui/layout';
 import {
@@ -40,6 +41,7 @@ export function RailSheet({
   items,
   nav,
   note,
+  home = false,
 }: {
   rail: LandingRail;
   /** Ruling 415: a similar card carries its "why similar" spec line. */
@@ -47,6 +49,8 @@ export function RailSheet({
   nav: Pick<ShopNav, 'open'>;
   /** A quiet line under the title (Ruling 415: a lower-confidence "Similar products"). */
   note?: string;
+  /** Product page redesign (owner 11-12-2026): Home's tile (photo on white, the one-unit add). */
+  home?: boolean;
 }) {
   if (items.length === 0) return null;
   return (
@@ -60,6 +64,8 @@ export function RailSheet({
       <ProductRail
         items={items.slice(0, RAIL_ITEMS)}
         onOpen={(id) => nav.open({ name: 'product', id })}
+        home={home}
+        addable={home}
       />
     </Sheet>
   );

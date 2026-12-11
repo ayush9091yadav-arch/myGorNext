@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Modal, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { backIcon } from '../ui/platform';
+import { Pressable } from '../ui/Press';
 import { READABLE_MAX, centrePad, contentWidth, readableCapped, statusCorner } from '../ui/layout';
 import { Icon } from '../account/icons';
-import { fontFamily, r, t, TARGET } from '../theme';
+import { fontFamily, homeHero, t, TARGET } from '../theme';
 import { WideFrame } from '../ui/WideFrame';
 import { pressedFx } from '../ui/ds';
 
@@ -78,11 +80,18 @@ export function SearchScreen({
               style={({ pressed }) => [s.back, pressed && pressedFx]}
               hitSlop={4}
             >
-              <Icon name="back" size={22} color={t.ink900} />
+              <Icon name={backIcon()} size={22} color={t.ink900} />
             </Pressable>
             <View style={s.field}>
+              <View style={s.glass}>
+                <Icon name="search" size={18} color={t.ink600} />
+              </View>
               <TextInput
                 autoFocus
+                // native keyboard behaviour: the Search key, off while the box is empty
+                enablesReturnKeyAutomatically
+                inputMode="search"
+                submitBehavior="blurAndSubmit"
                 value={value}
                 onChangeText={onChange}
                 onSubmitEditing={onSubmit}
@@ -124,6 +133,7 @@ export function SearchScreen({
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.surface },
+  // Search redesign (owner 11-12-2026): white, the field as Home's (grey fill, no edge)
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -131,8 +141,8 @@ const s = StyleSheet.create({
     paddingLeft: 4,
     paddingRight: 12,
     paddingVertical: 8,
-    backgroundColor: t.searchBand,
-    borderBottomWidth: 1,
+    backgroundColor: t.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: t.line300,
   },
   back: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
@@ -140,12 +150,11 @@ const s = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
     minHeight: TARGET,
     paddingLeft: 12,
-    borderRadius: r.search,
-    borderWidth: 1,
-    borderColor: t.btnSecondaryEdge,
-    backgroundColor: t.cardBg,
+    borderRadius: 14,
+    backgroundColor: homeHero.searchField,
   },
   input: {
     flex: 1,
@@ -153,7 +162,10 @@ const s = StyleSheet.create({
     fontFamily: fontFamily.regular,
     fontSize: 16,
     color: t.ink900,
+    // owner 11-12-2026: one clean field (no focus box inside the grey pill on the web build)
+    outlineWidth: 0,
   },
+  glass: { width: 18, flexShrink: 0 },
   clear: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, backgroundColor: t.surface },
 });

@@ -6,8 +6,7 @@ import {
   benefitCards,
   fewAnchor,
   offerSummary,
-  brandTiles,
-  groupTiles,
+  popularBrands,
   popularTypes,
   productPath,
   searchFixLine,
@@ -17,17 +16,14 @@ import {
   withText,
   type LandingCount,
   type LandingRail,
-  type MenuTile,
   type ProductCard as Card,
   modelText,
 } from '@mygronext/shared';
-import { EmptyState } from '../account/EmptyState';
 import { AddToCart } from '../orders/AddToCart';
 import { WishHeart } from '../orders/wish';
 import { CardPrice, Photo, productGlyph } from './ProductCard';
 import { AskPrice, onRequest } from './AskPrice';
 import { BadgeWords, CardBadges } from './Badges';
-import { TileList } from './CategoryGrid';
 import { RailFetch, RailView } from './CategoryLanding';
 import {
   CATEGORY_NAME,
@@ -216,54 +212,61 @@ const NEW_RAIL: LandingRail = {
 };
 
 /**
- * A search with no results (Ruling 386): what to try, then real lists to open: the catalogue's
- * biggest item groups (Home read), its biggest brands (the list of all products) and New
- * arrivals. Each block is left out while its read is not in.
+ * A search with no results (Ruling 386). Search redesign (owner 11-12-2026), as the app: "No
+ * results for “X”", what to try, the popular categories and the biggest brands as plain chips
+ * (lists that exist), then New arrivals. Each block is left out while its read is not in.
  */
 export function NoResults({ term }: { term: string }) {
   const home = useCatalogueHome();
   const all = useCatalogueQuery(productsPath({}), ProductsResponse);
   const hd = home.state === 'ok' ? home.data : undefined;
-  // Ruling 394: photo tiles, nine (three rows of three on a phone).
-  const groups = hd ? groupTiles(hd, popularTypes(hd.categories, 9)) : [];
-  const brands =
-    all.state === 'ok' && all.data ? brandTiles(all.data.facets.brands, all.data.items) : [];
+  const groups = hd ? popularTypes(hd.categories, 8) : [];
+  const brands = all.state === 'ok' && all.data ? popularBrands(all.data.facets.brands, 12) : [];
   const fresh = hd ? hd.newLaunches.slice(0, 12) : [];
   return (
     <div className="nores">
-      <div className="nores-head">
-        <EmptyState kind="noResults" title={`No products match “${term}”`} />
-      </div>
-      {groups.length > 0 && <Shortcuts id="types" title="Popular types" tiles={groups} />}
-      {brands.length > 0 && <Shortcuts id="brands" title="Shop by brand" tiles={brands} />}
+      <section className="nores-card" aria-labelledby="h-nores">
+        <h2 id="h-nores" className="nores-title">
+          No results for “{term}”
+        </h2>
+        <p className="nores-tips">
+          Check the spelling, try fewer words, or search by a model or part number.
+        </p>
+        {groups.length > 0 && (
+          <>
+            <h3 className="nores-sub">Popular categories</h3>
+            <ul className="nores-chips" aria-label="Popular categories">
+              {groups.map((g) => (
+                <li key={g.slug}>
+                  <a className="nores-chip" href={listHash({ group: g.slug })}>
+                    {g.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {brands.length > 0 && (
+          <>
+            <h3 className="nores-sub">Brands</h3>
+            <ul className="nores-chips" aria-label="Brands">
+              {brands.map((b) => (
+                <li key={b.slug}>
+                  <a className="nores-chip" href={`#brand/${b.slug}`}>
+                    {b.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
       {fresh.length >= 2 && (
         <div className="lp-rails">
           <RailView rail={NEW_RAIL} items={fresh} />
         </div>
       )}
     </div>
-  );
-}
-
-function Shortcuts({
-  id,
-  title,
-  tiles,
-}: {
-  id: string;
-  title: string;
-  tiles: readonly MenuTile[];
-}) {
-  const h = `h-nores-${id}`;
-  return (
-    <section className="lp-mod" aria-labelledby={h}>
-      <div className="lp-mod-head">
-        <h3 id={h} className="lp-mod-title">
-          {title}
-        </h3>
-      </div>
-      <TileList tiles={tiles} label={title} />
-    </section>
   );
 }
 

@@ -116,7 +116,7 @@ describe('the category band (review P1 point 28)', () => {
       ).toHaveLength(0);
       expect(textOf(t)).toContain('56 products · 4 brands');
       const go = all(t).find((e) => e.props['accessibilityLabel'] === 'See all 56 products');
-      expect(bg(go)).toBe('#FFD814');
+      expect(bg(go)).toBe('#F49A0F');
       const title = all(t).find((e) => e.props['accessibilityRole'] === 'header');
       expect(flat(title?.props['style'])?.['color']).not.toBe('#FFFFFF');
       expect(flat(title?.props['style'])?.['fontSize']).toBe(22);
@@ -167,17 +167,14 @@ const product = (over: Partial<Product> = {}): Product =>
   }) as Product;
 
 describe('the product page (Ruling 429)', () => {
-  it("Visit the HP store: the brand's 4 px colour block and its logo on a white chip", () => {
+  // product page redesign (owner 11-12-2026): a small ink link over the title, no logo or block
+  it('Visit the HP store: a plain small ink link over the title', () => {
     const t = render(ps.ProductView, { p: product(), role: 'owner', onOpen: vi.fn() });
     const link = all(t).find(
       (e) => e.props['accessibilityLabel'] === 'Visit the GroNext HP store',
     )!;
-    const st = flat(link.props['style']);
-    expect(st?.['borderLeftWidth']).toBe(4);
-    expect(st?.['borderLeftColor']).toBe('#024AD8');
-    expect(all(link).some((e) => e.type === bl.ArtPicture && e.props['label'] === 'HP logo')).toBe(
-      true,
-    );
+    expect(flat(link.props['style'])?.['borderLeftWidth']).toBeUndefined();
+    expect(all(link).some((e) => e.type === bl.ArtPicture)).toBe(false);
   });
 
   it('a brand without a kit: no block, no logo chip', () => {
@@ -242,31 +239,44 @@ describe('the cart (Ruling 429)', () => {
     onSave: vi.fn(),
   };
 
-  it('the subtotal is a floating card the screen pins (its place in the list)', () => {
-    const { blocks, sticky } = cs.cartBlocks({ ...base, cart: cart() });
+  // cart redesign (owner 11-12-2026): one plain summary section (no floating card); the screen
+  // draws "Place order" in its fixed bar over the tab bar
+  it('the subtotal is one plain section (no shadow); its place is still known', () => {
+    const { blocks, sticky } = cs.cartBlocks({ ...base, cart: cart(), barOutside: true });
     expect(sticky).toBe(1);
     const sub = expand(blocks[1]) as El;
     expect(textOf(sub)).toContain('Subtotal (2 items)');
+    expect(textOf(sub)).not.toContain('Place order');
     const card = all(sub).find((e) => e.props['accessibilityLabel'] === 'Cart total');
-    expect(flat(card?.props['style'])?.['shadowOpacity']).toBeGreaterThan(0);
+    expect(flat(card?.props['style'])?.['shadowOpacity']).toBeUndefined();
   });
 
-  // amended by the owner 27-11 (Amazon app cart), then Ruling 551: compact 14 pt outlined round
-  // pills at their own width (36 tall, 44 with the hit slop); a 96 photo plate
-  it('Delete and Save for later are compact 14 pt outlined pills; the photo plate is 96', () => {
+  it('the fixed bar: the total incl. GST with the units, and Place order', () => {
+    const onPress = vi.fn();
+    const bar = render(cs.PlaceOrderBarView, {
+      units: 3,
+      total: '106490.00',
+      disabled: false,
+      onPress,
+      under: 80,
+    });
+    expect(textOf(bar)).toContain('incl. GST · 3 units');
+    expect(all(bar).some((e) => e.type === oui.Btn && e.props['label'] === 'Place order')).toBe(
+      true,
+    );
+    expect(flat((bar as El).props['style'])?.['paddingBottom']).toBe(88);
+  });
+
+  it('Save for later and Delete are quiet 14 pt ink links with a 44 pt target; the photo is 96', () => {
     const t = render(cs.CartView, { ...base, cart: cart() });
     const del = all(t).find((e) => e.props['accessibilityLabel'] === 'Delete Nova Book 14')!;
     const label = all(del).find((e) => e.type === 'Text')!;
     expect(flat(label.props['style'])?.['fontSize']).toBe(14);
     const style = del.props['style'] as (s: { pressed: boolean }) => unknown;
     const st = flat(style({ pressed: false }));
-    expect(st?.['borderWidth']).toBe(1);
-    expect(st?.['minHeight']).toBe(36);
-    expect(st?.['borderRadius']).toBe(999);
-    // never stretched (no flex, no percent width)
+    expect(st?.['borderWidth']).toBeUndefined();
+    expect(st?.['minHeight']).toBe(44);
     expect(st?.['flex']).toBeUndefined();
-    expect(st?.['width']).toBeUndefined();
-    expect((del.props['hitSlop'] as { top?: number }).top).toBe(4);
     const plate = all(t).find((e) => flat(e.props['style'])?.['width'] === 96);
     expect(flat(plate?.props['style'])?.['height']).toBe(96);
   });

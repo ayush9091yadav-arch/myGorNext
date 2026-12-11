@@ -56,7 +56,13 @@ Rules to know:
 
 Signed out with a message: if your role in a store is changed, myGroNext signs you out and says "Your role in this store was changed. Please sign in again." If your access is stopped it says "Your access to this store was stopped. Please contact GroNext team."
 
-New devices: when you sign in on a new phone or computer, your other devices show "New login on ...". Tap **Not you? Log it out** if it was not you. The app remembers up to 3 devices for you.
+On an Android phone the app's back arrow sits at the top left of a page and the phone's Back does the same; on an iPhone the top left shows "‹" and the page you came from (for example "‹ You"), and you can also swipe from the left edge to go back.
+
+After you add a product, a short "Added to cart" message shows with **View cart** (at the bottom on Android, at the top on an iPhone). Questions such as "Switch store?" and "Log out all devices?" open as your phone's own dialog.
+
+Tap the tab you are on (Home, Shop, Cart, You) again to go back to the top of that page. On Home, when you scroll down, the top bar folds into just the search box; scroll up a little to see it again.
+
+New devices: when you sign in on a new phone or computer, your other devices show "New login on ..." with the time. Tap **It was me** if it was you, or **Not you? Log it out** (in red) if it was not you. The app remembers up to 3 devices for you.
 
 ## 4. Home
 
@@ -65,15 +71,31 @@ the dimmed area, or by dragging it down from its top.
 
 Home shows, from the top:
 
-- The store you are working for ("Ordering for" or "Showing"). Tap it to switch store if you have more than one.
-- The announcement bar: one short line from GroNext, such as a cut-off time. A long notice is cut after two lines: tap
-  its words to read the whole notice (with a button to its page, if it has one). The arrow at the end opens the page at
-  once. You can close it.
-- Banners, categories and product rows, such as new products and bestsellers.
-- Your outstanding, and what is overdue.
+- The myGroNext logo, a phone button that calls GroNext, and the bell (your notifications).
+- The search box.
+- The store you are working for ("Ordering for: <store>"). Tap it to open **Switch store** if you have more than one.
+- The announcement bar: one short line from GroNext, such as a cut-off time. Tap its words to read the whole notice
+  (with a button to its page, if it has one). The arrow at the end opens the page at once. You can close it.
+- Offer slides: big rounded cards, each in its brand's colour with its own picture. Swipe left or right for the next
+  one; the dots under them show which one you are on. Tap a slide to open it.
+- Schemes for you: a row of small cards you can swipe, each with the scheme's name, how far you are (for example
+  "18 / 20"), the next step ("2 more → ₹30,000 CN") and the days left (red on the last day). Tap a card for the full
+  scheme, with the target and the estimate (confirmed by the GroNext team).
+- Buy again (with Add to cart on each product), Shop by category, New launches, your recently viewed items and
+  Shop by brand. "See all ›" or "Show all ›" at the right of a section's title shows all of it.
+- New letters from GroNext and your brands.
+- **Total Receivable**, at the end of Home: what you owe GroNext (Dr) or GroNext owes you (Cr), what is overdue (in
+  red), what falls due in the next 7 days, and a bar showing that split. Under it, one line about your orders (for
+  example "2 awaiting approval · 1 on the way"; it is hidden when there is nothing to say), then your oldest open
+  bills. Tap the card to open Outstanding.
 - Your GroNext team: who to call for IT, CE and SDA.
 
-At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You**. The number on **Cart** is the number of
+The round shortcut buttons that used to sit at the top are gone; everything they opened is still one tap away: Buy
+again and New launches on Home and in Shop, Orders, Outstanding, Letters and Wish List under **You**, customer offers
+in Shop. On a computer (the web), the bar at the top opens Orders, Outstanding, Documents, Buy again and Wish List.
+
+At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar over the page, which scrolls behind it; the open
+tab has a light amber pill). The number on **Cart** is the number of
 units in your cart, the same as "Subtotal (N items)" in the cart.
 
 **Buy again** (Home, Shop, Cart, Your Orders) lists the products your store bought before. A login that cannot order
@@ -81,15 +103,26 @@ units in your cart, the same as "Subtotal (N items)" in the cart.
 
 ## 5. Search
 
-1. Tap **Shop**, then the search box.
-2. Type a word, brand or model, for example `i5 16gb 512`. Spelling mistakes are fixed for you.
-3. If the app fixed your spelling, it says "Showing results for ...". Tap "Search instead for ..." to search exactly what you typed.
-4. Use filters and sorting. Sorting and filtering by price work only while prices are up to date.
-5. Tap the heart on a product to keep it in your **Wish List** (You, Wish List).
+1. Tap **Shop**, then the search box. The keyboard opens straight away.
+2. Before you type you see your recent searches (tap **Clear all** to remove them), popular brands, and the products your store bought before.
+3. Type a word, brand or model, for example `i5 16gb 512`. As you type, the app suggests products (with photo, model and price), brands, categories and searches. The letters you typed show in bold. Tap a product to open it, or press Search to see every result. Spelling mistakes are fixed for you.
+4. If the app fixed your spelling, it says "Showing results for ...". Tap "Search instead for ...", and the app searches exactly what you typed.
+5. The results show the same product cards as Home, with **Add to cart** on each. The row at the top (Sort, Brand, Category, Price, Filters) stays in view as you scroll. Tap one to choose in a sheet. Sorting and filtering by price work only while prices are up to date.
+6. If nothing matches, the app says "No results for ..." and shows popular categories and brands to try.
+7. Tap the heart on a product to keep it in your **Wish List** (You, Wish List).
 
 ## 6. A product page and prices
 
-The product page shows photos, the key specs and the offers on that product. Under the brand's logo is **Visit the GroNext HP store** (the brand's own name in place of HP): tap it to open the brand's store.
+The product page shows photos, the key specs and the offers on that product.
+
+- The bar at the top has Back, search, Share, the heart (Wish List) and your cart with its count.
+- Swipe the photos sideways. Tap a photo to see it full screen, then pinch or double-tap to zoom.
+- Above the name is **Visit the GroNext HP store** (the brand's own name in place of HP): tap it to open the brand's store. Under the name is one line with the model and part number.
+- Under the price you may see a scheme line, for example "Scheme: Special support ₹1,000 / unit · 18 days left". Tap it to open the scheme. "You bought 4 · last on ..." shows if your store bought this product before.
+- The main specs are near the top. Tap **All specifications** to jump to the full table.
+- **Offers for your customer** shows the offers as cards, with **Explain to customer** and **Share card**.
+- The bar at the bottom, just above the tabs, has the quantity and **Add to cart** (or **Ask the price** when there is no price). After you add, "Added to cart · View cart" shows for a moment.
+- **Similar products** and **More from** the brand are at the end. **Report an issue with this product** is the small link at the very bottom.
 
 On the web, **Shop by brand** on Home shows every brand, A to Z. Tap a brand to open its store.
 
@@ -126,7 +159,7 @@ This feature can be off. If you do not see a **Cart** tab, it is off for your st
 
 1. On a product, add it to the cart. A panel with suggestions slides up, or a short "Added to cart" message shows
    above the button. You can keep up to 40 products. You can **Save for later**.
-2. Open **Cart**. Check lines and prices. Tap **Proceed to order**.
+2. Open **Cart**. Check lines and prices. The total (incl. GST) is at the top, with a scheme hint when a scheme applies. Tap **Place order** in the bar at the bottom, just above the tabs (on a computer it is beside the lines). This opens the review; nothing is sent yet.
 3. Choose **Delivery to my shop** (and an address), or pick up from a branch (choose branch, day, time and who collects).
 4. Add remarks (up to 300 characters) and your own reference, for example your PO number.
 5. Tap **Send order request**. The review page reminds you that the prices shown are today's: the approved order or
@@ -142,7 +175,7 @@ product is not added. If GroNext cannot take a waiting change when it is sent (f
 product is no longer offered), the cart says how many changes could not be added and why. A change sent twice on a
 weak line is counted once.
 
-Each product in the cart has two buttons under its units: **Delete** and **Save for later**. Saved products are listed
+Each product in the cart shows its photo, name, model and price incl. GST, then its units and two links: **Save for later** and **Delete**. Saved products are listed
 under the cart, one per row, with **Move to cart** and **Delete**. A saved product no longer offered, or on price
 request, shows why and offers **Delete** only. To share a product, open it and tap **Share** there.
 

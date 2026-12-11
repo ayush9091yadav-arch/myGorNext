@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,8 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { shareIcon } from '../ui/platform';
+import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import Svg, { G, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
 import {
@@ -445,11 +446,7 @@ export function ShareCardSheet({
                 onPress={share}
                 style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
               >
-                <Icon
-                  name={Platform.OS === 'ios' ? 'share' : 'share-android'}
-                  size={18}
-                  color={t.btnText}
-                />
+                <Icon name={shareIcon()} size={18} color={t.btnText} />
                 <Text style={s.btnText}>Share</Text>
               </Pressable>
             </View>

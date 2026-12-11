@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -60,7 +61,8 @@ export function AnnouncementBarView({
       <View style={s.bell}>
         <Icon name="bell" size={16} color={urgent ? t.red700 : t.ink600} />
       </View>
-      <Text style={[s.text, urgent && s.textUrgent]} numberOfLines={2}>
+      {/* Home preview (owner 11-12-2026): one slim line; a tap reads the whole notice */}
+      <Text style={[s.text, urgent && s.textUrgent]} numberOfLines={1}>
         {item.text}
       </Text>
     </>

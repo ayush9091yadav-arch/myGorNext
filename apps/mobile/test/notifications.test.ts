@@ -92,9 +92,14 @@ describe('the bell (Ruling 195)', () => {
 
   it('sits beside the search on Home, at the end of the Deliver to row elsewhere (Ruling 350)', () => {
     const home = src('Home.tsx');
-    // Ruling 393: inside the search band itself, at its end.
+    // Home preview (11-12-2026): on Home in the white header (logo, Call, bell); elsewhere at the
+    // search band's end (Ruling 393)
     expect(home).toMatch(
-      /<ShopSearch\s+nav=\{\{ open: openShop \}\}\s+right=\{<BellButton count=\{unread\} onPress=\{openNotifications\} \/>\}/,
+      /<HomeHeader right=\{<BellButton count=\{unread\} onPress=\{openNotifications\} \/>\} \/>/,
+    );
+    expect(home).toMatch(
+      // native feel: on a folded Home header the bell moves beside the search
+      /<ShopSearch\s+nav=\{\{ open: openShop \}\}\s+right=\{\s+tab === 'home' && !foldedHome \? undefined : \(\s+<BellButton count=\{unread\} onPress=\{openNotifications\} \/>/,
     );
     const ui = src('shop/ui.tsx');
     expect(ui).toMatch(/\{right\}\s*<\/View>\s*\);/);

@@ -259,7 +259,7 @@ describe('who sees ordering (Rulings 241, 260)', () => {
     }
   });
 
-  it('with ordering off the product page and the cards are as before', () => {
+  it('with ordering off the product page and the cards are as before', async () => {
     const p: Product = {
       specLine: null,
       id: ID,
@@ -283,29 +283,21 @@ describe('who sees ordering (Rulings 241, 260)', () => {
     const off = render(ps.ProductView, { p, role: 'owner', onOffer: vi.fn() });
     expect(textOf(off)).not.toMatch(catalogueBannedWords(false));
     expect(all(off).some((e) => e.type === ui.AddToCart)).toBe(false);
-    const on = render(ps.ProductView, {
-      p,
-      role: 'owner',
-      onOffer: vi.fn(),
-      add: createElement(ui.AddToCartView, {
-        units: 1,
-        onUnits: vi.fn(),
-        onAdd: vi.fn(),
-        busy: false,
-        note: null,
-        onCart: vi.fn(),
-      }),
+    // product page redesign (owner 11-12-2026): the add bar is its own fixed bar over the nav
+    const bars = await import('../src/ordering/ProductBars');
+    const on = render(bars.AddBarView, {
+      units: 1,
+      onUnits: vi.fn(),
+      onAdd: vi.fn(),
+      busy: false,
+      problem: null,
     });
     expect(textOf(on)).toContain('Add to cart');
     expect(textOf(on)).not.toMatch(catalogueBannedWords(true));
-    // no add block without a price (Price on request, withheld, or a role without prices)
-    const ask = render(ps.ProductView, {
-      p: { ...p, price: { amountInclGst: null, from: null } },
-      role: 'owner',
-      onOffer: vi.fn(),
-      add: createElement('View', null, 'ADD'),
-    });
-    expect(textOf(ask)).not.toContain('ADD');
+    // the page itself never carries an add block
+    expect(textOf(render(ps.ProductView, { p, role: 'owner', onOffer: vi.fn() }))).not.toContain(
+      'Add to cart',
+    );
     const grid = render(shopUi.ProductGrid, {
       items: [{ ...p, price: undefined }],
       onOpen: vi.fn(),
@@ -388,7 +380,8 @@ describe('cart (Rulings 242-246)', () => {
     // owner 27-11 (Amazon cart): "Subtotal (N items)", "incl. GST" on its own line; each line
     // shows its total and "each incl. GST"
     expect(textOf(ok)).toContain('Subtotal (2 items): ₹1,09,98000incl. GST');
-    expect(textOf(ok)).toContain('₹54,990 each incl. GST');
+    // cart redesign (owner 11-12-2026): the line's total "incl. GST"; "₹X each" from 2 units
+    expect(textOf(ok)).toContain('incl. GST');
     const pills = all(ok).filter(
       (e) =>
         e.props['accessibilityRole'] === 'button' &&
@@ -397,7 +390,7 @@ describe('cart (Rulings 242-246)', () => {
     // owner 27-11 (Amazon app): small pills, 36 tall with a 4 pt hit slop above and below (44)
     expect(pills.length).toBeGreaterThanOrEqual(1);
     expect(pills.every((e) => (e.props['hitSlop'] as { top?: number })?.top === 4)).toBe(true);
-    press(byText(ok, 'Proceed to order'));
+    press(byText(ok, 'Place order'));
     expect(onReview).toHaveBeenCalled();
     const bad = render(cs.CartView, {
       cart: cart({
@@ -417,7 +410,7 @@ describe('cart (Rulings 242-246)', () => {
     const said = textOf(bad);
     expect(said).toContain('Price on request. Contact GroNext team for this product.');
     expect(said).toContain('The price changed from ₹52,990 since you added it.');
-    const proceed = byText(bad, 'Proceed to order');
+    const proceed = byText(bad, 'Place order');
     expect((proceed?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
     expect(said).not.toMatch(BANNED_ORDER_WORDS);
     const empty = render(cs.CartView, {
@@ -500,7 +493,8 @@ describe('review and sent (Rulings 247-253)', () => {
       onOrders: vi.fn(),
     };
     const off = render(cs.CartView, { ...props, offline: true, waitingAdds: 2 });
-    const go = byText(off, 'Proceed to order');
+    // cart redesign (owner 11-12-2026): "Place order" (it opens the review, as before)
+    const go = byText(off, 'Place order');
     expect((go?.props['accessibilityState'] as { disabled: boolean }).disabled).toBe(true);
     expect(textOf(off)).toContain('Connect to the internet to place the order');
     expect(textOf(off)).toContain('2 units added on this phone will show here once you’re online.');
@@ -511,7 +505,7 @@ describe('review and sent (Rulings 247-253)', () => {
     const saving = render(cs.CartView, { ...props, pending: 1 });
     expect(textOf(saving)).toContain('Saving your cart changes…');
     expect(
-      (byText(saving, 'Proceed to order')?.props['accessibilityState'] as { disabled: boolean })
+      (byText(saving, 'Place order')?.props['accessibilityState'] as { disabled: boolean })
         .disabled,
     ).toBe(true);
   });
@@ -943,7 +937,7 @@ describe('self-pickup (Ruling 402)', () => {
     expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ fulfilment: 'pickup' }));
   });
 
-  it('the "How do you want it?" rows: a radio group, equal 44pt+ plain rows, the chosen one tinted (owner 27-11)', async () => {
+  it('the "How do you want it?" rows: a radio group, equal 44pt+ plain rows, the chosen one marked by its ink edge (owner 27-11, 11-12)', async () => {
     const { emptyDeliveryDraft } = await import('@mygronext/shared');
     const tree = render(
       rs.ReviewView,
@@ -970,8 +964,12 @@ describe('self-pickup (Ruling 402)', () => {
     const flat = (e: El) => flatten(e.props['style'] as never); // at rest (Ruling 553)
     const [on, off] = cards.map(flat) as [Record<string, unknown>, Record<string, unknown>];
     // owner 28-11: every option is a card with the same edge and radius; the chosen one gets the
-    // accent edge and the light tint
-    expect(on).toMatchObject({ borderWidth: 1, backgroundColor: '#FCF5EE' });
+    // accent edge (home-hero redesign 11-12-2026: an ink edge, no tint)
+    expect(on).toMatchObject({
+      borderWidth: 1,
+      backgroundColor: '#FFFFFF',
+      borderColor: '#171717',
+    });
     expect(on['borderColor']).not.toBe(off['borderColor']);
     expect(off).toMatchObject({ borderWidth: 1, backgroundColor: '#FFFFFF' });
     expect(off['borderColor']).not.toBe('transparent');
@@ -989,7 +987,7 @@ describe('self-pickup (Ruling 402)', () => {
     );
     const addrCards = all(addr).filter((e) => e.props['accessibilityRole'] === 'radio');
     expect(addrCards.length).toBe(shipTo.length);
-    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 1, backgroundColor: '#FCF5EE' });
+    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 1, backgroundColor: '#FFFFFF' });
     expect(textOf(addrCards[0])).toContain(shipTo[0]!.lines.join(', '));
   });
 

@@ -725,7 +725,7 @@ Numbered 345 and 346 because Rulings 337-344 are taken on other branches (342-34
   - Handled by plan 4 (Ruling 97): purge a firm's data after it is deactivated.
   - Set `ACCOUNT_SYNC_ENABLED=true` in plan 5.
   - Check the native date input on an Indian-locale phone (the chosen dates are also shown as dd-MM-yyyy).
-  - Owner wording for the notice shown when data is more than 1 hour old.
+  - Owner wording for the notice shown when data is more than 1 hour old. Owner 11-12-2026 ("No need to show this"): the notice box is removed (app and web); figures over an hour old show only the grey "Updated dd-mm-yyyy, hh:mm" line.
 
 - The as-of stale banner and hiding data older than 24 hours; SAP read isolation and locking; the exact SAP queries.
 - SAP SQL guard extras (all read-only; the SAP login is the real control): `USE` is over-blocked; `readOnlyIntent`; a read-only second `SELECT` through `x ((SELECT 2))`, `@@SPID (...)` or `APPLY (...)`; `LINENO`.
@@ -4602,3 +4602,123 @@ fade, the own-built screen slide, Home slider auto-advance, login motion. Undo: 
 (b) Product lists (Shop, search, category, brand store "All products", mobile and web) no longer show "Showing X of Y". "Show more" is now "Show all", with no counts: it fetches the remaining pages one after another (the API and its page size are unchanged) and the button goes away when the list is complete. With more than 200 products still to come, the next page loads only as the person scrolls near the end (`SHOW_ALL_AUTO_FROM`). A failed page stops it, shows "More products could not be loaded. Try again." and the button asks again. A new list or sort starts over.
 (c) "Total outstanding" is now "Total Receivable" everywhere a person sees or hears it (Outstanding screen and page, Home account card, accessibility labels). Undo: revert the strings.
 (d) On the web, Home's "Shop by brand" card no longer has a "See all" link (the card already shows every brand; it used to open Shop, the IT category). The phone's Home card has none either: both show every brand with products, A to Z, so nothing is out of reach.
+
+## Home preview (11-12-2026, branch design/home-hero, not released): owner's Home changes
+
+Owner's requests, relayed, for the preview only (nothing merged or deployed):
+
+(a) The switch-store sheet is titled **Switch store** (`SWITCH_TITLE`, app and web; the web menu
+item too). This overrides Ruling 446's "Switch Business Partner" title on this branch, following
+the rule that myGroNext says "store". The sheet's other words are unchanged.
+
+(b) The summary-card slider under the hero is gone. Home goes from the hero straight to shopping;
+the one **Total Receivable** card (never "Outstanding due") is the last block of Home, merged with
+the old account card, with the orders' one line in it.
+
+(c) The round shortcut row is gone from Home (app and web), and on the web the five summary
+cards under the hero (Buy again, Outstanding due, Your orders, Deliveries, Wish List) too. Every
+place they opened stays reachable (Home sections, Shop, You; on the web the top bar and its nav
+row). The web's Total Receivable card is the last block of Home, beside the GroNext team, as the
+app's. Text links on Home are ink on both.
+
+(d) Wide windows: the slides are capped (app: at most about 540 pt wide, up to 225 pt tall, so a
+tablet shows two and a peek; web: two side by side from 1200 px, 260 px tall), never one banner
+stretched across the window. This replaces Ruling 433's banner heights for the preview.
+
+Undo: revert the branch's commits.
+
+(e) Owner 11-12-2026 (later): Home's "Schemes for you" is a row of compact cards (name, slim bar
+with the count, one next-step line, days-left tag); the "Reach the target" and "Estimated …
+(to be confirmed by GroNext team)" lines are on the scheme's page only. Home's section links are
+small text links (no round black arrow buttons). On iOS (and the app's web build) the tab bar
+floats over the screens with the page scrollers padded by `pillSpace`; Android's Material bar is
+unchanged. The web Home gets the same compact scheme cards.
+
+(f) Owner 11-12-2026 (later, "the Buy again looks like AI, the colour of it"; "the row is
+overflowing"; "the color!!!"): no tinted section boxes on Home (Buy again and Bundles are plain
+white cards; `homeHero.tints` removed); every Home product row is one tile (photo on white, no
+grey box, 2-line name, model, whole-rupee price with small incl. GST), New launches included (its
+tall cards are gone); Buy again keeps the existing Add. Every sideways Home row runs inside its
+card to the card's edge with whole cards and a 24 pt peek (1 / 2 / 3 scheme cards, 2 / 4 / 5
+product cards); scheme names and next steps wrap to 2 lines, cards in a row share one height. The
+main button, the hero link, the cart count and the open tab's pill take the logo orange
+`#F49A0F` (pressed `#DC8A0C`, dark text, AA). The new-login banner is a white card: "It was me"
+quiet white, "Not you? Log it out" red outline. The web Home's orange title bars and GroNext
+letters' amber tile fill are gone (app and web).
+
+(g) Owner 11-12-2026 ("No need to show this"): the tinted "These figures were last updated at
+hh:mm and may not include today's latest entries." box (the over-an-hour note, C20) is gone from
+the app and the web wherever it showed; figures over an hour old keep only the small grey
+"Updated dd-mm-yyyy, hh:mm" line.
+
+(h) Owner 11-12-2026 ("redesign item search and the product page to match the new Home and nav,
+app first, web to match"; presentation only, no business rule, data or API change):
+
+- Search. The search screen opens with the field focused (the keyboard's Search key, off while the
+  box is empty). Before typing: recent searches with Clear all, then **Popular brands** as one
+  row of plain text chips (no logos), then **Bought before** (the Home read's bought-before items,
+  only when there are any; a brand login has none), then Trending and Shop by category. While
+  typing, the panel is grouped: **Products** (up to 4, photo, name, model and price incl. GST;
+  read from the existing products list with `suggest=1`, 250 ms after the typing rests, from 2
+  letters, so the words are never recorded as a search), **Brands**, **Categories** (item groups
+  whose name has a word starting with what is typed) and **Searches**. The typed part is now
+  bold and the rest plain (amends Ruling 435's "the rest bold"). A typed model code still shows
+  only "Search for …" (Ruling 438); search logic and the API are unchanged, so model-number
+  search stays exact.
+- Results. A search's results are Home's product tile (photo on white, 2-line name, model,
+  whole-rupee price incl. GST, Add or the quantity stepper), always in the grid (amends Ruling
+  386's wide rows for 1 to 4 results; a list that is not a search keeps them). On the phone a
+  slim row stays at the top while the list scrolls: Sort, Brand, Category, Price (price roles,
+  while prices are current) and Filters; each opens its own bottom sheet (the full Filters sheet
+  as before). There is no stock filter (decision 104). The count stays by the title. No results:
+  "No results for “X”", what to try, Popular categories and Brands as plain chips, then New
+  arrivals. The announcement bar is not shown over a search's results or a product page.
+- Product page. One top bar: Back (iOS chevron with the word, Android arrow), then search, share,
+  the Wish List heart and the cart with its count (brand logins: no share or heart). Photos run
+  full width on white with a slim dot pager and "New" on the photo; a tap opens a white
+  full-screen viewer (pinch or double-tap to zoom, swipe between photos). No grey placeholder: the
+  brand's logo or initial. Then a small ink link "Visit the GroNext <Brand> store", the title,
+  one grey "Model X · Part Y" line (no chips), the badges, the price "₹60,210 incl. GST" in whole
+  rupees with Price since, a compact "Scheme: … · N days left ›" line, "You bought N · last on
+  …", up to 6 key specs with **All specifications ›**, then About, **Offers for your customer**
+  open (cards, See all, Explain to customer, Share card), Frequently bought together, the full
+  specifications, **Similar products** (renamed from "Products related to this item") and More
+  from <Brand> as Home's tiles, and **Report an issue with this product** as a small link at the
+  foot. The add bar (quantity stepper and the orange Add to cart, or **Ask the price**) is fixed
+  directly above the floating tab bar, inside the safe area; the tab bar stays on every screen.
+  The Desk line no longer sits in the buy box.
+- Web matches: the same search panel groups and typed-part bold, the slim sticky filter row from
+  768 px, the same no-results page, and the product page's top bar, title block, scheme line,
+  key specs, open offers and the stepper in the buy box.
+
+Undo: revert the branch's commit.
+
+(i) Owner 11-12-2026 (later): no "Customer offer" badge anywhere (product page, cards, rows; the
+badge list never carries `offer`, amending Ruling 408 and the 27-11 card rule); the offers stay in
+the product page's open "Offers for your customer". The app's search field is one clean grey field
+(no focus box inside it). The product page's scheme line is always one line: the scheme's words
+shorten with an ellipsis, "· N days left" always shows. On the web a search's results are Home's
+tile at every width (the phone's row cards and the few-result wide rows are for lists that are
+not a search).
+
+(j) Owner 11-12-2026 (later), the cart (presentation only; Ruling 551's behaviours, the cart API,
+Undo and offline changes are unchanged): each line is Home's tile laid sideways (photo on white,
+name, model, the line total incl. GST in whole rupees, "₹X each" from 2 units, the stepper) with
+Save for later and Delete as quiet ink links. One summary at the top (Subtotal, incl. GST, the GST
+split when known, the scheme hint as a green line with a slim bar, no box); the second subtotal
+under the lines and the web's "Price" column head are gone, and the summary is no longer pinned.
+"Proceed to order" is now **Place order**: on a phone a fixed bar right above the tab bar (the
+total, the units and the orange button), on a wide window in the summary column; it still opens
+the review (nothing is sent from the cart). The empty cart is centred with no icon circle. The web
+matches, and its cart lines also lose See more like this and Share (Ruling 551 on the web) and the
+red "Brand offer" tag (a quiet "Offer: …" line).
+
+(k) Owner 11-12-2026 (later), the other screens (presentation only; every API, rule and wording
+of what is sent is unchanged): text links are ink across app and web (the teal of Ruling 452 is
+retired); a chosen delivery option or pickup chip is white with an ink edge (no tint); photos
+sit on white on every screen; product lists and the Wish List price in whole rupees; no box
+inside a card on the review (booked pickup), document (delivery track), scheme (figures, next
+rung, note) and offers (each offer in its brand's card) screens; the scheme page's hero is white
+(no kind-tone wash or big faded icon); notifications lose the tinted icon circle; letters' marks
+are white; applied filter chips are white with an ink edge; the brand store's offer tile loses
+its "Customer offer" badge (as (i)). Proof: `reports/2026-12-11-mygronext-home-hero/screens/`.

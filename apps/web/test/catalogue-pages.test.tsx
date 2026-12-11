@@ -507,7 +507,7 @@ describe('catalogue: product list', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Results for “zzz qqq”' }),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/No products match/)).toBeInTheDocument();
+    expect(await screen.findByText(/No results for/)).toBeInTheDocument();
   });
 });
 
@@ -524,7 +524,7 @@ describe('catalogue: product page', () => {
     expect(price).not.toHaveTextContent(/Indicative|invoice price/);
     expect(price).toHaveTextContent('Price since 01-11-2026');
 
-    const specs = within(screen.getByRole('table', { name: 'Specifications' }));
+    const specs = within(screen.getByRole('table', { name: 'All specifications' }));
     const row = (h: string) => specs.getByRole('rowheader', { name: h }).closest('tr');
     expect(row('Brand')).toHaveTextContent('Nimbus');
     expect(row('Category')).toHaveTextContent('IT');
@@ -780,9 +780,7 @@ describe('catalogue: home rails', () => {
     expect(document.querySelector('.firm-strip')).toBeNull();
     expect(document.querySelectorAll('button.firm-line')).toHaveLength(1);
     window.location.hash = '#';
-    await user.click(
-      (await screen.findAllByRole('button', { name: /Switch Business Partner$/ }))[0]!,
-    );
+    await user.click((await screen.findAllByRole('button', { name: /Switch store$/ }))[0]!);
     await user.click(screen.getByRole('button', { name: (n) => n.startsWith(`${FIRM_B.name},`) }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     window.location.hash = '#bought';

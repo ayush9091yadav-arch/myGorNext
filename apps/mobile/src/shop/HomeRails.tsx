@@ -1,5 +1,6 @@
 import { useMayBuy } from '../ordering/context';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   ProductsResponse,
   allBrands,
@@ -14,7 +15,7 @@ import { SkeletonCardRail } from '../ui/Skeleton';
 import { ErrorState } from '../ui/EmptyState';
 import { homeRails, type Group, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
-import { fontFamily, t } from '../theme';
+import { fontFamily, homeHero, t } from '../theme';
 import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
 import { MEDIUM_FROM, railVisible } from '../ui/layout';
 import { useContentWidth, useStatusColumn } from '../ui/useLayout';
@@ -63,7 +64,13 @@ export function CategoryTiles({
             <Photo
               id={g.photo?.id}
               glyph={CATEGORY_GLYPH[g.category]}
-              style={[st.tilePhoto, { width: w, height: Math.round((w * 3) / 4) }]}
+              style={
+                g.photo
+                  ? [st.tilePhoto, { width: w, height: Math.round((w * 3) / 4) }]
+                  : // Home preview (11-12-2026): no photo: a short soft-grey tile, not a big
+                    // empty bordered box around a thin icon (it read as a template)
+                    [st.tileGlyph, { width: w, height: Math.round(w / 2) }]
+              }
             />
             <Text style={st.tileLabel} numberOfLines={1}>
               {tileName(g.name)}
@@ -98,8 +105,10 @@ function Rail({
   width: number;
 }) {
   return (
+    // Owner 11-12-2026 ("looks like AI, the colour of it"): every Home section is the plain white
+    // card; no tinted boxes. Every product row is the one Home tile (ProductRail `home`).
     <Sheet label={rail.title}>
-      <SectionHeader title={rail.title} link="See all" onLink={() => open(rail.more)} accent />
+      <SectionHeader title={rail.title} link="Show all" onLink={() => open(rail.more)} accent />
       {rail.kind === 'tiles' && (
         <CategoryTiles
           width={width - 32}
@@ -109,7 +118,12 @@ function Rail({
         />
       )}
       {rail.kind === 'products' && (
-        <ProductRail items={rail.items} onOpen={(id) => open({ name: 'product', id })} />
+        <ProductRail
+          home
+          addable={rail.id === 'buy-again'}
+          items={rail.items}
+          onOpen={(id) => open({ name: 'product', id })}
+        />
       )}
     </Sheet>
   );
@@ -224,6 +238,11 @@ const st = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: t.line200,
   },
+  tileGlyph: {
+    aspectRatio: undefined,
+    borderRadius: 12,
+    backgroundColor: homeHero.searchField,
+  },
   tileLabel: {
     marginTop: 6,
     fontFamily: fontFamily.regular,
@@ -232,7 +251,7 @@ const st = StyleSheet.create({
     color: t.btnText,
   },
   all: { alignSelf: 'flex-start', marginTop: 12, minHeight: 44, justifyContent: 'center' },
-  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
 });
 
 /**

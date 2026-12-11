@@ -700,6 +700,10 @@ export function Shell() {
                 onPick={searchAgain}
                 onStore={openStore}
                 onList={openSuggestedList}
+                onProduct={() => {
+                  setOffer(false);
+                  searchRef.current?.blur();
+                }}
               />
               {offer && docLike && (
                 <div className="search-offer">
@@ -774,7 +778,7 @@ export function Shell() {
                     <li>
                       <button type="button" className="menu-btn" onClick={openFirms}>
                         <Icon name="switch" size={20} />
-                        Switch Business Partner
+                        Switch store
                       </button>
                     </li>
                   )}

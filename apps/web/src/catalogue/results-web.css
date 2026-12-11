@@ -1,0 +1,115 @@
+/* Web redesign: the results page like Home. One slim sticky filter/sort row on white (Filters
+   opens the sheet, Sort is a pill), no side panel, links in ink. */
+@media (min-width: 768px) {
+  .plist .plist-head > .sort {
+    display: none;
+  }
+  .plist .plist-title .sec-count {
+    margin: 4px 0 0;
+    color: var(--ink-600);
+    font-size: 13px;
+  }
+  .plist-ctl {
+    position: sticky;
+    top: var(--pl-top, 0px);
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    overflow-x: auto;
+    padding: 8px var(--gut);
+    border-top: 1px solid var(--line-200);
+    border-bottom: 1px solid var(--line-300);
+    background: var(--surface);
+    scrollbar-width: none;
+  }
+  .plist-ctl::-webkit-scrollbar {
+    display: none;
+  }
+  .plist-ctl > .chips,
+  .plist-ctl .fbar,
+  .plist-ctl .fbar-row {
+    display: contents;
+  }
+  .plist-ctl .fbar-on {
+    order: 1;
+    flex: none;
+    overflow: visible;
+    padding: 0;
+  }
+  .plist-ctl .fbar-open {
+    order: -3;
+  }
+  .plist-ctl .sort-pill {
+    order: -2;
+  }
+  .plist-ctl > .chips > .chip {
+    order: 2;
+  }
+  .app .plist-ctl .chip,
+  .plist-ctl .fbar-chip {
+    flex: none;
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .plist-ctl .fbar-chip {
+    background: var(--surface);
+    border: 1px solid var(--ink-900);
+  }
+  .sort-pill {
+    display: inline-flex;
+    flex: none;
+  }
+  .sort-pill select {
+    min-height: 34px;
+    padding: 0 30px 0 14px;
+    border: 1px solid var(--ink-500);
+    border-radius: var(--r-pill);
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='%23171717' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6.5 9.5 5.5 5.5 5.5-5.5'/%3E%3C/svg%3E")
+        no-repeat right 9px center,
+      var(--surface);
+    color: var(--ink-900);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    appearance: none;
+  }
+}
+@media (min-width: 1024px) {
+  .app .plist .plist-aside {
+    display: none;
+  }
+  .app .plist .plist-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .plist .plist-main {
+    grid-column: 1 / -1;
+  }
+  .app .plist .fbar-open {
+    display: inline-flex;
+  }
+}
+.plist .sfix-instead,
+.plist .plist-store {
+  color: var(--ink-900);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* owner 11-12-2026: a search's results are Home's tile: the photo on the card ground, the price
+   in whole rupees */
+.pgrid-tiles .ph-box {
+  background: var(--card-bg);
+}
+.pgrid-tiles .pf-p.is-zero {
+  display: none;
+}
+
+/* home-hero redesign (owner 11-12-2026): product lists and the Wish List price in whole rupees,
+   as Home's tiles (no raised ".00") */
+.plist .pf-p.is-zero,
+.wishlist .pf-p.is-zero {
+  display: none;
+}

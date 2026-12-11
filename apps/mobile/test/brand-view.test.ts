@@ -155,10 +155,8 @@ describe('brand view: the reduced app', () => {
   it('the store Home leaves a store’s own parts out in a brand login', () => {
     const hero = readFileSync(join(__dirname, '../src/home/HomeHero.tsx'), 'utf8');
     expect(hero).toContain('const qh = brand ? qhBrand : qhStore;');
-    expect(hero).toContain('const cards = brand');
-    expect(hero).toMatch(
-      /s\.key !== 'bought' && s\.key !== 'wishlist' && s\.key !== 'outstanding'/,
-    );
+    // Home preview (11-12-2026): the hero is the slides only (no cards, no shortcut row)
+    expect(hero).not.toMatch(/HeroCardsView|ShortcutRowView/);
     const page = readFileSync(join(__dirname, '../src/account/HomeScreen.tsx'), 'utf8');
     expect(page).toContain('{!brand && <TeamSheet');
     const shop = readFileSync(join(__dirname, '../src/shop/ShopScreens.tsx'), 'utf8');
@@ -203,9 +201,9 @@ describe('brand view: the reduced app', () => {
     expect(hero).toContain('export const BANNER_BARE_CUT = 96;');
     expect(hero).toContain('const height = bannerHeight(art, bare);');
     const hh = readFileSync(join(__dirname, '../src/home/HomeHero.tsx'), 'utf8');
-    expect(hh).toContain('bare={brand}');
-    expect(hh).toContain('{loadingHero && !brand && <SkeletonHeroCards />}');
-    expect(hh).toContain('!brand && (banners.length > 0 || loadingHero)');
+    // home hero redesign (11-12): every Home shows the rounded slides; a brand has no cards
+    expect(hh).toContain('<HeroSlides');
+    expect(hh).not.toContain('SkeletonHeroCards');
   });
 
   it('the app opens BrandHome for a brand login, never the store shell', () => {
@@ -220,9 +218,11 @@ describe('brand view: the reduced app', () => {
 
   it('the product page hides the store-only parts in a brand login', () => {
     const src = readFileSync(join(__dirname, '../src/shop/ProductScreen.tsx'), 'utf8');
-    expect(src).toContain('{!brand && <WishButton');
-    expect(src).toContain('{!brand && <ShareProductButton');
+    // product page redesign (owner 11-12-2026): share and the heart sit in the top bar
+    expect(src).toContain('onShare={p && !brand ? () => setSharing(true) : undefined}');
+    expect(src).toContain('productId={p && !brand ? p.id : undefined}');
     expect(src).toContain('{!brand && <RecentlyViewed');
-    expect(src).toMatch(/!brand && \{ onScheme: nav\.scheme, onReport/);
+    expect(src).toMatch(/\{\.\.\.\(!brand && \{\s+onScheme: nav\.scheme,/);
+    expect(src).toMatch(/\{p && !brand && \(\s+<Pressable[\s\S]{0,200}setReporting\(true\)/);
   });
 });

@@ -1,0 +1,265 @@
+/* Web product page, redesigned to match Home: white sheet on the light grey page, a slim top bar,
+   plain ink links, logo-orange buttons with dark text, no tinted boxes, no card-in-card. */
+
+/* ---- the slim top bar ---- */
+.app .pdp .pdp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 calc(var(--gut) + var(--sa-r)) 0 calc(var(--gut) + var(--sa-l));
+  border-bottom: 1px solid var(--line-200);
+  background: var(--surface);
+}
+.app .pdp .pdp-bar .crumb {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: 14px;
+}
+.pdp-bar-r {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.app .pdp .pdp-bar .pp-share,
+.app .pdp .pdp-bar .pp-share.pp-share-photo {
+  position: static;
+  display: inline-flex;
+}
+.app .pdp .pdp-bar .pp-share-btn,
+.app .pdp .pdp-bar .wish-heart,
+.pdp-cart {
+  position: relative;
+  top: auto;
+  right: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-900);
+  cursor: pointer;
+}
+.app .pdp .pdp-bar .pp-share-btn:hover,
+.app .pdp .pdp-bar .wish-heart:hover,
+.pdp-cart:hover {
+  background: var(--surface-2, #f0f2f2);
+}
+.pdp-cart {
+  width: auto;
+  min-width: 40px;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.pdp-cart:focus-visible,
+.app .pdp .pdp-bar .pp-share-btn:focus-visible,
+.app .pdp .pdp-bar .wish-heart:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pdp-bar .pp-share-said {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+  padding: 4px 8px;
+  background: var(--surface);
+  font-size: 12px;
+}
+.pdp-bar .pp-share-said:empty {
+  display: none;
+}
+
+/* ---- the photo: white, a "New" label over it, never a grey box ---- */
+.app .pdp .gal .ph-box,
+.app .pdp .gal-none {
+  background: var(--surface);
+}
+.pdp .gal-none {
+  position: relative;
+}
+.gal-initial {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: var(--ink-500);
+  font-size: 96px;
+  font-weight: 300;
+  line-height: 1;
+}
+.gal-new {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--ink-900);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.app .pdp .gal-thumbs button[aria-current='true'] {
+  border-color: var(--ink-900);
+  box-shadow: 0 0 0 1px var(--ink-900);
+}
+.app .pdp .gal-fullview {
+  color: var(--ink-900);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- the title block ---- */
+.pdp .pp-store-link {
+  align-self: start;
+  color: var(--ink-900);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pdp .pp-ids {
+  margin: 0;
+  color: var(--ink-600);
+  font-size: 13px;
+  line-height: 18px;
+}
+.pdp .pp-price {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line-200);
+}
+.pdp .pp-fig {
+  margin: 0;
+  color: var(--ink-900);
+  font-size: 15px;
+}
+.pdp .pp-fig-n {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 34px;
+}
+.pdp .pp-from {
+  margin: 0;
+  color: var(--ink-600);
+  font-size: 12px;
+}
+.pdp .pp-scheme,
+.pdp .pp-bought {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.pdp .pp-scheme a,
+.pdp .pp-bought a {
+  color: var(--ink-900);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pdp .pp-scheme-more {
+  color: var(--ink-600);
+  font-size: 13px;
+}
+.pdp .pp-svc-line {
+  margin: 0;
+  color: var(--ink-600);
+  font-size: 13px;
+}
+
+/* key specs at a glance: a compact two-column list */
+.app .pdp .pp-keys {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.app .pdp .pp-keys th,
+.app .pdp .pp-keys td {
+  padding: 3px 12px 3px 0;
+  border-bottom: 1px solid var(--line-200);
+  color: var(--ink-900);
+  text-align: left;
+  vertical-align: top;
+}
+.app .pdp .pp-keys th {
+  width: 40%;
+  color: var(--ink-600);
+  font-weight: 400;
+}
+
+/* offers for your customer: inline, hairline above, no inner card */
+.app .pdp .pp-ostrip {
+  margin-top: 10px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-200);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.app .pdp .pp-ostrip-head {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.app .pdp .pp-offers-all {
+  color: var(--ink-900);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- the buy area: stays in view, white, hairline edge only ---- */
+.app .pdp .pp-buy {
+  border: 0;
+  border-top: 1px solid var(--line-200);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+@media (min-width: 1180px) {
+  .app .pdp .pdp-top > .pp-buy {
+    border: 0;
+    border-left: 1px solid var(--line-200);
+    border-radius: 0;
+    padding: 4px 0 4px 20px;
+  }
+}
+.app .pdp .pp-buy .atc-btn,
+.app .pdp .pp-buy .btn.atc-btn {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+/* similar rows and the report link */
+.pdp .pp-report-row {
+  margin: 0;
+  padding: 8px calc(var(--gut) + var(--sa-r)) 16px calc(var(--gut) + var(--sa-l));
+  background: var(--surface);
+}
+.app .pdp .pp-report {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-900);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pdp .pp-taxable {
+  margin: 0;
+  color: var(--ink-600);
+  font-size: 12px;
+}

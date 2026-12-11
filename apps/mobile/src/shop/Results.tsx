@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AskPrice, onRequest } from './AskPrice';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import {
   cardBadges,
   CATEGORY_NAMES,
@@ -10,8 +11,7 @@ import {
   benefitCards,
   fewAnchor,
   offerSummary,
-  brandTiles,
-  groupTiles,
+  popularBrands,
   popularTypes,
   productPath,
   productsPath,
@@ -23,20 +23,18 @@ import {
   type LandingCount,
   type LandingRail,
   type ListQuery,
-  type MenuTile,
   type Product,
   type ProductCard,
   modelText,
 } from '@mygronext/shared';
-import { SectionHeader, Sheet } from '../account/ui';
+import { Sheet } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { QuickAdd } from '../ordering/ui';
 import { fontFamily, t } from '../theme';
 import { RailFetch, RailSheet, type Report } from './Landing';
-import { EmptyState } from '../ui/EmptyState';
 import type { ShopNav } from './model';
 import { CardBadges, badgeWords } from './Badges';
-import { CardPrice, Photo, TileGrid, priceView } from './ui';
+import { CardPrice, Photo, priceView } from './ui';
 import { pressedFx } from '../ui/ds';
 
 /*
@@ -212,65 +210,106 @@ const NEW_RAIL: LandingRail = {
   source: 'first',
 };
 
-/** A sheet of ready-made lists as tiles three to a row (Ruling 394). */
-function Shortcuts({
-  title,
-  tiles,
-  nav,
-}: {
-  title: string;
-  tiles: readonly MenuTile[];
-  nav: Pick<ShopNav, 'open'>;
-}) {
-  if (tiles.length === 0) return null;
-  return (
-    <Sheet label={title}>
-      <SectionHeader title={title} />
-      <TileGrid
-        label={title}
-        tiles={tiles}
-        onOpen={(x) => {
-          if ('list' in x.open) nav.open({ name: 'products', query: x.open.list });
-          else if ('brand' in x.open) nav.open({ name: 'brand', slug: x.open.brand });
-        }}
-      />
-    </Sheet>
-  );
-}
-
-/** A search with no results, hook-free: what to try, then real lists to open. */
+/**
+ * A search with no results, hook-free. Search redesign (owner 11-12-2026): "No results for “X”",
+ * what to try, then the popular categories and the brands as plain chips (lists that exist), and
+ * the new arrivals as Home's tiles.
+ */
 export function NoResultsView({
   term,
   home,
   brands,
-  cards = [],
   nav,
 }: {
   term: string;
   home?: CatalogueHome['data'];
   brands: readonly LandingCount[];
-  /** The newest products read (brand tile photos). */
+  /** The newest products read (kept for the reads' shape). */
   cards?: readonly ProductCard[];
   nav: Pick<ShopNav, 'open'>;
 }) {
   const fresh = home ? home.newLaunches.slice(0, 12) : [];
-  // Ruling 394: the popular types with their Home photos, nine (three rows of three).
-  const types = home ? groupTiles(home, popularTypes(home.categories, 9)) : [];
+  const types = home ? popularTypes(home.categories, 8) : [];
+  const chip = (key: string, label: string, onPress: () => void) => (
+    <Pressable
+      key={key}
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [n_.chip, pressed && pressedFx]}
+    >
+      <Text style={n_.chipText} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
   return (
     <>
       <Sheet label="No results">
-        <EmptyState
-          kind="noResults"
-          title={`No products match “${term}”`}
-          onGo={() => nav.open({ name: 'shop' })}
-        />
+        <Text style={n_.title} accessibilityRole="header">
+          No results for “{term}”
+        </Text>
+        <Text style={n_.body}>
+          Check the spelling, try fewer words, or search by a model or part number.
+        </Text>
+        {types.length > 0 && (
+          <>
+            <Text style={n_.head}>Popular categories</Text>
+            <View style={n_.chips}>
+              {types.map((g) =>
+                chip(g.slug, g.name, () =>
+                  nav.open({ name: 'products', query: { group: g.slug } }),
+                ),
+              )}
+            </View>
+          </>
+        )}
+        {brands.length > 0 && (
+          <>
+            <Text style={n_.head}>Brands</Text>
+            <View style={n_.chips}>
+              {popularBrands(brands, 12).map((b) =>
+                chip(b.slug, b.name, () =>
+                  nav.open({ name: 'brand', slug: b.slug, title: b.name }),
+                ),
+              )}
+            </View>
+          </>
+        )}
       </Sheet>
-      <Shortcuts title="Popular types" tiles={types} nav={nav} />
-      <Shortcuts title="Shop by brand" tiles={brandTiles(brands, cards)} nav={nav} />
-      {fresh.length >= 2 && <RailSheet rail={NEW_RAIL} items={fresh} nav={nav} />}
+      {fresh.length >= 2 && <RailSheet rail={NEW_RAIL} items={fresh} nav={nav} home />}
     </>
   );
 }
+
+const n_ = StyleSheet.create({
+  title: { fontFamily: fontFamily.semibold, fontSize: 18, lineHeight: 24, color: t.ink900 },
+  body: {
+    marginTop: 4,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: t.ink700,
+  },
+  head: {
+    marginTop: 18,
+    marginBottom: 8,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    color: t.ink900,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.surface,
+  },
+  chipText: { fontFamily: fontFamily.regular, fontSize: 14, color: t.ink900 },
+});
 
 /** The reads for a search with no results: the Home read and the list of all products. */
 export function NoResults({ term, nav }: { term: string; nav: Pick<ShopNav, 'open'> }) {

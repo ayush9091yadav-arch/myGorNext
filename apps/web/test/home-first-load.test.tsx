@@ -225,7 +225,7 @@ describe('review 09-12 (web M4): the first Home load', () => {
       'GET /catalogue/home': [catHome({ offers: [offerCard(1)] })],
       'GET /wishlist': [ok({ data: { items: [] }, asOf: FRESH })],
     });
-    await screen.findByRole('region', { name: 'Your account' });
+    await screen.findByRole('region', { name: 'Total Receivable' });
     await waitFor(() => expect(f.sent('GET', '/wishlist').length).toBeGreaterThan(0));
     await new Promise((r) => setTimeout(r, 300));
     const calls = vi

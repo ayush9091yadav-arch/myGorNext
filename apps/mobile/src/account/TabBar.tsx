@@ -1,8 +1,12 @@
+import { TEXT_CAP } from '../ui/ds';
+import { scrollTabToTop } from '../ui/tabTop';
+import { blurView } from '../native/optional';
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { az } from '../amazon';
-import { fontFamily, t } from '../theme';
+import { fontFamily, tabBar, t } from '../theme';
 import { Icon, type IconName } from './icons';
 import { TAB_LABEL, type Tab } from './model';
 import { RAIL_WIDTH, hasRail, statusColumn } from '../ui/layout';
@@ -105,6 +109,23 @@ const TAB_ICON: Record<Tab, IconName> = {
  */
 export const tabBadge = (n: number): string | null => (n <= 0 ? null : n > 99 ? '99+' : String(n));
 
+/** The phone bar's look: an iOS floating pill, or Android's Material 3 bar. */
+export type BarLook = 'pill' | 'material';
+
+/**
+ * Home hero redesign (owner 11-12-2026): iOS gets the floating pill, Android the Material 3 bar.
+ * The web build (and the preview's captures) shows the pill; `?bar=android` shows the other.
+ */
+export function barLook(os: string = Platform.OS): BarLook {
+  if (os === 'android') return 'material';
+  const search = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  if (os === 'web' && /[?&]bar=android\b/.test(search)) return 'material';
+  return 'pill';
+}
+
+/** The pill's side inset and its gap above the home indicator. */
+const PILL_SIDE = 16;
+
 /**
  * Ruling 348: Home · Shop · Cart · You (the Amazon India pattern); the Cart tab carries a small
  * amber count of its units (L1, UX review 09-12-2026; was its lines).
@@ -117,6 +138,14 @@ export const tabBadge = (n: number): string | null => (n <= 0 ? null : n > 99 ? 
  * same tabs and colours, a 3 pt teal bar on the open tab's left edge). One tree always: only
  * styles change, so a fold or unfold never remounts the screens beside it.
  */
+/**
+ * Owner 11-12-2026: the iOS pill floats over the screens (content scrolls behind it, no grey band).
+ * The room the page scrollers keep at their foot so the last item clears it: the pill (64), the
+ * gap above it and under it, and a little air.
+ */
+export const pillSpace = (insetBottom: number): number =>
+  6 + 64 + Math.max(insetBottom - 6, 10) + 12;
+
 export function TabBar({
   tabs,
   current,
@@ -129,12 +158,19 @@ export function TabBar({
   /** Units in the cart (L1), for the Cart tab's badge. */
   cartUnits?: number;
 }) {
+  const Blur = barLook() === 'pill' && Platform.OS === 'ios' ? blurView() : null;
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const rail = hasRail(win.width);
   // Ruling 495: the status column ends well above the bar, so the bar spans the full width
   const barRight = statusColumn(win.width, win.height, insets.right) ? 0 : insets.right;
-  const step = rail ? RAIL_STEP : (win.width - insets.left - barRight) / Math.max(1, tabs.length);
+  const look = barLook();
+  const pill = !rail && look === 'pill';
+  const material = !rail && look === 'material';
+  const step = rail
+    ? RAIL_STEP
+    : (win.width - insets.left - barRight - (pill ? 2 * PILL_SIDE + 12 : 0)) /
+      Math.max(1, tabs.length);
   const slide = useTabSlide(tabs.indexOf(current), step);
   const pop = useBadgePop(tabs.includes('cart') ? tabBadge(cartUnits) : null);
   const items = tabs.map((tab) => {
@@ -150,23 +186,43 @@ export function TabBar({
             : TAB_LABEL[tab]
         }
         accessibilityState={{ selected: on }}
-        onPress={() => onPick(tab)}
-        style={({ pressed }) => [s.tab, rail && s.tabRail, pressed && pressedFx]}
+        onPress={() => {
+          // native feel: the open tab tapped again scrolls its page to the top
+          if (on) scrollTabToTop(tab);
+          onPick(tab);
+        }}
+        style={({ pressed }) => [
+          s.tab,
+          rail && s.tabRail,
+          pill && s.tabPill,
+          material && s.tabMaterial,
+          pressed && pressedFx,
+        ]}
       >
         {on &&
           (slide ? (
             <Animated.View
               style={[
-                rail ? s.markerRail : s.marker,
+                rail ? s.markerRail : pill ? s.markerPill : material ? s.markerMaterial : s.marker,
                 { transform: [rail ? { translateY: slide } : { translateX: slide }] },
               ]}
               testID="tab-marker"
             />
           ) : (
-            <View style={rail ? s.markerRail : s.marker} testID="tab-marker" />
+            <View
+              style={
+                rail ? s.markerRail : pill ? s.markerPill : material ? s.markerMaterial : s.marker
+              }
+              testID="tab-marker"
+            />
           ))}
         <View>
-          <Icon name={TAB_ICON[tab]} size={24} color={on ? az.link : t.ink900} />
+          <Icon
+            name={TAB_ICON[tab]}
+            size={pill ? 23 : 24}
+            filled={on && (pill || material)}
+            color={on ? (pill || material ? tabBar.onInk : az.link) : t.ink900}
+          />
           {badge &&
             (pop ? (
               <Animated.View
@@ -174,7 +230,9 @@ export function TabBar({
                 testID="tab-badge"
                 importantForAccessibility="no-hide-descendants"
               >
-                <Text style={s.badgeText}>{badge}</Text>
+                <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+                  {badge}
+                </Text>
               </Animated.View>
             ) : (
               <View
@@ -182,15 +240,24 @@ export function TabBar({
                 testID="tab-badge"
                 importantForAccessibility="no-hide-descendants"
               >
-                <Text style={s.badgeText}>{badge}</Text>
+                <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+                  {badge}
+                </Text>
               </View>
             ))}
         </View>
         <Text
+          maxFontSizeMultiplier={TEXT_CAP.tight}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.85}
-          style={[s.label, tabs.length > 5 && s.labelSix, on && s.labelOn]}
+          style={[
+            s.label,
+            pill && s.labelPill,
+            tabs.length > 5 && s.labelSix,
+            on && s.labelOn,
+            on && (pill || material) && s.labelOnNew,
+          ]}
         >
           {TAB_LABEL[tab]}
         </Text>
@@ -200,6 +267,7 @@ export function TabBar({
   return (
     <View
       accessibilityRole="tablist"
+      pointerEvents={pill ? 'box-none' : 'auto'}
       style={
         rail
           ? [
@@ -211,22 +279,101 @@ export function TabBar({
                 width: RAIL_WIDTH + insets.left,
               },
             ]
-          : [
-              s.bar,
-              {
-                paddingBottom: insets.bottom,
-                paddingLeft: insets.left,
-                paddingRight: barRight,
-              },
-            ]
+          : pill
+            ? [
+                s.pillWrap,
+                {
+                  paddingBottom: Math.max(insets.bottom - 6, 10),
+                  paddingLeft: insets.left + PILL_SIDE,
+                  paddingRight: barRight + PILL_SIDE,
+                },
+              ]
+            : [
+                s.bar,
+                material && s.barMaterial,
+                {
+                  paddingBottom: insets.bottom,
+                  paddingLeft: insets.left,
+                  paddingRight: barRight,
+                },
+              ]
       }
     >
-      {items}
+      {/* one tree always (Ruling 471): the inner row is there in every look */}
+      <View style={pill ? [s.pill, Blur && s.pillFrosted] : rail ? s.innerRail : s.innerBar}>
+        {/* native feel wave 2: real frosted glass where the build has expo-blur (iOS); else the
+            near-white fill */}
+        {Blur && <Blur intensity={70} tint="systemChromeMaterialLight" style={s.frost} />}
+        {items}
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  pillFrosted: { backgroundColor: tabBar.frosted },
+  frost: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 32,
+    overflow: 'hidden',
+  },
+  /**
+   * Home hero redesign: the iOS floating pill. Owner 11-12-2026: it floats OVER the screens (no
+   * grey band; the content scrolls behind it, and the page scrollers keep `pillSpace` at their foot
+   * so the last item clears it). Glass is imitated with a near-white fill, a hairline and a soft
+   * shadow (real blur needs expo-blur in a store build).
+   */
+  pillWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: 6,
+    backgroundColor: 'transparent',
+  },
+  pill: {
+    flexDirection: 'row',
+    height: 64,
+    paddingHorizontal: 6,
+    borderRadius: 32,
+    backgroundColor: tabBar.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tabBar.glassEdge,
+    shadowColor: '#000000',
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  tabPill: { height: 64 },
+  innerBar: { flexDirection: 'row', flexGrow: 1 },
+  innerRail: { flexDirection: 'column', alignItems: 'stretch' },
+  markerPill: {
+    position: 'absolute',
+    top: 6,
+    bottom: 6,
+    left: 2,
+    right: 2,
+    borderRadius: 26,
+    backgroundColor: tabBar.onPill,
+  },
+  labelPill: { fontSize: 11, lineHeight: 14 },
+  labelOnNew: { fontFamily: fontFamily.bold, color: tabBar.onInk },
+  /** Android: Material 3's navigation bar, the pill indicator behind the open tab's icon. */
+  barMaterial: { borderTopWidth: 0, backgroundColor: tabBar.material },
+  tabMaterial: { height: 76, gap: 4 },
+  markerMaterial: {
+    position: 'absolute',
+    top: 10,
+    width: 60,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: tabBar.onPill,
+  },
   bar: {
     flexDirection: 'row',
     borderTopWidth: 1,

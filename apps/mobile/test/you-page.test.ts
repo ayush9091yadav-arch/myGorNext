@@ -286,9 +286,7 @@ describe('the Amazon-style top (Ruling 350)', () => {
     const onPress = vi.fn();
     const tree = render(top.DeliverToRow, { label: 'Deliver to Shah Traders', onPress });
     const btn = all(tree).find((e) => e.props['accessibilityRole'] === 'button');
-    expect(btn?.props['accessibilityLabel']).toBe(
-      'Deliver to Shah Traders. Switch Business Partner',
-    );
+    expect(btn?.props['accessibilityLabel']).toBe('Deliver to Shah Traders. Switch store');
     expect(flatten(btn?.props['style'] as never)['minHeight']).toBeGreaterThanOrEqual(44);
     press(btn);
     expect(onPress).toHaveBeenCalled();

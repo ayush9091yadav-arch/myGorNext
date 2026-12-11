@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   INVALIDATES,
@@ -313,7 +314,7 @@ export function LettersStrip({
       <SectionHeader
         accent
         title={`New letters (${d?.unread ?? fresh.length})`}
-        link="See all"
+        link="Show all"
         onLink={onAll}
       />
       {fresh.slice(0, 3).map((x) => (
@@ -342,9 +343,11 @@ const l = StyleSheet.create({
     borderWidth: 1,
     borderColor: t.line300,
     borderRadius: r.tile,
-    backgroundColor: t.tile,
+    // home-hero redesign (owner 11-12-2026): every mark is a white tile with a hairline edge
+    backgroundColor: t.cardBg,
   },
-  markG: { borderColor: t.amber500, backgroundColor: t.amber100 },
+  // owner 11-12-2026 (no pastel fills on Home): GroNext's mark is the white tile with an orange edge
+  markG: { borderColor: t.amber500, backgroundColor: t.cardBg },
   markLogo: { backgroundColor: t.cardBg },
   markText: { fontFamily: fontFamily.bold, fontSize: 15, color: t.ink900 },
   markTextG: { color: t.amber800 },

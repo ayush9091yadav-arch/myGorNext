@@ -1,5 +1,7 @@
 import { useContext, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, Text, View } from 'react-native';
+import { shareIcon } from '../ui/platform';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   CATEGORY_NAMES,
@@ -287,7 +289,7 @@ export function OfferView({
             hitSlop={4}
             style={({ pressed }) => [o_.share, pressed && pressedFx]}
           >
-            <Icon name="share" size={22} color={t.ink900} />
+            <Icon name={shareIcon()} size={22} color={t.ink900} />
           </Pressable>
         </View>
         <Text style={o_.headline}>{o.headline}</Text>

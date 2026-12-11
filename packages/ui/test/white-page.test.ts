@@ -64,9 +64,9 @@ describe('Ruling 410 (amends 387): an Amazon-style grey-white page with white ca
 });
 
 describe('Ruling 410: Amazon-style buttons', () => {
-  it('Add to cart is Amazon yellow, the stronger step orange-yellow, both with dark text', () => {
-    expect(t.btnPrimary).toBe('#FFD814');
-    expect(t.btnPrimaryPressed).toBe('#F7CA00');
+  it('Add to cart is the logo orange (owner 11-12-2026, was warm amber), the stronger step orange-yellow, both with dark text', () => {
+    expect(t.btnPrimary).toBe('#F49A0F');
+    expect(t.btnPrimaryPressed).toBe('#DC8A0C');
     expect(t.btnBuy).toBe('#FFA41C');
     expect(t.btnBuyPressed).toBe('#FA8900');
     expect(t.btnText).toBe('#0F1111');
@@ -88,9 +88,11 @@ describe('Ruling 410: Amazon-style buttons', () => {
     ])
       expect(contrast(t.btnText, bg), bg).toBeGreaterThanOrEqual(4.5);
   });
-  it('the brand amber stays the brand amber (logo, accents), not a button colour', () => {
-    expect(t.amber500).toBe('#F8A90D');
-    expect(t.btnPrimary).not.toBe(t.amber500);
+  it('owner 11-12-2026: the main button is the logo orange, the brand accent itself (dark text, never white)', () => {
+    expect(t.amber500).toBe('#F49A0F');
+    expect(t.btnPrimary).toBe(t.amber500);
+    expect(contrast(t.btnText, t.btnPrimary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#FFFFFF', t.btnPrimary)).toBeLessThan(4.5);
     expect(t.btnBuy).not.toBe(t.amber500);
   });
 });
@@ -117,8 +119,9 @@ describe('Ruling 406: skeleton placeholders', () => {
 });
 
 describe('Ruling 452: the link colour on You, the switch sheet and Orders', () => {
-  it('a sober teal, AA on white cards and on the grey-white page, never amber or a button colour', () => {
-    expect(t.link).toBe('#007185');
+  // amended by the owner 11-12-2026 (home-hero redesign): links are ink (ink900), never teal
+  it('ink, AA on white cards and on the grey-white page, never amber or a button colour', () => {
+    expect(t.link).toBe(t.ink900);
     expect(contrast(t.link, t.cardBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.link, t.pageBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.linkPressed, t.cardBg)).toBeGreaterThanOrEqual(4.5);

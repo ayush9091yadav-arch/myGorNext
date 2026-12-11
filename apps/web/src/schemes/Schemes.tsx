@@ -17,6 +17,7 @@ import {
   popupSeenPath,
   productSchemeLines,
   schemeCardView,
+  schemeCompactView,
   type SchemeCard,
   type SchemeCartHint,
   type SchemePopup,
@@ -102,6 +103,40 @@ export function SchemeCardItem({
 }
 
 /** Home: "Schemes for you", the three closest to their next reward. Nothing without schemes. */
+/**
+ * Home's compact scheme card (owner 11-12-2026, as the app): the name on one line, a slim bar
+ * with "18 / 20", one next-step line and a small days-left tag (red only on the last day). The
+ * whole card opens the scheme, where the target and the estimate (to be confirmed by GroNext
+ * team) are.
+ */
+export function SchemeMiniItem({ card }: { card: SchemeCard }) {
+  const v = schemeCompactView(card);
+  return (
+    <li className="sch-mini-li">
+      <a className="sch-mini" href={`#scheme/${v.code}`} aria-label={v.label}>
+        <span className="sch-mini-title">{v.title}</span>
+        {v.bar !== null && (
+          <span className="sch-mini-barrow">
+            <span
+              className="sch-mini-bar"
+              role="progressbar"
+              aria-label={v.title}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(v.bar * 100)}
+            >
+              <i style={{ width: `${Math.round(v.bar * 100)}%` }} />
+            </span>
+            {v.count && <span className="sch-mini-count">{v.count}</span>}
+          </span>
+        )}
+        {v.next && <span className="sch-mini-next">{v.next}</span>}
+        {v.tag && <span className={cx('sch-mini-tag', v.lastDay && 'is-last')}>{v.tag}</span>}
+      </a>
+    </li>
+  );
+}
+
 export function HomeSchemes() {
   const may = maySeeSchemes(useMe().role);
   const q = useAccountQuery(may ? '/schemes?tab=active' : null, SchemesResponse);
@@ -115,9 +150,10 @@ export function HomeSchemes() {
         href="#schemes"
         linkLabel={SCHEME_WORDS.seeAll}
       />
-      <ul className="sch-grid">
+      {/* owner 11-12-2026: compact cards in a row (the long cards looked "big and bulky") */}
+      <ul className="sch-mini-row">
         {cards.map((c) => (
-          <SchemeCardItem key={c.code} card={c} photo="top" />
+          <SchemeMiniItem key={c.code} card={c} />
         ))}
       </ul>
     </section>
@@ -222,13 +258,35 @@ export function SchemePage({ code }: { code: string }) {
 }
 
 /** The product page: the live schemes naming this product, as the slot's line (Amazon's bar). */
-export function ProductSchemes({ id }: { id: string }) {
+export function ProductSchemes({ id, line = false }: { id: string; line?: boolean }) {
   const may = maySeeSchemes(useMe().role);
   const q = useAccountQuery(may ? `/schemes/for-item/${id}` : null, SchemesForItemResponse);
   // Biggest reward first (the server's order), two lines, then "+N more schemes" (ruling 07-12-2026).
   const lines = productSchemeLines(q.state === 'ok' && q.data ? q.data.schemes : []);
   const chips = lines.shown;
   if (!may || chips.length === 0) return null;
+  // Web product page: the best scheme as ONE compact line under the price
+  if (line) {
+    const c = chips[0]!;
+    const left = daysLeftText(c.daysLeft, 'active');
+    const rest = (q.state === 'ok' && q.data ? q.data.schemes.length : 1) - 1;
+    return (
+      <p className="pp-scheme">
+        <a href={`#scheme/${c.code}`}>
+          {SCHEME_WORDS.chipPrefix}: {c.chipText}
+          {left ? ` · ${left}` : ''} <span aria-hidden="true">›</span>
+        </a>
+        {rest > 0 && (
+          <>
+            {' '}
+            <a className="pp-scheme-more" href="#schemes">
+              +{rest} more {rest === 1 ? 'scheme' : 'schemes'}
+            </a>
+          </>
+        )}
+      </p>
+    );
+  }
   return (
     <div className="sch-chips">
       {chips.map((c) => (

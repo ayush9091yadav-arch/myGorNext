@@ -2,7 +2,10 @@ import { PressScale } from '../ui/PressScale';
 import { MOTION } from '../ui/motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Image, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Image, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { confirmNative } from '../ui/confirm';
+import { SkeletonListRows } from '../ui/Skeleton';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import { z } from 'zod';
 import logo from '../../assets/brand/mygronext-lockup-light.png';
@@ -151,7 +154,8 @@ function Devices({
     <Sheet label="Your devices">
       <SectionHeader quiet title="Your devices" />
       <Text style={a.lede}>The phones and computers where you are signed in to myGroNext.</Text>
-      {devices === null && !error && <Text style={h.sub}>Loading…</Text>}
+      {/* native feel: placeholder rows while the devices load, not a "Loading…" line */}
+      {devices === null && !error && <SkeletonListRows rows={2} thumb={false} figure={false} />}
       {devices?.map((d) => {
         const at = istParts(d.lastUsedAt);
         return (
@@ -201,7 +205,17 @@ function Devices({
       {devices && devices.length > 0 && !confirm && (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setConfirm(true)}
+          onPress={() => {
+            // native feel: the phone's own dialog; the in-page question on the web build
+            const asked = confirmNative({
+              title: 'Log out all devices?',
+              message: 'You will need a new code on every device, this one too.',
+              ok: 'Log out everywhere',
+              destructive: true,
+              onOk: () => void logOutAll(),
+            });
+            if (!asked) setConfirm(true);
+          }}
           style={({ pressed }) => [a.act, a.danger, pressed && pressedFx]}
         >
           <Text style={[a.actText, h.red]}>Log out all devices</Text>

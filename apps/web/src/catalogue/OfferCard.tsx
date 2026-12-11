@@ -44,9 +44,9 @@ export function OfferCard({ o, inStore = false }: { o: Card; inStore?: boolean }
   return (
     <li className={inStore ? 'oc oc-store' : 'oc'}>
       <a href={offerHash(o.id)}>
-        {inStore ? (
-          <span className="oc-badge">Customer offer</span>
-        ) : brandLogo(o.brand.slug) ? (
+        {/* owner 11-12-2026: no "Customer offer" badge anywhere; in a brand's store the card
+            starts with the headline */}
+        {inStore ? null : brandLogo(o.brand.slug) ? (
           // Ruling 423: the brand's logo in place of its name (the name is still read out)
           <span className="oc-brand oc-logo">
             <BrandLogo slug={o.brand.slug} box={{ w: 96, h: 28 }} fill={0.5} decorative />

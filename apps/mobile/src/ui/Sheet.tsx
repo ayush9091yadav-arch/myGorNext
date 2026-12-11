@@ -12,7 +12,6 @@ import {
   Animated,
   Modal,
   PanResponder,
-  Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
@@ -20,6 +19,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { t } from '../theme';
 import {
   MOTION,

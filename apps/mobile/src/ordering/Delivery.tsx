@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import {
   branchText,
@@ -265,6 +266,8 @@ export const optStyles = StyleSheet.create({
     borderRadius: r.tile,
     backgroundColor: t.surface,
   },
+  // home-hero redesign (owner 11-12-2026): no tint; the ink edge and the filled radio mark the
+  // chosen row (the edge width stays 1, so nothing moves)
   optOn: {
     borderColor: t.selectChipEdge,
     backgroundColor: t.selectBg,

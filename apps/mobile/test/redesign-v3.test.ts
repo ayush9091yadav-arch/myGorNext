@@ -97,9 +97,11 @@ describe('redesign v3 (proposed Ruling 553): sheets, motion values, small fixes'
   });
 
   it('the iPad product photo strip is one photo wide at every width', () => {
+    // product page redesign (owner 11-12-2026): the gallery pages one photo of its own width
     expect(src('shop/ProductScreen.tsx')).toMatch(
-      /centred \? \[\{ width: w \}, p_\.centred\] : \{ width: w \}/,
+      /const galleryW = pageWin\.wide \? galleryWidth\(pageWin\.width, pageWin\.height\) : width;/,
     );
+    expect(src('shop/ProductGallery.tsx')).toMatch(/style=\{\[g\.wrap, \{ width \}\]\}/);
   });
 
   it('the cart saving line keeps its room, so the lines never jump', () => {

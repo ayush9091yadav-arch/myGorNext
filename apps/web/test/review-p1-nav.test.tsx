@@ -211,7 +211,7 @@ describe('review P1 point 64: one error block', () => {
     ]);
     // Ruling 433 (point 13): the card's skeleton holds the name first; wait for the read
     const acct = await waitFor(() => {
-      const r = screen.getByRole('region', { name: 'Your account' });
+      const r = screen.getByRole('region', { name: 'Total Receivable' });
       expect(r).not.toHaveAttribute('aria-busy');
       return r;
     });
@@ -231,7 +231,7 @@ describe('review P1 point 64: one error block', () => {
     ]);
     // Ruling 433 (point 13): the card's skeleton holds the name first; wait for the read
     const acct = await waitFor(() => {
-      const r = screen.getByRole('region', { name: 'Your account' });
+      const r = screen.getByRole('region', { name: 'Total Receivable' });
       expect(r).not.toHaveAttribute('aria-busy');
       return r;
     });

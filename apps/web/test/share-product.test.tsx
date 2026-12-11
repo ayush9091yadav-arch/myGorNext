@@ -71,10 +71,10 @@ vi.mock('../src/catalogue/share-card-draw', () => ({
 }));
 
 describe('share a product: details and photo, never a price (Ruling 450, web)', () => {
-  it('the button sits on the photo (top right), 44 px, labelled', async () => {
+  it('the button sits in the slim top bar, labelled', async () => {
     await open();
-    const media = document.querySelector('.pp-media') as HTMLElement;
-    const btn = within(media).getByRole('button', { name: `Share ${TITLE}` });
+    const bar = document.querySelector('.pdp-bar') as HTMLElement;
+    const btn = within(bar).getByRole('button', { name: `Share ${TITLE}` });
     expect(btn).toHaveClass('pp-share-btn');
     expect(btn).toHaveAttribute('title', 'Share');
     // not on the brand row any more
@@ -83,7 +83,7 @@ describe('share a product: details and photo, never a price (Ruling 450, web)', 
 
   it('the back link reads "Back to …", never a bare "Home"', async () => {
     await open();
-    const crumb = document.querySelector('.pp > .crumb') as HTMLElement;
+    const crumb = document.querySelector('.pdp-bar .crumb') as HTMLElement;
     expect(crumb.textContent).toMatch(/^Back to /);
   });
 

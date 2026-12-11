@@ -14,13 +14,20 @@ export function ToastIn({
   show: wanted = true,
   children,
   style,
+  from = 'bottom',
+  interactive = false,
 }: {
   /** Always 'none': a toast never takes a touch (said here so a reader of the tree sees it). */
   pointerEvents?: 'none';
   show?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Native feel: an iOS banner comes down from the top; a snackbar rises from the bottom. */
+  from?: 'top' | 'bottom';
+  /** Native feel: a snackbar or banner with an action takes a tap on itself (not around it). */
+  interactive?: boolean;
 }) {
+  const touch = interactive ? 'box-none' : 'none';
   const v = useAnimatedValue(0);
   const reduce = useReduceMotionSafe();
   // inside a SheetPresence (the Added-to-cart toast): it plays its exit when taken away
@@ -59,7 +66,7 @@ export function ToastIn({
   }
   if (!v || !kept || !gone)
     return show ? (
-      <View style={style} pointerEvents="none">
+      <View style={style} pointerEvents={touch}>
         {children}
       </View>
     ) : null;
@@ -68,11 +75,14 @@ export function ToastIn({
     ? []
     : [
         {
-          translateY: v.interpolate({ inputRange: [0, 1], outputRange: [MOTION.toastRise, 0] }),
+          translateY: v.interpolate({
+            inputRange: [0, 1],
+            outputRange: [from === 'top' ? -MOTION.toastRise : MOTION.toastRise, 0],
+          }),
         },
       ];
   return (
-    <Animated.View pointerEvents="none" style={[style, { opacity: v, transform: rise }]}>
+    <Animated.View pointerEvents={touch} style={[style, { opacity: v, transform: rise }]}>
       {show ? children : kept.current}
     </Animated.View>
   );

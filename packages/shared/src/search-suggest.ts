@@ -558,3 +558,73 @@ export function topGroups(
 ): { slug: string; label: string }[] {
   return (groups ?? []).slice(0, max).map((g) => ({ slug: g.slug, label: groupLabel(g.name) }));
 }
+
+// ------------------------------------------------------- search redesign (owner 11-12-2026)
+
+/** Products suggested while typing, at most this many. */
+export const SUGGEST_PRODUCTS = 4;
+/** No product suggestions under this many typed letters. */
+export const SUGGEST_PRODUCTS_FROM = 2;
+
+/**
+ * The products read while typing: the list read with `suggest=1` (review P1 point 18), so the
+ * words are never a search the person made (no search event, history line or miss count).
+ * Null when too little is typed.
+ */
+export function suggestProductsPath(typed: string): string | null {
+  const q = typed.trim().replace(/\s+/g, ' ');
+  if (q.length < SUGGEST_PRODUCTS_FROM) return null;
+  return `/catalogue/products?q=${encodeURIComponent(q.slice(0, 120))}&suggest=1`;
+}
+
+/**
+ * The item groups whose name has a word starting with what is typed ("lap" → Laptops), the
+ * biggest first, at most `max`.
+ */
+export function typedGroups(
+  typed: string,
+  groups: readonly SuggestGroup[] | undefined,
+  max = 3,
+): { slug: string; label: string }[] {
+  const t = typed.trim().toLowerCase();
+  if (t.length < 2) return [];
+  return (groups ?? [])
+    .filter((g) =>
+      groupLabel(g.name)
+        .toLowerCase()
+        .split(/[\s/&,-]+/)
+        .some((w) => w.startsWith(t) || (w.length >= 3 && t.startsWith(w))),
+    )
+    .slice(0, max)
+    .map((g) => ({ slug: g.slug, label: groupLabel(g.name) }));
+}
+
+/**
+ * A product's name with each typed word found at a word's start marked ("lapt" in "Laptop i5 …"),
+ * case aside; the rest plain.
+ */
+export function typedParts(name: string, typed: string): { text: string; typed: boolean }[] {
+  const words = typed
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  if (words.length === 0) return [{ text: name, typed: false }];
+  const low = name.toLowerCase();
+  const marks: [number, number][] = [];
+  for (const w of words) {
+    let at = low.indexOf(w);
+    while (at > 0 && /[a-z0-9]/.test(low[at - 1] ?? '')) at = low.indexOf(w, at + 1);
+    if (at >= 0) marks.push([at, at + w.length]);
+  }
+  marks.sort((a, b) => a[0] - b[0]);
+  const out: { text: string; typed: boolean }[] = [];
+  let i = 0;
+  for (const [a, b] of marks) {
+    if (a < i) continue;
+    if (a > i) out.push({ text: name.slice(i, a), typed: false });
+    out.push({ text: name.slice(a, b), typed: true });
+    i = b;
+  }
+  if (i < name.length) out.push({ text: name.slice(i), typed: false });
+  return out;
+}

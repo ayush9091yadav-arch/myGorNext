@@ -8,6 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { RIPPLE } from './Press';
 import { MOTION, animateTo, pressTarget, useAnimatedValue, useReduceMotionSafe } from './motion';
 
 /**
@@ -56,6 +57,8 @@ export function PressScale({ scale = MOTION.pressScale, ...props }: PressScalePr
   const AP = animatedPressable();
   return (
     <AP
+      // native feel: the Material ripple on Android under the sink (iOS has the sink alone)
+      android_ripple={RIPPLE}
       {...rest}
       onPressIn={(e: GestureResponderEvent) => {
         setPressed(true);

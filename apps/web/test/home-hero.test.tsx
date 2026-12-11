@@ -7,13 +7,14 @@ import {
   type HomeBanner,
   type ProductCard,
   type QueuedUsageEvent,
+  slideTone,
 } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { bannerHref, HeroCards, HeroCardsLoading } from '../src/account/HomeHero';
 import { clearAccountCache, queryCache } from '../src/account/useAccountQuery';
 import { usage } from '../src/usage';
-import { card, catHome, fakeApi, me, OID, PH, PID, ok, plainCard } from './helpers/fake-api';
+import { card, catHome, fakeApi, me, PH, PID, ok } from './helpers/fake-api';
 
 // Ruling 419 on the web: shortcuts, banners and the cards over their foot. Synthetic data only.
 const NOW = new Date('2026-11-23T06:00:00.000Z');
@@ -49,16 +50,6 @@ afterEach(async () => {
   window.history.replaceState(null, '', '/');
 });
 
-/** Polls with real sleeps (the App keeps reading after the first paint). */
-async function until<T>(get: () => T | null | false, ms = 4000): Promise<T> {
-  for (let waited = 0; waited < ms; waited += 50) {
-    const v = get();
-    if (v) return v;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`timed out at ${location.hash || 'Home'}`);
-}
-
 async function open(m = me(), extra: Record<string, ReturnType<typeof ok>[]> = {}) {
   window.history.replaceState(null, '', '/');
   // Let any hashchange queued by an earlier test fire before the App mounts.
@@ -69,71 +60,20 @@ async function open(m = me(), extra: Record<string, ReturnType<typeof ok>[]> = {
 }
 
 describe('rich Home (Ruling 419, web)', () => {
-  // amended by Ruling 424: sections show their icon; Shop by brand the brand logos
-  it('shows the shortcut row, in order; icons for sections, a neutral icon for Shop by brand', async () => {
-    // Ruling 445: Bundles only while the server shows bundles
-    const on = me();
-    await open(me({ features: { ...on.features, bundles: true } }), {
-      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], card(7))],
+  it('Home preview (11-12-2026): under the hero, straight to shopping: no shortcut row, no summary cards; the nav keeps every place', async () => {
+    await open(me(), {
+      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1), banner(2)], card(7))],
+      'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
     });
-    const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    await until(() => nav.querySelectorAll('a')[7]);
-    const links = within(nav).getAllByRole('link');
-    // review P0 point 3: the dealer's own first, Customer offers (renamed) last
-    expect(links.map((a) => a.textContent)).toEqual([
-      'Buy again',
-      'Outstanding',
-      'Letters',
-      'Bundles',
-      'New launches',
-      'Wish List',
-      'Brands',
-      'Customer offers',
-    ]);
-    expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '#bought',
-      '#outstanding',
-      '#letters',
-      '#products?has=bundle',
-      '#products?new=1',
-      '#wishlist',
-      '#shop',
-      '#offers',
-    ]);
-    // New launches is a section: its icon, never a product standing in for it.
-    expect(links[4]?.querySelector('img')).toBeNull();
-    expect(links[4]?.querySelector('svg')).not.toBeNull();
-    expect(links[1]?.querySelector('img')).toBeNull();
-    // owner 24-11: Shop by brand features no brand: its own icon, no logo, no picture
-    expect(links[6]?.querySelector('img')).toBeNull();
-    expect(links[6]?.querySelector('svg')).not.toBeNull();
-  });
-
-  it('no Bundles shortcut while the server shows no bundles (Ruling 445: off by default)', async () => {
-    await open(me(), { [`GET ${HOME_HERO_PATH}`]: [heroReply([])] });
-    const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    await until(() => nav.querySelectorAll('a')[6]);
-    const links = within(nav).getAllByRole('link');
-    expect(links.map((a) => a.textContent)).toEqual([
-      'Buy again',
-      'Outstanding',
-      'Letters',
-      'New launches',
-      'Wish List',
-      'Brands',
-      'Customer offers',
-    ]);
-    expect(nav.innerHTML).not.toMatch(/bundle/i);
-  });
-
-  it('a Viewer has no Letters; Orders only while ordering is on for an order role', async () => {
-    await open(me({ role: 'viewer' }), { [`GET ${HOME_HERO_PATH}`]: [heroReply([])] });
-    const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    const words = within(nav)
-      .getAllByRole('link')
-      .map((a) => a.textContent);
-    expect(words).not.toContain('Letters');
-    expect(words).not.toContain('Orders');
+    await screen.findByRole('region', { name: 'Highlights' });
+    expect(screen.queryByRole('navigation', { name: 'Shortcuts' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'For you' })).toBeNull();
+    expect(document.querySelector('.hh-cards, .hh-shortcuts')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Outstanding due/);
+    // every place the row and the cards opened is a link of the page's chrome (Orders and the
+    // Wish List under You)
+    for (const href of ['#outstanding', '#documents', '#bought', '#account'])
+      expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull();
   });
 
   it('banners: a carousel of links, no dots; never a price; views and clicks recorded', async () => {
@@ -163,7 +103,7 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(called('banner_click', 'offer-nimbus')).toBe(true);
   });
 
-  it('Ruling 433 (option A): products stand on a light stage; quiet words; no dark stage, no price', async () => {
+  it('Home preview (11-12-2026): brand creatives: a deep brand ground, the cut-out, the amount leading; no price', async () => {
     const prod = (n: number, w: number, h: number) => ({
       id: PID(60 + n),
       code: `I${n}`,
@@ -177,63 +117,54 @@ describe('rich Home (Ruling 419, web)', () => {
       [`GET ${HOME_HERO_PATH}`]: [
         heroReply([
           banner(2, {
-            eyebrow: 'Just added',
-            stage: 'new',
             cta: 'See all 3',
             products: [prod(1, 1600, 1200), prod(2, 1600, 1100), prod(3, 1600, 1000)],
           }),
           banner(3, {
             id: 'type-laptop',
-            headline: 'Refrigerators for your counter',
-            eyebrow: 'For your counter',
+            headline: 'Front-loaders for your counter',
             sub: '28 models · 3 brands',
-            stage: 'home',
-            cta: 'Shop refrigerators',
             open: { type: 'group', slug: 'refrigerator' },
-            products: [prod(4, 700, 1600), prod(5, 600, 1500)],
+            products: [prod(4, 700, 1600)],
           }),
           banner(1, {
             id: 'offer-all',
-            headline: 'Offers for your customers',
-            eyebrow: 'Customer offers',
-            stage: 'offers',
-            cta: 'See offers',
-            brand: null,
+            headline: '₹5,000 off laptops for your customers',
             target: { type: 'offers' },
-            products: [prod(6, 1600, 1000), prod(7, 1600, 1000)],
           }),
         ]),
       ],
     });
     const region = await screen.findByRole('region', { name: 'Highlights' });
     const [n, c, o] = within(region).getAllByRole('listitem') as HTMLElement[];
-    // the light stage from the shared colours; the eyebrow in its colour
-    expect(n).toHaveClass('st-new');
-    expect(n!.style.getPropertyValue('--st-from')).toBe('#D6F1EA');
-    expect(n!.style.getPropertyValue('--st-eyebrow')).toBe('#067D62');
-    // the phone draws three at most, each its own picture at a width that covers it
-    const imgs = [...n!.querySelectorAll<HTMLImageElement>('.hh-cut')];
-    expect(imgs).toHaveLength(3);
-    expect(imgs[0]!.getAttribute('src')).toMatch(/\/catalogue\/hero-art\/I1\?v=00ff&w=(320|640)$/);
-    expect(imgs.every((i) => i.getAttribute('alt') === '')).toBe(true);
-    expect(n!.querySelectorAll('.hh-floor')).toHaveLength(3);
-    // the words: eyebrow, headline, one fact line, the button that says where it goes
-    expect(n!.querySelector('.hh-cta')?.textContent).toBe('See all 3');
-    const link = within(n!).getByRole('link');
-    expect(link.getAttribute('aria-label')).toBe(
+    // no brand: the GroNext navy taken towards ink; a cut-out stands off the edge (one picture)
+    expect(n).toHaveClass('look-cutout');
+    expect(n!.style.getPropertyValue('--hh-deep')).toBe(slideTone({ kit: null, brand: null }).deep);
+    const imgs = [...n!.querySelectorAll<HTMLImageElement>('.hh-cutout img')];
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('src')).toMatch(/\/catalogue\/hero-art\/I1\?v=00ff&w=\d+$/);
+    expect(imgs[0]!.getAttribute('alt')).toBe('');
+    // the words: headline, one fact line, a small link that says where it goes
+    expect(n!.querySelector('.hh-head')?.textContent).toBe('New launches');
+    expect(n!.querySelector('.hh-link')?.textContent).toBe('See all 3 ›');
+    expect(within(n!).getByRole('link').getAttribute('aria-label')).toBe(
       'New launches. 3 added in the last 60 days. Slide 1 of 3.',
     );
-    // a long headline steps down on a phone; a type's slide opens its list
-    expect(c!.querySelector('.hh-head')).toHaveClass('is-long');
+    // a hyphenated word never breaks; a type's slide opens its list
+    expect(c!.querySelector('.hh-head')?.textContent).toBe('Front\u2011loaders for your counter');
     expect(within(c!).getByRole('link').getAttribute('href')).toBe('#products?group=refrigerator');
-    // customer offers: the quiet white button, never a price or a brand stage
-    expect(o!.querySelector('.hh-cta')).toHaveClass('is-quiet');
-    expect(o!.querySelector('.hh-plate')).toBeNull();
-    expect(region.textContent).not.toMatch(/₹|buy for/i);
-    expect(region.querySelector('.hh-art, .hh-chip, .is-lit, .is-art')).toBeNull();
-    // owner 27-11-2026: no dots and no arrows
-    expect(region.querySelector('.hh-dots')).toBeNull();
-    expect(within(region).queryByRole('button', { name: /slide/i })).toBeNull();
+    // an amount in the headline leads the slide; the brand's logo on its plate
+    expect(o!.querySelector('.hh-amount')?.textContent).toBe('₹5,000 off');
+    expect(o!.querySelector('.hh-rest')?.textContent).toBe('laptops for your customers');
+    expect(o!.style.getPropertyValue('--hh-deep')).toBe(
+      slideTone({ kit: null, brand: 'Nimbus' }).deep,
+    );
+    // never a price, never the old light stage or its button
+    expect(region.textContent).not.toMatch(/buy for/i);
+    expect(region.querySelector('.hh-cta, .hh-plate, .hh-floor, [class*="st-"]')).toBeNull();
+    // the pager under the slides (the open one a long pill)
+    expect(region.querySelectorAll('.hh2-dot')).toHaveLength(3);
+    expect(region.querySelector('.hh2-dot.is-on')).not.toBeNull();
   });
 
   it('Fable check 2: while the cards load, the row holds four grey cards', () => {
@@ -243,109 +174,15 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(row?.querySelectorAll(':scope > li .hh-card-skel')).toHaveLength(4);
   });
 
-  it('an answer without products keeps its one photo on a white plate, on a light stage', async () => {
+  it('an answer without products or art keeps its one photo, on the brand ground', async () => {
     await open(me(), { [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(2)])] });
     const region = await screen.findByRole('region', { name: 'Highlights' });
     const slide = within(region).getByRole('listitem');
-    expect(slide).toHaveClass('st-new');
-    expect(slide.querySelector('.hh-plate img')).not.toBeNull();
+    expect(slide).toHaveClass('look-plain');
+    expect(slide.querySelector('.hh-plainpic img')).not.toBeNull();
     // one slide: no dots, no arrows
+    expect(region.querySelector('.hh2-dots')).toBeNull();
     expect(within(region).queryAllByRole('button')).toHaveLength(0);
-  });
-
-  it('cards over the banner: buy it again, outstanding due, wish list; no offers card; each only with data', async () => {
-    await open(me(), {
-      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], card(7, { name: 'Nimbus Pad 11' }))],
-      'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
-      'GET /account/outstanding': [
-        ok({
-          data: {
-            overdue: '1200.00',
-            dueIn7: '800.00',
-            dueLater: '0.00',
-            chequesInHand: '0.00',
-            total: '2000.00',
-            items: [
-              {
-                id: OID(41),
-                kind: 'document',
-                code: 'IN',
-                number: '9001',
-                postedOn: '2026-10-01',
-                dueOn: '2026-11-01',
-                overdueDays: 22,
-                amount: '1200.00',
-                open: '1200.00',
-                cheque: null,
-              },
-              {
-                id: OID(42),
-                kind: 'document',
-                code: 'IN',
-                number: '9002',
-                postedOn: '2026-11-20',
-                dueOn: '2026-11-26',
-                overdueDays: null,
-                amount: '800.00',
-                open: '800.00',
-                cheque: null,
-              },
-            ],
-          },
-          asOf: AS_OF,
-        }),
-      ],
-      'GET /wishlist': [
-        ok({
-          data: {
-            items: [
-              {
-                id: OID(1),
-                product: {
-                  id: PID(9),
-                  name: 'Nimbus Fan 9',
-                  brand: 'Nimbus',
-                  model: null,
-                  category: 'SDA',
-                  photo: { id: PH(9) },
-                },
-                listed: true,
-                addedAt: AS_OF,
-              },
-            ],
-          },
-          asOf: AS_OF,
-        }),
-      ],
-    });
-    const list = await until(() => document.querySelector('ul.hh-cards[aria-label="For you"]'));
-    expect(list.getAttribute('aria-label')).toBe('For you');
-    await until(() => list.querySelectorAll(':scope > li').length === 3 || null);
-    const text = list.textContent ?? '';
-    // review P0 point 4: "Offers for you" is gone (its slot is kept for "Your schemes")
-    expect(text).not.toContain('Offers for you');
-    expect(text).not.toContain('Nimbus Pad 11');
-    expect(text).toContain('Buy again');
-    expect(text).not.toContain('Buy it again');
-    expect(text).toContain('Outstanding due');
-    expect(text).toContain('₹2,000.00');
-    expect(text).toContain('Due this week');
-    expect(text).toContain('₹1,200.00 overdue');
-    expect(text).toContain('Wish List');
-    // Deliveries is off and there are no orders: no such cards, never an empty one.
-    expect(text).not.toContain('Deliveries');
-    expect(text).not.toContain('Your orders');
-  });
-
-  it('review P0 4: the offer pick is never shown, for a Viewer either', async () => {
-    await open(me({ role: 'viewer' }), {
-      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], plainCard(7, { name: 'Nimbus Pad 11' }))],
-      'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
-    });
-    const list = await screen.findByRole('list', { name: 'For you' });
-    await waitFor(() => expect(list.textContent).toContain('Buy again'));
-    expect(list.textContent).not.toContain('Nimbus Pad 11');
-    expect(list.textContent).not.toContain('Offers for you');
   });
 
   it('Ruling 433 (point 76): Buy again as four photos with labels; Your orders with its items', () => {
@@ -390,3 +227,25 @@ describe('rich Home (Ruling 419, web)', () => {
 });
 
 void (null as unknown as QueuedUsageEvent);
+
+describe('Home rows and the new-login card (owner 11-12-2026)', () => {
+  const read = (f: string) => readFileSync(join(__dirname, '../src', f), 'utf8');
+  it('every sideways row runs inside its section with whole cards and a clean peek', () => {
+    const css = read('account/home-hero.css');
+    expect(css).toMatch(
+      /\.page\.home \.prail,\s*\.page\.home \.sch-mini-row \{[^}]*margin: 0 calc\(-1 \* var\(--row-in\)\)/,
+    );
+    expect(css).toMatch(/--row-peek: 24px/);
+    // the product photo straight on the white section; no card inside the section on a computer
+    expect(css).toMatch(/\.page\.home \.prail \.ph-box \{\s*background: var\(--card-bg\)/);
+    expect(css).toMatch(/-webkit-line-clamp: 2/);
+  });
+  it('the new-login card is white with a hairline; log out is the red outline, no cream', () => {
+    const css = read('account/app.css');
+    const block = css.slice(css.indexOf('/* new-login banner'), css.indexOf('.boot {'));
+    expect(block).not.toMatch(/#fff8e3|#f0d58a|--btn-primary|--link\b/);
+    expect(block).toMatch(
+      /\.new-login-out \{\s*border-color: var\(--red-700\);\s*color: var\(--red-700\)/,
+    );
+  });
+});

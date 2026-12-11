@@ -99,7 +99,7 @@ describe('Switch firm (Ruling 433, point 81)', () => {
   });
 
   it('Ruling 446: "Business Partner" words, never "firm"; the role as a badge when /me sent it', () => {
-    expect(SWITCH_TITLE).toBe('Switch Business Partner');
+    expect(SWITCH_TITLE).toBe('Switch store');
     expect(SWITCH_SEARCH).toBe('Search your Business Partners');
     expect(SWITCH_NONE).toBe('No Business Partner matches.');
     expect(SWITCHING).toBe('Switching…');

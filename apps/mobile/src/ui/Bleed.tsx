@@ -1,4 +1,5 @@
-import type { Ref } from 'react';
+import { useCallback, useContext, useEffect, useRef, type Ref } from 'react';
+import { TabScroll, registerTop } from './tabTop';
 import {
   FlatList,
   ScrollView,
@@ -63,15 +64,50 @@ export function Band({ style, ...rest }: ViewProps) {
  * under the safe area, and its content is padded so nothing rests there at rest.
  */
 export function EdgeScroll(props: ScrollViewProps & { ref?: Ref<ScrollViewInstance> }) {
-  return <ScrollView {...useEdgeScrollProps(props)} />;
+  const ref = useTopRef(props.horizontal !== true, props.ref, (n) =>
+    (n as ScrollViewInstance | null)?.scrollTo?.({ y: 0, animated: true }),
+  );
+  return <ScrollView {...useEdgeScrollProps(props)} ref={ref} />;
+}
+
+/**
+ * Native feel: a vertical page scroller inside a tab registers "to the top" for a tap on the open
+ * tab (ui/tabTop). Forwards the caller's own ref. Without a renderer it is the caller's ref.
+ */
+function useTopRef<N>(
+  vertical: boolean,
+  own: Ref<N> | undefined,
+  top: (node: unknown) => void,
+): Ref<N> | undefined {
+  try {
+    const tab = useContext(TabScroll);
+    const node = useRef<unknown>(null);
+    useEffect(
+      () => (tab !== null && vertical ? registerTop(tab, () => top(node.current)) : undefined),
+      [tab, vertical],
+    );
+    return useCallback(
+      (n: N | null) => {
+        node.current = n;
+        if (typeof own === 'function') own(n);
+        else if (own && typeof own === 'object') (own as { current: N | null }).current = n;
+      },
+      [own],
+    );
+  } catch {
+    return own;
+  }
 }
 
 /**
  * Deep review F9: `EdgeScroll` as a virtualised list (FlatList), for the long lists (Documents,
  * Outstanding, Notifications): only the rows near the screen are drawn. The same edge rules.
  */
-export function EdgeList<T>(props: FlatListProps<T>) {
-  return <FlatList {...useEdgeScrollProps(props)} />;
+export function EdgeList<T>(props: FlatListProps<T> & { ref?: Ref<FlatList<T>> }) {
+  const ref = useTopRef(props.horizontal !== true, props.ref, (n) =>
+    (n as FlatList<T> | null)?.scrollToOffset?.({ offset: 0, animated: true }),
+  );
+  return <FlatList {...useEdgeScrollProps(props)} ref={ref} />;
 }
 
 /** The edge rules of a page scroller (EdgeScroll, EdgeList) applied to its props. */
@@ -103,6 +139,9 @@ function useEdgeScrollProps<P extends ScrollViewProps>({
         }
       : null;
   return {
+    // native feel (owner 11-12-2026): a sideways row stops quickly after a flick, as native
+    // carousels do (a row may still pass its own)
+    ...(vertical ? null : { decelerationRate: 'fast' as const }),
     ...rest,
     onScroll: watch
       ? (e: NativeSyntheticEvent<NativeScrollEvent>) => {

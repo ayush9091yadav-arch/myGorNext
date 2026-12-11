@@ -363,3 +363,51 @@
     padding-top: 0;
   }
 }
+
+/* search redesign (owner 11-12-2026): no results, as the app (white, plain chips) */
+.nores-card {
+  padding: 20px 16px;
+  background: var(--surface);
+}
+.nores-card .nores-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.nores-card .nores-tips {
+  margin: 4px 0 0;
+  color: var(--ink-700);
+  font-size: 14px;
+}
+.nores-sub {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.nores-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nores-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-300);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+  text-decoration: none;
+}
+.nores-chip:hover {
+  background: var(--tile-50);
+}
+.nores-chip:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band } from '../ui/Bleed';
 import {
   ISSUE_STATUS_LABELS,

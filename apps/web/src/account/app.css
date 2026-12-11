@@ -1116,23 +1116,6 @@ h2[tabindex='-1']:focus {
   font-size: 12px;
   color: var(--ink-600);
 }
-.asof-notice {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-bottom: 8px;
-  padding: 10px 12px;
-  border: 1px solid #f0d58a;
-  border-radius: var(--r-tile);
-  background: #fff8e3;
-  font-size: 14px;
-  color: var(--ink-900);
-}
-.asof-notice .ic {
-  margin-top: 1px;
-  color: var(--amber-800);
-}
-
 /* loading, empty, sync states */
 .acct-loading,
 .acct-notice,
@@ -2034,28 +2017,69 @@ h2[tabindex='-1']:focus {
   padding: 0 20px;
 }
 
-/* new-login banner */
+/* new-login banner (owner 11-12-2026: the plain white card, ink words, red outline to log out) */
 .new-login {
   margin: 8px var(--gut);
   padding: 12px 14px;
-  border: 1px solid #f0d58a;
+  border: 1px solid var(--line-300);
   border-radius: var(--r-card);
-  background: #fff8e3;
+  background: var(--card-bg);
+  color: var(--ink-900);
   font-size: 15px;
 }
 .new-login b {
   font-weight: 600;
 }
+.new-login-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.new-login-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ink-700);
+}
+.new-login-when {
+  margin-top: 2px;
+  color: var(--ink-600);
+  font-size: 13px;
+}
 .new-login-acts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 10px;
+  padding-left: 30px;
 }
-.new-login-acts .btn.act {
-  width: auto;
+.new-login-me,
+.new-login-out {
+  min-height: 36px;
   padding: 0 16px;
+  border: 1px solid var(--line-300);
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--ink-900);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.new-login-out {
+  border-color: var(--red-700);
+  color: var(--red-700);
+}
+.new-login-me:hover:not(:disabled) {
+  background: var(--floor-100);
+}
+.new-login-out:hover:not(:disabled) {
+  background: var(--red-50);
+}
+.new-login-me:disabled,
+.new-login-out:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .boot {
@@ -4042,9 +4066,10 @@ h2[tabindex='-1']:focus {
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+/* owner 11-12-2026 (no pastel fills on Home): the white tile with an orange edge */
 .lt-mark.is-gronext {
   border-color: var(--amber-500);
-  background: var(--amber-100);
+  background: var(--card-bg);
   color: var(--amber-800);
 }
 .lt-main {
@@ -5095,11 +5120,11 @@ button.firm-line {
   background: #f7fafa;
 }
 .dd-pills .dd-pdf2 > .dd-pill:first-child {
-  border-color: #fcd200;
-  background: #ffd814;
+  border-color: var(--btn-primary-edge);
+  background: var(--btn-primary);
 }
 .dd-pills .dd-pdf2 > .dd-pill:first-child:hover {
-  background: #f7ca00;
+  background: var(--btn-primary-pressed);
 }
 .dd-help-row > svg {
   display: none;
@@ -5184,4 +5209,10 @@ button.firm-line {
 }
 .menu-out .msg {
   margin: 4px 12px 8px;
+}
+
+/* home-hero redesign (owner 11-12-2026): the delivery track sits on the white card (no grey box) */
+.dd-track {
+  padding: 8px 0 4px;
+  background: none;
 }

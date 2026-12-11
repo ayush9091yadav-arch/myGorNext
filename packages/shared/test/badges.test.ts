@@ -28,7 +28,8 @@ const all = {
 describe('Ruling 408: badge priority and cap', () => {
   test('order is Bestseller > New > Back in stock > Bundle > Customer offer (review P0 5)', () => {
     expect(BADGE_ORDER).toEqual(['bestseller', 'new', 'back', 'bundle', 'offer']);
-    expect(productBadges(all)).toEqual(['bestseller', 'new', 'back', 'bundle', 'offer']);
+    // owner 11-12-2026: no Customer offer badge anywhere
+    expect(productBadges(all)).toEqual(['bestseller', 'new', 'back', 'bundle']);
   });
   test('Ruling 441: a card shows one tag, the highest by priority', () => {
     expect(CARD_BADGES_MAX).toBe(1);
@@ -40,7 +41,7 @@ describe('Ruling 408: badge priority and cap', () => {
     expect(cardBadges(none)).toEqual([]);
   });
   test('each badge on its own', () => {
-    expect(productBadges({ ...none, offerCount: 1 })).toEqual(['offer']);
+    expect(productBadges({ ...none, offerCount: 1 })).toEqual([]);
     expect(productBadges({ ...none, isBestseller: true })).toEqual(['bestseller']);
     expect(productBadges({ ...none, isNew: true })).toEqual(['new']);
     expect(productBadges({ ...none, isBack: true })).toEqual(['back']);

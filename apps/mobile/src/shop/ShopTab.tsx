@@ -87,6 +87,8 @@ export function ShopTab({
   firmPhone = '',
   outsideLabel,
   bundles = false,
+  openSearch,
+  openCart,
 }: {
   stack: readonly ShopRoute[];
   role: Role;
@@ -110,6 +112,9 @@ export function ShopTab({
   openScheme?: (code: string | null) => void;
   /** Ruling 445: the server's `features.bundles` (the Bundles filter shows only when true). */
   bundles?: boolean;
+  /** Product page redesign (owner 11-12-2026): its top bar's search and cart. */
+  openSearch?: () => void;
+  openCart?: () => void;
 }) {
   return (
     <BundlesContext.Provider value={bundles}>
@@ -125,6 +130,8 @@ export function ShopTab({
               openLetters,
               scheme: openScheme,
               findDocument,
+              search: openSearch,
+              cart: openCart,
             };
             // Ruling 388: opened from Home, Back from the first screen goes to Home, never to the
             // Shop menu, so a swipe reveals a plain page there instead of a menu it will not open.

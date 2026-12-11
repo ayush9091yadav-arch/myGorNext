@@ -2,7 +2,9 @@ import { Turn } from '../ui/Turn';
 import { foldNext } from '../ui/motion';
 import { useContext, useState, type ReactNode } from 'react';
 import { useReadable } from '../ui/Readable';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { backIcon } from '../ui/platform';
+import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import {
   buyAgainUnits,
@@ -692,7 +694,7 @@ function DocumentPage({
               style={({ pressed }) => [x.back, pressed && pressedFx]}
               hitSlop={6}
             >
-              <Icon name="back" size={18} color={t.link} />
+              <Icon name={backIcon()} size={18} color={t.link} />
               <Text style={x.backText}>
                 {prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel}
               </Text>
@@ -901,8 +903,7 @@ const x = StyleSheet.create({
     // Ruling 511: 8 pt at the sides gives each stage 4 pt more, so two dates never touch
     paddingHorizontal: 8,
     paddingVertical: 12,
-    borderRadius: r.tile,
-    backgroundColor: t.floor,
+    // home-hero redesign (owner 11-12-2026): the delivery track sits on the white card (no grey box)
   },
   bar: { flexDirection: 'row' },
   stage: { flex: 1, alignItems: 'center', gap: 4 },
