@@ -43,6 +43,7 @@ import {
   type YouPage,
 } from './account/model';
 import { OutstandingScreen } from './account/OutstandingScreen';
+import { resetHomeFold, useHomeCollapsed } from './ui/collapse';
 import { TabBar, barLook, pillSpace } from './account/TabBar';
 import { appHeaders } from './api/client';
 import { tokenStore } from './auth/token-store';
@@ -555,6 +556,12 @@ export function Home({ me }: { me: Me }) {
   // Search first, then "Deliver to", on Home and on Shop (owner 23-11-2026).
   const searchOnTop = (tab === 'home' || tab === 'shop') && mayShop && !notifying && !orderTop;
   const strip = phoneShowsStrip({ tab, page, orderTop, notifying, reporting });
+  // native feel (owner 11-12-2026, "like Flipkart"): on Home, scrolled down, the logo row and the
+  // "Ordering for" line fold away and the search stays at the top with the bell beside it
+  const foldedHome = useHomeCollapsed() && tab === 'home' && searchOnTop;
+  useEffect(() => {
+    if (tab !== 'home' || notifying) resetHomeFold();
+  }, [tab, notifying]);
   // Ruling 411: the announcement bar, under "Deliver to", on Home and Shop only.
   const barOn = (tab === 'home' || tab === 'shop') && !notifying && !orderTop;
 
@@ -602,7 +609,7 @@ export function Home({ me }: { me: Me }) {
       <View style={[s.top, { paddingTop: insets.top }]}>
         <OfflineBar />
         {/* Home preview (owner 11-12-2026): a white header on Home, the logo, Call and the bell */}
-        {searchOnTop && tab === 'home' && (
+        {searchOnTop && tab === 'home' && !foldedHome && (
           <View style={{ paddingLeft: left, paddingRight: insets.right }}>
             <HomeHeader right={<BellButton count={unread} onPress={openNotifications} />} />
           </View>
@@ -614,7 +621,7 @@ export function Home({ me }: { me: Me }) {
               <ShopSearch
                 nav={{ open: openShop }}
                 right={
-                  tab === 'home' ? undefined : (
+                  tab === 'home' && !foldedHome ? undefined : (
                     <BellButton count={unread} onPress={openNotifications} />
                   )
                 }
@@ -632,6 +639,7 @@ export function Home({ me }: { me: Me }) {
           { paddingLeft: left, paddingRight: insets.right },
           // Ruling 495: the firm line too (You, Letters…), not only the "Ordering for" strip
           (left > 0 || insets.right > 0) && s.stripInset,
+          foldedHome && s.folded,
         ]}
       >
         {/* Ruling 495: the row's divider carries on under the status column to the screen edge */}
@@ -990,6 +998,8 @@ export function Home({ me }: { me: Me }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
+  // the folded Home header: the strip keeps its place in the tree (no remount) but takes no room
+  folded: { height: 0, overflow: 'hidden' },
   /** Ruling 350: the band behind the search, under the status bar; the light search band with a
    *  hairline (Ruling 410). */
   top: { backgroundColor: t.cardBg },

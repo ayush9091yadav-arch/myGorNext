@@ -276,3 +276,8 @@ modules that light up only in a store build that includes them (see the list at 
 - **Questions** (`ui/confirm.ts`): "Log out all devices?" and "Switch store?" use the phone's own
   dialog (cancel first, a step that cannot be undone marked destructive); the web build keeps
   the in-page question.
+- **Tap the open tab again**: its page scrolls to the top (`ui/tabTop.ts`: each tab's page
+  scrollers register; the page on top of that tab's stack answers).
+- **Folding Home header** (`ui/collapse.ts`, "like Flipkart"): scrolled down past 120 pt, the logo
+  row and the "Ordering for" line fold away (180 ms layout animation) and the search stays at the
+  top with the bell beside it; a 40 pt scroll up, or the top of the page, brings them back.

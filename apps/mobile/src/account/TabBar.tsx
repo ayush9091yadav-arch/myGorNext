@@ -1,3 +1,4 @@
+import { scrollTabToTop } from '../ui/tabTop';
 import { useEffect, useRef } from 'react';
 import { Animated, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Pressable } from '../ui/Press';
@@ -182,7 +183,11 @@ export function TabBar({
             : TAB_LABEL[tab]
         }
         accessibilityState={{ selected: on }}
-        onPress={() => onPick(tab)}
+        onPress={() => {
+          // native feel: the open tab tapped again scrolls its page to the top
+          if (on) scrollTabToTop(tab);
+          onPick(tab);
+        }}
         style={({ pressed }) => [
           s.tab,
           rail && s.tabRail,

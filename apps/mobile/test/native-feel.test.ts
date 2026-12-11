@@ -5,7 +5,12 @@ import { flatten, rnMock } from './rn-shim';
 
 // Native feel (owner 11-12-2026, "like the Flipkart app"): wave 1, JS only (OTA-safe).
 vi.mock('react-native', () => rnMock());
-vi.mock('react-native-svg', () => ({ default: 'Svg', Path: 'Path', Circle: 'Circle', Rect: 'Rect' }));
+vi.mock('react-native-svg', () => ({
+  default: 'Svg',
+  Path: 'Path',
+  Circle: 'Circle',
+  Rect: 'Rect',
+}));
 
 const SRC = join(import.meta.dirname, '../src');
 const files = (d: string): string[] =>
@@ -116,5 +121,42 @@ describe('snackbar / banner and native dialogs', () => {
       /confirmNative\(\{\s*title: 'Log out all devices\?'[\s\S]{0,200}destructive: true/,
     );
     expect(read('home/FirmSwitch.tsx')).toMatch(/confirmNative\(\{\s*title: 'Switch store\?'/);
+  });
+});
+
+describe('the open tab to the top, and the folding Home header', () => {
+  it('a tap on the open tab scrolls the page on top of that tab', async () => {
+    const tt = await import('../src/ui/tabTop');
+    const a = vi.fn();
+    const b = vi.fn();
+    const offA = tt.registerTop('home', a);
+    const offB = tt.registerTop('home', b);
+    expect(tt.scrollTabToTop('home')).toBe(true);
+    expect(b).toHaveBeenCalledTimes(1);
+    offB();
+    tt.scrollTabToTop('home');
+    expect(a).toHaveBeenCalledTimes(1);
+    offA();
+    expect(tt.scrollTabToTop('home')).toBe(false);
+    expect(read('account/TabBar.tsx')).toMatch(/if \(on\) scrollTabToTop\(tab\);/);
+    expect(read('nav/StackView.tsx')).toMatch(/<TabScroll\.Provider value=\{tab\}>/);
+  });
+  it('the header folds after scrolling down past 120 pt and comes back on a 40 pt scroll up or near the top', async () => {
+    const { nextCollapsed } = await import('../src/ui/collapse');
+    let s = { collapsed: false, lastY: 0, run: 0 };
+    s = nextCollapsed(s, 100);
+    expect(s.collapsed).toBe(false);
+    s = nextCollapsed(s, 140);
+    expect(s.collapsed).toBe(true);
+    s = nextCollapsed(s, 120);
+    expect(s.collapsed).toBe(true); // a small wobble up keeps it folded
+    s = nextCollapsed(s, 90);
+    expect(s.collapsed).toBe(false); // 50 pt up
+    s = nextCollapsed(nextCollapsed(s, 400), 420);
+    expect(s.collapsed).toBe(true);
+    expect(nextCollapsed(s, 30).collapsed).toBe(false); // near the top
+    const home = readFileSync(join(SRC, 'Home.tsx'), 'utf8');
+    expect(home).toMatch(/searchOnTop && tab === 'home' && !foldedHome &&/);
+    expect(read('account/HomeScreen.tsx')).toMatch(/onScroll=\{onHomeScroll\}/);
   });
 });

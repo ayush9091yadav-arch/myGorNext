@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
+import { onHomeScroll } from '../ui/collapse';
 import {
   AccountSummaryResponse,
   OutstandingResponse,
@@ -296,6 +297,9 @@ export function HomeScreen({
                 style={h.scroll}
                 contentContainerStyle={h.body}
                 keyboardShouldPersistTaps="handled"
+                // native feel: the header folds into a compact sticky search as Home scrolls
+                onScroll={onHomeScroll}
+                scrollEventThrottle={16}
               >
                 {/* Ruling 419: shortcuts, the banner carousel and the cards over its foot (they
                     replace Ruling 350's summary cards), then the rails. */}

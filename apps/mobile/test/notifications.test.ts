@@ -98,7 +98,8 @@ describe('the bell (Ruling 195)', () => {
       /<HomeHeader right=\{<BellButton count=\{unread\} onPress=\{openNotifications\} \/>\} \/>/,
     );
     expect(home).toMatch(
-      /<ShopSearch\s+nav=\{\{ open: openShop \}\}\s+right=\{\s+tab === 'home' \? undefined : \(\s+<BellButton count=\{unread\} onPress=\{openNotifications\} \/>/,
+      // native feel: on a folded Home header the bell moves beside the search
+      /<ShopSearch\s+nav=\{\{ open: openShop \}\}\s+right=\{\s+tab === 'home' && !foldedHome \? undefined : \(\s+<BellButton count=\{unread\} onPress=\{openNotifications\} \/>/,
     );
     const ui = src('shop/ui.tsx');
     expect(ui).toMatch(/\{right\}\s*<\/View>\s*\);/);
