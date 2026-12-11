@@ -20,7 +20,16 @@ import { queryCache } from '../offline/cache';
 import { OrderingContext, keptOnPhone } from '../ordering/context';
 import { Block, o } from '../ordering/ui';
 import { BadgeList, badgeWords } from '../shop/Badges';
-import { BackRow, CATEGORY_GLYPH, CardPrice, ClampedName, Photo, SpecText, u } from '../shop/ui';
+import {
+  BackRow,
+  CATEGORY_GLYPH,
+  CardPrice,
+  ClampedName,
+  Photo,
+  SpecText,
+  WholePrice,
+  u,
+} from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
 import { EmptyState } from '../ui/EmptyState';
 import { SkeletonListRows } from '../ui/Skeleton';
@@ -259,8 +268,9 @@ export function WishlistView({
   onRemove: (item: WishItem) => void;
 }) {
   const n = list.items.length;
+  // home-hero redesign (owner 11-12-2026): prices in whole rupees, as Home's tiles
   return (
-    <>
+    <WholePrice.Provider value>
       <Band style={o.head}>
         <Text style={o.title} accessibilityRole="header">
           Your Wish List
@@ -298,7 +308,7 @@ export function WishlistView({
           ))}
         </Block>
       )}
-    </>
+    </WholePrice.Provider>
   );
 }
 

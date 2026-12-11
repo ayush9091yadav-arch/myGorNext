@@ -114,6 +114,7 @@ import {
   TextLink,
   TileGrid,
   UpdatedLine,
+  WholePrice,
 } from './ui';
 import { useListView, useUsageView } from '../usage';
 import { SkeletonProductGrid } from '../ui/Skeleton';
@@ -992,187 +993,190 @@ export function ProductListScreen({
   // the slim row: a search's results on a phone (a wide window keeps its filter pane)
   const slimBar = searching && !paneOn && !!first && (first.total > 0 || filterCount(query) > 0);
   return (
-    <View style={[m_.fill, paneOn && m_.row]}>
-      {paneOn ? (
-        <View style={m_.filterPane} accessibilityLabel="Filters">
-          <EdgeInsetContext.Provider value={0}>
-            {shownData && (
-              <FilterSheetView
-                pane
-                role={role}
-                draft={paneDraft}
-                facets={shownData.facets}
-                bundles={bundles}
-                sorts={sortChips(role, { ...paneDraft.query }, priceOrderOff)}
-                sort={paneDraft.query.sort ?? defaultSort(paneDraft.query)}
-                priceOff={priceOrderOff}
-                allGroups={allGroups}
-                allBrands={allBrands}
-                onDraft={setPaneDraft}
-                onSort={(s) => setPaneDraft((d) => ({ ...d, query: { ...d.query, sort: s } }))}
-                onAllGroups={() => setAllGroups((x) => !x)}
-                onAllBrands={() => setAllBrands((x) => !x)}
-                onClose={() => undefined}
-                onClear={() => setPaneDraft(draftOf(withoutFilters(paneDraft.query)))}
-                onShow={() => setQuery(draftQuery(paneDraft, role))}
-              />
-            )}
-          </EdgeInsetContext.Provider>
-        </View>
-      ) : null}
-      <PaneWidthContext.Provider value={paneOn ? resultsWidth(paneTotal(win.width)) : null}>
-        <EdgeScroll
-          style={m_.scroll}
-          contentContainerStyle={m_.body}
-          // Search redesign: the slim sort and filter row stays at the top while the list scrolls
-          stickyHeaderIndices={slimBar ? [1] : undefined}
-        >
-          <View>
-            <BackRow join label={nav.backLabel} onPress={nav.back} />
-            <Band style={[m_.head, m_.headTight]}>
-              {/* Ruling 424: the title and the count on one line */}
-              <Text style={m_.titleLine}>
-                <Text style={m_.titleSm} accessibilityRole="header">
-                  {title}
-                </Text>
-                {first && (
-                  <Text style={m_.sub}>
-                    {'  '}
-                    {countText(first.total, 'item', 'items')}
-                  </Text>
-                )}
-              </Text>
-              {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
-              {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
-              {oneBrand && (
-                <TextLink
-                  label={visitStoreLabel(oneBrand.name)}
-                  onPress={() =>
-                    nav.open({ name: 'brand', slug: oneBrand.slug, title: oneBrand.name })
-                  }
+    // home-hero redesign (owner 11-12-2026): every product list prices in whole rupees, as Home
+    <WholePrice.Provider value>
+      <View style={[m_.fill, paneOn && m_.row]}>
+        {paneOn ? (
+          <View style={m_.filterPane} accessibilityLabel="Filters">
+            <EdgeInsetContext.Provider value={0}>
+              {shownData && (
+                <FilterSheetView
+                  pane
+                  role={role}
+                  draft={paneDraft}
+                  facets={shownData.facets}
+                  bundles={bundles}
+                  sorts={sortChips(role, { ...paneDraft.query }, priceOrderOff)}
+                  sort={paneDraft.query.sort ?? defaultSort(paneDraft.query)}
+                  priceOff={priceOrderOff}
+                  allGroups={allGroups}
+                  allBrands={allBrands}
+                  onDraft={setPaneDraft}
+                  onSort={(s) => setPaneDraft((d) => ({ ...d, query: { ...d.query, sort: s } }))}
+                  onAllGroups={() => setAllGroups((x) => !x)}
+                  onAllBrands={() => setAllBrands((x) => !x)}
+                  onClose={() => undefined}
+                  onClear={() => setPaneDraft(draftOf(withoutFilters(paneDraft.query)))}
+                  onShow={() => setQuery(draftQuery(paneDraft, role))}
                 />
               )}
-            </Band>
-            {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
-            {first?.store && !oneBrand && (
-              <StoreCard
-                store={first.store}
-                onOpen={(b) => nav.open({ name: 'brand', slug: b.slug, title: b.name })}
+            </EdgeInsetContext.Provider>
+          </View>
+        ) : null}
+        <PaneWidthContext.Provider value={paneOn ? resultsWidth(paneTotal(win.width)) : null}>
+          <EdgeScroll
+            style={m_.scroll}
+            contentContainerStyle={m_.body}
+            // Search redesign: the slim sort and filter row stays at the top while the list scrolls
+            stickyHeaderIndices={slimBar ? [1] : undefined}
+          >
+            <View>
+              <BackRow join label={nav.backLabel} onPress={nav.back} />
+              <Band style={[m_.head, m_.headTight]}>
+                {/* Ruling 424: the title and the count on one line */}
+                <Text style={m_.titleLine}>
+                  <Text style={m_.titleSm} accessibilityRole="header">
+                    {title}
+                  </Text>
+                  {first && (
+                    <Text style={m_.sub}>
+                      {'  '}
+                      {countText(first.total, 'item', 'items')}
+                    </Text>
+                  )}
+                </Text>
+                {first && <SearchFix query={query} fix={first.searchFix} onQuery={setQuery} />}
+                {/* Ruling 418: a list of one brand (a brand chip, a search) links to its store. */}
+                {oneBrand && (
+                  <TextLink
+                    label={visitStoreLabel(oneBrand.name)}
+                    onPress={() =>
+                      nav.open({ name: 'brand', slug: oneBrand.slug, title: oneBrand.name })
+                    }
+                  />
+                )}
+              </Band>
+              {/* Ruling 424: a search naming a brand opens with the brand's store, Amazon style */}
+              {first?.store && !oneBrand && (
+                <StoreCard
+                  store={first.store}
+                  onOpen={(b) => nav.open({ name: 'brand', slug: b.slug, title: b.name })}
+                />
+              )}
+            </View>
+            {slimBar && first && (
+              <SlimFilterBar
+                query={query}
+                facets={first.facets}
+                sortLabel={sorts.length > 1 ? SORT_CHIP[sort] : null}
+                priced={mayPrice(role) && !priceOrderOff}
+                onFacet={(k) => {
+                  setFacet(k);
+                  setSheet(draftOf(query));
+                }}
+                onFilters={() => {
+                  setFacet(null);
+                  setSheet(draftOf(query));
+                }}
               />
             )}
-          </View>
-          {slimBar && first && (
-            <SlimFilterBar
-              query={query}
-              facets={first.facets}
-              sortLabel={sorts.length > 1 ? SORT_CHIP[sort] : null}
-              priced={mayPrice(role) && !priceOrderOff}
-              onFacet={(k) => {
-                setFacet(k);
-                setSheet(draftOf(query));
-              }}
-              onFilters={() => {
+            {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
+            {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
+            {first && (
+              <ProductListView
+                addable={addable}
+                role={role}
+                query={query}
+                data={first}
+                items={items}
+                onQuery={setQuery}
+                onFilters={() => setSheet(draftOf(query))}
+                sort={sort}
+                onSort={(s) => setQuery({ ...query, sort: s })}
+                priceOrderOff={priceOrderOff}
+                refusedNote={refusedNote}
+                next={next}
+                moreBusy={moreBusy}
+                moreError={moreError}
+                onMore={showAll.start}
+                tail={
+                  showAll.sentinel ? (
+                    <View ref={showAll.sentinelRef} collapsable={false} style={{ height: 1 }} />
+                  ) : null
+                }
+                onOpen={(id) => nav.open({ name: 'product', id })}
+                onFindDocument={nav.findDocument}
+                details={details}
+                rowsAddable={ordering !== null}
+                bundles={bundles}
+                filtersInPane={paneOn}
+                barOutside={slimBar}
+                empty={
+                  query.q && filterCount(query) === 0 ? (
+                    <NoResults term={query.q} nav={nav} />
+                  ) : undefined
+                }
+              />
+            )}
+            {rowIds.map((id) => (
+              <DetailFetch key={id} id={id} report={reportDetail} />
+            ))}
+            {first && more === null && (
+              <UnderRails
+                query={query}
+                total={first.total}
+                hasMore={next !== null}
+                items={first.items}
+                facets={first.facets}
+                nav={nav}
+              />
+            )}
+            {first && (
+              <View style={m_.pad}>
+                <HelpCard />
+              </View>
+            )}
+            <UpdatedLine asOf={q.asOf} what="Catalogue" />
+          </EdgeScroll>
+        </PaneWidthContext.Provider>
+        {shownData && (
+          <FilterSheet
+            visible={sheet !== null}
+            only={facet ?? undefined}
+            role={role}
+            draft={sheet ?? draftOf(query)}
+            facets={shownData.facets}
+            bundles={bundles}
+            sorts={sortChips(role, { ...(sheet?.query ?? query) }, priceOrderOff)}
+            sort={sheet?.query.sort ?? defaultSort(sheet?.query ?? query)}
+            priceOff={priceOrderOff}
+            allGroups={allGroups}
+            allBrands={allBrands}
+            onDraft={setSheet}
+            onSort={(s) => {
+              // a sort picked in its own sheet applies at once
+              if (facet === 'sort') {
+                setQuery({ ...query, sort: s });
+                setSheet(null);
                 setFacet(null);
-                setSheet(draftOf(query));
-              }}
-            />
-          )}
-          {(q.state === 'loading' || refused) && <SkeletonProductGrid cards={6} />}
-          {!refused && q.state !== 'loading' && <CatalogueNotice q={q} />}
-          {first && (
-            <ProductListView
-              addable={addable}
-              role={role}
-              query={query}
-              data={first}
-              items={items}
-              onQuery={setQuery}
-              onFilters={() => setSheet(draftOf(query))}
-              sort={sort}
-              onSort={(s) => setQuery({ ...query, sort: s })}
-              priceOrderOff={priceOrderOff}
-              refusedNote={refusedNote}
-              next={next}
-              moreBusy={moreBusy}
-              moreError={moreError}
-              onMore={showAll.start}
-              tail={
-                showAll.sentinel ? (
-                  <View ref={showAll.sentinelRef} collapsable={false} style={{ height: 1 }} />
-                ) : null
-              }
-              onOpen={(id) => nav.open({ name: 'product', id })}
-              onFindDocument={nav.findDocument}
-              details={details}
-              rowsAddable={ordering !== null}
-              bundles={bundles}
-              filtersInPane={paneOn}
-              barOutside={slimBar}
-              empty={
-                query.q && filterCount(query) === 0 ? (
-                  <NoResults term={query.q} nav={nav} />
-                ) : undefined
-              }
-            />
-          )}
-          {rowIds.map((id) => (
-            <DetailFetch key={id} id={id} report={reportDetail} />
-          ))}
-          {first && more === null && (
-            <UnderRails
-              query={query}
-              total={first.total}
-              hasMore={next !== null}
-              items={first.items}
-              facets={first.facets}
-              nav={nav}
-            />
-          )}
-          {first && (
-            <View style={m_.pad}>
-              <HelpCard />
-            </View>
-          )}
-          <UpdatedLine asOf={q.asOf} what="Catalogue" />
-        </EdgeScroll>
-      </PaneWidthContext.Provider>
-      {shownData && (
-        <FilterSheet
-          visible={sheet !== null}
-          only={facet ?? undefined}
-          role={role}
-          draft={sheet ?? draftOf(query)}
-          facets={shownData.facets}
-          bundles={bundles}
-          sorts={sortChips(role, { ...(sheet?.query ?? query) }, priceOrderOff)}
-          sort={sheet?.query.sort ?? defaultSort(sheet?.query ?? query)}
-          priceOff={priceOrderOff}
-          allGroups={allGroups}
-          allBrands={allBrands}
-          onDraft={setSheet}
-          onSort={(s) => {
-            // a sort picked in its own sheet applies at once
-            if (facet === 'sort') {
-              setQuery({ ...query, sort: s });
+              } else setSheet((d) => (d ? { ...d, query: { ...d.query, sort: s } } : d));
+            }}
+            onAllGroups={() => setAllGroups((x) => !x)}
+            onAllBrands={() => setAllBrands((x) => !x)}
+            onClose={() => {
               setSheet(null);
               setFacet(null);
-            } else setSheet((d) => (d ? { ...d, query: { ...d.query, sort: s } } : d));
-          }}
-          onAllGroups={() => setAllGroups((x) => !x)}
-          onAllBrands={() => setAllBrands((x) => !x)}
-          onClose={() => {
-            setSheet(null);
-            setFacet(null);
-          }}
-          onClear={() => setSheet(draftOf(withoutFilters(sheet?.query ?? query)))}
-          onShow={() => {
-            if (sheet) setQuery(draftQuery(sheet, role));
-            setSheet(null);
-            setFacet(null);
-          }}
-        />
-      )}
-    </View>
+            }}
+            onClear={() => setSheet(draftOf(withoutFilters(sheet?.query ?? query)))}
+            onShow={() => {
+              if (sheet) setQuery(draftQuery(sheet, role));
+              setSheet(null);
+              setFacet(null);
+            }}
+          />
+        )}
+      </View>
+    </WholePrice.Provider>
   );
 }
 

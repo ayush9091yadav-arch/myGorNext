@@ -12,7 +12,6 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { Pressable } from '../ui/Press';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
   ProductResponse,
   SCHEME_ITEMS_FIRST,
@@ -54,7 +53,7 @@ import { AsOf, PageHead, SectionHeader, s as ui } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { SkeletonListRows } from '../ui/Skeleton';
 import { Photo, ProductTile, productGlyph, u } from '../shop/ui';
-import { fontFamily, hero, r, t, TARGET } from '../theme';
+import { fontFamily, r, t, TARGET } from '../theme';
 import { recordUsage } from '../usage';
 import { SchemeGallery } from './SchemePhotos';
 import { pressedFx } from '../ui/ds';
@@ -283,27 +282,10 @@ function ToneTile({
   children: ReactNode;
 }) {
   return (
-    <View style={[m.toneTile, { width: size, height: size }]}>
-      <Wash tone={tone} id={`tt${tone}`} />
-      {/* over the wash on every platform (the web paints a positioned layer above the rest) */}
+    <View style={[m.toneTile, { width: size, height: size }]} testID={`tone-${tone}`}>
+      {/* home-hero redesign (owner 11-12-2026): a white tile with a hairline, no tone wash */}
       <View style={m.over}>{children}</View>
     </View>
-  );
-}
-
-/** The kind's tone as a diagonal wash filling its parent. */
-function Wash({ tone, id }: { tone: 0 | 1 | 2; id: string }) {
-  const c = hero.tones[tone] ?? hero.tones[0];
-  return (
-    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-      <Defs>
-        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={c.from} />
-          <Stop offset="1" stopColor={c.to} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
-    </Svg>
   );
 }
 
@@ -322,11 +304,8 @@ export function Hero({ d }: { d: SchemeDetail }) {
     <View style={m.heroCard}>
       <SchemeGallery photos={schemePhotosOf(d)} title={d.title} />
       <Band style={m.band}>
-        <Wash tone={tone} id={`hb${tone}`} />
+        {/* home-hero redesign (owner 11-12-2026): a white band, no tone wash or big faded icon */}
         {quiet && <View style={[StyleSheet.absoluteFill, m.bandQuiet]} />}
-        <View style={m.bandArt} pointerEvents="none">
-          <Icon name={icon} size={120} color={ink} />
-        </View>
         <Text style={m.h1} accessibilityRole="header">
           {d.title}
         </Text>
@@ -880,8 +859,9 @@ const m = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 18,
     overflow: 'hidden',
+    backgroundColor: t.cardBg,
   },
-  bandQuiet: { backgroundColor: 'rgba(234,237,237,0.7)' },
+  bandQuiet: { backgroundColor: 'rgba(234,237,237,0.4)' },
   bandArt: {
     position: 'absolute',
     right: -14,
@@ -904,6 +884,8 @@ const m = StyleSheet.create({
     minHeight: 34,
     paddingHorizontal: 12,
     borderRadius: r.pill,
+    borderWidth: 1,
+    borderColor: t.line300,
     backgroundColor: t.surface,
   },
   clockUrgent: { backgroundColor: t.red700 },
@@ -916,7 +898,9 @@ const m = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: r.pill,
-    backgroundColor: 'rgba(255,255,255,0.72)',
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
   },
   tagText: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 18 },
   heroBody: {
@@ -933,6 +917,9 @@ const m = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
     overflow: 'hidden',
   },
 
@@ -946,7 +933,7 @@ const m = StyleSheet.create({
     color: t.ink700,
   },
   bigSubStrong: { fontFamily: fontFamily.bold, color: t.green700 },
-  visNote: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: t.tile },
+  visNote: { paddingVertical: 4 },
   visNoteText: { fontFamily: fontFamily.regular, fontSize: 14, lineHeight: 19, color: t.ink700 },
   meter: { flexDirection: 'row', gap: 6 },
   cell: {
@@ -955,14 +942,14 @@ const m = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: t.line300,
-    backgroundColor: t.tile,
+    backgroundColor: t.cardBg,
   },
   cellGoal: {
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: t.amber800,
-    backgroundColor: t.amber100,
+    backgroundColor: t.cardBg,
   },
   bar: { flex: 1, height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: t.line200 },
   barFill: { height: 14, borderRadius: 7 },
@@ -1023,7 +1010,7 @@ const m = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  rungNext: { backgroundColor: t.green50 },
+  rungNext: { borderWidth: 1, borderColor: t.green700 },
   rungDot: {
     width: 28,
     height: 28,
@@ -1069,7 +1056,10 @@ const m = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: t.tile,
+    // home-hero redesign (owner 11-12-2026): a hairline figure, no grey box inside the card
+    borderWidth: 1,
+    borderColor: t.line200,
+    backgroundColor: t.cardBg,
   },
   statLabel: { fontFamily: fontFamily.semibold, fontSize: 13, lineHeight: 16, color: t.ink600 },
   statValue: {

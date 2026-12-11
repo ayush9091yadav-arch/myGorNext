@@ -885,7 +885,11 @@ const f = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 10,
     borderRadius: r.pill,
-    backgroundColor: t.amber100,
+    // home-hero redesign (owner 11-12-2026): no amber fill; an applied filter is a white chip
+    // with an ink edge and its ×
+    borderWidth: 1.5,
+    borderColor: t.ink900,
+    backgroundColor: t.cardBg,
   },
   appliedText: { flexShrink: 1, fontFamily: fontFamily.semibold, fontSize: 13, color: t.ink900 },
   clearChip: { minHeight: TARGET, paddingHorizontal: 6, justifyContent: 'center' },

@@ -5210,3 +5210,9 @@ button.firm-line {
 .menu-out .msg {
   margin: 4px 12px 8px;
 }
+
+/* home-hero redesign (owner 11-12-2026): the delivery track sits on the white card (no grey box) */
+.dd-track {
+  padding: 8px 0 4px;
+  background: none;
+}

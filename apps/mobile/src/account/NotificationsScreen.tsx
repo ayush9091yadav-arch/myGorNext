@@ -370,15 +370,16 @@ const n = StyleSheet.create({
   allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12 },
   rowSep: { borderTopWidth: 1, borderTopColor: t.line200 },
+  // home-hero redesign (owner 11-12-2026): the kind's icon alone, no tinted circle behind it;
+  // unread is the bold title and the orange dot
   ic: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 24,
+    height: 24,
+    marginTop: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: t.tile,
   },
-  icUnread: { backgroundColor: t.amber100 },
+  icUnread: {},
   grow: { flex: 1, gap: 2 },
   title: { fontFamily: fontFamily.medium, fontSize: 16, lineHeight: 22, color: t.ink900 },
   titleUnread: { fontFamily: fontFamily.bold },

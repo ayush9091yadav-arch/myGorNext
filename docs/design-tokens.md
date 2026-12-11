@@ -112,6 +112,25 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
   Add to cart (`#F49A0F`, dark text); "Ask the price" is the same orange, full width.
 - Web: `pdp-web.css`, `results-web.css`, `.sh-group`, `.nores-*` follow the same values.
 
+## Other screens (owner 11-12-2026, preview)
+
+- Text links everywhere are ink: `link` / `--link` `#171717` (`ink900`), pressed and hover
+  `#3F3B35` (`ink700`); was teal `#007185`. The tab rail's open-tab bar keeps its own colour.
+- A chosen radio row or day/time chip is white with an ink edge (`selectBg` `#FFFFFF`,
+  `selectEdge` / `selectChipEdge` `#171717`); the filled radio is the sign. No peach tint.
+- Product photos sit on white on every screen (`PhotoOnWhite` defaults to on; web
+  `.ph-box:has(> img)` takes `--card-bg`); a box with no photo keeps `photoBg` and its icon.
+- Product lists (category, search, Wish List) price in whole rupees, as Home.
+- Applied filter chips: white, 1.5 pt `ink900` edge (no amber fill).
+- No box inside a card: the document's delivery track, the booked pickup, the scheme's figures
+  and its next rung sit on the card (a hairline at most); a customer offer inside its brand's
+  card is a white tile with a `line200` hairline; offer chips are outlined, not grey.
+- Scheme page hero: white (no kind-tone wash, no big faded icon); its tags and countdown are
+  outlined pills; the kind tile is white with a `line300` edge.
+- Notifications: the kind's icon alone (24 pt, no tinted circle); unread is the bold title and
+  the orange dot. Letters: every sender mark is a white tile with a hairline.
+- The order-sent tick has no tinted circle; the review's price-changed note is plain medium ink.
+
 ## Cart (owner 11-12-2026, preview)
 
 - Lines: Home's tile laid sideways: a 96 pt photo on white (no grey box), the name 15/20 in two

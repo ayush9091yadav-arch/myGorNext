@@ -902,8 +902,8 @@ const v = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: r.tile,
     overflow: 'hidden',
-    backgroundColor: t.noteBg,
-    fontFamily: fontFamily.regular,
+    // home-hero redesign (owner 11-12-2026): no tinted note; a medium ink line
+    fontFamily: fontFamily.medium,
     fontSize: 13,
     color: t.ink700,
   },
@@ -1007,19 +1007,20 @@ const v = StyleSheet.create({
     fontSize: 12,
     color: t.ink600,
   },
+  // home-hero redesign: the booked pickup is plain lines under a hairline (no grey box inside the card)
   booked: {
     marginTop: 10,
-    padding: 12,
+    paddingTop: 10,
     gap: 2,
-    borderRadius: r.tile,
-    backgroundColor: t.tile,
+    borderTopWidth: 1,
+    borderTopColor: t.line200,
   },
   sentHead: { alignItems: 'center', gap: 8, paddingVertical: 28 },
   tick: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: t.green50,
+    // home-hero redesign: no tinted circle behind the tick
     alignItems: 'center',
     justifyContent: 'center',
   },

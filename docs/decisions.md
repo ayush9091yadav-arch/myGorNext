@@ -4712,3 +4712,13 @@ total, the units and the orange button), on a wide window in the summary column;
 the review (nothing is sent from the cart). The empty cart is centred with no icon circle. The web
 matches, and its cart lines also lose See more like this and Share (Ruling 551 on the web) and the
 red "Brand offer" tag (a quiet "Offer: …" line).
+
+(k) Owner 11-12-2026 (later), the other screens (presentation only; every API, rule and wording
+of what is sent is unchanged): text links are ink across app and web (the teal of Ruling 452 is
+retired); a chosen delivery option or pickup chip is white with an ink edge (no tint); photos
+sit on white on every screen; product lists and the Wish List price in whole rupees; no box
+inside a card on the review (booked pickup), document (delivery track), scheme (figures, next
+rung, note) and offers (each offer in its brand's card) screens; the scheme page's hero is white
+(no kind-tone wash or big faded icon); notifications lose the tinted icon circle; letters' marks
+are white; applied filter chips are white with an ink edge; the brand store's offer tile loses
+its "Customer offer" badge (as (i)). Proof: `reports/2026-12-11-mygronext-home-hero/screens/`.

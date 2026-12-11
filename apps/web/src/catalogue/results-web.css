@@ -106,3 +106,10 @@
 .pgrid-tiles .pf-p.is-zero {
   display: none;
 }
+
+/* home-hero redesign (owner 11-12-2026): product lists and the Wish List price in whole rupees,
+   as Home's tiles (no raised ".00") */
+.plist .pf-p.is-zero,
+.wishlist .pf-p.is-zero {
+  display: none;
+}

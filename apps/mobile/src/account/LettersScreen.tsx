@@ -343,7 +343,8 @@ const l = StyleSheet.create({
     borderWidth: 1,
     borderColor: t.line300,
     borderRadius: r.tile,
-    backgroundColor: t.tile,
+    // home-hero redesign (owner 11-12-2026): every mark is a white tile with a hairline edge
+    backgroundColor: t.cardBg,
   },
   // owner 11-12-2026 (no pastel fills on Home): GroNext's mark is the white tile with an orange edge
   markG: { borderColor: t.amber500, backgroundColor: t.cardBg },

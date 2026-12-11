@@ -903,8 +903,7 @@ const x = StyleSheet.create({
     // Ruling 511: 8 pt at the sides gives each stage 4 pt more, so two dates never touch
     paddingHorizontal: 8,
     paddingVertical: 12,
-    borderRadius: r.tile,
-    backgroundColor: t.floor,
+    // home-hero redesign (owner 11-12-2026): the delivery track sits on the white card (no grey box)
   },
   bar: { flexDirection: 'row' },
   stage: { flex: 1, alignItems: 'center', gap: 4 },
