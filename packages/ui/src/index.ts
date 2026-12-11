@@ -194,16 +194,19 @@ export const t = {
   btnSecondaryEdge: '#D5D9D9',
   btnSecondaryPressed: '#F7FAFA',
   /** Ruling 452: links on You, the Switch Business Partner sheet and Orders (5.2:1 on white). */
-  link: '#007185',
-  linkPressed: '#005A6A',
+  // owner 11-12-2026 (home-hero redesign): text links are ink, never teal (was #007185 / #005A6A)
+  link: '#171717',
+  linkPressed: '#3F3B35',
   /**
    * Owner 27-11 (checkout "looks like AI"): Amazon's chosen radio row, a light tint and a thin
    * peach edge; the filled radio is the sign, the tint only marks the row. A chosen day or time
    * chip takes the edge a step darker (`selectChipEdge`) so a lone chip still reads as chosen.
    */
-  selectBg: '#FCF5EE',
-  selectEdge: '#FBD8B4',
-  selectChipEdge: '#E3A35F',
+  // owner 11-12-2026 (home-hero redesign, no tints): the chosen row stays white with an ink edge
+  // (was #FCF5EE / #FBD8B4 / #E3A35F)
+  selectBg: '#FFFFFF',
+  selectEdge: '#171717',
+  selectChipEdge: '#171717',
 } as const;
 
 /**

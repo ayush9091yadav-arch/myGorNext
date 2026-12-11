@@ -128,9 +128,10 @@ export const PhotoAuth = createContext<Record<string, string> | null>(null);
 
 /**
  * Ruling 440: inside a brand store, product photos sit on white (Amazon's store pages); a box
- * without a photo stays the light grey with its category's outline icon.
+ * without a photo stays the light grey with its category's outline icon. Home-hero redesign
+ * (owner 11-12-2026): photos sit on white on every screen, as Home's tiles do (was false).
  */
-export const PhotoOnWhite = createContext(false);
+export const PhotoOnWhite = createContext(true);
 
 /** A product photo on a square tile; no photo, or one that fails, shows the glyph. */
 export function Photo({
@@ -812,9 +813,9 @@ export function OfferTile({
       onPress={() => onOpen(o.id)}
       style={[u.oc, inStore && u.ocStore, width !== undefined ? { width } : null]}
     >
-      {inStore ? (
-        <Text style={u.ocBadge}>Customer offer</Text>
-      ) : (
+      {/* owner 11-12-2026: no "Customer offer" badge anywhere (in a brand's store the brand is
+          already known, so the card starts with the headline) */}
+      {inStore ? null : (
         // Ruling 423: the brand's logo where it has one (the card's label reads its name)
         <View style={u.ocLogo}>
           {hasLogoFile(o.brand.slug) ? (
@@ -1344,7 +1345,10 @@ export const u = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: r.badge,
     overflow: 'hidden',
-    backgroundColor: t.tile,
+    // home-hero redesign: an outlined chip, no grey fill
+    borderWidth: 1,
+    borderColor: t.line300,
+    backgroundColor: t.cardBg,
     fontFamily: fontFamily.medium,
     fontSize: 12, // review P1 point 11
     color: t.ink700,
@@ -1353,9 +1357,12 @@ export const u = StyleSheet.create({
   oc: {
     gap: 6,
     padding: 14,
-    // redesign 09-12: a filled tile inside its card, no second outline
+    // home-hero redesign (owner 11-12-2026): no grey box inside the card; a white tile with a
+    // hairline edge (was the `band` fill)
     borderRadius: r.tile,
-    backgroundColor: t.band,
+    borderWidth: 1,
+    borderColor: t.line200,
+    backgroundColor: t.cardBg,
   },
   ocBrand: {
     fontFamily: fontFamily.semibold,

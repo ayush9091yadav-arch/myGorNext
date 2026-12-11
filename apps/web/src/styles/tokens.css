@@ -42,9 +42,10 @@
   --color-note-edge: #f3dc9b;
   /* owner 27-11 (checkout "looks like AI"): Amazon's chosen row, a light tint and a thin peach
      edge; the filled radio says it is chosen, the tint only marks the row. Nothing else uses it. */
-  --color-select-bg: #fcf5ee;
-  --color-select-edge: #fbd8b4;
-  --color-select-chip-edge: #e3a35f; /* a chosen day or time chip */
+  /* owner 11-12-2026 (home-hero, no tints): the chosen row is white with an ink edge */
+  --color-select-bg: #ffffff;
+  --color-select-edge: #171717;
+  --color-select-chip-edge: #171717; /* a chosen day or time chip */
   --color-tab-active: #b87400; /* the open tab's bar, 3.8:1 on the white bar */
 
   /* the top bar: the light search band with a hairline under it (Ruling 410) */
@@ -167,8 +168,8 @@
   --btn-secondary-pressed: #f7fafa;
   /* Ruling 452: links on You, the Switch Business Partner sheet and Orders: a sober teal, never
      amber (amber is the logo, the active tab and badges). 5.2:1 on white, 4.6:1 on the page. */
-  --link: #007185;
-  --link-hover: #005a6a;
+  --link: #171717; /* owner 11-12-2026: links are ink, never teal */
+  --link-hover: #3f3b35;
 
   --r-badge: 4px;
   --r-tile: 10px;

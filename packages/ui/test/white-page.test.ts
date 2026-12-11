@@ -119,8 +119,9 @@ describe('Ruling 406: skeleton placeholders', () => {
 });
 
 describe('Ruling 452: the link colour on You, the switch sheet and Orders', () => {
-  it('a sober teal, AA on white cards and on the grey-white page, never amber or a button colour', () => {
-    expect(t.link).toBe('#007185');
+  // amended by the owner 11-12-2026 (home-hero redesign): links are ink (ink900), never teal
+  it('ink, AA on white cards and on the grey-white page, never amber or a button colour', () => {
+    expect(t.link).toBe(t.ink900);
     expect(contrast(t.link, t.cardBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.link, t.pageBg)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(t.linkPressed, t.cardBg)).toBeGreaterThanOrEqual(4.5);

@@ -937,7 +937,7 @@ describe('self-pickup (Ruling 402)', () => {
     expect(onDraft).toHaveBeenCalledWith(expect.objectContaining({ fulfilment: 'pickup' }));
   });
 
-  it('the "How do you want it?" rows: a radio group, equal 44pt+ plain rows, the chosen one tinted (owner 27-11)', async () => {
+  it('the "How do you want it?" rows: a radio group, equal 44pt+ plain rows, the chosen one marked by its ink edge (owner 27-11, 11-12)', async () => {
     const { emptyDeliveryDraft } = await import('@mygronext/shared');
     const tree = render(
       rs.ReviewView,
@@ -964,8 +964,12 @@ describe('self-pickup (Ruling 402)', () => {
     const flat = (e: El) => flatten(e.props['style'] as never); // at rest (Ruling 553)
     const [on, off] = cards.map(flat) as [Record<string, unknown>, Record<string, unknown>];
     // owner 28-11: every option is a card with the same edge and radius; the chosen one gets the
-    // accent edge and the light tint
-    expect(on).toMatchObject({ borderWidth: 1, backgroundColor: '#FCF5EE' });
+    // accent edge (home-hero redesign 11-12-2026: an ink edge, no tint)
+    expect(on).toMatchObject({
+      borderWidth: 1,
+      backgroundColor: '#FFFFFF',
+      borderColor: '#171717',
+    });
     expect(on['borderColor']).not.toBe(off['borderColor']);
     expect(off).toMatchObject({ borderWidth: 1, backgroundColor: '#FFFFFF' });
     expect(off['borderColor']).not.toBe('transparent');
@@ -983,7 +987,7 @@ describe('self-pickup (Ruling 402)', () => {
     );
     const addrCards = all(addr).filter((e) => e.props['accessibilityRole'] === 'radio');
     expect(addrCards.length).toBe(shipTo.length);
-    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 1, backgroundColor: '#FCF5EE' });
+    expect(flat(addrCards[0]!)).toMatchObject({ borderWidth: 1, backgroundColor: '#FFFFFF' });
     expect(textOf(addrCards[0])).toContain(shipTo[0]!.lines.join(', '));
   });
 
