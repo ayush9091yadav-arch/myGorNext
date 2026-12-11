@@ -65,16 +65,25 @@ the dimmed area, or by dragging it down from its top.
 
 Home shows, from the top:
 
-- The store you are working for ("Ordering for" or "Showing"). Tap it to switch store if you have more than one.
-- The announcement bar: one short line from GroNext, such as a cut-off time. A long notice is cut after two lines: tap
-  its words to read the whole notice (with a button to its page, if it has one). The arrow at the end opens the page at
-  once. You can close it.
-- Offer slides: big rounded cards, each in its brand's colour with its own picture. Swipe left or right for the next one; the dots under them
-  show which one you are on. Tap a slide to open it.
-- Categories and product rows, such as Buy again and new launches. Some sit in a soft coloured box; the round arrow
-  button at the right of a row's title shows all of it.
-- Your outstanding, and what is overdue.
+- The myGroNext logo, a phone button that calls GroNext, and the bell (your notifications).
+- The search box.
+- The store you are working for ("Ordering for: <store>"). Tap it to open **Switch store** if you have more than one.
+- The announcement bar: one short line from GroNext, such as a cut-off time. Tap its words to read the whole notice
+  (with a button to its page, if it has one). The arrow at the end opens the page at once. You can close it.
+- Offer slides: big rounded cards, each in its brand's colour with its own picture. Swipe left or right for the next
+  one; the dots under them show which one you are on. Tap a slide to open it.
+- Schemes for you, Buy again (in a soft amber box), Shop by category, New launches, your recently viewed items and
+  Shop by brand. The round arrow button at the right of a section's title shows all of it.
+- New letters from GroNext and your brands.
+- **Total Receivable**, at the end of Home: what you owe GroNext (Dr) or GroNext owes you (Cr), what is overdue (in
+  red), what falls due in the next 7 days, and a bar showing that split. Under it, one line about your orders (for
+  example "2 awaiting approval · 1 on the way"; it is hidden when there is nothing to say), then your oldest open
+  bills. Tap the card to open Outstanding.
 - Your GroNext team: who to call for IT, CE and SDA.
+
+The round shortcut buttons that used to sit at the top are gone; everything they opened is still one tap away: Buy
+again and New launches on Home and in Shop, Orders, Outstanding, Letters and Wish List under **You**, customer offers
+in Shop.
 
 At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar; the open
 tab has a light amber pill). The number on **Cart** is the number of

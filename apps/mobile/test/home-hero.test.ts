@@ -172,8 +172,9 @@ describe('rich Home on the phone (Ruling 419)', () => {
         }),
       ),
     ).toHaveLength(0);
-    // Ruling 433 (point 80): every shortcut is an icon, Buy again the repeat arrows
-    expect(hh.shortcutPhotos()).toEqual({ bought: null, wishlist: null });
+    // Ruling 433 (point 80): every shortcut is an icon, Buy again the repeat arrows (Home preview
+    // 11-12-2026: the row is off Home; its places stay on Home's sections, Shop and You)
+    expect('shortcutPhotos' in hh).toBe(false);
     expect(hero.SHORTCUT_ICON.bought).toBe('repeat');
   });
 

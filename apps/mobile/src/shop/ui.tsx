@@ -59,7 +59,7 @@ import { ErrorState } from '../ui/EmptyState';
 import { Icon, type IconName } from '../account/icons';
 import { istParts, useSheetPad } from '../account/ui';
 import type { AccountQuery } from '../account/useAccountQuery';
-import { badge, cardGap, fontFamily, light, r, t, TARGET } from '../theme';
+import { badge, cardGap, fontFamily, homeHero, light, r, t, TARGET } from '../theme';
 import { az, priceParts } from '../amazon';
 import type { Group } from './model';
 import { BrandLogo, hasLogoFile } from './BrandLogo';
@@ -1296,15 +1296,15 @@ export const u = StyleSheet.create({
    * inside it, centred on the field, one colour and one hairline. Ruling 410: the band is the
    * light search band (t.searchBand) and the field is white (t.cardBg) with a grey edge.
    */
+  // Home preview (owner 11-12-2026): a white band, a soft grey rounded field, no edges
   searchBand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: t.searchBand,
-    borderBottomWidth: 1,
-    borderBottomColor: t.line300,
+    paddingHorizontal: 12,
+    paddingTop: 2,
+    paddingBottom: 8,
+    backgroundColor: t.cardBg,
   },
   /** On Home the band is the top bar itself, which already draws the hairline. */
   searchBandTop: { paddingRight: 2, borderBottomWidth: 0 },
@@ -1318,11 +1318,9 @@ export const u = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     height: az.searchHeight,
-    paddingHorizontal: 10,
-    borderRadius: az.searchRadius,
-    borderWidth: 1,
-    borderColor: az.searchEdge,
-    backgroundColor: t.cardBg,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: homeHero.searchField,
   },
   searchInput: {
     flex: 1,

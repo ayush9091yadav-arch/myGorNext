@@ -96,7 +96,7 @@ export function TeamSheetView({
           style={({ pressed }) => [k.report, pressed && pressedFx]}
         >
           <Text style={k.reportText}>Report a problem</Text>
-          <Icon name="chevron" size={16} color={t.link} />
+          <Icon name="chevron" size={16} color={t.ink900} />
         </Pressable>
       )}
     </Sheet>
@@ -190,5 +190,5 @@ const k = StyleSheet.create({
     minHeight: 48,
     marginTop: 10,
   },
-  reportText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.link },
+  reportText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
 });

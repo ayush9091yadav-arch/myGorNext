@@ -4602,3 +4602,24 @@ fade, the own-built screen slide, Home slider auto-advance, login motion. Undo: 
 (b) Product lists (Shop, search, category, brand store "All products", mobile and web) no longer show "Showing X of Y". "Show more" is now "Show all", with no counts: it fetches the remaining pages one after another (the API and its page size are unchanged) and the button goes away when the list is complete. With more than 200 products still to come, the next page loads only as the person scrolls near the end (`SHOW_ALL_AUTO_FROM`). A failed page stops it, shows "More products could not be loaded. Try again." and the button asks again. A new list or sort starts over.
 (c) "Total outstanding" is now "Total Receivable" everywhere a person sees or hears it (Outstanding screen and page, Home account card, accessibility labels). Undo: revert the strings.
 (d) On the web, Home's "Shop by brand" card no longer has a "See all" link (the card already shows every brand; it used to open Shop, the IT category). The phone's Home card has none either: both show every brand with products, A to Z, so nothing is out of reach.
+
+## Home preview (11-12-2026, branch design/home-hero, not released): owner's Home changes
+
+Owner's requests, relayed, for the preview only (nothing merged or deployed):
+
+(a) The switch-store sheet is titled **Switch store** (`SWITCH_TITLE`, app and web; the web menu
+item too). This overrides Ruling 446's "Switch Business Partner" title on this branch, following
+the rule that myGroNext says "store". The sheet's other words are unchanged.
+
+(b) The summary-card slider under the hero is gone. Home goes from the hero straight to shopping;
+the one **Total Receivable** card (never "Outstanding due") is the last block of Home, merged with
+the old account card, with the orders' one line in it.
+
+(c) The round shortcut row is gone from the app's Home; every place it opened stays reachable
+(Home sections, Shop, You). The web keeps its row and hero cards for now.
+
+(d) Wide windows: the slides are capped (app: at most about 540 pt wide, up to 225 pt tall, so a
+tablet shows two and a peek; web: two side by side from 1200 px, 260 px tall), never one banner
+stretched across the window. This replaces Ruling 433's banner heights for the preview.
+
+Undo: revert the branch's commits.

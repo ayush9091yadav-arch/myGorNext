@@ -429,7 +429,7 @@ describe('Home parity (Ruling 215)', () => {
     expect(hs.HOME_BILLS).toBe(3);
     expect(s.indexOf('<CatalogueRails')).toBeLessThan(s.indexOf('<RecentRows'));
     expect(s.indexOf('<RecentRows')).toBeLessThan(s.indexOf('<CatalogueBrands'));
-    expect(s.indexOf('<CatalogueBrands')).toBeLessThan(s.indexOf('label="Your account"'));
+    expect(s.indexOf('<CatalogueBrands')).toBeLessThan(s.indexOf('<ReceivableCard'));
     expect(s.indexOf('<TeamSheet')).toBeLessThan(s.indexOf('<GroNextSlides />'));
   });
 
@@ -536,7 +536,7 @@ describe('The You page list (Ruling 348; was the Account shortcuts, Ruling 217)'
         expect([
           'Call GroNext',
           'Switch firm',
-          'Switch Business Partner',
+          'Switch store',
           'Log out',
           'Documents',
         ]).not.toContain(x.label);

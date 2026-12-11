@@ -106,6 +106,14 @@
   /* Ruling 427: the banners' stages (dark only inside a banner) */
   /* Ruling 433 (review point 13): the Home hero's box, ONE place for the hero and its skeleton. */
   --hero-h-wide: 420px;
+  /* Home preview (owner 11-12-2026): the brand-creative slides (as the app's homeHero tokens);
+     the slide's ground comes from its brand (@mygronext/shared slideTone) */
+  --hh-on-deep: #ffffff;
+  --hh-on-deep-soft: #d9dee5;
+  --hh-link: #f2b84b;
+  --hh-logo-plate: #ffffff;
+  --hh-dot-on: #0f1111;
+  --hh-dot-off: #c4c9c9;
   /* Ruling 433 (review points 69 to 75, option A): the slider's box by width (phone web 320,
      768 to 1199 340, a computer 420), its light stages (the colours themselves come from
      @mygronext/shared HERO_STAGES), the products' shadows and the fade into the page */

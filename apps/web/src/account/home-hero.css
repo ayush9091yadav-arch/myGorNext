@@ -759,3 +759,295 @@
 .hh-empty {
   color: var(--amber-800);
 }
+
+/* ==== Home preview, second pass (owner 11-12-2026): the brand-creative slides, as the app ====
+   Rounded cards (20 px) with the next one peeking on a phone and a tablet, two side by side on a
+   computer with round arrows; a pager under them. Each slide's ground is a deep tone of its
+   brand's colour (--hh-deep, set on the slide); its picture fades into it under the words. */
+.hh-carousel.hh-v2 {
+  width: auto;
+  margin-inline: 0;
+  padding-top: 12px;
+}
+.hh-v2 .hh-track {
+  gap: 10px;
+  padding: 0 16px;
+  scroll-padding-inline: 16px;
+}
+.hh-v2 .hh-slide {
+  flex: 0 0 calc(100% - 54px);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 42% 80% at 78% 55%, var(--hh-glow), transparent 70%), var(--hh-deep);
+}
+.hh-v2 .hh-slide.look-picture {
+  background: var(--hh-deep);
+}
+.hh-v2 .hh-slide a {
+  height: 180px;
+  color: var(--hh-on-deep);
+}
+.hh-v2 .hh-pic {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 72%;
+}
+.hh-v2 .hh-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hh-v2 .hh-pic::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: linear-gradient(
+    90deg,
+    var(--hh-deep) 0%,
+    color-mix(in srgb, var(--hh-deep) 90%, transparent) 32%,
+    transparent 75%
+  );
+}
+.hh-v2 .hh-cutout {
+  position: absolute;
+  right: -4%;
+  bottom: -12%;
+  height: 112%;
+  aspect-ratio: 1;
+}
+.hh-v2 .hh-cutout img,
+.hh-v2 .hh-plainpic .ph-box {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hh-v2 .hh-plainpic {
+  position: absolute;
+  right: -12px;
+  bottom: -18px;
+  width: 170px;
+  height: 170px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+.hh-v2 .hh-words {
+  position: absolute;
+  inset: 0 auto 0 0;
+  top: 0;
+  justify-content: space-between;
+  width: 58%;
+  padding: 16px 0 14px 18px;
+}
+.hh-v2 .hh-logo {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--hh-logo-plate);
+}
+.hh-v2 .hh-brand {
+  color: var(--hh-on-deep-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.hh-v2 .hh-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hh-v2 .hh-head {
+  max-width: none;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 25px;
+  letter-spacing: -0.01em;
+}
+.hh-v2 .hh-amount {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hh-v2 .hh-rest {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.hh-v2 .hh-fact {
+  margin: 0;
+  color: var(--hh-on-deep-soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+.hh-v2 .hh-link {
+  color: var(--hh-link);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.hh-v2 .hh-slide a:hover .hh-link {
+  text-decoration: underline;
+}
+/* press feedback (Emil Kowalski: every control answers a press), transform only, ease-out */
+.hh-v2 .hh-slide {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.hh-v2 .hh-slide:active {
+  transform: scale(0.985);
+}
+.hh2-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+}
+.hh2-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hh-dot-off);
+  transition:
+    width 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 200ms;
+}
+.hh2-dot.is-on {
+  width: 20px;
+  background: var(--hh-dot-on);
+}
+.hh2-arrow {
+  display: none;
+}
+.hh-stage.is-v2 .hh-cards {
+  margin-top: 8px;
+}
+
+@media (min-width: 768px) {
+  .hh-carousel.hh-v2 {
+    width: auto;
+    margin-inline: 0;
+  }
+  .hh-v2 .hh-track {
+    gap: 14px;
+    padding: 0 24px;
+    scroll-padding-inline: 24px;
+  }
+  .hh-v2 .hh-slide {
+    flex: 0 0 min(620px, calc(100% - 110px));
+  }
+  .hh-v2 .hh-slide a {
+    height: 230px;
+  }
+  .hh-v2 .hh-words {
+    padding: 22px 0 20px 26px;
+  }
+  .hh-v2 .hh-head {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  .hh-v2 .hh-amount {
+    font-size: 38px;
+    line-height: 42px;
+  }
+  .hh-v2 .hh-rest {
+    font-size: 17px;
+    line-height: 23px;
+  }
+  .hh-v2 .hh-fact {
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .hh-v2 .hh-link {
+    font-size: 14px;
+  }
+}
+
+/* a computer: two slides side by side in the page column, round arrows at its edges */
+@media (min-width: 1200px) {
+  .hh-carousel.hh-v2 {
+    width: auto;
+    margin-inline: 0;
+    padding-top: 16px;
+  }
+  .hh-v2 .hh-track {
+    gap: 16px;
+    padding: 0;
+    scroll-padding-inline: 0;
+  }
+  .hh-v2 .hh-slide {
+    flex: 0 0 calc((100% - 16px) / 2);
+  }
+  .hh-v2 .hh-slide a {
+    height: 260px;
+  }
+  .hh-v2 .hh-words {
+    padding: 26px 0 24px 30px;
+  }
+  .hh-v2 .hh-head {
+    font-size: 26px;
+    line-height: 32px;
+  }
+  .hh-v2 .hh-amount {
+    font-size: 42px;
+    line-height: 46px;
+  }
+  .hh2-arrow {
+    position: absolute;
+    top: calc(16px + 130px - 20px);
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--card-bg);
+    box-shadow: var(--hero-step-shadow);
+    color: var(--color-text);
+    cursor: pointer;
+    transition:
+      opacity 160ms,
+      transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .hh2-arrow:active {
+    transform: scale(0.96);
+  }
+  .hh2-arrow:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .hh2-arrow.is-prev {
+    left: -20px;
+  }
+  .hh2-arrow.is-prev .ic {
+    transform: rotate(180deg);
+  }
+  .hh2-arrow.is-next {
+    right: -20px;
+  }
+  .hh2-arrow:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hh2-dot,
+  .hh-v2 .hh-slide,
+  .hh2-arrow {
+    transition: none;
+  }
+}

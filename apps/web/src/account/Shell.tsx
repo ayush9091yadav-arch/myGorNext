@@ -774,7 +774,7 @@ export function Shell() {
                     <li>
                       <button type="button" className="menu-btn" onClick={openFirms}>
                         <Icon name="switch" size={20} />
-                        Switch Business Partner
+                        Switch store
                       </button>
                     </li>
                   )}

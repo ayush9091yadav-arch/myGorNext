@@ -189,7 +189,7 @@ describe('home', () => {
       'GET /me': [ok({ ...two, firm: { ...FIRM_B, code: 'C-DEV-0002' } })],
       'GET /account/summary': [b.reply],
     });
-    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Switch store$/ })[0]!);
     await user.click(screen.getByRole('button', { name: (n) => n.startsWith(`${FIRM_B.name},`) }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     expect(document.body.textContent).not.toContain('₹1,23,456.78');
@@ -201,7 +201,7 @@ describe('home', () => {
       'GET /me': [ok(two)],
       'GET /account/summary': [a.reply],
     });
-    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Switch store$/ })[0]!);
     await user.click(screen.getByRole('button', { name: (n) => n.startsWith(`${FIRM_A.name},`) }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_A.name));
     expect(screen.getByText('Loading your account figures…')).toBeInTheDocument();

@@ -23,23 +23,24 @@ import {
   heroCards,
   openSplit,
   cardBand,
-  HERO_STAGES,
   heroArtSrc,
-  heroLayout,
-  heroLongHeadline,
   istToday,
   nextBanner,
   shortcutsFor,
   type BannerTarget,
   heroCardKey,
   type HeroCard,
-  type HeroPlaced,
-  type HeroProduct,
   type HeroStageKey,
   type HomeBanner,
   type Shortcut,
+  amountLead,
+  brandLogo,
+  slideBrandSlug,
+  slideLook,
+  slideTone,
 } from '@mygronext/shared';
 import { API_BASE } from '../api/client';
+import { BrandLogo, artSrc } from '../catalogue/BrandLogo';
 import { CardPrice, Photo, WordClamp } from '../catalogue/ProductCard';
 import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
 import { orderingOf } from '../orders/cart';
@@ -155,6 +156,12 @@ function currentFit(): Fit {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'phone';
   return FIT_QUERIES.find(([, q]) => window.matchMedia(q).matches)?.[0] ?? 'phone';
 }
+/** A hyphenated word stays on one line in a headline ("front-loaders", never "front-/loaders"). */
+const keepWords = (t: string): string => t.replace(/(\w)-(\w)/g, '$1\u2011$2');
+
+/** A brand with a logo file to draw. */
+const hasLogoFile = (slug: string): boolean => brandLogo(slug) !== null;
+
 /** The phone layout (under 768), the phone layout scaled by 1.25 (768 to 1199), or a computer's. */
 function useFit(): Fit {
   const [fit, setFit] = useState<Fit>(currentFit);
@@ -184,6 +191,18 @@ export function slideStage(b: HomeBanner): HeroStageKey {
   if (b.id === 'new') return 'new';
   if (b.id === 'bundles') return 'it';
   return 'offers';
+}
+
+/** The track's left padding (the first slide's inset from the page edge). */
+function trackPad(el: HTMLElement): number {
+  return parseFloat(getComputedStyle(el).paddingLeft) || 0;
+}
+/** One slide's width and the gap after it: how far one step scrolls. */
+function slideStep(el: HTMLElement): number {
+  const a = el.children[0] as HTMLElement | undefined;
+  const b = el.children[1] as HTMLElement | undefined;
+  if (!a) return el.clientWidth;
+  return b ? b.offsetLeft - a.offsetLeft : a.offsetWidth;
 }
 
 /**
@@ -220,7 +239,11 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
     const el = track.current;
     if (manual) setHoldUntil(Date.now() + MANUAL_HOLD_MS);
     if (!el) return;
-    el.scrollTo({ left: i * el.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    const slide = el.children[i] as HTMLElement | undefined;
+    el.scrollTo({
+      left: slide ? slide.offsetLeft - el.offsetLeft - trackPad(el) : 0,
+      behavior: reducedMotion() ? 'auto' : 'smooth',
+    });
   }, []);
 
   const auto = bannerAutoAdvance({
@@ -240,7 +263,7 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
   const manual = () => setHoldUntil(Date.now() + MANUAL_HOLD_MS);
   return (
     <section
-      className={cx('hh-carousel', `fit-${fit}`)}
+      className={cx('hh-carousel', 'hh-v2', `fit-${fit}`)}
       aria-roledescription="carousel"
       aria-label="Highlights"
       onMouseEnter={() => setHeld(true)}
@@ -261,7 +284,10 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
         }}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const i = Math.round(el.scrollLeft / Math.max(el.clientWidth, 1));
+          const i = Math.min(
+            banners.length - 1,
+            Math.round(el.scrollLeft / Math.max(slideStep(el), 1)),
+          );
           if (i !== index) setIndex(i);
         }}
       >
@@ -276,68 +302,53 @@ export function BannerCarousel({ banners }: { banners: readonly HomeBanner[] }) 
           />
         ))}
       </ul>
-      {/* owner 27-11-2026: no arrows or dots on the banner (swipe and auto-advance only) */}
+      {/* Home preview (owner 11-12-2026): the pager under the slides (the open one a long pill);
+          on a computer two round arrows beside them */}
+      {banners.length > 1 && (
+        <div className="hh2-dots" aria-hidden="true">
+          {banners.map((b, i) => (
+            <i key={b.id} className={cx('hh2-dot', i === index && 'is-on')} />
+          ))}
+        </div>
+      )}
+      {banners.length > 1 && fit === 'wide' && (
+        <>
+          <button
+            type="button"
+            className="hh2-arrow is-prev"
+            aria-label="Previous slide"
+            disabled={index === 0}
+            onClick={() => goTo(Math.max(0, index - 1), true)}
+          >
+            <Icon name="chevron" />
+          </button>
+          <button
+            type="button"
+            className="hh2-arrow is-next"
+            aria-label="Next slide"
+            disabled={index >= banners.length - 1}
+            onClick={() => goTo(Math.min(banners.length - 1, index + 1), true)}
+          >
+            <Icon name="chevron" />
+          </button>
+        </>
+      )}
     </section>
   );
 }
 
-/** One product standing on the stage: its floor shadow, then the cut-out (the 1st on top). */
-function StandingProduct({
-  p,
-  at,
-  eager,
-  scale,
-  fit,
-}: {
-  p: HeroProduct;
-  at: HeroPlaced;
-  eager: boolean;
-  scale: number;
-  fit: Fit;
-}) {
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  const shadow = fit === 'wide' ? 10 : 6;
-  return (
-    <span
-      className="hh-prod"
-      style={{ left: at.left, top: at.top, width: at.width, height: at.height, zIndex: at.z }}
-    >
-      <i
-        className="hh-floor"
-        style={{
-          left: Math.round(at.width * 0.15),
-          top: at.height - shadow / 2,
-          width: Math.round(at.width * 0.7),
-          height: shadow,
-        }}
-      />
-      <img
-        className="hh-cut"
-        src={`${API_BASE}${heroArtSrc(p.image, at.width * scale * dpr)}`}
-        alt=""
-        width={at.width}
-        height={at.height}
-        loading={eager ? 'eager' : 'lazy'}
-        decoding="async"
-      />
-    </span>
-  );
-}
-
 /**
- * Ruling 433 (option A): one slide on its light colour stage. On the left the eyebrow, the
- * headline (two lines at most; a phone steps down over 22 characters), one fact line and the
- * button that says where it goes (white for customer offers); on the right two to four products
- * standing in a row measured from their real widths. The foot fades into the page under the
- * cards. A managed banner with its own picture shows it full bleed; an answer without products
- * (an older API) shows its single photo on a white plate. No price, ever.
+ * Home preview, second pass (owner 11-12-2026, as the app): one slide as a brand creative. A deep
+ * tone of the brand's colour; the brand's own picture on the subject's side, fading into that
+ * tone under the words (or the product cut-out standing large off the edge); the logo small on a
+ * white plate; a two-line headline, or the amount leading when the headline has one; one detail
+ * line; a small "See offer ›". The whole slide is the link. No price, ever.
  */
 function BannerSlide({
   b,
   i,
   count,
   current,
-  fit,
 }: {
   b: HomeBanner;
   i: number;
@@ -345,20 +356,17 @@ function BannerSlide({
   current: boolean;
   fit: Fit;
 }) {
-  const key = slideStage(b);
-  const stage = HERO_STAGES[key];
-  const style = {
-    '--st-from': stage.from,
-    '--st-to': stage.to,
-    '--st-eyebrow': stage.eyebrow,
-  } as CSSProperties;
-  const products = b.products ?? [];
-  const placed = heroLayout(products, fit === 'wide' ? 'wide' : 'phone');
-  const scale = fit === 'tablet' ? 1.25 : 1;
-  const words = `${b.headline}.${b.sub ? ` ${b.sub}.` : ''} Slide ${i + 1} of ${count}.`;
+  const tone = slideTone(b);
+  const look = slideLook(b);
+  const lead = amountLead(b.headline);
+  const slug = slideBrandSlug(b);
+  const product = b.products?.[0];
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const style = { '--hh-deep': tone.deep, '--hh-glow': tone.glow } as CSSProperties;
+  const words = `${b.brand ? `${b.brand}. ` : ''}${b.headline}.${b.sub ? ` ${b.sub}.` : ''} Slide ${i + 1} of ${count}.`;
   return (
     <li
-      className={cx('hh-slide', `st-${key}`)}
+      className={cx('hh-slide', `look-${look}`)}
       style={style}
       aria-roledescription="slide"
       aria-label={`${i + 1} of ${count}`}
@@ -369,45 +377,59 @@ function BannerSlide({
         onClick={() => recordUsage('banner_click', b.id)}
         tabIndex={current ? 0 : -1}
       >
-        {products.length === 0 && b.image !== null && (
-          <span className="hh-bleed" aria-hidden="true">
-            <img src={b.image} alt="" loading={i === 0 ? 'eager' : 'lazy'} />
+        {look === 'picture' && b.art && (
+          <span className="hh-pic" aria-hidden="true">
+            <picture>
+              <source media="(max-width: 767px)" srcSet={artSrc(b.art.narrow)} type="image/webp" />
+              <source srcSet={artSrc(b.art.wide)} type="image/webp" />
+              <img
+                src={artSrc(b.art.narrowJpg)}
+                alt=""
+                loading={i === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                style={{ objectPosition: `${b.art.fx ?? 50}% ${b.art.fy ?? 50}%` }}
+              />
+            </picture>
           </span>
         )}
-        <span className="hh-col">
-          <span className="hh-words">
-            {b.eyebrow && <span className="hh-eyebrow">{b.eyebrow}</span>}
-            <span className={cx('hh-head', heroLongHeadline(b.headline) && 'is-long')}>
-              {b.headline}
-            </span>
-            {b.sub !== null && <span className="hh-fact">{b.sub}</span>}
-            <span className={cx('hh-cta', key === 'offers' && 'is-quiet')} aria-hidden="true">
-              {b.cta ?? 'Shop now'}
-            </span>
+        {look === 'cutout' && product && (
+          <span className="hh-cutout" aria-hidden="true">
+            <img
+              src={`${API_BASE}${heroArtSrc(product.image, 320 * dpr)}`}
+              alt=""
+              loading={i === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+            />
           </span>
-          {placed.length > 0 ? (
-            <span className="hh-products" aria-hidden="true">
-              {placed.map((at) => (
-                <StandingProduct
-                  key={products[at.index]!.code}
-                  p={products[at.index]!}
-                  at={at}
-                  eager={i === 0}
-                  scale={scale}
-                  fit={fit}
-                />
-              ))}
+        )}
+        {look === 'plain' && b.image === null && b.photo !== null && (
+          <span className="hh-plainpic" aria-hidden="true">
+            <Photo id={b.photo.id} alt="" size="full" eager={i === 0} />
+          </span>
+        )}
+        <span className="hh-words">
+          {slug !== null && hasLogoFile(slug) ? (
+            <span className="hh-logo" aria-hidden="true">
+              <BrandLogo slug={slug} box={{ w: 60, h: 16 }} decorative />
             </span>
           ) : (
-            b.image === null &&
-            b.photo !== null && (
-              <span className="hh-plate" aria-hidden="true">
-                <Photo id={b.photo.id} alt="" size="full" eager={i === 0} />
-              </span>
-            )
+            b.brand && <span className="hh-brand">{b.brand}</span>
           )}
+          <span className="hh-copy">
+            {lead ? (
+              <>
+                <span className="hh-amount">{lead.amount}</span>
+                {lead.rest !== '' && <span className="hh-rest">{keepWords(lead.rest)}</span>}
+              </>
+            ) : (
+              <span className="hh-head">{keepWords(b.headline)}</span>
+            )}
+            {b.sub !== null && <span className="hh-fact">{b.sub}</span>}
+          </span>
+          <span className="hh-link" aria-hidden="true">
+            {b.cta ?? 'See offer'} ›
+          </span>
         </span>
-        <span className="hh-fade" aria-hidden="true" />
       </a>
     </li>
   );
@@ -663,7 +685,7 @@ export function HomeHero() {
           {row}
         </div>
       ) : banners.length > 0 ? (
-        <div className="hh-stage">
+        <div className="hh-stage is-v2">
           <BannerCarousel banners={banners} />
           {row}
         </div>

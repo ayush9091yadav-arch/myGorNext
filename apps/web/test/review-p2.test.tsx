@@ -336,14 +336,14 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
       data: { lines: [], units, totalInclGst: '0.00', ready: false, saved: [] },
       asOf: '2026-11-24T04:30:00.000Z',
     });
-  const TITLE = 'Switch Business Partner';
+  const TITLE = 'Switch store';
 
   it('one Business Partner: the name only, nothing to tap, no switch card on You', async () => {
     await open('#home');
     const line = document.querySelector('.firm-strip .firm-line')!;
     expect(line.tagName).toBe('P');
     expect(line).toHaveTextContent('Shree Traders');
-    expect(screen.queryByRole('button', { name: /Switch Business Partner$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Switch store$/ })).toBeNull();
     cleanup();
     await open('#account');
     expect(document.querySelector('.you-partner')).toBeNull();
@@ -359,8 +359,8 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
     );
     cleanup();
     await open('#home', many(), [[/^GET \/cart$/, cart(0)]]);
-    const line = screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!;
-    expect(line).toHaveAccessibleName('Ordering for: Mehta Infotech. Switch Business Partner');
+    const line = screen.getAllByRole('button', { name: /Switch store$/ })[0]!;
+    expect(line).toHaveAccessibleName('Ordering for: Mehta Infotech. Switch store');
     await user.click(line);
     const sheet = screen.getByRole('dialog', { name: TITLE });
     expect(sheet).toHaveTextContent('You can work for 6 Business Partners.');
@@ -421,7 +421,7 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
     const m = many();
     const user = await open('#home', m, [[/^GET \/cart$/, cart(3)]]);
     await waitFor(() => expect(calls.some((c) => c.key === 'GET /cart')).toBe(true));
-    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Switch store$/ })[0]!);
     const sheet = screen.getByRole('dialog', { name: TITLE });
     await user.click(within(sheet).getByRole('button', { name: /Zenith Systems/ }));
     expect(sheet).toHaveTextContent(
@@ -447,7 +447,7 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
       [/^GET \/cart$/, cart(0)],
       [/^POST \/me\/firm$/, NEVER],
     ]);
-    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Switch store$/ })[0]!);
     const sheet = screen.getByRole('dialog', { name: TITLE });
     await user.click(within(sheet).getByRole('button', { name: /Kiran Traders/ }));
     expect(sheet).not.toHaveTextContent(/Your cart has/);
@@ -466,7 +466,7 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
       [/^GET \/cart$/, cart(0)],
       [/^POST \/me\/firm$/, { status: 500, body: { code: 'internal', message: 'x' } }],
     ]);
-    await user.click(screen.getAllByRole('button', { name: /Switch Business Partner$/ })[0]!);
+    await user.click(screen.getAllByRole('button', { name: /Switch store$/ })[0]!);
     await user.click(screen.getByRole('button', { name: /Kiran Traders/ }));
     const sheet = screen.getByRole('dialog', { name: TITLE });
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(
@@ -479,10 +479,10 @@ describe('Switch Business Partner (Ruling 433 point 81, redone by Ruling 446)', 
 
   it('You: a Business Partner card under the hello (name, code, role, Switch), opening the same sheet; none above Log out', async () => {
     const user = await open('#account', many(), [[/^GET \/cart$/, cart(0)]]);
-    const card = await screen.findByRole('button', { name: /Switch Business Partner/ });
+    const card = await screen.findByRole('button', { name: /Switch store/ });
     expect(card).toHaveClass('you-partner');
     expect(card).toHaveAccessibleName(
-      'Business Partner: Mehta Infotech, C-DEV-0001, Owner. Switch Business Partner',
+      'Business Partner: Mehta Infotech, C-DEV-0001, Owner. Switch store',
     );
     expect(card.querySelector('.yp-name')).toHaveTextContent('Mehta Infotech');
     expect(card.querySelector('.yp-meta')).toHaveTextContent('C-DEV-0001');

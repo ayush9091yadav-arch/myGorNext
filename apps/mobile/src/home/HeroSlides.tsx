@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, AppState, StyleSheet, Text, View } from 'react-native';
-import { BANNER_AUTO_MS, brandKit, kitByKey, type HomeBanner } from '@mygronext/shared';
+import {
+  BANNER_AUTO_MS,
+  amountLead,
+  slideBrandSlug,
+  slideLook,
+  slideTone,
+  type HomeBanner,
+} from '@mygronext/shared';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { BrandLogo, FocalArt, hasLogoFile } from '../shop/BrandLogo';
 import { Photo } from '../shop/ui';
@@ -53,43 +60,6 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-/** Mix `c` towards `to` by `a` (0..1), as #RRGGBB. */
-function mix(c: string, to: string, a: number): string {
-  const n = (x: string, i: number) => parseInt(x.slice(1 + 2 * i, 3 + 2 * i), 16);
-  const ch = (i: number) =>
-    Math.round(n(c, i) * (1 - a) + n(to, i) * a)
-      .toString(16)
-      .padStart(2, '0');
-  return `#${ch(0)}${ch(1)}${ch(2)}`;
-}
-
-/**
- * A slide's ground, from its brand (owner 11-12-2026: "use the brand, not a pastel list"): the
- * brand colour taken deep towards ink, so white words read on it (AA), and a lighter tone of it for
- * the soft glow. A banner without a brand kit takes GroNext's own deep navy.
- */
-export function slideTone(b: Pick<HomeBanner, 'kit' | 'brand'>): { deep: string; glow: string } {
-  const k = (b.kit ? kitByKey(b.kit) : null) ?? (b.brand ? brandKit(b.brand.toLowerCase()) : null);
-  const base = k?.color ?? homeHero.ground;
-  return { deep: mix(base, homeHero.ink, 0.72), glow: mix(base, homeHero.ink, 0.35) };
-}
-
-/**
- * An offer amount leads its slide when the headline has one ("₹5,000 off ..."): the figure big,
- * the rest of the words under it. Null: no amount, the headline as it is.
- */
-export function amountLead(headline: string): { amount: string; rest: string } | null {
-  const m = /^(.*?)((?:up to\s+)?₹\s?[\d,]+(?:\s+(?:off|cashback))?)(.*)$/i.exec(headline);
-  if (!m) return null;
-  const rest = `${m[1]!.replace(/[:\s]+$/, '')} ${m[3]!.replace(/^[:\s]+/, '')}`.trim();
-  return { amount: m[2]!.trim(), rest };
-}
-
-/** The slide's look, by what it carries: the brand's picture, a product cut-out, or neither. */
-export type SlideLook = 'picture' | 'cutout' | 'plain';
-export const slideLook = (b: HomeBanner): SlideLook =>
-  b.art && !b.art.hasText ? 'picture' : b.products?.length ? 'cutout' : 'plain';
-
 /**
  * One slide, hook-free. Home hero, second pass (owner 11-12-2026: the first "looked AI made"): a
  * brand creative, not a template. The brand's own picture (or the product cut-out) is the hero,
@@ -117,7 +87,7 @@ export function HeroSlide({
   const lead = amountLead(b.headline);
   const product = b.products?.[0];
   const photo = look === 'plain' ? (b.photo?.id ?? null) : null;
-  const slug = b.kit ?? b.brand?.toLowerCase() ?? null;
+  const slug = slideBrandSlug(b);
   const logo = slug !== null && hasLogoFile(slug);
   // the picture takes the right 72% (its focus lands about two thirds across) and fades into
   // the tone under the words
@@ -146,6 +116,8 @@ export function HeroSlide({
             </Defs>
             <Rect width={picW} height={h} fill={`url(#sc${id})`} />
           </Svg>
+          {/* the picture's left edge is covered by the ground (no hairline seam when scaled) */}
+          <View style={[sl.seam, { backgroundColor: tone.deep }]} />
         </View>
       )}
       {look !== 'picture' && (
@@ -353,6 +325,7 @@ const sl = StyleSheet.create({
     overflow: 'hidden',
   },
   pic: { position: 'absolute', right: 0, top: 0, bottom: 0 },
+  seam: { position: 'absolute', left: -1, top: 0, bottom: 0, width: 4 },
   plainPic: {
     position: 'absolute',
     right: -12,

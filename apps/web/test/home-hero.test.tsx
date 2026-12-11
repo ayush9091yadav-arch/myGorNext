@@ -7,6 +7,7 @@ import {
   type HomeBanner,
   type ProductCard,
   type QueuedUsageEvent,
+  slideTone,
 } from '@mygronext/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -163,7 +164,7 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(called('banner_click', 'offer-nimbus')).toBe(true);
   });
 
-  it('Ruling 433 (option A): products stand on a light stage; quiet words; no dark stage, no price', async () => {
+  it('Home preview (11-12-2026): brand creatives: a deep brand ground, the cut-out, the amount leading; no price', async () => {
     const prod = (n: number, w: number, h: number) => ({
       id: PID(60 + n),
       code: `I${n}`,
@@ -177,63 +178,54 @@ describe('rich Home (Ruling 419, web)', () => {
       [`GET ${HOME_HERO_PATH}`]: [
         heroReply([
           banner(2, {
-            eyebrow: 'Just added',
-            stage: 'new',
             cta: 'See all 3',
             products: [prod(1, 1600, 1200), prod(2, 1600, 1100), prod(3, 1600, 1000)],
           }),
           banner(3, {
             id: 'type-laptop',
-            headline: 'Refrigerators for your counter',
-            eyebrow: 'For your counter',
+            headline: 'Front-loaders for your counter',
             sub: '28 models · 3 brands',
-            stage: 'home',
-            cta: 'Shop refrigerators',
             open: { type: 'group', slug: 'refrigerator' },
-            products: [prod(4, 700, 1600), prod(5, 600, 1500)],
+            products: [prod(4, 700, 1600)],
           }),
           banner(1, {
             id: 'offer-all',
-            headline: 'Offers for your customers',
-            eyebrow: 'Customer offers',
-            stage: 'offers',
-            cta: 'See offers',
-            brand: null,
+            headline: '₹5,000 off laptops for your customers',
             target: { type: 'offers' },
-            products: [prod(6, 1600, 1000), prod(7, 1600, 1000)],
           }),
         ]),
       ],
     });
     const region = await screen.findByRole('region', { name: 'Highlights' });
     const [n, c, o] = within(region).getAllByRole('listitem') as HTMLElement[];
-    // the light stage from the shared colours; the eyebrow in its colour
-    expect(n).toHaveClass('st-new');
-    expect(n!.style.getPropertyValue('--st-from')).toBe('#D6F1EA');
-    expect(n!.style.getPropertyValue('--st-eyebrow')).toBe('#067D62');
-    // the phone draws three at most, each its own picture at a width that covers it
-    const imgs = [...n!.querySelectorAll<HTMLImageElement>('.hh-cut')];
-    expect(imgs).toHaveLength(3);
-    expect(imgs[0]!.getAttribute('src')).toMatch(/\/catalogue\/hero-art\/I1\?v=00ff&w=(320|640)$/);
-    expect(imgs.every((i) => i.getAttribute('alt') === '')).toBe(true);
-    expect(n!.querySelectorAll('.hh-floor')).toHaveLength(3);
-    // the words: eyebrow, headline, one fact line, the button that says where it goes
-    expect(n!.querySelector('.hh-cta')?.textContent).toBe('See all 3');
-    const link = within(n!).getByRole('link');
-    expect(link.getAttribute('aria-label')).toBe(
+    // no brand: the GroNext navy taken towards ink; a cut-out stands off the edge (one picture)
+    expect(n).toHaveClass('look-cutout');
+    expect(n!.style.getPropertyValue('--hh-deep')).toBe(slideTone({ kit: null, brand: null }).deep);
+    const imgs = [...n!.querySelectorAll<HTMLImageElement>('.hh-cutout img')];
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0]!.getAttribute('src')).toMatch(/\/catalogue\/hero-art\/I1\?v=00ff&w=\d+$/);
+    expect(imgs[0]!.getAttribute('alt')).toBe('');
+    // the words: headline, one fact line, a small link that says where it goes
+    expect(n!.querySelector('.hh-head')?.textContent).toBe('New launches');
+    expect(n!.querySelector('.hh-link')?.textContent).toBe('See all 3 ›');
+    expect(within(n!).getByRole('link').getAttribute('aria-label')).toBe(
       'New launches. 3 added in the last 60 days. Slide 1 of 3.',
     );
-    // a long headline steps down on a phone; a type's slide opens its list
-    expect(c!.querySelector('.hh-head')).toHaveClass('is-long');
+    // a hyphenated word never breaks; a type's slide opens its list
+    expect(c!.querySelector('.hh-head')?.textContent).toBe('Front\u2011loaders for your counter');
     expect(within(c!).getByRole('link').getAttribute('href')).toBe('#products?group=refrigerator');
-    // customer offers: the quiet white button, never a price or a brand stage
-    expect(o!.querySelector('.hh-cta')).toHaveClass('is-quiet');
-    expect(o!.querySelector('.hh-plate')).toBeNull();
-    expect(region.textContent).not.toMatch(/₹|buy for/i);
-    expect(region.querySelector('.hh-art, .hh-chip, .is-lit, .is-art')).toBeNull();
-    // owner 27-11-2026: no dots and no arrows
-    expect(region.querySelector('.hh-dots')).toBeNull();
-    expect(within(region).queryByRole('button', { name: /slide/i })).toBeNull();
+    // an amount in the headline leads the slide; the brand's logo on its plate
+    expect(o!.querySelector('.hh-amount')?.textContent).toBe('₹5,000 off');
+    expect(o!.querySelector('.hh-rest')?.textContent).toBe('laptops for your customers');
+    expect(o!.style.getPropertyValue('--hh-deep')).toBe(
+      slideTone({ kit: null, brand: 'Nimbus' }).deep,
+    );
+    // never a price, never the old light stage or its button
+    expect(region.textContent).not.toMatch(/buy for/i);
+    expect(region.querySelector('.hh-cta, .hh-plate, .hh-floor, [class*="st-"]')).toBeNull();
+    // the pager under the slides (the open one a long pill)
+    expect(region.querySelectorAll('.hh2-dot')).toHaveLength(3);
+    expect(region.querySelector('.hh2-dot.is-on')).not.toBeNull();
   });
 
   it('Fable check 2: while the cards load, the row holds four grey cards', () => {
@@ -243,13 +235,14 @@ describe('rich Home (Ruling 419, web)', () => {
     expect(row?.querySelectorAll(':scope > li .hh-card-skel')).toHaveLength(4);
   });
 
-  it('an answer without products keeps its one photo on a white plate, on a light stage', async () => {
+  it('an answer without products or art keeps its one photo, on the brand ground', async () => {
     await open(me(), { [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(2)])] });
     const region = await screen.findByRole('region', { name: 'Highlights' });
     const slide = within(region).getByRole('listitem');
-    expect(slide).toHaveClass('st-new');
-    expect(slide.querySelector('.hh-plate img')).not.toBeNull();
+    expect(slide).toHaveClass('look-plain');
+    expect(slide.querySelector('.hh-plainpic img')).not.toBeNull();
     // one slide: no dots, no arrows
+    expect(region.querySelector('.hh2-dots')).toBeNull();
     expect(within(region).queryAllByRole('button')).toHaveLength(0);
   });
 

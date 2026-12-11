@@ -95,9 +95,9 @@ export const ROLE_LABEL: Readonly<Record<Role, string>> = {
 /**
  * Ruling 446 (owner 26-11-2026: "Switch firm in You is not looking proper"): the switcher speaks
  * of a "Business Partner", never a "firm" (owner 26-11-2026). Code names and API fields keep
- * `firm`.
+ * `firm`. Owner 11-12-2026 (Home preview): the sheet is titled "Switch store".
  */
-export const SWITCH_TITLE = 'Switch Business Partner';
+export const SWITCH_TITLE = 'Switch store';
 export const SWITCH_SEARCH = 'Search your Business Partners';
 export const SWITCH_NONE = 'No Business Partner matches.';
 /** The tapped row's words while the switch runs. */

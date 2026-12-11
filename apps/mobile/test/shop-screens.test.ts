@@ -12,7 +12,7 @@ import type {
   ProductCard,
   ProductsResponse,
 } from '@mygronext/shared';
-import { badge, t } from '@mygronext/ui';
+import { badge, homeHero, t } from '@mygronext/ui';
 import { flatten, rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -1027,9 +1027,13 @@ describe('home, shop first (Rulings 127, 137)', () => {
     });
     const photos = all(tree).filter((e) => e.type === ui.Photo);
     expect(photos).toHaveLength(6);
-    // 171 x 128 at 390 (358 inside, a 16 pt gap), a 4:3 photo area on white
+    // 171 x 128 at 390 (358 inside, a 16 pt gap), a 4:3 photo area on white; a type without a
+    // photo a short soft-grey tile (Home preview 11-12-2026)
     const box = flatten(photos[0]?.props['style'] as never);
-    expect([box['width'], box['height'], box['backgroundColor']]).toEqual([171, 128, t.cardBg]);
+    expect(box['width']).toBe(171);
+    expect([box['height'], box['backgroundColor']]).toEqual(
+      photos[0]?.props['id'] ? [128, t.cardBg] : [86, homeHero.searchField],
+    );
     const links = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
     (links[0]?.props['onPress'] as () => void)();
     expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ slug: 'fan' }));
@@ -1067,7 +1071,7 @@ describe('home, shop first (Rulings 127, 137)', () => {
     // Ruling 419: shortcuts, banners and cards (they replace the summary cards), then the rails.
     expect(at('<HomeHero')).toBeGreaterThan(0);
     expect(at('<HomeHero')).toBeLessThan(at('<CatalogueRails'));
-    expect(at('<CatalogueRails')).toBeLessThan(at('title="Your account"'));
+    expect(at('<CatalogueRails')).toBeLessThan(at('<ReceivableCard'));
     expect(src).not.toMatch(/<SummaryCards/);
     expect(src).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
   });

@@ -251,6 +251,8 @@ export const homeHero = {
   onDeepSoft: '#D9DEE5',
   /** The small "See offer" link on the deep tone (the button amber). */
   link: '#F2B84B',
+  /** Home preview: the search field's soft grey (no edge), on the white header. */
+  searchField: '#F0F2F2',
   /** The white plate behind a brand logo (logos are drawn for light grounds). */
   logoPlate: '#FFFFFF',
   tints: {

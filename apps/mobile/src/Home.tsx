@@ -74,7 +74,7 @@ import { OrderingStack } from './ordering/OrderingStack';
 import { CartScreen } from './ordering/CartScreen';
 import { WishlistScreen } from './wishlist/WishlistScreen';
 import { AnnouncementBar } from './home/AnnouncementBar';
-import { FirmLine, phoneShowsStrip, phoneView } from './home/TopBar';
+import { FirmLine, HomeHeader, phoneShowsStrip, phoneView } from './home/TopBar';
 import { FirmSheet, FirmToast, OrderingForRow, showFirmToast } from './home/FirmSwitch';
 import { ShopSearch } from './shop/ShopScreens';
 import { StackView, TabFade, useBackRoot } from './nav/StackView';
@@ -599,13 +599,23 @@ export function Home({ me }: { me: Me }) {
           the thin "Deliver to" row that opens the firm switcher for 2+ firms (owner 23-11-2026). */}
       <View style={[s.top, { paddingTop: insets.top }]}>
         <OfflineBar />
+        {/* Home preview (owner 11-12-2026): a white header on Home, the logo, Call and the bell */}
+        {searchOnTop && tab === 'home' && (
+          <View style={{ paddingLeft: left, paddingRight: insets.right }}>
+            <HomeHeader right={<BellButton count={unread} onPress={openNotifications} />} />
+          </View>
+        )}
         {searchOnTop && (
           <View style={{ paddingLeft: left, paddingRight: insets.right }}>
             {/* owner 27-11: the search's Popular stores logos need the login too (they drew blank) */}
             <PhotoAuth.Provider value={photoAuth}>
               <ShopSearch
                 nav={{ open: openShop }}
-                right={<BellButton count={unread} onPress={openNotifications} />}
+                right={
+                  tab === 'home' ? undefined : (
+                    <BellButton count={unread} onPress={openNotifications} />
+                  )
+                }
                 focusKey={searchFocus}
                 activeQuery={tab === 'shop' ? resultsQuery(stack[stack.length - 1]) : undefined}
               />
@@ -978,7 +988,7 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: t.floor },
   /** Ruling 350: the band behind the search, under the status bar; the light search band with a
    *  hairline (Ruling 410). */
-  top: { backgroundColor: t.searchBand, borderBottomWidth: 1, borderBottomColor: t.line300 },
+  top: { backgroundColor: t.cardBg },
   grow: { flex: 1 },
   body: { flex: 1, backgroundColor: t.floor },
   columnCap: {

@@ -353,7 +353,8 @@ describe('Home: Keep shopping for, Your recently viewed items (Ruling 406)', () 
     const home = src('account/HomeScreen.tsx');
     const at = (x: string) => home.indexOf(x);
     expect(at('<RecentRows open={shop} />')).toBeGreaterThan(at('<CatalogueRails open={shop} />'));
-    expect(at('<RecentRows open={shop} />')).toBeLessThan(at('title="Your account"'));
+    // Home preview (11-12-2026): the Total Receivable card is the last block of Home
+    expect(at('<RecentRows open={shop} />')).toBeLessThan(at('<ReceivableCard'));
     expect(src('shop/RecentRows.tsx')).toMatch(
       /useAccountQuery\(RECENT_PATH, HomeRecentResponse\)/,
     );

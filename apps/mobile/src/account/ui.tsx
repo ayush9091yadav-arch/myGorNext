@@ -211,10 +211,10 @@ export function SectionHeader({
           accessibilityRole="link"
           accessibilityLabel={`${link}: ${title}`}
           onPress={onLink}
-          hitSlop={4}
+          hitSlop={8}
           style={s.arrowBtn}
         >
-          <Icon name="arrow" size={20} color={homeHero.arrowInk} />
+          <Icon name="arrow" size={18} color={homeHero.arrowInk} />
         </PressScale>
       )}
       {link && onLink && !arrow && (
@@ -225,7 +225,7 @@ export function SectionHeader({
           hitSlop={6}
         >
           <Text style={[s.seeAllText, quiet && s.seeAllQuiet]}>{link}</Text>
-          <Icon name="chevron" size={16} color={quiet ? t.link : t.link} />
+          <Icon name="chevron" size={16} color={quiet ? t.link : t.ink900} />
         </Pressable>
       )}
     </View>
@@ -480,9 +480,9 @@ export const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   arrowBtn: {
-    width: 52,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: homeHero.arrowBg,
@@ -549,7 +549,8 @@ export const s = StyleSheet.create({
   secTitleQuiet: { fontFamily: fontFamily.bold, fontSize: 16, lineHeight: 21 },
   secLead: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   seeAll: { flexDirection: 'row', alignItems: 'center', minHeight: TARGET },
-  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  // Home preview (owner 11-12-2026): links on Home are dark, not teal
+  seeAllText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   seeAllQuiet: { fontFamily: fontFamily.medium, color: t.link },
   tchip: {
     minWidth: 30,

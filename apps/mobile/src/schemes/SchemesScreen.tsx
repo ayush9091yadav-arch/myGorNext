@@ -18,7 +18,7 @@ import { AsOf, Chip, PageHead, SectionHeader, s as ui } from '../account/ui';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { o_ } from '../account/OutstandingScreen';
 import { SkeletonListRows } from '../ui/Skeleton';
-import { fontFamily, homeHero, r, t, TARGET } from '../theme';
+import { fontFamily, r, t, TARGET } from '../theme';
 import { recordUsage } from '../usage';
 import { SchemeScreen } from './SchemeDetail';
 import { SchemeThumb } from './SchemePhotos';
@@ -112,10 +112,7 @@ export function HomeSchemes({
   const cards = q.state === 'ok' && q.data ? homeSchemes(q.data.schemes) : [];
   if (!may || cards.length === 0) return null;
   return (
-    <Band
-      style={[ui.sheet, ui.sheetTint, { backgroundColor: homeHero.tints.lilac }]}
-      accessibilityLabel={SCHEME_WORDS.homeTitle}
-    >
+    <Band style={ui.sheet} accessibilityLabel={SCHEME_WORDS.homeTitle}>
       <SectionHeader
         accent
         arrow

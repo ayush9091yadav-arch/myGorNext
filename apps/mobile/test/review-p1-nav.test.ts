@@ -204,7 +204,7 @@ describe('review P1 point 64: one error block', () => {
       /q\.state === 'error'\)\s*return \(\s*<Sheet label="Shop">\s*<SectionHeader title="Shop" \/>\s*<ErrorState what="The catalogue"/,
     );
     expect(src('account/HomeScreen.tsx')).toMatch(
-      /<Sheet label="Your account">\s*<SectionHeader accent title="Your account" \/>\s*<Notice q=\{q\} \/>/,
+      /<Sheet label="Total Receivable">\s*<SectionHeader accent title="Total Receivable" \/>\s*<Notice q=\{q\} \/>/,
     );
     const orders = src('ordering/OrdersScreen.tsx');
     expect(orders).toMatch(/<ErrorState what="Your orders"/);

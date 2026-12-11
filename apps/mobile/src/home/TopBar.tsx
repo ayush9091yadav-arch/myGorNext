@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import logo from '../../assets/brand/mygronext-lockup-light.png';
+import { useCallUrl } from '../contact';
 import { EdgeScroll } from '../ui/Bleed';
 import {
   DocumentsResponse,
@@ -11,6 +13,7 @@ import {
   type DocumentRow,
   type OrderSummary,
   type ShipTo,
+  SWITCH_TITLE,
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { documentsPath, type Tab, type YouPage } from '../account/model';
@@ -66,6 +69,52 @@ export function useShipTo(on: boolean): ShipTo | null {
 }
 
 /**
+ * Home preview (11-12-2026): Home's white header, the myGroNext logo (option A) on the
+ * left, Call GroNext (when a number is set) and the bell on the right.
+ */
+export function HomeHeader({ right }: { right?: ReactNode }) {
+  const callUrl = useCallUrl();
+  return (
+    <View style={hh.bar}>
+      <Image
+        source={logo}
+        style={hh.logo}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel="myGroNext"
+        resizeMode="contain"
+      />
+      <View style={hh.grow} />
+      {callUrl && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Call GroNext"
+          onPress={() => void Linking.openURL(callUrl)}
+          style={({ pressed }) => [hh.icon, pressed && pressedFx]}
+        >
+          <Icon name="phone" size={22} color={t.ink900} />
+        </Pressable>
+      )}
+      {right}
+    </View>
+  );
+}
+
+const hh = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    paddingLeft: 16,
+    paddingRight: 4,
+    backgroundColor: t.cardBg,
+  },
+  logo: { height: 24, width: 134 },
+  grow: { flex: 1 },
+  icon: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+});
+
+/**
  * The thin "Deliver to" row: a pin, the label and a ⌄ when it opens the firm switcher (2+
  * firms); a plain row otherwise. `right` sits at its end (the bell off Home).
  */
@@ -98,7 +147,7 @@ export function DeliverToRow({
       {onPress ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label}. Switch Business Partner`}
+          accessibilityLabel={`${label}. ${SWITCH_TITLE}`}
           accessibilityState={{ expanded: !!expanded }}
           onPress={onPress}
           style={({ pressed }) => [b.deliverMain, pressed && pressedFx]}

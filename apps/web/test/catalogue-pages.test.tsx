@@ -780,9 +780,7 @@ describe('catalogue: home rails', () => {
     expect(document.querySelector('.firm-strip')).toBeNull();
     expect(document.querySelectorAll('button.firm-line')).toHaveLength(1);
     window.location.hash = '#';
-    await user.click(
-      (await screen.findAllByRole('button', { name: /Switch Business Partner$/ }))[0]!,
-    );
+    await user.click((await screen.findAllByRole('button', { name: /Switch store$/ }))[0]!);
     await user.click(screen.getByRole('button', { name: (n) => n.startsWith(`${FIRM_B.name},`) }));
     await waitFor(() => expect(screen.getByRole('banner')).toHaveTextContent(FIRM_B.name));
     window.location.hash = '#bought';

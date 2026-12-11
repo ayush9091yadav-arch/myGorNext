@@ -313,8 +313,9 @@ export function LettersStrip({
       <SectionHeader
         accent
         title={`New letters (${d?.unread ?? fresh.length})`}
-        link="See all"
+        link="Show all"
         onLink={onAll}
+        arrow
       />
       {fresh.slice(0, 3).map((x) => (
         <LetterRow key={x.id} letter={x} onOpen={onOpen} />

@@ -67,7 +67,13 @@ export function CategoryTiles({
             <Photo
               id={g.photo?.id}
               glyph={CATEGORY_GLYPH[g.category]}
-              style={[st.tilePhoto, { width: w, height: Math.round((w * 3) / 4) }]}
+              style={
+                g.photo
+                  ? [st.tilePhoto, { width: w, height: Math.round((w * 3) / 4) }]
+                  : // Home preview (11-12-2026): no photo: a short soft-grey tile, not a big
+                    // empty bordered box around a thin icon (it read as a template)
+                    [st.tileGlyph, { width: w, height: Math.round(w / 2) }]
+              }
             />
             <Text style={st.tileLabel} numberOfLines={1}>
               {tileName(g.name)}
@@ -88,13 +94,13 @@ export function CategoryTiles({
 }
 
 /**
- * Home hero redesign (owner 11-12-2026): Buy again and Bundles sit in soft tinted boxes, so the
- * colour on Home marks a section; the others stay white cards.
+ * Home hero redesign (owner 11-12-2026): Buy again (and Bundles) sit in a soft tinted box, so the
+ * colour on Home marks the store's own section; the others stay white cards (third pass: fewer
+ * tints, less template).
  */
 const RAIL_TINT: Partial<Record<HomeRail['id'], string>> = {
   'buy-again': homeHero.tints.amber,
   bundles: homeHero.tints.lilac,
-  'new-launches': homeHero.tints.sky,
 };
 
 /**
@@ -305,6 +311,11 @@ const st = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: t.line200,
   },
+  tileGlyph: {
+    aspectRatio: undefined,
+    borderRadius: 12,
+    backgroundColor: homeHero.searchField,
+  },
   tileLabel: {
     marginTop: 6,
     fontFamily: fontFamily.regular,
@@ -313,7 +324,7 @@ const st = StyleSheet.create({
     color: t.btnText,
   },
   all: { alignSelf: 'flex-start', marginTop: 12, minHeight: 44, justifyContent: 'center' },
-  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.ink900 },
   launchRow: { gap: 12, paddingRight: 16 },
   launch: { width: LAUNCH_W, gap: 4 },
   launchPhoto: {
