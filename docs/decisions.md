@@ -4722,3 +4722,15 @@ rung, note) and offers (each offer in its brand's card) screens; the scheme page
 (no kind-tone wash or big faded icon); notifications lose the tinted icon circle; letters' marks
 are white; applied filter chips are white with an ink edge; the brand store's offer tile loses
 its "Customer offer" badge (as (i)). Proof: `reports/2026-12-11-mygronext-home-hero/screens/`.
+
+## Tab bar glide (owner 11-12-2026): the iOS pill's highlight moves with continuity
+
+Owner 11-12-2026 on the live redesign: "the swipe native-ness in Apple is not like Apple iOS apps,
+the continuity is not there ... the navbar". The iOS pill (and the web pill) now has one highlight
+that lives in the bar, not inside the open tab: it moves on a spring (about 0.3 s, a hint of
+overshoot) from wherever it is, so a second tap during a move carries on without a jump; each
+tab's icon and label change to the open look as the highlight reaches them (cross-fade), not at
+once; and the highlight can be dragged along the bar: it follows the finger, grows a little,
+gives a selection tick on each tab (where the build has haptics) and on release settles on the
+tab it is thrown towards. Reduce Motion: no spring, it is placed at once. Android's Material bar
+and the wide rail are unchanged. Code: `apps/mobile/src/account/tabGlide.ts`, `TabBar.tsx`.
