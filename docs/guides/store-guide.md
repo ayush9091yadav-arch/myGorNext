@@ -69,8 +69,8 @@ Home shows, from the top:
 - The announcement bar: one short line from GroNext, such as a cut-off time. A long notice is cut after two lines: tap
   its words to read the whole notice (with a button to its page, if it has one). The arrow at the end opens the page at
   once. You can close it.
-- Offer slides: big rounded cards, each in its own colour. Swipe left or right for the next one; the dots under them
-  show which one you are on. Tap a slide or its **See the offer** button to open it.
+- Offer slides: big rounded cards, each in its brand's colour with its own picture. Swipe left or right for the next one; the dots under them
+  show which one you are on. Tap a slide to open it.
 - Categories and product rows, such as Buy again and new launches. Some sit in a soft coloured box; the round arrow
   button at the right of a row's title shows all of it.
 - Your outstanding, and what is overdue.

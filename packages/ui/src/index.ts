@@ -238,18 +238,21 @@ export const stage = {
 } as const;
 
 /**
- * Home hero redesign (owner 11-12-2026, preview): the rounded hero slides' fills, one per slide in
- * turn so Home is not one colour, and the soft tinted section boxes under them. `ink` is the text
- * on that fill (AA on it). Colour lives here, in the slides, the boxes and the amber buttons; the
+ * Home hero redesign (owner 11-12-2026, preview): the hero slides' grounds (a deep tone of the
+ * banner's brand colour) and their words, and the soft tinted section boxes under them. Colour lives here, in the slides, the boxes and the amber buttons; the
  * page stays grey-white.
  */
 export const homeHero = {
-  slides: [
-    { fill: '#FFEFC9', ink: '#0F1111', sub: '#4A3B12', art: '#FFFFFF' },
-    { fill: '#E3ECF7', ink: '#0F1111', sub: '#2E3F55', art: '#FFFFFF' },
-    { fill: '#232F3E', ink: '#FFFFFF', sub: '#D5DBE3', art: '#FFFFFF' },
-    { fill: '#E2F2E9', ink: '#0F1111', sub: '#24473A', art: '#FFFFFF' },
-  ],
+  /** A slide's ground when its banner has no brand kit (GroNext navy); `ink` deepens a brand colour. */
+  ground: '#232F3E',
+  ink: '#0B0F14',
+  /** Words on a slide's deep brand tone (AA on every kit's deep tone: white 9:1+, soft 6.9:1+, link 5.2:1+). */
+  onDeep: '#FFFFFF',
+  onDeepSoft: '#D9DEE5',
+  /** The small "See offer" link on the deep tone (the button amber). */
+  link: '#F2B84B',
+  /** The white plate behind a brand logo (logos are drawn for light grounds). */
+  logoPlate: '#FFFFFF',
   tints: {
     amber: '#FFF5DE',
     sky: '#EDF3FB',

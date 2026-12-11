@@ -39,10 +39,16 @@ Buttons are pills (`r.pill` / `--r-pill`). Ready-made styles: on the web `.atc-b
 
 The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronext/ui`):
 
-- `homeHero.slides`: each banner is a rounded card (22 pt radius) with its own fill, in turn:
-  amber cream `#FFEFC9`, sky `#E3ECF7`, navy `#232F3E` (white text), mint `#E2F2E9`. The next slide
-  peeks 28 pt at the right; a pager under them (the open slide's dot a 20 pt pill, `dotOn`
-  `#0F1111`, others `dotOff` `#C4C9C9`). All text on the fills is above 8.8:1.
+- Hero slides (second pass, owner: "less AI-made"): each banner is a brand creative, a rounded card
+  (20 pt radius, 180 pt tall at 390) on a deep tone of its brand kit's colour (mixed 72% towards
+  `homeHero.ink` `#0B0F14`; `homeHero.ground` `#232F3E` without a kit). The brand's own picture
+  (`art`) takes the right 72% and fades into the tone under the words; a product cut-out stands
+  large off the right and bottom edges instead. The brand logo sits small on a white plate
+  (`logoPlate`) at the top left, then a two-line semibold headline (or a big amount when the
+  headline has one, "₹5,000 off"), one detail line (`onDeepSoft`) and a small "See offer ›" link
+  (`link` `#F2B84B`). The whole card is the button. Text is AA on every kit's deep tone (white
+  9:1+, detail 6.9:1+, link 5.2:1+). The next slide peeks 28 pt; the pager's open dot is a 20 pt
+  pill (`dotOn` `#0F1111`, others `dotOff` `#C4C9C9`).
 - `homeHero.tints`: soft section boxes on Home: Buy again `amber #FFF5DE`, Schemes and Bundles
   `lilac #F1EEFA`, New launches `sky #EDF3FB`. Their "Show all" is a round dark arrow button
   (`arrowBg` `#0F1111`, white arrow).
