@@ -263,3 +263,8 @@ modules that light up only in a store build that includes them (see the list at 
   ripple on Android.
 - **Sideways rows** stop quickly after a flick (`decelerationRate: 'fast'` on every horizontal
   `EdgeScroll`); card rails snap to a card (`snapToInterval` = card width + gap).
+- **Back and share per platform** (`ui/platform.ts`): Android shows Material's arrow back and the
+  three-dot share; iOS (and the web build) the chevron back and the box-with-arrow share. An
+  account page head is Android's top app bar (56 dp, the arrow, the title beside it) or iOS's
+  navigation bar ("‹ You" at the left, 17 pt; the title centred, 17 pt semibold; a back label
+  over 12 letters reads "Back").

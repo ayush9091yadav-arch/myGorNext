@@ -56,6 +56,8 @@ Rules to know:
 
 Signed out with a message: if your role in a store is changed, myGroNext signs you out and says "Your role in this store was changed. Please sign in again." If your access is stopped it says "Your access to this store was stopped. Please contact GroNext team."
 
+On an Android phone the app's back arrow sits at the top left of a page and the phone's Back does the same; on an iPhone the top left shows "‹" and the page you came from (for example "‹ You"), and you can also swipe from the left edge to go back.
+
 New devices: when you sign in on a new phone or computer, your other devices show "New login on ..." with the time. Tap **It was me** if it was you, or **Not you? Log it out** (in red) if it was not you. The app remembers up to 3 devices for you.
 
 ## 4. Home

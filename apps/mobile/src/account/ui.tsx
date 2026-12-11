@@ -2,6 +2,7 @@ import { MOTION } from '../ui/motion';
 import { PressScale } from '../ui/PressScale';
 import { createContext, useContext, type ReactNode } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
+import { backIcon, backWords, isAndroid } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { Band } from '../ui/Bleed';
 import {
@@ -177,25 +178,39 @@ export function PageHead({
   backLabel?: string;
   children?: ReactNode;
 }) {
+  // native feel (owner 11-12-2026): Android's top app bar (an arrow, the title beside it, 56 dp);
+  // iOS's navigation bar ("‹ You" at the left, the title centred)
+  const android = isAndroid();
   return (
     <Band style={s.pageHead}>
-      <View style={s.pageRow}>
+      <View style={[s.pageRow, android ? s.pageRowAndroid : onBack && s.pageRowIos]}>
         {onBack && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Back to ${backLabel}`}
             onPress={onBack}
-            style={({ pressed }) => [s.pageBack, pressed && pressedFx]}
+            style={({ pressed }) => [s.pageBack, !android && s.pageBackIos, pressed && pressedFx]}
             hitSlop={4}
           >
-            <Icon name="back" size={20} color={t.ink900} />
+            <Icon name={backIcon()} size={android ? 24 : 22} color={t.ink900} />
+            {!android && (
+              <Text style={s.pageBackText} numberOfLines={1}>
+                {backWords(backLabel)}
+              </Text>
+            )}
           </Pressable>
         )}
-        <Text style={s.pageTitle} accessibilityRole="header" numberOfLines={1}>
+        <Text
+          style={[s.pageTitle, !android && onBack && s.pageTitleIos]}
+          accessibilityRole="header"
+          numberOfLines={1}
+        >
           {title}
         </Text>
       </View>
-      {sub !== undefined && <Text style={[s.pageSub, onBack && s.pageSubIn]}>{sub}</Text>}
+      {sub !== undefined && (
+        <Text style={[s.pageSub, onBack && android && s.pageSubIn]}>{sub}</Text>
+      )}
       {children}
     </Band>
   );
@@ -529,6 +544,21 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
   },
   pageTitle: { flexShrink: 1, ...type.title },
+  // Android's top app bar: 56 dp, the arrow in a 48 dp target, the title 16 dp after it
+  pageRowAndroid: { minHeight: 56, gap: 8 },
+  // iOS's navigation bar: the back at the left, the title centred over the whole bar
+  pageRowIos: { justifyContent: 'center', minHeight: 44 },
+  pageBackIos: {
+    position: 'absolute',
+    left: 0,
+    zIndex: 1,
+    width: 'auto',
+    flexDirection: 'row',
+    paddingRight: 8,
+    gap: 0,
+  },
+  pageBackText: { fontFamily: fontFamily.regular, fontSize: 17, color: t.ink900, maxWidth: 110 },
+  pageTitleIos: { paddingHorizontal: 100, textAlign: 'center', fontSize: 17, lineHeight: 22 },
   pageSub: {
     paddingLeft: 8,
     fontFamily: fontFamily.regular,

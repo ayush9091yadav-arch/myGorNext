@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Modal, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { backIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { READABLE_MAX, centrePad, contentWidth, readableCapped, statusCorner } from '../ui/layout';
 import { Icon } from '../account/icons';
@@ -79,7 +80,7 @@ export function SearchScreen({
               style={({ pressed }) => [s.back, pressed && pressedFx]}
               hitSlop={4}
             >
-              <Icon name="back" size={22} color={t.ink900} />
+              <Icon name={backIcon()} size={22} color={t.ink900} />
             </Pressable>
             <View style={s.field}>
               <TextInput

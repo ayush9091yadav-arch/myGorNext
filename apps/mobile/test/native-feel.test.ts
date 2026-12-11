@@ -44,3 +44,28 @@ describe('press feedback on every pressable', () => {
     expect(read('shop/RecentRows.tsx')).toMatch(/snapToInterval=\{size\.card \+ GAP\}/);
   });
 });
+
+describe('platform back and share', () => {
+  it('Android: arrow back and three-dot share; iOS: chevron and box-arrow share', async () => {
+    const pf = await import('../src/ui/platform');
+    expect([pf.backIcon('android'), pf.backIcon('ios'), pf.backIcon('web')]).toEqual([
+      'arrow-back',
+      'back',
+      'back',
+    ]);
+    expect([pf.shareIcon('android'), pf.shareIcon('ios')]).toEqual(['share-android', 'share']);
+    expect(pf.backWords('You')).toBe('You');
+    expect(pf.backWords('Business Partner details')).toBe('Back');
+  });
+  it('every back and share glyph comes from ui/platform (no fixed "back" or "share" icon)', () => {
+    const fixed = files(SRC).filter((f) =>
+      /<Icon name="(back|share|share-android)"|Platform\.OS === '(ios|android)' \? 'share/.test(
+        readFileSync(f, 'utf8'),
+      ),
+    );
+    expect(fixed).toEqual([]);
+    const head = read('account/ui.tsx');
+    expect(head).toMatch(/pageRowAndroid: \{ minHeight: 56/);
+    expect(head).toMatch(/\{backWords\(backLabel\)\}/);
+  });
+});

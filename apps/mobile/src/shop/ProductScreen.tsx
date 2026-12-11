@@ -12,6 +12,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { shareIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { EdgeScroll, useEdgePad } from '../ui/Bleed';
 import {
@@ -682,7 +683,7 @@ export function ShareProductButton({
       hitSlop={4}
       style={({ pressed }) => [p_.share, pressed && pressedFx]}
     >
-      <Icon name={Platform.OS === 'ios' ? 'share' : 'share-android'} size={22} color={t.ink900} />
+      <Icon name={shareIcon()} size={22} color={t.ink900} />
     </Pressable>
   );
 }

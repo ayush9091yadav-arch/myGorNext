@@ -22,6 +22,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { backIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
 import {
@@ -1050,7 +1051,7 @@ export function BackRow({
       onPress={onPress}
       style={({ pressed }) => [bleed(join ? [u.back, u.backJoin] : u.back), pressed && pressedFx]}
     >
-      <Icon name="back" size={18} color={t.link} />
+      <Icon name={backIcon()} size={18} color={t.link} />
       <Text style={u.backText} numberOfLines={1}>
         {spelled && !/^back\b/i.test(label) ? `Back to ${label}` : label}
       </Text>

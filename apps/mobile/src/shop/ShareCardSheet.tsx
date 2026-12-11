@@ -9,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { shareIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
 import Svg, { G, Path, Image as SvgImage, Rect, Text as SvgText } from 'react-native-svg';
@@ -446,7 +447,7 @@ export function ShareCardSheet({
                 style={({ pressed }) => [s.btn, off && s.btnOff, pressed && s.btnOn]}
               >
                 <Icon
-                  name={Platform.OS === 'ios' ? 'share' : 'share-android'}
+                  name={shareIcon()}
                   size={18}
                   color={t.btnText}
                 />

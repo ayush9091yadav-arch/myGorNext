@@ -3,6 +3,7 @@ import { foldNext } from '../ui/motion';
 import { useContext, useState, type ReactNode } from 'react';
 import { useReadable } from '../ui/Readable';
 import { Linking, StyleSheet, Text, View } from 'react-native';
+import { backIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { EdgeScroll } from '../ui/Bleed';
 import {
@@ -693,7 +694,7 @@ function DocumentPage({
               style={({ pressed }) => [x.back, pressed && pressedFx]}
               hitSlop={6}
             >
-              <Icon name="back" size={18} color={t.link} />
+              <Icon name={backIcon()} size={18} color={t.link} />
               <Text style={x.backText}>
                 {prev ? `${TITLE[prev.code]} ${prev.number}` : backLabel}
               </Text>
