@@ -387,22 +387,17 @@ export function istParts(iso: string): { date: string; time: string } {
   return { date: formatDmy(d.slice(0, 10)), time: d.slice(11, 16) };
 }
 
-/** A quiet "Updated" line; a tinted note only when the figures are over an hour old (C20). */
+/**
+ * A quiet "Updated dd-mm-yyyy, hh:mm" line when the figures are over an hour old (C20). Owner
+ * 11-12-2026 ("No need to show this"): the tinted "These figures were last updated … may not
+ * include today's latest entries." box is gone; only the grey line stays.
+ */
 export function AsOf({ asOf }: { asOf: string }) {
   const { date, time } = istParts(asOf);
   const old = Date.now() - new Date(asOf).getTime() > HOUR_MS;
   if (!old) return null;
   return (
     <View style={s.asof}>
-      {old && (
-        <View style={s.note} accessibilityRole="alert">
-          <Icon name="clock" size={18} color={t.amber800} />
-          <Text style={s.noteText}>
-            These figures were last updated at {time} and may not include today&apos;s latest
-            entries.
-          </Text>
-        </View>
-      )}
       <Text style={s.asofLine}>
         Updated {date}, {time}
       </Text>

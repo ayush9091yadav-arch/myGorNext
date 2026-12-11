@@ -725,7 +725,7 @@ Numbered 345 and 346 because Rulings 337-344 are taken on other branches (342-34
   - Handled by plan 4 (Ruling 97): purge a firm's data after it is deactivated.
   - Set `ACCOUNT_SYNC_ENABLED=true` in plan 5.
   - Check the native date input on an Indian-locale phone (the chosen dates are also shown as dd-MM-yyyy).
-  - Owner wording for the notice shown when data is more than 1 hour old.
+  - Owner wording for the notice shown when data is more than 1 hour old. Owner 11-12-2026 ("No need to show this"): the notice box is removed (app and web); figures over an hour old show only the grey "Updated dd-mm-yyyy, hh:mm" line.
 
 - The as-of stale banner and hiding data older than 24 hours; SAP read isolation and locking; the exact SAP queries.
 - SAP SQL guard extras (all read-only; the SAP login is the real control): `USE` is over-blocked; `readOnlyIntent`; a read-only second `SELECT` through `x ((SELECT 2))`, `@@SPID (...)` or `APPLY (...)`; `LINENO`.
@@ -4645,3 +4645,8 @@ main button, the hero link, the cart count and the open tab's pill take the logo
 `#F49A0F` (pressed `#DC8A0C`, dark text, AA). The new-login banner is a white card: "It was me"
 quiet white, "Not you? Log it out" red outline. The web Home's orange title bars and GroNext
 letters' amber tile fill are gone (app and web).
+
+(g) Owner 11-12-2026 ("No need to show this"): the tinted "These figures were last updated at
+hh:mm and may not include today's latest entries." box (the over-an-hour note, C20) is gone from
+the app and the web wherever it showed; figures over an hour old keep only the small grey
+"Updated dd-mm-yyyy, hh:mm" line.

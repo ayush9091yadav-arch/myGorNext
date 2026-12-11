@@ -1116,23 +1116,6 @@ h2[tabindex='-1']:focus {
   font-size: 12px;
   color: var(--ink-600);
 }
-.asof-notice {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin-bottom: 8px;
-  padding: 10px 12px;
-  border: 1px solid #f0d58a;
-  border-radius: var(--r-tile);
-  background: #fff8e3;
-  font-size: 14px;
-  color: var(--ink-900);
-}
-.asof-notice .ic {
-  margin-top: 1px;
-  color: var(--amber-800);
-}
-
 /* loading, empty, sync states */
 .acct-loading,
 .acct-notice,

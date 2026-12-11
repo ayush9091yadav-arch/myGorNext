@@ -109,14 +109,11 @@ describe('home', () => {
     expect(within(figures()).queryByText('Overdue')).toBeNull();
   });
 
-  it('figures older than an hour carry a notice', async () => {
+  it('figures older than an hour: only the grey Updated line, no notice box (owner 11-12-2026)', async () => {
     f.api({ 'GET /account/summary': [summary({}, OLD)] });
     await signedIn();
-    expect(
-      await screen.findByText(
-        "These figures were last updated at 09:00 and may not include today's latest entries.",
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/^Updated \d{2}-\d{2}-\d{4}, 09:00/)).toBeInTheDocument();
+    expect(screen.queryByText(/may not include/)).toBeNull();
   });
 
   it('Ruling 399: no ledger link anywhere on Home or in the nav, for every role', async () => {
