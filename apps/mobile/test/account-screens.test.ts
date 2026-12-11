@@ -110,7 +110,7 @@ describe('tab bar', () => {
     expect(walk(none).filter((e) => e.props['testID'] === 'tab-badge')).toHaveLength(0);
   });
 
-  it('marks the open tab with a 3 x 48 teal bar on its top edge and a teal label (owner 27-11, Amazon)', () => {
+  it('marks the open tab with an amber pill behind it and a bold label (home hero redesign 11-12, iOS pill)', () => {
     const tree = (TabBar as (p: object) => ReturnType<typeof createElement>)({
       tabs: m.tabsFor('owner', true),
       current: 'account',
@@ -127,22 +127,22 @@ describe('tab bar', () => {
     expect(markers).toHaveLength(1);
     const st = flatten(markers[0]?.props['style'] as never);
     expect(st).toMatchObject({
-      top: -1,
-      width: 48,
-      height: 3,
-      backgroundColor: '#007185',
+      top: 6,
+      bottom: 6,
+      borderRadius: 26,
+      backgroundColor: '#FBE3A9',
     });
-    // the other labels black (#171717); the open one teal and semibold
+    // the other labels black (#171717); the open one ink and bold
     const labels = els
       .filter((e) => e.type === 'Text')
       .map((e) => flatten(e.props['style'] as never));
     expect(labels.filter((x) => x['color'] === '#171717')).toHaveLength(3);
-    expect(labels.filter((x) => x['color'] === '#007185')).toHaveLength(1);
-    expect(labels.filter((x) => x['fontFamily'] === 'Inter_600SemiBold')).toHaveLength(1);
-    // bottom inset added below the tabs
+    expect(labels.filter((x) => x['color'] === '#0F1111')).toHaveLength(1);
+    expect(labels.filter((x) => x['fontFamily'] === 'Inter_700Bold')).toHaveLength(1);
+    // the floating pill sits above the home indicator (the inset less 6)
     expect(
       flatten((tree.props as Record<string, unknown>)['style'] as never)['paddingBottom'],
-    ).toBe(34);
+    ).toBe(28);
   });
 });
 

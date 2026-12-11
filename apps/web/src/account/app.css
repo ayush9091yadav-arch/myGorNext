@@ -5095,11 +5095,11 @@ button.firm-line {
   background: #f7fafa;
 }
 .dd-pills .dd-pdf2 > .dd-pill:first-child {
-  border-color: #fcd200;
-  background: #ffd814;
+  border-color: var(--btn-primary-edge);
+  background: var(--btn-primary);
 }
 .dd-pills .dd-pdf2 > .dd-pill:first-child:hover {
-  background: #f7ca00;
+  background: var(--btn-primary-pressed);
 }
 .dd-help-row > svg {
   display: none;

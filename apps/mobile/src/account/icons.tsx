@@ -13,6 +13,7 @@ export type IconName =
   | 'phone'
   | 'bell'
   | 'chevron'
+  | 'arrow'
   | 'invoice'
   | 'creditNote'
   | 'goodsReturn'
@@ -193,6 +194,8 @@ export function Icon({ name, size = 24, color = t.ink900, filled = false }: P) {
             <Path {...st} d="M18.5 15.5v4M16.5 17.5h4" />
           </>
         );
+      case 'arrow':
+        return <Path {...st} d="M5 12h13.5M13 6.5l5.5 5.5-5.5 5.5" />;
       case 'chevron':
         return <Path {...st} d="m9.5 6 6 6-6 6" />;
       case 'invoice':

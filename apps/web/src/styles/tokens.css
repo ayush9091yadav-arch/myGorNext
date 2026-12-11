@@ -23,8 +23,8 @@
   --color-input-edge: #888c8c; /* field edges, 3.4:1 (non-text) */
 
   /* colour: actions */
-  --color-primary: #ffd814; /* Amazon yellow pill: the main action (Ruling 410) */
-  --color-primary-hover: #f7ca00;
+  --color-primary: #ecac3e; /* warm amber pill (owner 11-12-2026): the main action (Ruling 410) */
+  --color-primary-hover: #de9c2c;
   --color-on-primary: #0f1111;
   --color-cta: #ffa41c; /* orange-yellow pill: the stronger step (Ruling 410) */
   --color-cta-hover: #fa8900;
@@ -90,7 +90,7 @@
   --green-50: #e7f3ec;
 
   /* Ruling 410: the Amazon-style page, cards and buttons. The single place these colours live;
-     screens use these names, never a hex. AA: --btn-text is 13.5:1 on --btn-primary, 9.6:1 on
+     screens use these names, never a hex. AA: --btn-text is 9.5:1 on --btn-primary, 9.6:1 on
      --btn-buy. */
   /* Ruling 419: Home banner tones (a soft wash each), the fade into the page, dots, arrows */
   --hero-1-from: #fff3d1;
@@ -119,7 +119,7 @@
   --hero-floor: rgb(15 17 17 / 20%);
   --hero-dot-off: rgb(15 17 17 / 35%);
   --hero-step-shadow: 0 2px 8px rgb(15 17 17 / 18%);
-  --btn-primary-edge: #f7ca00;
+  --btn-primary-edge: #de9c2c;
   --stage-base: #0b0f14;
   --stage-ink: #ffffff;
   --stage-scrim-strong: rgb(11 15 20 / 94%);
@@ -149,8 +149,8 @@
   --card-bg: #ffffff; /* cards and sections on the page */
   --card-gap: 8px; /* the gap between cards */
   --search-band: #eaeded; /* the band behind the search field; the field is --card-bg */
-  --btn-primary: #ffd814; /* Add to cart and the other main buttons */
-  --btn-primary-pressed: #f7ca00;
+  --btn-primary: #ecac3e; /* Add to cart and the other main buttons */
+  --btn-primary-pressed: #de9c2c;
   --btn-buy: #ffa41c; /* Ruling 432: only the final "Send order request" */
   --btn-buy-pressed: #fa8900;
   --btn-text: #0f1111; /* text on btn-primary and btn-buy */

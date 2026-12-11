@@ -81,8 +81,8 @@ export const light: Palette = {
   border: '#E3E6E6',
   borderStrong: '#D5D9D9',
   inputEdge: '#888C8C',
-  primary: '#FFD814',
-  primaryHover: '#F7CA00',
+  primary: '#ECAC3E',
+  primaryHover: '#DE9C2C',
   onPrimary: '#0F1111',
   cta: '#FFA41C',
   ctaHover: '#FA8900',
@@ -181,9 +181,9 @@ export const t = {
   cardBg: '#FFFFFF',
   /** The band behind the search field and the top bar; the field itself is `cardBg`. */
   searchBand: '#EAEDED',
-  /** "Add to cart" and the other main buttons: Amazon yellow, dark text (13.5:1). */
-  btnPrimary: '#FFD814',
-  btnPrimaryPressed: '#F7CA00',
+  /** "Add to cart" and the other main buttons: warm amber (owner 11-12-2026), dark text (9.5:1). */
+  btnPrimary: '#ECAC3E',
+  btnPrimaryPressed: '#DE9C2C',
   /** The stronger step: "Proceed to review", "Send order request", "Buy again" (9.6:1). */
   btnBuy: '#FFA41C',
   btnBuyPressed: '#FA8900',
@@ -235,6 +235,45 @@ export const stage = {
   dots: 'rgba(15,17,17,0.45)',
   dot: 'rgba(255,255,255,0.55)',
   dotOn: '#FFFFFF',
+} as const;
+
+/**
+ * Home hero redesign (owner 11-12-2026, preview): the rounded hero slides' fills, one per slide in
+ * turn so Home is not one colour, and the soft tinted section boxes under them. `ink` is the text
+ * on that fill (AA on it). Colour lives here, in the slides, the boxes and the amber buttons; the
+ * page stays grey-white.
+ */
+export const homeHero = {
+  slides: [
+    { fill: '#FFEFC9', ink: '#0F1111', sub: '#4A3B12', art: '#FFFFFF' },
+    { fill: '#E3ECF7', ink: '#0F1111', sub: '#2E3F55', art: '#FFFFFF' },
+    { fill: '#232F3E', ink: '#FFFFFF', sub: '#D5DBE3', art: '#FFFFFF' },
+    { fill: '#E2F2E9', ink: '#0F1111', sub: '#24473A', art: '#FFFFFF' },
+  ],
+  tints: {
+    amber: '#FFF5DE',
+    sky: '#EDF3FB',
+    mint: '#EAF6EF',
+    lilac: '#F1EEFA',
+  },
+  /** The pager: the open slide's long dot and the others. */
+  dotOn: '#0F1111',
+  dotOff: '#C4C9C9',
+  /** The round "Show all" arrow in a section's header. */
+  arrowBg: '#0F1111',
+  arrowInk: '#FFFFFF',
+} as const;
+
+/** Home hero redesign (owner 11-12-2026): the phone tab bar (iOS pill, Android Material 3). */
+export const tabBar = {
+  /** The pill's near-white "glass" and its hairline. */
+  glass: 'rgba(255,255,255,0.88)',
+  glassEdge: 'rgba(15,17,17,0.10)',
+  /** The open tab's amber pill and its ink (16:1). */
+  onPill: '#FBE3A9',
+  onInk: '#0F1111',
+  /** Android's bar: a light surface tone. */
+  material: '#F6F7F7',
 } as const;
 
 /** Ruling 428: Home below the hero (the web's tokens of the same names). */

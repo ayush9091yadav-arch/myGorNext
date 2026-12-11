@@ -1,5 +1,5 @@
 import { useMayBuy } from '../ordering/context';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   ProductsResponse,
   allBrands,
@@ -7,6 +7,7 @@ import {
   productsPath,
   railCardWidth,
   tileName,
+  type ProductCard,
 } from '@mygronext/shared';
 import { useAccountQuery } from '../account/useAccountQuery';
 import { SectionHeader, Sheet } from '../account/ui';
@@ -14,8 +15,11 @@ import { SkeletonCardRail } from '../ui/Skeleton';
 import { ErrorState } from '../ui/EmptyState';
 import { homeRails, type Group, type HomeRail, type ShopRoute } from './model';
 import { useCatalogueHome } from './ShopScreens';
-import { fontFamily, t } from '../theme';
-import { CATEGORY_GLYPH, Photo, ProductRail, TileGrid } from './ui';
+import { fontFamily, homeHero, t } from '../theme';
+import { CardPrice, CATEGORY_GLYPH, Photo, ProductRail, TileGrid, productGlyph } from './ui';
+import { CardBadges } from './Badges';
+import { PressScale } from '../ui/PressScale';
+import { MOTION } from '../ui/motion';
 import { MEDIUM_FROM, railVisible } from '../ui/layout';
 import { useContentWidth, useStatusColumn } from '../ui/useLayout';
 import { pressedFx } from '../ui/ds';
@@ -84,6 +88,16 @@ export function CategoryTiles({
 }
 
 /**
+ * Home hero redesign (owner 11-12-2026): Buy again and Bundles sit in soft tinted boxes, so the
+ * colour on Home marks a section; the others stay white cards.
+ */
+const RAIL_TINT: Partial<Record<HomeRail['id'], string>> = {
+  'buy-again': homeHero.tints.amber,
+  bundles: homeHero.tints.lilac,
+  'new-launches': homeHero.tints.sky,
+};
+
+/**
  * One Home rail as a white sheet with a "See all" header (study 1.10). Review P1 points 14, 16:
  * the category tiles are Shop's own "Shop by type" tiles (the photo in a light square, the label
  * under it; no dark stage, glow or tint) and a product rail has no lead tile.
@@ -98,8 +112,14 @@ function Rail({
   width: number;
 }) {
   return (
-    <Sheet label={rail.title}>
-      <SectionHeader title={rail.title} link="See all" onLink={() => open(rail.more)} accent />
+    <Sheet label={rail.title} tint={RAIL_TINT[rail.id]}>
+      <SectionHeader
+        title={rail.title}
+        link="Show all"
+        onLink={() => open(rail.more)}
+        accent
+        arrow
+      />
       {rail.kind === 'tiles' && (
         <CategoryTiles
           width={width - 32}
@@ -108,10 +128,71 @@ function Rail({
           onAll={() => open(rail.more)}
         />
       )}
-      {rail.kind === 'products' && (
+      {rail.kind === 'products' && rail.id === 'new-launches' && (
+        <LaunchRail items={rail.items} onOpen={(id) => open({ name: 'product', id })} />
+      )}
+      {rail.kind === 'products' && rail.id !== 'new-launches' && (
         <ProductRail items={rail.items} onOpen={(id) => open({ name: 'product', id })} />
       )}
     </Sheet>
+  );
+}
+
+/** A tall New launch card: the width and the photo's height. */
+export const LAUNCH_W = 196;
+export const LAUNCH_PHOTO_H = 248;
+
+/**
+ * Home hero redesign (owner 11-12-2026, a marketplace's "New & upcoming launches"): New launches
+ * as tall cards, a big photo (the full size picture: a thumb is soft this large) on white with a
+ * round corner, the name, the model and the card's own price line under it. Tapping opens the
+ * product, as before.
+ */
+export function LaunchRail({
+  items,
+  onOpen,
+}: {
+  items: readonly ProductCard[];
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={st.launchRow}
+      decelerationRate="fast"
+      snapToInterval={LAUNCH_W + 12}
+    >
+      {items.map((p) => (
+        <PressScale
+          key={p.id}
+          scale={MOTION.cardScale}
+          accessibilityRole="link"
+          accessibilityLabel={p.name}
+          onPress={() => onOpen(p.id)}
+          style={st.launch}
+        >
+          <View>
+            <Photo
+              id={p.photo?.id}
+              size="full"
+              glyph={productGlyph(p.name, p.category)}
+              style={st.launchPhoto}
+            />
+            <CardBadges p={p} />
+          </View>
+          <Text style={st.launchName} numberOfLines={2}>
+            {p.name}
+          </Text>
+          {p.model ? (
+            <Text style={st.launchModel} numberOfLines={1}>
+              {p.model}
+            </Text>
+          ) : null}
+          <CardPrice p={p} />
+        </PressScale>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -233,6 +314,17 @@ const st = StyleSheet.create({
   },
   all: { alignSelf: 'flex-start', marginTop: 12, minHeight: 44, justifyContent: 'center' },
   allText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.link },
+  launchRow: { gap: 12, paddingRight: 16 },
+  launch: { width: LAUNCH_W, gap: 4 },
+  launchPhoto: {
+    width: LAUNCH_W,
+    height: LAUNCH_PHOTO_H,
+    borderRadius: 18,
+    backgroundColor: t.cardBg,
+    marginBottom: 6,
+  },
+  launchName: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 20, color: t.btnText },
+  launchModel: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
 });
 
 /**

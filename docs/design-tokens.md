@@ -22,11 +22,11 @@ The product page keeps a white body with grey separators.
 
 | App (`t.`)            | Web                       | Value     | Use                                                                 |
 | --------------------- | ------------------------- | --------- | ------------------------------------------------------------------- |
-| `btnPrimary`          | `--btn-primary`           | `#FFD814` | "Add to cart" and the other main buttons                            |
-| `btnPrimaryPressed`   | `--btn-primary-pressed`   | `#F7CA00` | Its hover / pressed state                                           |
+| `btnPrimary`          | `--btn-primary`           | `#ECAC3E` | "Add to cart" and the other main buttons (warm amber, owner 11-12)  |
+| `btnPrimaryPressed`   | `--btn-primary-pressed`   | `#DE9C2C` | Its hover / pressed state                                           |
 | `btnBuy`              | `--btn-buy`               | `#FFA41C` | The stronger step: Proceed to review, Send order request, Buy again |
 | `btnBuyPressed`       | `--btn-buy-pressed`       | `#FA8900` | Its hover / pressed state                                           |
-| `btnText`             | `--btn-text`              | `#0F1111` | Text and icons on every button (13.5:1 on yellow, 9.6:1 on orange)  |
+| `btnText`             | `--btn-text`              | `#0F1111` | Text and icons on every button (9.5:1 on amber, 9.6:1 on orange)    |
 | `btnSecondary`        | `--btn-secondary`         | `#FFFFFF` | Secondary buttons                                                   |
 | `btnSecondaryEdge`    | `--btn-secondary-edge`    | `#D5D9D9` | Their border (also the search field's edge)                         |
 | `btnSecondaryPressed` | `--btn-secondary-pressed` | `#F7FAFA` | Their hover / pressed state                                         |
@@ -34,6 +34,22 @@ The product page keeps a white body with grey separators.
 Buttons are pills (`r.pill` / `--r-pill`). Ready-made styles: on the web `.atc-btn` and `.pill`
 (primary), `.btn.primary` and `.btn.act.buy` (buy), `.btn.act` and `.dd-btn` (secondary); in the app
 `<Btn tone="gold">` (primary), `tone="amber"` (buy), `tone="plain"` (secondary).
+
+## Home hero slides, section boxes and tab bar (preview, branch design/home-hero)
+
+The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronext/ui`):
+
+- `homeHero.slides`: each banner is a rounded card (22 pt radius) with its own fill, in turn:
+  amber cream `#FFEFC9`, sky `#E3ECF7`, navy `#232F3E` (white text), mint `#E2F2E9`. The next slide
+  peeks 28 pt at the right; a pager under them (the open slide's dot a 20 pt pill, `dotOn`
+  `#0F1111`, others `dotOff` `#C4C9C9`). All text on the fills is above 8.8:1.
+- `homeHero.tints`: soft section boxes on Home: Buy again `amber #FFF5DE`, Schemes and Bundles
+  `lilac #F1EEFA`, New launches `sky #EDF3FB`. Their "Show all" is a round dark arrow button
+  (`arrowBg` `#0F1111`, white arrow).
+- `tabBar`: iOS shows a floating pill bar (16 pt side inset, 32 pt radius, `glass`
+  `rgba(255,255,255,0.88)` with a `glassEdge` hairline), the open tab a filled icon on an amber pill
+  (`onPill` `#FBE3A9`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
+  amber pill behind the open tab's icon. The wide-window rail is unchanged.
 
 ## Home banners (Ruling 419)
 

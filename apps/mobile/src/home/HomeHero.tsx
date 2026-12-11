@@ -1,10 +1,8 @@
 import { useMayBuy } from '../ordering/context';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { useContentWidth, useHeroWidth, useRightInset } from '../ui/useLayout';
+import { useContentWidth, useRightInset } from '../ui/useLayout';
 import {
-  BANNER_ASPECT,
-  BANNER_CARD_OVERLAP,
   CatalogueHome,
   WishlistResponse,
   DocumentsResponse,
@@ -31,13 +29,8 @@ import { orderingApi } from '../ordering/api';
 import type { ShopRoute } from '../shop/model';
 import { recordUsage } from '../usage';
 import { SkeletonHero, SkeletonHeroCards } from '../ui/Skeleton';
-import {
-  BannerCarousel,
-  HeroCardsView,
-  ShortcutRowView,
-  bannerHeight,
-  type ShortcutTile,
-} from './Hero';
+import { HeroCardsView, ShortcutRowView, type ShortcutTile } from './Hero';
+import { HeroSlides, heroSlideWidth } from './HeroSlides';
 
 /** Where a banner opens on the phone (a Shop screen). */
 export function bannerRoute(t: BannerTarget): ShopRoute {
@@ -242,7 +235,6 @@ export function HomeHero({
   // Ruling 433 (review point 13): while the banners load, a grey box the banner's own size
   // (BANNER_ASPECT, shared with the web's --hero-ratio-phone), the cards over its foot.
   const loadingHero = shop !== undefined && qh.state === 'loading';
-  const width = useHeroWidth();
   const full = useContentWidth() + useRightInset();
 
   return (
@@ -253,28 +245,22 @@ export function HomeHero({
         brands={brands}
         onBrand={shop ? (b) => shop({ name: 'brand', slug: b.slug, title: b.name }) : undefined}
       />
-      {loadingHero && !brand && (
-        <SkeletonHero width={full} height={Math.round(width / BANNER_ASPECT)} />
+      {/* Home hero redesign (owner 11-12-2026): rounded slides with the next one peeking and a
+          pager; the cards sit under them now (no overlap). */}
+      {loadingHero && (
+        <View style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+          <SkeletonHero width={heroSlideWidth(full)} height={196} />
+        </View>
       )}
-      {/* a brand login's banner has no cards over its foot and is that much shorter */}
-      {loadingHero && brand && <SkeletonHero width={full} height={bannerHeight(width, true)} />}
       {banners.length > 0 && (
-        <BannerCarousel
-          bare={brand}
+        <HeroSlides
           banners={banners}
+          content={full}
           onOpen={openBanner}
           onShown={(b) => recordUsage('banner_view', b.id)}
         />
       )}
-      <View
-        style={
-          // a brand login has no cards over the banner's foot: nothing overlaps it
-          !brand && (banners.length > 0 || loadingHero)
-            ? // Ruling 433 (point 69): the overlap scales with the box (84 at 390)
-              { marginTop: -BANNER_CARD_OVERLAP * (width / 390) }
-            : undefined
-        }
-      >
+      <View>
         {loadingHero && !brand && <SkeletonHeroCards />}
         <HeroCardsView cards={cards} onOpen={openCard} />
       </View>

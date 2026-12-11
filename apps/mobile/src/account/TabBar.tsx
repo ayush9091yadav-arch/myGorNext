@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { az } from '../amazon';
-import { fontFamily, t } from '../theme';
+import { fontFamily, tabBar, t } from '../theme';
 import { Icon, type IconName } from './icons';
 import { TAB_LABEL, type Tab } from './model';
 import { RAIL_WIDTH, hasRail, statusColumn } from '../ui/layout';
@@ -105,6 +113,23 @@ const TAB_ICON: Record<Tab, IconName> = {
  */
 export const tabBadge = (n: number): string | null => (n <= 0 ? null : n > 99 ? '99+' : String(n));
 
+/** The phone bar's look: an iOS floating pill, or Android's Material 3 bar. */
+export type BarLook = 'pill' | 'material';
+
+/**
+ * Home hero redesign (owner 11-12-2026): iOS gets the floating pill, Android the Material 3 bar.
+ * The web build (and the preview's captures) shows the pill; `?bar=android` shows the other.
+ */
+export function barLook(os: string = Platform.OS): BarLook {
+  if (os === 'android') return 'material';
+  const search = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  if (os === 'web' && /[?&]bar=android\b/.test(search)) return 'material';
+  return 'pill';
+}
+
+/** The pill's side inset and its gap above the home indicator. */
+const PILL_SIDE = 16;
+
 /**
  * Ruling 348: Home · Shop · Cart · You (the Amazon India pattern); the Cart tab carries a small
  * amber count of its units (L1, UX review 09-12-2026; was its lines).
@@ -134,7 +159,13 @@ export function TabBar({
   const rail = hasRail(win.width);
   // Ruling 495: the status column ends well above the bar, so the bar spans the full width
   const barRight = statusColumn(win.width, win.height, insets.right) ? 0 : insets.right;
-  const step = rail ? RAIL_STEP : (win.width - insets.left - barRight) / Math.max(1, tabs.length);
+  const look = barLook();
+  const pill = !rail && look === 'pill';
+  const material = !rail && look === 'material';
+  const step = rail
+    ? RAIL_STEP
+    : (win.width - insets.left - barRight - (pill ? 2 * PILL_SIDE + 12 : 0)) /
+      Math.max(1, tabs.length);
   const slide = useTabSlide(tabs.indexOf(current), step);
   const pop = useBadgePop(tabs.includes('cart') ? tabBadge(cartUnits) : null);
   const items = tabs.map((tab) => {
@@ -151,22 +182,38 @@ export function TabBar({
         }
         accessibilityState={{ selected: on }}
         onPress={() => onPick(tab)}
-        style={({ pressed }) => [s.tab, rail && s.tabRail, pressed && pressedFx]}
+        style={({ pressed }) => [
+          s.tab,
+          rail && s.tabRail,
+          pill && s.tabPill,
+          material && s.tabMaterial,
+          pressed && pressedFx,
+        ]}
       >
         {on &&
           (slide ? (
             <Animated.View
               style={[
-                rail ? s.markerRail : s.marker,
+                rail ? s.markerRail : pill ? s.markerPill : material ? s.markerMaterial : s.marker,
                 { transform: [rail ? { translateY: slide } : { translateX: slide }] },
               ]}
               testID="tab-marker"
             />
           ) : (
-            <View style={rail ? s.markerRail : s.marker} testID="tab-marker" />
+            <View
+              style={
+                rail ? s.markerRail : pill ? s.markerPill : material ? s.markerMaterial : s.marker
+              }
+              testID="tab-marker"
+            />
           ))}
         <View>
-          <Icon name={TAB_ICON[tab]} size={24} color={on ? az.link : t.ink900} />
+          <Icon
+            name={TAB_ICON[tab]}
+            size={pill ? 23 : 24}
+            filled={on && (pill || material)}
+            color={on ? (pill || material ? tabBar.onInk : az.link) : t.ink900}
+          />
           {badge &&
             (pop ? (
               <Animated.View
@@ -190,7 +237,13 @@ export function TabBar({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.85}
-          style={[s.label, tabs.length > 5 && s.labelSix, on && s.labelOn]}
+          style={[
+            s.label,
+            pill && s.labelPill,
+            tabs.length > 5 && s.labelSix,
+            on && s.labelOn,
+            on && (pill || material) && s.labelOnNew,
+          ]}
         >
           {TAB_LABEL[tab]}
         </Text>
@@ -211,22 +264,79 @@ export function TabBar({
                 width: RAIL_WIDTH + insets.left,
               },
             ]
-          : [
-              s.bar,
-              {
-                paddingBottom: insets.bottom,
-                paddingLeft: insets.left,
-                paddingRight: barRight,
-              },
-            ]
+          : pill
+            ? [
+                s.pillWrap,
+                {
+                  paddingBottom: Math.max(insets.bottom - 6, 10),
+                  paddingLeft: insets.left + PILL_SIDE,
+                  paddingRight: barRight + PILL_SIDE,
+                },
+              ]
+            : [
+                s.bar,
+                material && s.barMaterial,
+                {
+                  paddingBottom: insets.bottom,
+                  paddingLeft: insets.left,
+                  paddingRight: barRight,
+                },
+              ]
       }
     >
-      {items}
+      {/* one tree always (Ruling 471): the inner row is there in every look */}
+      <View style={pill ? s.pill : rail ? s.innerRail : s.innerBar}>{items}</View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  /**
+   * Home hero redesign: the iOS floating pill. It sits on the page's own grey under the screens
+   * (not over them), so nothing scrolls behind it and no screen needs extra padding; glass is
+   * imitated with a near-white fill, a hairline and a soft shadow (real blur needs expo-blur in a
+   * store build).
+   */
+  pillWrap: { paddingTop: 6, backgroundColor: t.pageBg },
+  pill: {
+    flexDirection: 'row',
+    height: 64,
+    paddingHorizontal: 6,
+    borderRadius: 32,
+    backgroundColor: tabBar.glass,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: tabBar.glassEdge,
+    shadowColor: '#000000',
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  tabPill: { height: 64 },
+  innerBar: { flexDirection: 'row', flexGrow: 1 },
+  innerRail: { flexDirection: 'column', alignItems: 'stretch' },
+  markerPill: {
+    position: 'absolute',
+    top: 6,
+    bottom: 6,
+    left: 2,
+    right: 2,
+    borderRadius: 26,
+    backgroundColor: tabBar.onPill,
+  },
+  labelPill: { fontSize: 11, lineHeight: 14 },
+  labelOnNew: { fontFamily: fontFamily.bold, color: tabBar.onInk },
+  /** Android: Material 3's navigation bar, the pill indicator behind the open tab's icon. */
+  barMaterial: { borderTopWidth: 0, backgroundColor: tabBar.material },
+  tabMaterial: { height: 76, gap: 4 },
+  markerMaterial: {
+    position: 'absolute',
+    top: 10,
+    width: 60,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: tabBar.onPill,
+  },
   bar: {
     flexDirection: 'row',
     borderTopWidth: 1,

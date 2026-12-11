@@ -64,9 +64,9 @@ describe('Ruling 410 (amends 387): an Amazon-style grey-white page with white ca
 });
 
 describe('Ruling 410: Amazon-style buttons', () => {
-  it('Add to cart is Amazon yellow, the stronger step orange-yellow, both with dark text', () => {
-    expect(t.btnPrimary).toBe('#FFD814');
-    expect(t.btnPrimaryPressed).toBe('#F7CA00');
+  it('Add to cart is warm amber (owner 11-12-2026), the stronger step orange-yellow, both with dark text', () => {
+    expect(t.btnPrimary).toBe('#ECAC3E');
+    expect(t.btnPrimaryPressed).toBe('#DE9C2C');
     expect(t.btnBuy).toBe('#FFA41C');
     expect(t.btnBuyPressed).toBe('#FA8900');
     expect(t.btnText).toBe('#0F1111');

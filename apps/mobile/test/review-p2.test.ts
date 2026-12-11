@@ -74,10 +74,9 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
       /q\.state === 'loading' \?[\s\S]{0,400}<SkeletonAccountCard \/>/,
     );
     const hero = src('home/HomeHero.tsx');
-    expect(hero).toMatch(/height=\{Math\.round\(width \/ BANNER_ASPECT\)\}/);
-    expect(hero).toMatch(
-      /banners\.length > 0 \|\| loadingHero[\s\S]{0,120}marginTop: -BANNER_CARD_OVERLAP \* \(width \/ 390\)/,
-    );
+    // home hero redesign (11-12): a slide-sized box while the banners load; no overlap
+    expect(hero).toMatch(/<SkeletonHero width=\{heroSlideWidth\(full\)\} height=\{196\} \/>/);
+    expect(hero).not.toMatch(/BANNER_CARD_OVERLAP/);
   });
 });
 
@@ -271,7 +270,7 @@ describe('Switch Business Partner on the phone (Ruling 433 point 81, redone by R
     expect(textOf(tree)).toMatch(/Your cart has 2 items for Mehta Infotech\. They stay saved/);
     const btns = all(tree).filter((e) => e.type === 'Pressable');
     const sw = btns.find((b) => textOf(b) === 'Switch');
-    expect(flatten(sw?.props['style'] as never)['backgroundColor']).toBe('#FFD814');
+    expect(flatten(sw?.props['style'] as never)['backgroundColor']).toBe('#ECAC3E');
     press(sw);
     press(btns.find((b) => textOf(b) === 'Stay'));
     expect(onSwitch).toHaveBeenCalled();

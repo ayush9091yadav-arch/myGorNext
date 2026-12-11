@@ -203,9 +203,9 @@ describe('brand view: the reduced app', () => {
     expect(hero).toContain('export const BANNER_BARE_CUT = 96;');
     expect(hero).toContain('const height = bannerHeight(art, bare);');
     const hh = readFileSync(join(__dirname, '../src/home/HomeHero.tsx'), 'utf8');
-    expect(hh).toContain('bare={brand}');
+    // home hero redesign (11-12): every Home shows the rounded slides; a brand has no cards
+    expect(hh).toContain('<HeroSlides');
     expect(hh).toContain('{loadingHero && !brand && <SkeletonHeroCards />}');
-    expect(hh).toContain('!brand && (banners.length > 0 || loadingHero)');
   });
 
   it('the app opens BrandHome for a brand login, never the store shell', () => {

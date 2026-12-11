@@ -214,11 +214,11 @@ describe('review P1 point 64: one error block', () => {
 });
 
 describe('review P1 point 66 and the busy screen: the standard yellow main button', () => {
-  it('the login Button is #FFD814 (btnPrimary), pressed #F7CA00, never the logo gold', () => {
+  it('the login Button is #ECAC3E (btnPrimary, owner 11-12), pressed #DE9C2C, never the logo gold', () => {
     const tree = render(login.Button, { label: 'Get code', onPress: vi.fn() });
     const btn = all(tree).find((e) => e.type === 'Pressable');
-    expect(styleOf(btn)['backgroundColor']).toBe('#FFD814');
-    expect(styleOf(btn, true)['backgroundColor']).toBe('#F7CA00');
+    expect(styleOf(btn)['backgroundColor']).toBe('#ECAC3E');
+    expect(styleOf(btn, true)['backgroundColor']).toBe('#DE9C2C');
     const label = all(tree).find((e) => e.type === 'Text');
     expect(flatten(label?.props['style'] as never)['color']).toBe(t.btnText);
     expect(src('login/ui.tsx')).not.toMatch(/ink\.yellow|#F7A70B/);

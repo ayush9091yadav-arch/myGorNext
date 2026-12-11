@@ -14,7 +14,7 @@ import {
   type AgeingKey,
   type Badge,
 } from '@mygronext/shared';
-import { cardGap, cardShadow, fontFamily, home, r, t, TARGET } from '../theme';
+import { cardGap, cardShadow, fontFamily, home, homeHero, r, t, TARGET } from '../theme';
 import { ErrorState } from '../ui/EmptyState';
 import { card, cardPad, sp, type, pressedFx } from '../ui/ds';
 import { Icon } from './icons';
@@ -59,10 +59,16 @@ export function Sheet({
   children,
   label,
   dense,
+  tint,
 }: {
   children: ReactNode;
   label?: string;
   dense?: boolean;
+  /**
+   * Home hero redesign (owner 11-12-2026): a soft tinted, rounder box (no shadow) for a Home
+   * section, so colour marks what the section is. Absent: the plain white card.
+   */
+  tint?: string;
 }) {
   const pad = useSheetPad();
   const flat = useFlatSheet();
@@ -72,6 +78,7 @@ export function Sheet({
         s.sheet,
         flat && s.sheetFlat,
         dense && s.sheetDense,
+        tint !== undefined && [s.sheetTint, { backgroundColor: tint }],
         pad > 0 && { paddingHorizontal: 16 + pad },
       ]}
       accessibilityLabel={label}
@@ -175,7 +182,10 @@ export function SectionHeader({
   onLink,
   accent,
   quiet = false,
+  arrow = false,
 }: {
+  /** Home hero redesign: the link is a round dark arrow button (its words are its label). */
+  arrow?: boolean;
   title: string;
   link?: string;
   onLink?: () => void;
@@ -196,7 +206,18 @@ export function SectionHeader({
           {title}
         </Text>
       </View>
-      {link && onLink && (
+      {link && onLink && arrow && (
+        <PressScale
+          accessibilityRole="link"
+          accessibilityLabel={`${link}: ${title}`}
+          onPress={onLink}
+          hitSlop={4}
+          style={s.arrowBtn}
+        >
+          <Icon name="arrow" size={20} color={homeHero.arrowInk} />
+        </PressScale>
+      )}
+      {link && onLink && !arrow && (
         <Pressable
           accessibilityRole="link"
           onPress={onLink}
@@ -451,6 +472,21 @@ export const s = StyleSheet.create({
   // Ruling 410: white sheets on the grey-white page, with a hairline too.
   // redesign 09-12: a section is a white card on the grey page (ui/ds.ts), not an edge-to-edge band
   sheet: { ...card, ...cardPad },
+  sheetTint: {
+    marginHorizontal: 12,
+    borderRadius: 22,
+    shadowOpacity: 0,
+    elevation: 0,
+    paddingHorizontal: 14,
+  },
+  arrowBtn: {
+    width: 52,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: homeHero.arrowBg,
+  },
   sheetFlat: {
     marginHorizontal: 0,
     paddingHorizontal: 16,

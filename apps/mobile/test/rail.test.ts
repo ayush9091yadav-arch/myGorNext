@@ -93,15 +93,16 @@ const shape = (tree: unknown): string[] =>
   walk(tree).map((e) => `${String(e.type)}:${String(e.props['accessibilityRole'] ?? '')}`);
 
 describe('the tab bar becomes a rail without changing its tree', () => {
-  it('a phone: the bottom bar, the 3 x 48 marker on the top edge', () => {
+  it('a phone: the floating pill bar (home hero redesign 11-12), the amber pill marker', () => {
     win.width = 390;
     const els = walk(bar());
     const list = els.find((e) => e.props['accessibilityRole'] === 'tablist');
     const st = flatten(list?.props['style'] as never);
-    expect(st['flexDirection']).toBe('row');
     expect(st['position']).toBeUndefined();
+    const row = flatten((walk(list).at(1)?.props['style'] ?? {}) as never);
+    expect(row).toMatchObject({ flexDirection: 'row', borderRadius: 32 });
     const m = flatten(els.find((e) => e.props['testID'] === 'tab-marker')?.props['style'] as never);
-    expect(m).toMatchObject({ top: -1, width: 48, height: 3 });
+    expect(m).toMatchObject({ top: 6, borderRadius: 26 });
   });
 
   it('wide: a left rail, full height, with a 3 pt marker on the left edge', () => {
