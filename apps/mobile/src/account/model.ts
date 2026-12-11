@@ -59,7 +59,7 @@ export const TAB_LABEL: Readonly<Record<Tab, string>> = {
 };
 
 export const PAGE_LABEL: Readonly<Record<YouPage, string>> = {
-  outstanding: 'Outstanding',
+  outstanding: 'Total Receivable',
   documents: 'Documents',
   wishlist: 'Your Wish List',
   letters: 'Letters',
@@ -102,7 +102,7 @@ export function youPagesFor(role?: Role): YouPage[] {
 export type YouButton = 'orders' | YouPage;
 export const YOU_BUTTON_LABEL: Readonly<Record<YouButton, string>> = {
   orders: 'Your Orders',
-  outstanding: 'Outstanding',
+  outstanding: 'Total Receivable',
   documents: 'Documents',
   wishlist: 'Wish List',
   letters: 'Letters',

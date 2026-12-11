@@ -444,6 +444,18 @@ a.ann-text:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* a two-word label ("Total Receivable") wraps to two lines on a phone's bar, never "Total Rec…" */
+@media (max-width: 767px) {
+  .tabbar a span.tab-2l {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    text-align: center;
+    line-height: 12px;
+  }
+}
 .tabbar a[aria-current='page'] {
   color: var(--ink-900);
   font-weight: 600;

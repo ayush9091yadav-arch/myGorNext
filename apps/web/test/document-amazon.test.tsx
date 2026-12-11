@@ -184,7 +184,7 @@ describe('document detail like Amazon Order Details (owner 27-11)', () => {
     expect(pay).toHaveTextContent('Still due₹5,000.00');
     // the amount is the summary's Grand total, not repeated here
     expect(pay).not.toHaveTextContent('Invoice amount');
-    expect(within(pay).getByRole('link', { name: 'See Outstanding' })).toHaveAttribute(
+    expect(within(pay).getByRole('link', { name: 'See Total Receivable' })).toHaveAttribute(
       'href',
       '#outstanding',
     );

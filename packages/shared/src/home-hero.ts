@@ -397,7 +397,7 @@ export const HERO_EMPTY_NOTE: Record<HeroCardKey, string> = {
 };
 const HERO_TITLE: Record<HeroCardKey, string> = {
   buyAgain: 'Buy again',
-  due: 'Outstanding due',
+  due: 'Amount due',
   orders: 'Your orders',
   deliveries: 'Deliveries',
   wish: 'Wish List',
@@ -419,7 +419,7 @@ export type HeroCard =
       /** Ruling 433 (point 76): the last four billed models with a photo, for a 2 x 2 grid. */
       grid: ProductCard[] | null;
     }
-  | { key: 'due'; title: 'Outstanding due'; dueThisWeek: string; overdue: string }
+  | { key: 'due'; title: 'Amount due'; dueThisWeek: string; overdue: string }
   /** A card whose read has nothing yet: its title, one plain line, no figure, no button. */
   | { key: 'empty'; of: HeroCardKey; title: string; note: string }
   | {
@@ -450,7 +450,7 @@ const rupees = (v: bigint): string => {
 
 /**
  * The white cards over the banner's foot, in order, each only with data (Ruling 407; review P0
- * points 4 and 6): Buy again (the latest bought product), Outstanding due (overdue plus due
+ * points 4 and 6): Buy again (the latest bought product), Amount due (overdue plus due
  * within 7 days, from open documents only), Your orders (awaiting approval; never which
  * approval), Deliveries (invoices of the last 30 days not yet delivered), Wish List (the first
  * wished product). "Offers for you" is gone: its place is kept for "Your schemes" later.
@@ -491,7 +491,7 @@ export function heroCards(d: HeroCardInput): HeroCard[] {
     if (week > 0n)
       out.push({
         key: 'due',
-        title: 'Outstanding due',
+        title: 'Amount due',
         dueThisWeek: rupees(week),
         overdue: rupees(overdue > 0n ? overdue : 0n),
       });
@@ -567,7 +567,7 @@ export function shortcutsFor(may: {
   const out: Shortcut[] = [];
   if (may.catalogue) out.push({ key: 'bought', label: boughtName(may.order !== false) });
   if (may.orders) out.push({ key: 'orders', label: 'Orders' });
-  if (may.outstanding) out.push({ key: 'outstanding', label: 'Outstanding' });
+  if (may.outstanding) out.push({ key: 'outstanding', label: 'Total Receivable' });
   if (may.letters) out.push({ key: 'letters', label: 'Letters' });
   if (may.catalogue && may.bundles === true) out.push({ key: 'bundles', label: 'Bundles' });
   if (may.catalogue)

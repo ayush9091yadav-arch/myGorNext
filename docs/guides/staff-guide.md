@@ -2,7 +2,7 @@
 
 Who this is for: GroNext office staff (back office, Credit Head, category heads, System Manager) who look after stores on myGroNext. No IT knowledge needed.
 
-myGroNext is the app and website where a store sees its products, offers, invoices and outstanding. You do almost everything from Sales Connect. myGroNext itself has no staff screens. Sales Connect sends the facts, and myGroNext follows.
+myGroNext is the app and website where a store sees its products, offers, invoices and Total Receivable (what it owes). You do almost everything from Sales Connect. myGroNext itself has no staff screens. Sales Connect sends the facts, and myGroNext follows.
 
 A note on names. Where this guide gives the name of a Sales Connect screen or button, it is a name the code or the contracts use. Where it says "the myGroNext section" or "the list of stores", the exact label in Sales Connect was not checked from this repository, so look for the closest match. Ask IT if you cannot find it.
 
@@ -20,12 +20,12 @@ Nobody signs up on their own. A person can only sign in if GroNext approved them
 
 The four roles are:
 
-| Role      | What they can do                                                                   |
-| --------- | ---------------------------------------------------------------------------------- |
-| Owner     | Everything, including prices, orders, letters and PDFs.                            |
-| Purchaser | Prices, orders, letters, PDFs and outstanding.                                     |
-| Accounts  | Outstanding, invoices, credit notes and receipts, with PDFs. No prices, no orders. |
-| Viewer    | Look at products, outstanding and documents. No prices, no PDFs, no orders.        |
+| Role      | What they can do                                                                        |
+| --------- | --------------------------------------------------------------------------------------- |
+| Owner     | Everything, including prices, orders, letters and PDFs.                                 |
+| Purchaser | Prices, orders, letters, PDFs and Total Receivable.                                     |
+| Accounts  | Total Receivable, invoices, credit notes and receipts, with PDFs. No prices, no orders. |
+| Viewer    | Look at products, Total Receivable and documents. No prices, no PDFs, no orders.        |
 
 All roles can read the announcement bar, see their GroNext team and report a problem.
 
@@ -135,7 +135,7 @@ One short line for all stores or chosen stores, for example a cut-off time or a 
 1. Create a Partner Announcement. The maker writes it, **another person** approves it (the maker can never approve their own).
 2. Write at most 140 characters. Choose Urgent or Normal. Choose valid-from and valid-till dates (at most 30 days apart).
 3. Choose the audience: all stores, or chosen stores (by branch and category).
-4. Optional link: a product, an offer, a brand, a letter, Orders, Outstanding or the Report a problem page.
+4. Optional link: a product, an offer, a brand, a letter, Orders, Outstanding (the store sees "Go to Total Receivable") or the Report a problem page.
 5. It shows on the app within about 5 minutes of approval.
 
 What is refused: prices or amounts, percentages, links, email addresses, phone numbers. A refused text is dropped and IT is alerted (the code only, not the text). Each store sees one announcement at a time: Urgent before Normal, then the newest. When you withdraw an announcement it leaves the app at the next refresh.
@@ -234,7 +234,7 @@ If Sales Connect cannot be reached for more than 30 minutes, the reviewer sign-i
 
 A brand's person (for example a promoter or brand manager, kept in Sales Connect as a **Third Party Employee**) can
 see the products and brand pages of the brands GroNext allows, in the myGroNext app. They see no store's prices,
-orders, invoices or outstanding, and they cannot order. See the Sales Connect page "Brand logins" for the buttons.
+orders, invoices or Total Receivable, and they cannot order. See the Sales Connect page "Brand logins" for the buttons.
 
 1. Staff raise a **Brand Login Request** from the Third Party Employee (New login), with the brands.
 2. The **Credit Head** calls the person back on the number on record, ticks the box and approves.

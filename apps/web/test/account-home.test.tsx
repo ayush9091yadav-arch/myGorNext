@@ -75,7 +75,7 @@ describe('home', () => {
       .getByText(/overdue$/)
       .closest('.rcv-od');
     expect(overdue).toHaveTextContent('₹45,000.00 overdue');
-    expect(within(box).getByRole('link', { name: 'View outstanding' })).toHaveAttribute(
+    expect(within(box).getByRole('link', { name: 'View Total Receivable' })).toHaveAttribute(
       'href',
       '#outstanding',
     );
@@ -87,7 +87,7 @@ describe('home', () => {
     expect(screen.queryByText(/^Updated /)).toBeNull();
     expect(screen.queryByText(/may not include/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/credit limit|available|stock|dealer/i);
-    expect(nav().getByRole('link', { name: 'Outstanding' })).toHaveAttribute(
+    expect(nav().getByRole('link', { name: 'Total Receivable' })).toHaveAttribute(
       'href',
       '#outstanding',
     );
@@ -128,7 +128,7 @@ describe('home', () => {
           .getAllByRole('link')
           .map((a) => a.textContent),
         role,
-      ).toEqual(['Home', 'Shop', 'Outstanding', 'Documents', 'You']);
+      ).toEqual(['Home', 'Shop', 'Total Receivable', 'Documents', 'You']);
       const urls = vi.mocked(fetch).mock.calls.map(([u]) => String(u));
       expect(
         urls.filter((u) => u.includes('/ledger')),
@@ -235,7 +235,7 @@ describe('home', () => {
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'GET /account/outstanding': [notSynced] });
-    await user.click(nav().getByRole('link', { name: 'Outstanding' }));
+    await user.click(nav().getByRole('link', { name: 'Total Receivable' }));
     const fresh = held(summary({ outstanding: '777.00' }));
     f.api({ 'GET /account/summary': [fresh.reply] });
     await user.click(nav().getByRole('link', { name: 'Home' }));
@@ -250,7 +250,7 @@ describe('home', () => {
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'GET /account/outstanding': [notSynced] });
-    await user.click(nav().getByRole('link', { name: 'Outstanding' }));
+    await user.click(nav().getByRole('link', { name: 'Total Receivable' }));
     vi.setSystemTime(NOW.getTime() + 31 * 60_000);
     const later = held(summary({ outstanding: '1.00' }));
     f.api({ 'GET /account/summary': [later.reply] });
@@ -266,7 +266,7 @@ describe('home', () => {
     const user = await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     f.api({ 'GET /account/outstanding': [notSynced] });
-    await user.click(nav().getByRole('link', { name: 'Outstanding' }));
+    await user.click(nav().getByRole('link', { name: 'Total Receivable' }));
     vi.setSystemTime(NOW.getTime() + 25 * 60 * 60_000);
     f.api({ 'GET /account/summary': [stale(FRESH)] });
     await user.click(nav().getByRole('link', { name: 'Home' }));

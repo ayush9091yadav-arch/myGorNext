@@ -108,7 +108,7 @@ function SiteFooterIn() {
               <a href="#orders">Your orders</a>
             </li>
             <li>
-              <a href="#outstanding">Outstanding</a>
+              <a href="#outstanding">Total Receivable</a>
             </li>
             <li>
               <a href="#documents">Documents</a>

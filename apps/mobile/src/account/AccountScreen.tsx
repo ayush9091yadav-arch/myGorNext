@@ -391,12 +391,12 @@ export function OutstandingCardView({
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel={`Outstanding ${formatDrCr(total)}${late ? `, overdue ${formatInr(overdue)}` : ''}`}
+      accessibilityLabel={`Total Receivable ${formatDrCr(total)}${late ? `, overdue ${formatInr(overdue)}` : ''}`}
       onPress={onPress}
       style={({ pressed }) => [a.due, pressed && pressedFx]}
     >
       <View style={a.dueMain}>
-        <Text style={a.dueLabel}>Outstanding</Text>
+        <Text style={a.dueLabel}>Total Receivable</Text>
         <Text style={a.dueFig}>{formatDrCr(total)}</Text>
         <Text style={[a.railMeta, late && h.red]}>
           {late ? `Overdue ${formatInr(overdue)}` : 'Nothing overdue'}

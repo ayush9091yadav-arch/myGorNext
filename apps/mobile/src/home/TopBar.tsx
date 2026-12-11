@@ -254,7 +254,7 @@ export function SummaryCardsView({
     const late = toPaise(s.outstanding.overdue) > 0n;
     cards.push({
       key: 'outstanding',
-      title: 'Outstanding',
+      title: 'Total Receivable',
       value: formatDrCr(s.outstanding.total),
       note: late ? `${formatInr(s.outstanding.overdue)} overdue` : 'Nothing overdue',
       go: onOutstanding,

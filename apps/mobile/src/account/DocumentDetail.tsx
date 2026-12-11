@@ -360,7 +360,7 @@ export function PaymentBox({
           style={({ pressed }) => [x.linkRow, pressed && pressedFx]}
           hitSlop={4}
         >
-          <Text style={x.linkText}>See Outstanding</Text>
+          <Text style={x.linkText}>See Total Receivable</Text>
         </Pressable>
       )}
     </FoldRow>

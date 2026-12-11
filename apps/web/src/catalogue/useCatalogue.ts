@@ -127,7 +127,7 @@ const PAGE_NAMES: Readonly<Record<string, string>> = {
   cart: 'Cart',
   orders: 'Orders',
   notifications: 'Notifications',
-  outstanding: 'Outstanding',
+  outstanding: 'Total Receivable',
   documents: 'Documents',
   account: 'Account',
 };

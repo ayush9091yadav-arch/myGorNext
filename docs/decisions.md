@@ -4722,3 +4722,32 @@ rung, note) and offers (each offer in its brand's card) screens; the scheme page
 (no kind-tone wash or big faded icon); notifications lose the tinted icon circle; letters' marks
 are white; applied filter chips are white with an ink edge; the brand store's offer tile loses
 its "Customer offer" badge (as (i)). Proof: `reports/2026-12-11-mygronext-home-hero/screens/`.
+
+## Ruling 558 (owner 11-12-2026): "Total Receivable" instead of "Outstanding" in every store-facing place
+
+Owner: "instead of outstanding use words like total receivables and look over all places that it is
+written properly". Amends Ruling 554(c), which renamed only "Total outstanding".
+
+(a) The screen, page, tab, menu, button and card that were "Outstanding" are **Total Receivable**
+(singular, title case as a name; the figure's own label stays "Total Receivable (incl. cheques in
+hand)"): the app's You button and page title, its back label, the Home card's link and
+accessibility label, the account card, the summary card, an announcement's "Go to Total
+Receivable", a document's "See Total Receivable"; the web's bar tab, top links, page heading,
+section link and the product page's back link.
+
+(b) In sentences the words fit the meaning: an empty Total Receivable page says "Nothing due";
+Home's oldest-bills list with none says "No open bills"; the hero card "Outstanding due" (overdue
+plus due within 7 days) is "Amount due"; the login slide reads "Your invoices and amounts due,
+anytime" and the login showcase "Track deliveries, amounts due and documents". "₹X overdue" and
+"due in 7 days" are unchanged. The ageing section is "Total Receivable by due date"; on the web the
+figure's region is "Total Receivable amount" (the page itself is "Total Receivable").
+
+(c) Nothing else changes: routes (`#outstanding`, `/account/outstanding`), API fields, the
+`outstanding` keys, analytics (`outstanding_view`), test ids and CSS classes keep their names. On a
+phone-width web bar the tab's two words may take two lines (never "Total Rec…").
+
+(d) Not changed here, for the owner: the privacy notice (versioned, `pilot-2`) and the web terms
+and privacy pages still say "outstanding" in their legal text; the Sales Connect activity line
+"Opened Outstanding" (staff-facing, sync-worker) is unchanged.
+
+Undo: revert the strings.

@@ -138,7 +138,7 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
     );
   });
 
-  it('Payment stays open: what is due, the status as red words, See Outstanding', () => {
+  it('Payment stays open: what is due, the status as red words, See Total Receivable', () => {
     const onOutstanding = vi.fn();
     const pay = render(dd.PaymentBox, {
       pay: {
@@ -154,11 +154,11 @@ describe('document detail like Amazon (app, owner 27-11)', () => {
       onOutstanding,
     });
     expect(textOf(pay)).toBe(
-      'PaymentDue on21-11-2026Still due₹5,000.00Overdue by 6 daysSee Outstanding',
+      'PaymentDue on21-11-2026Still due₹5,000.00Overdue by 6 daysSee Total Receivable',
     );
     const status = all(pay).find((e) => textOf(e) === 'Overdue by 6 days' && e.type === 'Text');
     expect(JSON.stringify(status?.props['style'])).toContain('#');
-    const link = buttons(pay).find((e) => textOf(e) === 'See Outstanding');
+    const link = buttons(pay).find((e) => textOf(e) === 'See Total Receivable');
     (link?.props['onPress'] as () => void)();
     expect(onOutstanding).toHaveBeenCalled();
     expect(buttons(pay).filter((e) => e.props['accessibilityState'])).toHaveLength(0);

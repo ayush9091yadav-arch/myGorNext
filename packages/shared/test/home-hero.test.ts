@@ -261,10 +261,10 @@ describe('hero cards (each only with data)', () => {
     ]);
   });
 
-  it('Outstanding due is the overdue plus due within 7 days, from the open documents', () => {
+  it('Amount due is the overdue plus due within 7 days, from the open documents', () => {
     const c = heroCards({ ...empty, outstanding: { overdue: '1200.50', dueIn7: '800.00' } });
     expect(c).toEqual([
-      { key: 'due', title: 'Outstanding due', dueThisWeek: '2000.50', overdue: '1200.50' },
+      { key: 'due', title: 'Amount due', dueThisWeek: '2000.50', overdue: '1200.50' },
     ]);
     const credit = heroCards({ ...empty, outstanding: { overdue: '-100.00', dueIn7: '300.00' } });
     expect(credit[0]).toMatchObject({ dueThisWeek: '300.00', overdue: '0.00' });
@@ -384,7 +384,7 @@ describe('shortcuts', () => {
     expect(all.map((s) => s.label)).toEqual([
       'Buy again',
       'Orders',
-      'Outstanding',
+      'Total Receivable',
       'Letters',
       'Bundles',
       'New launches',
@@ -408,7 +408,7 @@ describe('shortcuts', () => {
       expect(off.map((s) => s.label)).toEqual([
         'Buy again',
         'Orders',
-        'Outstanding',
+        'Total Receivable',
         'Letters',
         'New launches',
         'Wish List',
