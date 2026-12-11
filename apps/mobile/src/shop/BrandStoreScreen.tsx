@@ -10,7 +10,6 @@ import {
 } from 'react';
 import {
   Image,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -18,7 +17,6 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
-import { shareIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';

@@ -56,7 +56,6 @@ import { OfferCard } from './OfferCard';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
 import {
-  brandHash,
   listHash,
   productsPath,
   useBrandStore,
