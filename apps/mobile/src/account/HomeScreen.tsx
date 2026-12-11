@@ -16,6 +16,7 @@ import {
   type DocumentRow,
   type Me,
   type OpenItem,
+  ordersLine,
   type OrderSummary,
 } from '@mygronext/shared';
 import { orderingApi } from '../ordering/api';
@@ -112,21 +113,6 @@ export function DueCard({
       )}
     </Pressable>
   );
-}
-
-/**
- * The orders' one line (owner 11-12-2026): "2 awaiting approval · 1 on the way", a part with
- * nothing left out; null when both are 0. Awaiting: received or part approved; on the way:
- * dispatched (never a day the goods will come, Ruling 92).
- */
-export function ordersLine(list: readonly OrderSummary[]): string | null {
-  const waiting = list.filter((x) => x.state === 'received' || x.state === 'part_approved').length;
-  const moving = list.filter((x) => x.state === 'dispatched').length;
-  const parts = [
-    ...(waiting > 0 ? [`${waiting} awaiting approval`] : []),
-    ...(moving > 0 ? [`${moving} on the way`] : []),
-  ];
-  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 /**

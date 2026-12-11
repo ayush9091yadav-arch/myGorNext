@@ -14,7 +14,7 @@ import { App } from '../src/App';
 import { bannerHref, HeroCards, HeroCardsLoading } from '../src/account/HomeHero';
 import { clearAccountCache, queryCache } from '../src/account/useAccountQuery';
 import { usage } from '../src/usage';
-import { card, catHome, fakeApi, me, OID, PH, PID, ok, plainCard } from './helpers/fake-api';
+import { card, catHome, fakeApi, me, PH, PID, ok } from './helpers/fake-api';
 
 // Ruling 419 on the web: shortcuts, banners and the cards over their foot. Synthetic data only.
 const NOW = new Date('2026-11-23T06:00:00.000Z');
@@ -50,16 +50,6 @@ afterEach(async () => {
   window.history.replaceState(null, '', '/');
 });
 
-/** Polls with real sleeps (the App keeps reading after the first paint). */
-async function until<T>(get: () => T | null | false, ms = 4000): Promise<T> {
-  for (let waited = 0; waited < ms; waited += 50) {
-    const v = get();
-    if (v) return v;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`timed out at ${location.hash || 'Home'}`);
-}
-
 async function open(m = me(), extra: Record<string, ReturnType<typeof ok>[]> = {}) {
   window.history.replaceState(null, '', '/');
   // Let any hashchange queued by an earlier test fire before the App mounts.
@@ -70,71 +60,20 @@ async function open(m = me(), extra: Record<string, ReturnType<typeof ok>[]> = {
 }
 
 describe('rich Home (Ruling 419, web)', () => {
-  // amended by Ruling 424: sections show their icon; Shop by brand the brand logos
-  it('shows the shortcut row, in order; icons for sections, a neutral icon for Shop by brand', async () => {
-    // Ruling 445: Bundles only while the server shows bundles
-    const on = me();
-    await open(me({ features: { ...on.features, bundles: true } }), {
-      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], card(7))],
+  it('Home preview (11-12-2026): under the hero, straight to shopping: no shortcut row, no summary cards; the nav keeps every place', async () => {
+    await open(me(), {
+      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1), banner(2)], card(7))],
+      'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
     });
-    const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    await until(() => nav.querySelectorAll('a')[7]);
-    const links = within(nav).getAllByRole('link');
-    // review P0 point 3: the dealer's own first, Customer offers (renamed) last
-    expect(links.map((a) => a.textContent)).toEqual([
-      'Buy again',
-      'Outstanding',
-      'Letters',
-      'Bundles',
-      'New launches',
-      'Wish List',
-      'Brands',
-      'Customer offers',
-    ]);
-    expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '#bought',
-      '#outstanding',
-      '#letters',
-      '#products?has=bundle',
-      '#products?new=1',
-      '#wishlist',
-      '#shop',
-      '#offers',
-    ]);
-    // New launches is a section: its icon, never a product standing in for it.
-    expect(links[4]?.querySelector('img')).toBeNull();
-    expect(links[4]?.querySelector('svg')).not.toBeNull();
-    expect(links[1]?.querySelector('img')).toBeNull();
-    // owner 24-11: Shop by brand features no brand: its own icon, no logo, no picture
-    expect(links[6]?.querySelector('img')).toBeNull();
-    expect(links[6]?.querySelector('svg')).not.toBeNull();
-  });
-
-  it('no Bundles shortcut while the server shows no bundles (Ruling 445: off by default)', async () => {
-    await open(me(), { [`GET ${HOME_HERO_PATH}`]: [heroReply([])] });
-    const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    await until(() => nav.querySelectorAll('a')[6]);
-    const links = within(nav).getAllByRole('link');
-    expect(links.map((a) => a.textContent)).toEqual([
-      'Buy again',
-      'Outstanding',
-      'Letters',
-      'New launches',
-      'Wish List',
-      'Brands',
-      'Customer offers',
-    ]);
-    expect(nav.innerHTML).not.toMatch(/bundle/i);
-  });
-
-  it('a Viewer has no Letters; Orders only while ordering is on for an order role', async () => {
-    await open(me({ role: 'viewer' }), { [`GET ${HOME_HERO_PATH}`]: [heroReply([])] });
-    const nav = await screen.findByRole('navigation', { name: 'Shortcuts' });
-    const words = within(nav)
-      .getAllByRole('link')
-      .map((a) => a.textContent);
-    expect(words).not.toContain('Letters');
-    expect(words).not.toContain('Orders');
+    await screen.findByRole('region', { name: 'Highlights' });
+    expect(screen.queryByRole('navigation', { name: 'Shortcuts' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'For you' })).toBeNull();
+    expect(document.querySelector('.hh-cards, .hh-shortcuts')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Outstanding due/);
+    // every place the row and the cards opened is a link of the page's chrome (Orders and the
+    // Wish List under You)
+    for (const href of ['#outstanding', '#documents', '#bought', '#account'])
+      expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull();
   });
 
   it('banners: a carousel of links, no dots; never a price; views and clicks recorded', async () => {
@@ -244,101 +183,6 @@ describe('rich Home (Ruling 419, web)', () => {
     // one slide: no dots, no arrows
     expect(region.querySelector('.hh2-dots')).toBeNull();
     expect(within(region).queryAllByRole('button')).toHaveLength(0);
-  });
-
-  it('cards over the banner: buy it again, outstanding due, wish list; no offers card; each only with data', async () => {
-    await open(me(), {
-      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], card(7, { name: 'Nimbus Pad 11' }))],
-      'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
-      'GET /account/outstanding': [
-        ok({
-          data: {
-            overdue: '1200.00',
-            dueIn7: '800.00',
-            dueLater: '0.00',
-            chequesInHand: '0.00',
-            total: '2000.00',
-            items: [
-              {
-                id: OID(41),
-                kind: 'document',
-                code: 'IN',
-                number: '9001',
-                postedOn: '2026-10-01',
-                dueOn: '2026-11-01',
-                overdueDays: 22,
-                amount: '1200.00',
-                open: '1200.00',
-                cheque: null,
-              },
-              {
-                id: OID(42),
-                kind: 'document',
-                code: 'IN',
-                number: '9002',
-                postedOn: '2026-11-20',
-                dueOn: '2026-11-26',
-                overdueDays: null,
-                amount: '800.00',
-                open: '800.00',
-                cheque: null,
-              },
-            ],
-          },
-          asOf: AS_OF,
-        }),
-      ],
-      'GET /wishlist': [
-        ok({
-          data: {
-            items: [
-              {
-                id: OID(1),
-                product: {
-                  id: PID(9),
-                  name: 'Nimbus Fan 9',
-                  brand: 'Nimbus',
-                  model: null,
-                  category: 'SDA',
-                  photo: { id: PH(9) },
-                },
-                listed: true,
-                addedAt: AS_OF,
-              },
-            ],
-          },
-          asOf: AS_OF,
-        }),
-      ],
-    });
-    const list = await until(() => document.querySelector('ul.hh-cards[aria-label="For you"]'));
-    expect(list.getAttribute('aria-label')).toBe('For you');
-    await until(() => list.querySelectorAll(':scope > li').length === 3 || null);
-    const text = list.textContent ?? '';
-    // review P0 point 4: "Offers for you" is gone (its slot is kept for "Your schemes")
-    expect(text).not.toContain('Offers for you');
-    expect(text).not.toContain('Nimbus Pad 11');
-    expect(text).toContain('Buy again');
-    expect(text).not.toContain('Buy it again');
-    expect(text).toContain('Outstanding due');
-    expect(text).toContain('₹2,000.00');
-    expect(text).toContain('Due this week');
-    expect(text).toContain('₹1,200.00 overdue');
-    expect(text).toContain('Wish List');
-    // Deliveries is off and there are no orders: no such cards, never an empty one.
-    expect(text).not.toContain('Deliveries');
-    expect(text).not.toContain('Your orders');
-  });
-
-  it('review P0 4: the offer pick is never shown, for a Viewer either', async () => {
-    await open(me({ role: 'viewer' }), {
-      [`GET ${HOME_HERO_PATH}`]: [heroReply([banner(1)], plainCard(7, { name: 'Nimbus Pad 11' }))],
-      'GET /catalogue/home': [catHome({ boughtBefore: [card(3, { name: 'Nimbus Book 3' })] })],
-    });
-    const list = await screen.findByRole('list', { name: 'For you' });
-    await waitFor(() => expect(list.textContent).toContain('Buy again'));
-    expect(list.textContent).not.toContain('Nimbus Pad 11');
-    expect(list.textContent).not.toContain('Offers for you');
   });
 
   it('Ruling 433 (point 76): Buy again as four photos with labels; Your orders with its items', () => {

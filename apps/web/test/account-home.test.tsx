@@ -54,25 +54,27 @@ async function signedIn(m: Me = me()) {
   return userEvent.setup();
 }
 
-const figures = () => screen.getByRole('region', { name: 'Your account' });
+const figures = () => screen.getByRole('region', { name: 'Total Receivable' });
 const nav = () => within(screen.getByRole('navigation', { name: 'Main' }));
 
 describe('home', () => {
-  it('home shows one compact account card: total and overdue, no band or cards', async () => {
+  it('home shows one Total Receivable card: total and overdue, no band or cards', async () => {
     f.api({ 'GET /account/summary': [summary()] });
     await signedIn();
     await waitFor(() => expect(figures()).toHaveTextContent('₹1,23,456.78 Dr'));
     const box = figures();
-    // one label in two lines: "Total Receivable", then a small "(incl. cheques in hand)"
-    const lead = within(box).getByText(/^Total Receivable/);
-    expect(lead).toHaveTextContent('Total Receivable (incl. cheques in hand)');
-    expect(within(lead).getByText('(incl. cheques in hand)')).toHaveClass('fig-sub');
+    // Home preview (11-12-2026): the card's heading is always "Total Receivable" (never
+    // "Outstanding due"), the figure big, "incl. cheques in hand" under it; the top opens Outstanding
+    expect(within(box).getByRole('heading', { level: 2 })).toHaveTextContent('Total Receivable');
+    expect(box).toHaveTextContent('incl. cheques in hand · amounts include GST');
+    expect(box).not.toHaveTextContent(/Outstanding due/);
     // Ruling R17: the H1 names the page; the firm is in the bar
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Home');
     // Ruling 127: overdue in red, a link to Outstanding, and nothing else of the old band
-    const overdue = within(box).getByText('Overdue').closest('div');
-    expect(overdue).toHaveClass('is-bad');
-    expect(overdue).toHaveTextContent('₹45,000.00');
+    const overdue = within(box)
+      .getByText(/overdue$/)
+      .closest('.rcv-od');
+    expect(overdue).toHaveTextContent('₹45,000.00 overdue');
     expect(within(box).getByRole('link', { name: 'View outstanding' })).toHaveAttribute(
       'href',
       '#outstanding',
@@ -158,7 +160,7 @@ describe('home', () => {
         'Your account figures are being refreshed. They were last updated 18-11-2026 18:10.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Total Receivable' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/₹/);
   });
 
@@ -277,7 +279,7 @@ describe('home', () => {
         'Your account figures are being refreshed. They were last updated 20-11-2026 11:15.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Your account' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Total Receivable' })).toBeNull();
     expect(f.sent('GET', '/account/summary')).toHaveLength(2);
   });
 

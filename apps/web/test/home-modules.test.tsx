@@ -242,7 +242,7 @@ const region = (name: string) => screen.getByRole('region', { name });
 describe('home modules', () => {
   it('home is shop first: the rails, then one compact account card (Ruling 127)', async () => {
     await openAs('owner', { 'GET /catalogue/home': [catHome({ offers: [offerCard(1)] })] });
-    const acct = await screen.findByRole('region', { name: 'Your account' });
+    const acct = await screen.findByRole('region', { name: 'Total Receivable' });
     await screen.findByRole('region', { name: 'Shop by category' });
     const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     // Ruling 344: no brand offer rail on Home, even with live offers. Review P1 points 7, 8:
@@ -251,13 +251,13 @@ describe('home modules', () => {
       'Buy again',
       'Shop by category',
       'New launches',
-      'Your account',
+      'Total Receivable',
     ]);
     expect(screen.queryByRole('region', { name: 'Your documents this month' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Recent documents' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Open bills' })).toBeNull();
     expect(acct).toHaveTextContent('₹85,000.00 Dr');
-    expect(acct).toHaveTextContent('Overdue₹80,000.00');
+    expect(acct).toHaveTextContent('₹80,000.00 overdue');
     // the band, its ageing bar and its four number cards are on Outstanding, not Home
     expect(screen.queryByRole('region', { name: 'Ageing of what is owed' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'At a glance' })).toBeNull();
@@ -364,7 +364,7 @@ describe('home modules', () => {
     const order = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     // lower on Home: after the rails, just before the account card
     expect(order.indexOf('Shop by brand')).toBeGreaterThan(order.indexOf('Bundles'));
-    expect(order.indexOf('Your account')).toBe(order.indexOf('Shop by brand') + 1);
+    expect(order.indexOf('Total Receivable')).toBe(order.indexOf('Shop by brand') + 1);
     expect(
       within(brands)
         .getAllByRole('link')
@@ -383,7 +383,7 @@ describe('home modules', () => {
     expect(bundles.querySelector('.ht-lead')).toBeNull();
     expect(within(bundles).getAllByRole('listitem')).toHaveLength(1);
     // Your account: overdue, so a red status edge; its open bills carry their status edge
-    expect(region('Your account')).toHaveClass('is-bad');
+    expect(region('Total Receivable')).toHaveClass('is-bad');
     expect(
       (await screen.findByRole('region', { name: 'Oldest open bills' })).querySelector(
         '.due-card.is-overdue',
@@ -435,10 +435,10 @@ describe('home modules', () => {
         catHome({ categories: [], newLaunches: [], boughtBefore: [], offers: [], bundles: [] }),
       ],
     });
-    await screen.findByRole('region', { name: 'Your account' });
+    await screen.findByRole('region', { name: 'Total Receivable' });
     await waitFor(() => expect(f.sent('GET', '/catalogue/home')).toHaveLength(1));
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Your account');
+    expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Total Receivable');
     expect(document.body.textContent).not.toMatch(/coming soon|soon/i);
   });
 
@@ -482,7 +482,7 @@ describe('home modules', () => {
 
   it('review P1 point 7: the account card holds the three oldest owed bills, overdue first', async () => {
     await openAs('owner');
-    const acct = await screen.findByRole('region', { name: 'Your account' });
+    const acct = await screen.findByRole('region', { name: 'Total Receivable' });
     const due = within(acct).getByRole('region', { name: 'Oldest open bills' });
     const cards = await within(due).findAllByRole('listitem');
     expect(cards).toHaveLength(3);
@@ -492,7 +492,7 @@ describe('home modules', () => {
     expect(cards[2]).toHaveTextContent('Due in 5 d');
     // the figures are the API's, split as Outstanding (Ruling 431(k)): no new sum
     expect(acct).toHaveTextContent('₹85,000.00 Dr');
-    expect(acct).toHaveTextContent('Overdue₹80,000.00');
+    expect(acct).toHaveTextContent('₹80,000.00 overdue');
     // one link to Outstanding: "Show all N" when there are more than three
     expect(within(acct).getByRole('link', { name: 'Show all 5 open items' })).toHaveAttribute(
       'href',
@@ -508,7 +508,7 @@ describe('home modules', () => {
   it('review P1 point 7: no documents modules on Home, for any role, and no ledger anywhere', async () => {
     for (const role of ROLES) {
       await openAs(role);
-      await screen.findByRole('region', { name: 'Your account' });
+      await screen.findByRole('region', { name: 'Total Receivable' });
       expect(screen.queryByRole('region', { name: 'Your documents this month' }), role).toBeNull();
       expect(screen.queryByRole('region', { name: 'Recent documents' }), role).toBeNull();
       expect(f.sent('GET', MONTH), role).toHaveLength(0);

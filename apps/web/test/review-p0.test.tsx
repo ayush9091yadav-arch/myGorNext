@@ -64,7 +64,7 @@ describe('review P0 63: /me refused as busy', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     // signed in on the second ask
     await waitFor(() => expect(f.sent('GET', '/me')).toHaveLength(2));
-    await screen.findByRole('navigation', { name: 'Shortcuts' });
+    await screen.findByRole('navigation', { name: 'Main' });
   });
 });
 

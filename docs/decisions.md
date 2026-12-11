@@ -4615,8 +4615,11 @@ the rule that myGroNext says "store". The sheet's other words are unchanged.
 the one **Total Receivable** card (never "Outstanding due") is the last block of Home, merged with
 the old account card, with the orders' one line in it.
 
-(c) The round shortcut row is gone from the app's Home; every place it opened stays reachable
-(Home sections, Shop, You). The web keeps its row and hero cards for now.
+(c) The round shortcut row is gone from Home (app and web), and on the web the five summary
+cards under the hero (Buy again, Outstanding due, Your orders, Deliveries, Wish List) too. Every
+place they opened stays reachable (Home sections, Shop, You; on the web the top bar and its nav
+row). The web's Total Receivable card is the last block of Home, beside the GroNext team, as the
+app's. Text links on Home are ink on both.
 
 (d) Wide windows: the slides are capped (app: at most about 540 pt wide, up to 225 pt tall, so a
 tablet shows two and a peek; web: two side by side from 1200 px, 260 px tall), never one banner

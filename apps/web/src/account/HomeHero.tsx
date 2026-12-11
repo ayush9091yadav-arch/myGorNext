@@ -10,23 +10,14 @@ import {
   BANNER_AUTO_MS,
   cardTitle,
   modelText,
-  DocumentsResponse,
   HOME_HERO_PATH,
   HomeHero as HomeHeroResponse,
-  OrdersResponse,
-  OutstandingResponse,
-  WishlistResponse,
   bannerAutoAdvance,
-  can,
   dayMonth,
   gridLabel,
-  heroCards,
-  openSplit,
   cardBand,
   heroArtSrc,
-  istToday,
   nextBanner,
-  shortcutsFor,
   type BannerTarget,
   heroCardKey,
   type HeroCard,
@@ -42,9 +33,8 @@ import {
 import { API_BASE } from '../api/client';
 import { BrandLogo, artSrc } from '../catalogue/BrandLogo';
 import { CardPrice, Photo, WordClamp } from '../catalogue/ProductCard';
-import { listHash, offersHash, productHash, useCatalogueHome } from '../catalogue/useCatalogue';
-import { orderingOf } from '../orders/cart';
-import { useMe } from '../session';
+import { listHash, offersHash, productHash } from '../catalogue/useCatalogue';
+
 import { recordUsage } from '../usage';
 import { formatInr } from './format';
 import { Icon, type IconName } from './icons';
@@ -596,103 +586,27 @@ export function shortcutPhotos(): Partial<Record<Shortcut['key'], string | null>
 }
 
 /**
- * The hero with its reads: the banners (one read; its "Offers for you" pick is no longer shown), the Home rails' read
- * (shared with the rails below), invoices of the last 30 days (deliveries), Outstanding (its
- * buckets: open documents only), Your orders, and the Wish List. Each part shows only with data.
+ * Home preview (11-12-2026, as the app): the hero is the brand-creative slides only. The shortcut
+ * row and the summary cards (Buy again, Outstanding due, Your orders, Deliveries, Wish List) are
+ * gone from Home: the navigation bar opens each of those places, and the Total Receivable card at
+ * the end of Home carries the money and the orders' line.
  */
 export function HomeHero() {
-  const me = useMe();
-  const role = me.role;
-  const now = new Date();
-  const today = istToday(now);
-  const from = istToday(new Date(now.getTime() - 30 * 86_400_000));
-  const ordering = orderingOf(me);
-  const mayCredit = can(role, 'credit.view');
-  const mayDocs = can(role, 'documents.list') && me.features.deliveries;
-
   const qh = useAccountQuery(HOME_HERO_PATH, HomeHeroResponse);
-  const qc = useCatalogueHome();
-  const qi = useAccountQuery(
-    mayDocs ? `/documents?type=IN&from=${from}&to=${today}` : null,
-    DocumentsResponse,
-  );
-  const qo = useAccountQuery(mayCredit ? '/account/outstanding' : null, OutstandingResponse);
-  const qr = useAccountQuery(ordering.view ? '/orders' : null, OrdersResponse);
-  const qw = useAccountQuery('/wishlist', WishlistResponse);
-
-  const h = qh.state === 'ok' ? qh.data : undefined;
-  const d = qc.state === 'ok' ? qc.data : undefined;
-  const wish = qw.state === 'ok' ? qw.data?.items : undefined;
-  const firstWish = wish?.[0];
-
-  const waiting =
-    qr.state === 'ok' && qr.data
-      ? qr.data.items.filter((x) => x.state === 'received' || x.state === 'part_approved')
-      : null;
-  const newestWaiting = waiting?.reduce<(typeof waiting)[number] | undefined>(
-    (a, x) => (a === undefined || x.createdAt > a.createdAt ? x : a),
-    undefined,
-  );
-  const cards = heroCards({
-    invoices: qi.state === 'ok' && qi.data ? qi.data.items : null,
-    showEmpty: true,
-    boughtBefore: d?.boughtBefore ?? null,
-    // review P0 point 51: Outstanding's own rule (gross by group, credits on their own line)
-    outstanding:
-      qo.state === 'ok' && qo.data
-        ? (({ overdue, week }) => ({ overdue, dueIn7: week }))(openSplit(qo.data.items, today))
-        : null,
-    ordersWaiting: waiting === null ? null : waiting.length,
-    ordersPhotos: newestWaiting?.photos ?? [],
-    wish:
-      firstWish === undefined
-        ? wish === undefined
-          ? null
-          : { count: 0, first: { id: null, name: '', photo: null } }
-        : {
-            count: wish?.length ?? 0,
-            first: {
-              id: firstWish.product.id,
-              name: firstWish.product.name,
-              photo: firstWish.product.photo,
-            },
-          },
-  });
-  // Fable check 2: while the cards' reads load, the row holds four grey cards (never one lone
-  // card that the others then push aside)
-  const cardsLoading = [qc, qi, qo, qr, qw].some((q) => q.state === 'loading');
-  const row = cardsLoading ? <HeroCardsLoading /> : <HeroCards cards={cards} />;
-  const photos = shortcutPhotos();
-  const tiles = shortcutsFor({
-    catalogue: can(role, 'catalogue.view'),
-    orders: ordering.view,
-    outstanding: mayCredit,
-    letters: can(role, 'letters.view'),
-    bundles: me.features.bundles === true,
-  }).map((s) => ({ ...s, photo: photos[s.key] ?? null }));
-  const banners = h?.banners ?? [];
-
+  const banners = qh.state === 'ok' ? (qh.data?.banners ?? []) : [];
   return (
     <div className="hh">
-      <ShortcutRow tiles={tiles} />
       {qh.state === 'loading' ? (
-        /* Ruling 433 (review point 13): the hero's box while its banners load (one size, the
-           --hero-* tokens), the cards over its foot as they will sit */
-        <div className="hh-stage" aria-busy="true">
-          <div className="hh-carousel">
-            <SkeletonBlock className="hh-skel" />
+        /* the slides' box while the banners load (one slide's size) */
+        <div className="hh-stage is-v2" aria-busy="true">
+          <div className="hh-carousel hh-v2">
+            <SkeletonBlock className="hh-skel hh2-skel" />
           </div>
-          {row}
-        </div>
-      ) : banners.length > 0 ? (
-        <div className="hh-stage is-v2">
-          <BannerCarousel banners={banners} />
-          {row}
         </div>
       ) : (
-        cards.length > 0 && (
-          <div className="hh-stage is-flat">
-            <HeroCards cards={cards} />
+        banners.length > 0 && (
+          <div className="hh-stage is-v2">
+            <BannerCarousel banners={banners} />
           </div>
         )
       )}

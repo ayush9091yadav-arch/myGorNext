@@ -83,7 +83,7 @@ Home shows, from the top:
 
 The round shortcut buttons that used to sit at the top are gone; everything they opened is still one tap away: Buy
 again and New launches on Home and in Shop, Orders, Outstanding, Letters and Wish List under **You**, customer offers
-in Shop.
+in Shop. On a computer (the web), the bar at the top opens Orders, Outstanding, Documents, Buy again and Wish List.
 
 At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar; the open
 tab has a light amber pill). The number on **Cart** is the number of

@@ -59,7 +59,7 @@ describe('point 13: the Home skeleton keeps the hero and the account card', () =
   it('while loading: a hero box of the hero size and the account card as blocks, no loading line', async () => {
     await open('#home', me(), [[/^GET /, NEVER]]);
     await waitFor(() => expect(document.querySelector('.hh-skel')).not.toBeNull());
-    const card = screen.getByRole('region', { name: 'Your account, loading' });
+    const card = screen.getByRole('region', { name: 'Total Receivable, loading' });
     expect(card).toHaveAttribute('aria-busy', 'true');
     expect(card.querySelectorAll('.sk').length).toBeGreaterThan(4);
     // the words are for screen readers only, not a visible line

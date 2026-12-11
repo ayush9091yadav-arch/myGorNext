@@ -5,6 +5,8 @@ import {
   LOGIN_SLIDES_PATH,
   LoginSlides,
   accountCardLines,
+  ordersLine,
+  OrdersResponse,
   OutstandingResponse,
   dueBadge,
   istToday,
@@ -23,7 +25,6 @@ import { AccountNotice, AsOf } from './AsOf';
 import { formatDmy, formatInr } from './format';
 import { Icon } from './icons';
 import { Amount } from './Amount';
-import { TotalOutstandingLabel } from './Outstanding';
 import { CountLink, SectionHeader, Skeleton, StatusBadge, TypeChip, cx } from './ui';
 import { SkeletonBlock } from './Skeleton';
 import { TeamModule } from './Team';
@@ -31,6 +32,8 @@ import { LettersStrip } from './Letters';
 import { HomeSchemes } from '../schemes/Schemes';
 import { useDocumentOpener } from './openDocument';
 import { useAccountQuery } from './useAccountQuery';
+import { orderingOf } from '../orders/cart';
+import { useMe } from '../session';
 
 /**
  * C9: an open document still owed, with its due badge. Ruling 385: with `onOpen` (an IN / CN /
@@ -133,51 +136,83 @@ function OfferRail() {
 export const HOME_BILLS = 3;
 
 /**
- * The account card on Home (Ruling 127; review P1 point 7 merges "Open bills" into it), in
- * Ruling 431(k)'s wording as Outstanding reads it: with credits waiting, "Bills", "Less credits
- * to adjust", giving "Total Receivable"; then the overdue part of the bills in red when there is
- * any (accountCardLines: no new arithmetic). Then the three oldest open bills and a link to
- * Outstanding. Quiet on purpose; the ageing bar and the number cards live on Outstanding.
+ * Home preview (11-12-2026, as the app): the Total Receivable card, the last block of Home (one
+ * card; the summary cards under the hero are gone). Always "Total Receivable", never "Outstanding
+ * due": the figure with Dr/Cr (cheques in hand included), the bills and credits lines when credits
+ * wait (Ruling 431(k)), "₹X overdue" in red when any, "₹Y due in 7 days", a thin ageing bar, the
+ * orders' one line, then the three oldest open bills and one link to Outstanding.
  */
-function AccountCard({
+function ReceivableCard({
   s,
   split,
   bills,
   open = 0,
+  orders,
 }: {
-  /** Open bills in all: more than the three shown makes the link "Show all N open items". */
-  open?: number;
   s: AccountSummary;
   /** Review P0 point 51: with the open items read, Outstanding's own rule. */
-  split: { overdue: string; credits: string; total: string } | null;
+  split: { overdue: string; week: string; later: string; credits: string; total: string } | null;
   bills: ReactNode;
+  /** Open bills in all: more than the three shown makes the link "Show all N open items". */
+  open?: number;
+  /** "2 awaiting approval · 1 on the way", or null (nothing to say, or no ordering). */
+  orders: string | null;
 }) {
-  const lines = accountCardLines(s, split);
-  const overdue = lines.some((l) => l.bad);
+  const extra = accountCardLines(s, split).filter((l) => l.key === 'bills' || l.key === 'credits');
+  const overdue = split ? split.overdue : s.overdue;
+  const week = split ? split.week : s.dueIn7;
+  const od = Number(toPaise(overdue));
+  const wk = Number(toPaise(week));
+  const later = split ? Number(toPaise(split.later)) : 0;
+  const owed = Math.max(1, od + wk + later);
   return (
-    <section className={cx('mod acct-mod', overdue ? 'is-bad' : 'is-ok')} aria-labelledby="h-acct">
-      <SectionHeader id="h-acct" title="Your account" />
-      <dl className="acct-sum">
-        {lines.map((l) => (
-          <div
-            key={l.key}
-            className={cx(
-              'acct-line',
-              l.bad && 'is-bad',
-              l.credit && 'is-credit',
-              l.total && 'is-total',
-            )}
-          >
-            <dt>{l.total ? <TotalOutstandingLabel /> : l.label}</dt>
-            <dd className="acct-fig">
-              {l.credit ? `−${formatInr(l.money)}` : <Amount value={l.money} drcr={l.total} />}
-            </dd>
-          </div>
+    <section
+      className={cx('mod acct-mod rcv', od > 0 ? 'is-bad' : 'is-ok')}
+      aria-labelledby="h-acct"
+    >
+      <a className="rcv-top" href="#outstanding">
+        <h2 id="h-acct" className="rcv-label">
+          Total Receivable
+          <Icon name="chevron" size={16} />
+        </h2>
+        <span className="rcv-fig">
+          <Amount value={s.outstanding} drcr />
+        </span>
+        <span className="rcv-note">incl. cheques in hand · amounts include GST</span>
+        {extra.map((l) => (
+          <span key={l.key} className="rcv-line">
+            <span>{l.label}</span>
+            <b>{l.credit ? `−${formatInr(l.money)}` : formatInr(l.money)}</b>
+          </span>
         ))}
-      </dl>
-      <p className="acct-gst">Amounts include GST</p>
+        {(od > 0 || wk > 0) && (
+          <span className="rcv-due">
+            {od > 0 && (
+              <span className="rcv-od">
+                <b>{formatInr(overdue)}</b> overdue
+              </span>
+            )}
+            {wk > 0 && (
+              <span className="rcv-wk">
+                <b>{formatInr(week)}</b> due in 7 days
+              </span>
+            )}
+          </span>
+        )}
+        <span className="rcv-bar" aria-hidden="true">
+          {od > 0 && <i className="is-od" style={{ flexGrow: od / owed }} />}
+          {wk > 0 && <i className="is-wk" style={{ flexGrow: wk / owed }} />}
+          <i style={{ flexGrow: later / owed }} />
+        </span>
+      </a>
+      {orders !== null && (
+        <a className="rcv-orders" href="#orders">
+          <Icon name="orders" size={18} />
+          <span>{orders}</span>
+          <Icon name="chevron" size={16} />
+        </a>
+      )}
       {bills}
-      {/* one link to Outstanding (Fable 24-11: was "Show all N open items" and "View outstanding") */}
       <CountLink href="#outstanding">
         {open > HOME_BILLS ? `Show all ${open} open items` : 'View outstanding'}
       </CountLink>
@@ -192,8 +227,12 @@ function AccountCard({
  */
 export function AccountCardSkeleton() {
   return (
-    <section className="mod acct-mod acct-skel" aria-busy="true" aria-label="Your account, loading">
-      <SectionHeader id="h-acct-sk" title="Your account" />
+    <section
+      className="mod acct-mod acct-skel"
+      aria-busy="true"
+      aria-label="Total Receivable, loading"
+    >
+      <SectionHeader id="h-acct-sk" title="Total Receivable" />
       <span className="sr-only" role="status">
         Loading your account figures…
       </span>
@@ -228,6 +267,10 @@ export function Home() {
   const today = istToday(now);
 
   const q = useAccountQuery('/account/summary', AccountSummaryResponse);
+  // Home preview (11-12-2026): the orders' one line in the Total Receivable card
+  const ordering = orderingOf(useMe());
+  const qr = useAccountQuery(ordering.view ? '/orders' : null, OrdersResponse);
+  const orderList = qr.state === 'ok' && qr.data ? qr.data.items : null;
   const qo = useAccountQuery('/account/outstanding', OutstandingResponse);
 
   const s = q.state === 'ok' ? q.data : undefined;
@@ -288,7 +331,7 @@ export function Home() {
         {(q.state === 'error' || q.state === 'not_found') && (
           <div className="home-grid">
             <section className="mod acct-mod" aria-labelledby="h-acct">
-              <SectionHeader id="h-acct" title="Your account" />
+              <SectionHeader id="h-acct" title="Total Receivable" />
               <AccountNotice q={q} level={3} />
             </section>
           </div>
@@ -296,11 +339,12 @@ export function Home() {
         {(q.state === 'ok' || q.state === 'loading') && (
           <div className="home-grid">
             {s && q.asOf && (
-              <AccountCard
+              <ReceivableCard
                 s={s}
                 split={o ? openSplit(o.items, today) : null}
                 bills={bills}
                 open={owed.length}
+                orders={orderList ? ordersLine(orderList) : null}
               />
             )}
             {q.state === 'loading' && <AccountCardSkeleton />}

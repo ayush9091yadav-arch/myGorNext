@@ -192,3 +192,18 @@ export const CATEGORY_TILES_PHONE = 6;
 export function categoryTilesPhone(cats: readonly CategoryTile[]): CategoryType[] {
   return uniqueGroups(cats.flatMap(typesOf).sort(byModels)).slice(0, CATEGORY_TILES_PHONE);
 }
+
+/**
+ * Home preview (11-12-2026): the orders' one line in the Total Receivable card: "2 awaiting
+ * approval · 1 on the way" (on the way: dispatched, a delivery); a part with nothing is left out;
+ * null when there is nothing to say. App and web.
+ */
+export function ordersLine(list: readonly { state: string }[]): string | null {
+  const waiting = list.filter((x) => x.state === 'received' || x.state === 'part_approved').length;
+  const moving = list.filter((x) => x.state === 'dispatched').length;
+  const parts = [
+    ...(waiting > 0 ? [`${waiting} awaiting approval`] : []),
+    ...(moving > 0 ? [`${moving} on the way`] : []),
+  ];
+  return parts.length > 0 ? parts.join(' · ') : null;
+}

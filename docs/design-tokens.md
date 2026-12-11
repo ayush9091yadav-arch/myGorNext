@@ -65,6 +65,9 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
   side by side in the page column, 260 px tall, with round previous/next arrows (40 px) at the
   column's edges. The ground is `slideTone` from `@mygronext/shared` (`hero-creative.ts`), shared
   with the app. This replaces Ruling 433's 320/340/420 px light stages for the preview.
+- Web Home (preview): `.page.home` sets `--link` to `--ink-900`, and "See all", the card link
+  and Report a problem are ink. The Total Receivable card (`.rcv-*` in `home-hero.css`): radius
+  20, figure 32 px, overdue `--red-700`, ageing bar 6 px (`--red-700`, `--ink-500`, `--line-200`).
 - `tabBar`: iOS shows a floating pill bar (16 pt side inset, 32 pt radius, `glass`
   `rgba(255,255,255,0.88)` with a `glassEdge` hairline), the open tab a filled icon on an amber pill
   (`onPill` `#FBE3A9`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
