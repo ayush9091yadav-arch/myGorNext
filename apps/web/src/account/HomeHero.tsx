@@ -25,6 +25,8 @@ import {
   type HomeBanner,
   type Shortcut,
   amountLead,
+  boughtName,
+  can,
   brandLogo,
   slideBrandSlug,
   slideLook,
@@ -41,6 +43,8 @@ import { Icon, type IconName } from './icons';
 import { SkeletonBlock } from './Skeleton';
 import { cx } from './ui';
 import { useAccountQuery } from './useAccountQuery';
+import { useMe } from '../session';
+import { orderingOf } from '../orders/cart';
 import './home-hero.css';
 
 /**
@@ -97,6 +101,60 @@ const SHORTCUT_ICON: Record<Shortcut['key'], IconName> = {
   letters: 'documents',
   brands: 'brands',
 };
+
+/** One quick link under the Home band (as the app's QuickRow). */
+export interface QuickLink {
+  key: 'bought' | 'orders' | 'receivable' | 'letters' | 'new';
+  label: string;
+  href: string;
+  icon: IconName;
+}
+
+/**
+ * Android review (owner 11-12-2026, "should we add this?" - yes; the app and the web): the
+ * compact quick links back on Home: Buy again, Orders, Total Receivable, Letters, New launches,
+ * each only for a person who may open it.
+ */
+export function quickLinks(may: {
+  catalogue: boolean;
+  order: boolean;
+  orders: boolean;
+  receivable: boolean;
+  letters: boolean;
+}): QuickLink[] {
+  const out: QuickLink[] = [];
+  if (may.catalogue)
+    out.push({ key: 'bought', label: boughtName(may.order), href: '#bought', icon: 'repeat' });
+  if (may.orders) out.push({ key: 'orders', label: 'Orders', href: '#orders', icon: 'orders' });
+  if (may.receivable)
+    out.push({ key: 'receivable', label: 'Total Receivable', href: '#outstanding', icon: 'dues' });
+  if (may.letters)
+    out.push({ key: 'letters', label: 'Letters', href: '#letters', icon: 'documents' });
+  if (may.catalogue)
+    out.push({ key: 'new', label: 'New launches', href: listHash({ new: '1' }), icon: 'sparkle' });
+  return out;
+}
+
+/** The compact quick-link row: 44 px light-grey circles, one-line labels, scrolls sideways. */
+export function QuickRow({ links }: { links: readonly QuickLink[] }) {
+  if (links.length === 0) return null;
+  return (
+    <nav className="hh-shortcuts hh-quick" aria-label="Quick links">
+      <ul>
+        {links.map((l) => (
+          <li key={l.key}>
+            <a href={l.href}>
+              <span className="hh-circle">
+                <Icon name={l.icon} size={22} />
+              </span>
+              <span className="hh-label">{l.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 /** The round shortcut row. */
 export function ShortcutRow({
@@ -594,8 +652,19 @@ export function shortcutPhotos(): Partial<Record<Shortcut['key'], string | null>
 export function HomeHero() {
   const qh = useAccountQuery(HOME_HERO_PATH, HomeHeroResponse);
   const banners = qh.state === 'ok' ? (qh.data?.banners ?? []) : [];
+  const me = useMe();
+  const ordering = orderingOf(me);
   return (
     <div className="hh">
+      <QuickRow
+        links={quickLinks({
+          catalogue: can(me.role, 'catalogue.view'),
+          order: ordering.place,
+          orders: ordering.view,
+          receivable: true,
+          letters: can(me.role, 'letters.view'),
+        })}
+      />
       {qh.state === 'loading' ? (
         /* the slides' box while the banners load (one slide's size) */
         <div className="hh-stage is-v2" aria-busy="true">
