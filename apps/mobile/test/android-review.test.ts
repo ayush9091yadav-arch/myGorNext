@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { rnMock } from './rn-shim';
 
 // Android review (owner 11-12-2026): shape ripple, quick links, compact Home tiles, the sheet.
-vi.mock('react-native', () => rnMock());
+vi.mock('react-native', () => ({ ...rnMock(), processColor: (c: unknown) => c }));
 vi.mock('react-native-svg', () => ({
   default: 'Svg',
   Path: 'Path',
@@ -27,6 +27,17 @@ describe('press feedback keeps the control shape', () => {
     });
     expect(rippleCorners({ padding: 4 })).toBeNull();
     expect(rippleCorners(undefined)).toBeNull();
+  });
+
+  it('never sends a null number to the native ripple (a null rippleRadius crashed the app)', async () => {
+    const { rippleNative } = await import('../src/ui/Press');
+    const plain = rippleNative({ color: '#00000014' });
+    expect(plain).not.toHaveProperty('rippleRadius');
+    expect(plain).not.toHaveProperty('alpha');
+    expect(Object.values(plain)).not.toContain(null);
+    expect(plain['type']).toBe('RippleAndroid');
+    expect(plain['borderless']).toBe(false);
+    expect(rippleNative({ color: '#00000014', radius: 20 })['rippleRadius']).toBe(20);
   });
   it('the Android tab bar is Material 3: 80 dp tab, 64 x 32 indicator that grows, ripple in the pill', () => {
     const src = read('account/TabBar.tsx');

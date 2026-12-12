@@ -102,6 +102,23 @@ type RippleConfig = PressableAndroidRippleConfig;
 export const NO_RIPPLE: PressableAndroidRippleConfig = { color: 'transparent' };
 
 /**
+ * The native ripple description (as React Native's Pressable sends it). Android review
+ * 11-12-2026: a key the native side reads as a number must be left out when unset, never null:
+ * `rippleRadius: null` threw in ReactDrawableHelper (getDouble on null) and took the app down on
+ * its first screen. Pure, for tests.
+ */
+export function rippleNative(ripple: RippleConfig): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    type: 'RippleAndroid',
+    color: processColor(ripple.color ?? RIPPLE.color),
+    borderless: false,
+  };
+  if (typeof ripple.radius === 'number') out['rippleRadius'] = ripple.radius;
+  if (typeof ripple.alpha === 'number') out['alpha'] = ripple.alpha;
+  return out;
+}
+
+/**
  * A rounded control's Android ripple: a layer over the control, clipped to its corners, whose
  * pressed state follows the press (hotspot at the finger). Null when it cannot apply (not Android,
  * a square control, a borderless ripple, no renderer, or the host commands are missing), and the
@@ -136,13 +153,7 @@ export function useShapeRipple(
   // the layer sits inside the border, so its corners are the radius less the border
   const inner: Corners = {};
   for (const [k, v] of Object.entries(corners)) inner[k as keyof Corners] = Math.max(0, v - bw);
-  const native = {
-    type: 'RippleAndroid',
-    color: processColor(ripple.color ?? RIPPLE.color),
-    borderless: false,
-    rippleRadius: ripple.radius ?? null,
-    alpha: null,
-  };
+  const native = rippleNative(ripple);
   const layer = (
     <View
       key="shape-ripple"
