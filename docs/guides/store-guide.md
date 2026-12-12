@@ -125,7 +125,7 @@ The product page shows photos, the key specs and the offers on that product.
 - The main specs are near the top. Tap **All specifications** to jump to the full table.
 - **Offers for your customer** shows the offers as cards, with **Explain to customer** and **Share card**.
 - The bar at the bottom, just above the tabs, has the quantity and **Add to cart** (or **Ask the price** when there is no price). After you add, "Added to cart · View cart" shows for a moment.
-- **Similar products** and **More from** the brand are at the end. **Report an issue with this product** is the small link at the very bottom.
+- **Similar products** and **More from** the brand are at the end; they load together with the product, a grey placeholder showing for a moment until they arrive. **Report an issue with this product** is the small link at the very bottom.
 
 On the web, **Shop by brand** on Home shows every brand, A to Z. Tap a brand to open its store.
 

@@ -1,5 +1,6 @@
 import { CATEGORY_NAMES, type Product, type ProductCard } from './catalogue.js';
 import { underItems, underRails, type LandingRail } from './shop-landing.js';
+import { productsPath } from './catalogue-view.js';
 
 /**
  * The product page's own parts (Ruling 387, owner 23-11-2026: "this is empty"), worked out
@@ -104,6 +105,24 @@ export function brandSlugOf(
 ): string | null {
   const b = brand.trim().toLowerCase();
   return brands.find((x) => x.name.trim().toLowerCase() === b)?.slug ?? null;
+}
+
+/**
+ * Product page rails (owner 12-12-2026, "this part takes time to load"): the brand's slug for
+ * "More from <brand>". The product read carries it (Ruling 418), so the rails need no other read
+ * first; only an older API without it falls back to the item group's list read (its brand facet).
+ */
+export function railBrandSlug(
+  p: Pick<Product, 'brand' | 'brandSlug'>,
+  brands?: readonly { slug: string; name: string }[],
+): string | null {
+  if (p.brandSlug) return p.brandSlug;
+  return brands ? brandSlugOf(brands, p.brand) : null;
+}
+
+/** The item group's list read the rails still need: only when the product has no brand slug. */
+export function railGroupPath(p: Pick<Product, 'brandSlug' | 'group'>): string | null {
+  return p.brandSlug ? null : productsPath({ group: p.group.slug });
 }
 
 /**

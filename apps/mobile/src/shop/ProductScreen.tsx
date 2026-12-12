@@ -1,6 +1,6 @@
 import { foldNext } from '../ui/motion';
 import { EmptyState } from '../ui/EmptyState';
-import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { shareIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
@@ -19,15 +19,16 @@ import {
   benefitCards,
   benefitTitle,
   customerOffers,
-  brandSlugOf,
+  railBrandSlug,
+  railGroupPath,
   formatDmy,
   lastBoughtText,
   gstLine,
   productPath,
+  productsPath,
   productRailItems,
   productRails,
   productSpecs,
-  productsPath,
   seeAllOffers,
   specValue,
   type BenefitCard,
@@ -50,13 +51,13 @@ import { SheetPresence } from '../ui/Sheet';
 import { AboutView, FamilyPicker, Highlights } from './ProductParts';
 import { HpAbout, HpDocuments, HpGoesWith, HpSpecs } from './HpParts';
 import { Icon } from '../account/icons';
-import { useAccountQuery } from '../account/useAccountQuery';
+import { useAccountQuery, type AccountQuery } from '../account/useAccountQuery';
 import { ProductSchemes } from '../schemes/Hints';
 import { isBrandView, useBrandView } from '../brand/brandView';
 import { fontFamily, lift, t } from '../theme';
 import { PageBadges } from './Badges';
 import { mayPrice, type ShopNav, type ShopRoute } from './model';
-import { RailFetch, RailSheet } from './Landing';
+import { RailSheet } from './Landing';
 import { m_, useCatalogueHome } from './ShopScreens';
 import {
   CatalogueNotice,
@@ -68,10 +69,10 @@ import {
   priceView,
 } from './ui';
 import { useUsageView } from '../usage';
-import { SkeletonProductPage } from '../ui/Skeleton';
+import { SkeletonCardRail, SkeletonProductPage } from '../ui/Skeleton';
 import { useContentWidth, useWindow } from '../ui/useLayout';
 import { columnPad, galleryWidth } from '../ui/layout';
-import { SheetPadContext, useSheetPad } from '../account/ui';
+import { SheetPadContext, useCardRow, useSheetPad } from '../account/ui';
 import { ADD_BAR_H, ProductAddBar, ProductTopBar } from '../ordering/ProductBars';
 import { PhotoViewer, ProductGallery } from './ProductGallery';
 import type { ScrollViewInstance } from 'react-native';
@@ -494,22 +495,23 @@ function RecentlyViewed({ p, nav }: { p: Product; nav: ShopNav }) {
  * Ruling 387, hook-free: the rails under a product, stacked: "Similar products", "More from
  * <brand>" (review P1 point 38: no "Customer offers in <group>"). Never the product itself; fewer than 2 cards = no rail.
  * Ruling 415: "Similar products" is the API's spec match (`like`, up to 8, each card with its
- * spec line); the item group's list read (`group`) gives the brand's slug.
+ * spec line); the brand's slug is the product's own (`railBrandSlug`).
  */
 export function ProductRailsView({
   p,
-  group,
+  brandSlug,
   like,
   seen,
   nav,
 }: {
   p: Product;
-  group: ProductsResponse['data'];
+  /** The brand's slug (`railBrandSlug`); null: no "More from <brand>". */
+  brandSlug: string | null;
   like: SimilarResponse['data'];
   seen: Readonly<Record<string, readonly ProductCard[]>>;
   nav: Pick<ShopNav, 'open'>;
 }) {
-  const rails = productRails(p, brandSlugOf(group.facets.brands, p.brand));
+  const rails = productRails(p, brandSlug);
   const items = productRailItems<ProductCard & { why?: string | null }>(
     p,
     rails.map((r) => ({
@@ -534,27 +536,60 @@ export function ProductRailsView({
 }
 
 const NO_SIMILAR: SimilarResponse['data'] = { basis: 'specs', items: [] };
+const NO_SEEN: Readonly<Record<string, readonly ProductCard[]>> = {};
 
-/** The rails' reads (the item group's list for the brand's slug, the similar match), then the view. */
-function ProductRails({ p, nav }: { p: Product; nav: ShopNav }) {
+/** The similar read's path (started by the screen with the product read, owner 12-12-2026). */
+export const similarPath = (id: string): string => `${productPath(id)}/similar`;
+
+/** A rail still loading: its skeleton (heading and cards), the height of the real one. */
+function RailsLoading({ rails }: { rails: number }) {
+  const row = useCardRow(2, 4, 'half');
+  return <SkeletonCardRail cardWidth={row.width} cards={3} rails={rails} action />;
+}
+
+/**
+ * The rails under a product. Owner 12-12-2026 ("this part takes time to load"): no waterfall.
+ * The similar read is started by the screen together with the product read (`like`); the brand
+ * rail's list read and Recently viewed start as soon as the product is in (the brand's slug is
+ * the product's own, Ruling 418: the item group's whole list is read only from an older API
+ * without it). Each rail's place holds a skeleton while its read is on its way, so the page does
+ * not jump when the cards arrive; a failed read only leaves its row out.
+ */
+function ProductRails({
+  p,
+  nav,
+  like: s,
+}: {
+  p: Product;
+  nav: ShopNav;
+  like: AccountQuery<SimilarResponse['data']>;
+}) {
   const brand = useBrandView();
-  const q = useAccountQuery(productsPath({ group: p.group.slug }), ProductsResponse);
-  const group = q.state === 'ok' ? q.data : undefined;
-  const s = useAccountQuery(`/catalogue/products/${p.id}/similar`, SimilarResponse);
-  const [seen, setSeen] = useState<Readonly<Record<string, readonly ProductCard[]>>>({});
-  const report = useCallback((id: string, items: readonly ProductCard[]) => {
-    setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
-  }, []);
-  if (!group || s.state === 'loading') return null;
-  // A failed similar read only leaves that row out.
+  const q = useAccountQuery(railGroupPath(p), ProductsResponse);
+  const brandSlug = railBrandSlug(p, q.state === 'ok' ? q.data?.facets.brands : undefined);
+  const rails = productRails(p, brandSlug);
+  const brandRail = rails.find((r) => r.id === 'brand');
+  const b = useAccountQuery(brandRail ? productsPath(brandRail.query) : null, ProductsResponse);
+  const brandItems = b.state === 'ok' ? b.data?.items : undefined;
+  const seen = useMemo(
+    (): Readonly<Record<string, readonly ProductCard[]>> =>
+      brandItems ? { brand: brandItems } : NO_SEEN,
+    [brandItems],
+  );
   const like = (s.state === 'ok' ? s.data : undefined) ?? NO_SIMILAR;
-  const rails = productRails(p, brandSlugOf(group.facets.brands, p.brand));
+  // still on its way: the similar match, or the brand's list (or, from an older API, the group
+  // list that gives the brand's slug)
+  const brandWait = brandRail ? b.state === 'loading' : q.state === 'loading';
   return (
     <>
-      {rails.map((r) =>
-        r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
+      {s.state === 'loading' ? (
+        <RailsLoading rails={brandWait ? 2 : 1} />
+      ) : (
+        <>
+          <ProductRailsView p={p} brandSlug={brandSlug} like={like} seen={seen} nav={nav} />
+          {brandWait && <RailsLoading rails={1} />}
+        </>
       )}
-      <ProductRailsView p={p} group={group} like={like} seen={seen} nav={nav} />
       {!brand && <RecentlyViewed p={p} nav={nav} />}
     </>
   );
@@ -676,6 +711,8 @@ export function ProductScreen({
   firmPhone?: string;
 }) {
   const q = useAccountQuery(productPath(id), ProductResponse);
+  // Owner 12-12-2026: the similar match is read with the product (not after it), for the rails
+  const like = useAccountQuery(similarPath(id), SimilarResponse);
   // Owner 08-12-2026: a brand login has no Wish List, share card, schemes, issues or team.
   const brand = useBrandView();
   const p = q.state === 'ok' ? q.data : undefined;
@@ -765,7 +802,7 @@ export function ProductScreen({
                 gallery={<ProductGallery p={p} width={galleryW} onZoom={setZoom} />}
               />
             )}
-            {p && <ProductRails p={p} nav={nav} />}
+            {p && <ProductRails p={p} nav={nav} like={like} />}
             {p && !brand && (
               <View style={m_.pad}>
                 <CategoryTeam category={p.category} lead="Need details?" />

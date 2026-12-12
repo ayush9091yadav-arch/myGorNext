@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
+  railBrandSlug,
+  railGroupPath,
   aboutItem,
   brandSlugOf,
   productRailItems,
@@ -139,5 +141,19 @@ describe('product rails (Ruling 387)', () => {
       { id: 'group-offers', items: [priced(2, '1.00'), priced(3, '2.00')] },
     ]);
     expect(out['group-offers']).toEqual([]);
+  });
+});
+
+describe('product page rails without a waterfall (owner 12-12-2026)', () => {
+  const brands = [{ slug: 'asus', name: 'ASUS' }];
+  const group = { slug: 'laptops', name: 'Laptops' };
+  test("the product's own brand slug: no group list read first", () => {
+    expect(railBrandSlug({ brand: 'ASUS', brandSlug: 'asus' })).toBe('asus');
+    expect(railGroupPath({ brandSlug: 'asus', group })).toBeNull();
+  });
+  test('an older API without the slug: the group list read, then its brand facet', () => {
+    expect(railGroupPath({ group })).toBe('/catalogue/products?group=laptops');
+    expect(railBrandSlug({ brand: 'ASUS' })).toBeNull();
+    expect(railBrandSlug({ brand: ' asus ' }, brands)).toBe('asus');
   });
 });

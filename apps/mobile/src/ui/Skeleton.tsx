@@ -149,7 +149,7 @@ function Line({
 }
 
 /** A product card as ProductTile lays it out: the photo box, two name lines, the model, the price. */
-function CardShape({ width }: { width: DimensionValue }) {
+function CardShape({ width, action = false }: { width: DimensionValue; action?: boolean }) {
   return (
     <View style={[k.card, { width }]}>
       <SkeletonBlock radius={r.tile} tone="soft" style={k.cardPhoto} />
@@ -159,6 +159,8 @@ function CardShape({ width }: { width: DimensionValue }) {
         <Line width="46%" />
         <Line width="40%" size={16} lh={24} style={k.cardPrice} />
       </View>
+      {/* a card with the one-unit add (QuickAdd: 36 pt pill, 8 pt above) */}
+      {action && <SkeletonBlock height={36} radius={r.pill} style={k.cardAction} />}
     </View>
   );
 }
@@ -172,10 +174,13 @@ export function SkeletonCardRail({
   cardWidth = 140,
   cards = 3,
   rails = 1,
+  action = false,
 }: {
   cardWidth?: number;
   cards?: number;
   rails?: number;
+  /** The cards carry the one-unit add (the product page's rails), so the height matches. */
+  action?: boolean;
 }) {
   const cw = usePaneContentWidth();
   const pad = useSheetPad();
@@ -187,7 +192,7 @@ export function SkeletonCardRail({
             <SkeletonBlock height={20} width="46%" style={k.head} />
             <View style={[k.rail, cw >= RAIL_BLEED_FROM && { marginRight: -(16 + pad) }]}>
               {Array.from({ length: cards }, (_, i) => (
-                <CardShape key={i} width={cardWidth} />
+                <CardShape key={i} width={cardWidth} action={action} />
               ))}
             </View>
           </SkeletonFade>
@@ -468,6 +473,7 @@ const k = StyleSheet.create({
   cardPhoto: { aspectRatio: 1.25 },
   cardText: { marginTop: 7 },
   cardPrice: { marginTop: 2 },
+  cardAction: { marginTop: 8 },
   gallery: { aspectRatio: 1 },
   gapTop: { marginTop: 12 },
   gapSm: { marginTop: 6 },
