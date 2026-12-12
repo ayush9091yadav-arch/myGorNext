@@ -1259,7 +1259,8 @@ export const u = StyleSheet.create({
     borderColor: t.btnSecondaryEdge,
     backgroundColor: t.btnSecondary,
   },
-  explainOn: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  explainOn: {},
   explainText: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.btnText },
   photoWhite: { backgroundColor: '#FFFFFF' },
   photo: {

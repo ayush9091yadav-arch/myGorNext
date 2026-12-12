@@ -21,19 +21,16 @@ const files = (d: string): string[] =>
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
 
 describe('press feedback on every pressable', () => {
-  it('Android: the Material ripple unless the control has its own; iOS: the dim unless it draws its own', async () => {
-    const { feelProps, RIPPLE, HIGHLIGHT } = await import('../src/ui/Press');
-    expect(feelProps({}, 'android').android_ripple).toEqual(RIPPLE);
+  it('owner 12-12-2026: no grey press tint: no default Android ripple, no iOS dim; a control own ripple stays', async () => {
+    const { feelProps, HIGHLIGHT } = await import('../src/ui/Press');
+    expect(feelProps({}, 'android').android_ripple).toBeUndefined();
     const own = { color: 'red' };
     expect(feelProps({ android_ripple: own }, 'android').android_ripple).toBe(own);
-    const ios = feelProps({ style: { padding: 4 } }, 'ios');
-    const fn = ios.style as (s: { pressed: boolean }) => unknown;
-    expect(flatten(fn({ pressed: true }) as never)).toMatchObject({ padding: 4, ...HIGHLIGHT });
-    expect(flatten(fn({ pressed: false }) as never)).toEqual({ padding: 4 });
-    const drawn = (s: { pressed: boolean }) => ({ opacity: s.pressed ? 0.5 : 1 });
-    expect(feelProps({ style: drawn }, 'ios').style).toBe(drawn);
-    // a disabled control gives no feedback
-    expect(feelProps({ disabled: true }, 'android').android_ripple).toBeUndefined();
+    const style = { padding: 4 };
+    expect(feelProps({ style }, 'ios').style).toBe(style);
+    expect(HIGHLIGHT).toEqual({});
+    const { pressedFx } = await import('../src/ui/ds');
+    expect(pressedFx).toEqual({});
   });
   it('no screen takes Pressable from react-native directly (all through ui/Press)', () => {
     const direct = files(SRC)
@@ -42,7 +39,7 @@ describe('press feedback on every pressable', () => {
         /import \{[^}]*\bPressable\b[^}]*\} from 'react-native'/.test(readFileSync(f, 'utf8')),
       );
     expect(direct).toEqual([]);
-    expect(read('ui/PressScale.tsx')).toMatch(/rest\.android_ripple \?\? RIPPLE/);
+    expect(read('ui/PressScale.tsx')).not.toMatch(/\?\? RIPPLE/);
   });
   it('sideways rows stop quickly after a flick; card rails snap to a card', () => {
     expect(read('ui/Bleed.tsx')).toMatch(/vertical \? null : \{ decelerationRate: 'fast'/);

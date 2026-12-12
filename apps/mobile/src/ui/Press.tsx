@@ -35,21 +35,19 @@ import { loadViewCommands, type ViewCommands } from './viewCommands';
  */
 export const RIPPLE = { color: 'rgba(15,17,17,0.10)', foreground: true } as const;
 
-/** The iOS highlight: the control dims to this while held (UIKit buttons dim much the same). */
-export const HIGHLIGHT: ViewStyle = { opacity: 0.62 };
+/**
+ * The held look. Owner 12-12-2026 ("at all places in android and ios on selection grey tint ...
+ * not looking good ... correct that ... or remove it"): a white card or row dimmed while held
+ * let the grey page show through as a grey square, so nothing dims any more.
+ */
+export const HIGHLIGHT: ViewStyle = {};
 
 /** The props with the platform's press feedback added (pure: for tests and PressScale). */
 export function feelProps(p: PressableProps, os: string = Platform.OS): PressableProps {
-  if (p.disabled === true) return p;
-  if (os === 'android')
-    return p.android_ripple === undefined ? { ...p, android_ripple: RIPPLE } : p;
-  if (typeof p.style === 'function' || p.style === undefined) return p;
-  const own = p.style;
-  return {
-    ...p,
-    style: ({ pressed }: PressableStateCallbackType): StyleProp<ViewStyle> =>
-      pressed ? [own, HIGHLIGHT] : own,
-  };
+  // owner 12-12-2026: no grey press tint anywhere: no default Android ripple (it was square on
+  // most controls) and no iOS dim; a control that sets its own `android_ripple` keeps it
+  void os;
+  return p;
 }
 
 const RADIUS_KEYS = [

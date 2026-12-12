@@ -87,7 +87,8 @@ const k = StyleSheet.create({
     borderColor: t.line300,
     backgroundColor: t.surface,
   },
-  pressed: { opacity: 0.7 },
+  // owner 12-12-2026: no grey press tint
+  pressed: {},
   callText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   lead: { marginBottom: 8, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },
   line: { paddingVertical: 6 },

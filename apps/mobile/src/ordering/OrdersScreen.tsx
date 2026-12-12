@@ -842,7 +842,8 @@ const l = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 14,
   },
-  pressed: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  pressed: {},
   rowBuy: { paddingHorizontal: 10, paddingBottom: 14, marginTop: -6 },
   rowBuyIn: { paddingLeft: 10 + 64 + 12 },
   top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },

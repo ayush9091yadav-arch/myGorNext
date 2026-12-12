@@ -48,7 +48,8 @@ const a = StyleSheet.create({
     borderRadius: r.pill,
     backgroundColor: t.btnSecondary,
   },
-  pressed: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  pressed: {},
   text: { fontFamily: fontFamily.semibold, fontSize: 14, color: t.btnText },
   // Product page redesign (owner 11-12-2026): the add bar's own action for a price on request,
   // the full-width orange button with dark words

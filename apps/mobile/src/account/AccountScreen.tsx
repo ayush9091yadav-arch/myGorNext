@@ -663,7 +663,8 @@ const a = StyleSheet.create({
     borderRadius: r.card,
     backgroundColor: t.surface,
   },
-  pressed: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  pressed: {},
   gridText: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 21, color: t.ink900 },
   gridSub: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 18, color: t.ink600 },
   gridSubAlert: { color: t.red700, fontFamily: fontFamily.medium },

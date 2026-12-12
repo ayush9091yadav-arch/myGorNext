@@ -4859,3 +4859,11 @@ Owner (photo of the cart): "The cart size is very big", then "Do it in both andr
 line keeps the photo (now 76 pt) and its text side by side, and puts the units stepper, Save for later and Delete in
 one full-width row under them. The model line shows only when the name does not already contain it; spacing is
 tighter (12 pt rows, 13 pt action links with 44 pt targets). Saved for later rows are unchanged.
+
+## No grey press tint (owner 12-12-2026)
+
+Owner: "at all places in android and ios on selection grey tint the design etc is not looking good so either correct
+that as it is squared etc or remove it". Removed: the default Android ripple (square on most controls), the iOS and
+web dim while held (a dimmed white card showed the grey page through it as a grey square), and the near-grey pressed
+backgrounds of rows and white buttons. Buttons and cards keep their small sink, and the amber and gold buttons keep
+their pressed colour.
