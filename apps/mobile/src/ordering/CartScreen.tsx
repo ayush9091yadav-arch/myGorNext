@@ -165,48 +165,56 @@ export function CartLineView({
   const listed = l.problem !== 'not_listed';
   const open = listed ? onOpen : undefined;
   const model = modelText(l.product.model);
+  // owner 12-12-2026 ("The cart size is very big"): the model only when the name lacks it
+  const showModel =
+    model !== null && model !== '' && !l.product.name.toLowerCase().includes(model.toLowerCase());
   return (
     <View style={c.line} accessibilityLabel={l.product.name}>
-      <OpenProduct name={l.product.name} onOpen={open} style={c.thumb}>
-        <Photo
-          id={l.product.photo?.id}
-          glyph={CATEGORY_GLYPH[l.product.category]}
-          label={l.product.name}
-        />
-      </OpenProduct>
-      <View style={c.main}>
-        <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
-          {/* Ruling 424: the name in two lines at a word */}
-          <ClampedName style={c.name} lines={2}>
-            {l.product.name}
-          </ClampedName>
-          {model !== '' && <Text style={c.model}>{model}</Text>}
-        </OpenProduct>
-        {l.lineTotalInclGst && (
-          <View style={c.priceRow}>
-            <PriceFig fig={rupees(l.lineTotalInclGst)} size={18} />
-            <Text style={c.incl}>incl. GST</Text>
-          </View>
-        )}
-        {l.unitPriceInclGst && l.units > 1 && (
-          <Text style={c.each}>{rupees(l.unitPriceInclGst).replace(/\.00$/, '')} each</Text>
-        )}
-        {l.bundle && (
-          <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
-        )}
-        {l.priceWas && l.unitPriceInclGst && (
-          <Text style={c.was}>The price changed from {rupees(l.priceWas)} since you added it.</Text>
-        )}
-        {l.problem && <Text style={o.error}>{PROBLEM[l.problem]}</Text>}
-        <View style={c.controls}>
-          <Stepper
-            units={l.units}
-            onUnits={onUnits}
-            disabled={busy || !listed}
-            onDelete={onRemove}
-            deleteLabel={`Remove ${l.product.name} from cart`}
+      <View style={c.lineTop}>
+        <OpenProduct name={l.product.name} onOpen={open} style={c.thumb}>
+          <Photo
+            id={l.product.photo?.id}
+            glyph={CATEGORY_GLYPH[l.product.category]}
+            label={l.product.name}
           />
+        </OpenProduct>
+        <View style={c.main}>
+          <OpenProduct name={l.product.name} onOpen={open} style={c.nameBox}>
+            {/* Ruling 424: the name in two lines at a word */}
+            <ClampedName style={c.name} lines={2}>
+              {l.product.name}
+            </ClampedName>
+            {showModel && <Text style={c.model}>{model}</Text>}
+          </OpenProduct>
+          {l.lineTotalInclGst && (
+            <View style={c.priceRow}>
+              <PriceFig fig={rupees(l.lineTotalInclGst)} size={17} />
+              <Text style={c.incl}>incl. GST</Text>
+            </View>
+          )}
+          {l.unitPriceInclGst && l.units > 1 && (
+            <Text style={c.each}>{rupees(l.unitPriceInclGst).replace(/\.00$/, '')} each</Text>
+          )}
+          {l.bundle && (
+            <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
+          )}
+          {l.priceWas && l.unitPriceInclGst && (
+            <Text style={c.was}>
+              The price changed from {rupees(l.priceWas)} since you added it.
+            </Text>
+          )}
+          {l.problem && <Text style={o.error}>{PROBLEM[l.problem]}</Text>}
         </View>
+      </View>
+      {/* owner 12-12-2026: the stepper, Save for later and Delete on one full-width row */}
+      <View style={c.controls}>
+        <Stepper
+          units={l.units}
+          onUnits={onUnits}
+          disabled={busy || !listed}
+          onDelete={onRemove}
+          deleteLabel={`Remove ${l.product.name} from cart`}
+        />
         {/* Ruling 551 (owner 09-12): Save for later and Delete only */}
         <View style={c.pills}>
           {onSave && listed && (
@@ -260,8 +268,8 @@ export function SavedLineView({
   // a product no longer offered: its name in grey
   const look = gone ? faded : c;
   return (
-    <View style={[c.line, last && c.lastRow]} accessibilityLabel={l.product.name}>
-      <OpenProduct name={l.product.name} onOpen={open} style={[c.thumb, gone && c.gone]}>
+    <View style={[c.savedLine, last && c.lastRow]} accessibilityLabel={l.product.name}>
+      <OpenProduct name={l.product.name} onOpen={open} style={[c.savedThumb, gone && c.gone]}>
         <Photo
           id={l.product.photo?.id}
           glyph={CATEGORY_GLYPH[l.product.category]}
@@ -286,7 +294,7 @@ export function SavedLineView({
           <Text style={o.sub}>Bundle with {l.bundle.addOns.map(addOnLabel).join(', ')}</Text>
         )}
         {l.problem && <Text style={c.savedNote}>{SAVED_PROBLEM[l.problem]}</Text>}
-        <View style={c.pills}>
+        <View style={[c.pills, c.savedPills]}>
           {movable && (
             <Pill
               label="Move to cart"
@@ -870,17 +878,28 @@ const c = StyleSheet.create({
   split: { flexDirection: 'row' },
   mainPane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   sidePane: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', backgroundColor: t.floor },
+  // owner 12-12-2026 ("The cart size is very big"): the photo and text on top, the controls in
+  // one row under them, tighter spacing
   line: {
+    gap: 8,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: t.line300,
+  },
+  // owner 27-11 (Amazon cart): a bigger photo
+  // cart redesign (owner 11-12-2026): Home's photo on white
+  thumb: { width: 76, height: 76, overflow: 'hidden' },
+  // Ruling 551: a Saved for later row keeps the 96 photo beside its text
+  savedThumb: { width: 96, height: 96, overflow: 'hidden' },
+  savedLine: {
     flexDirection: 'row',
     gap: 14,
     paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: t.line300,
   },
-  // owner 27-11 (Amazon cart): a bigger photo
-  // cart redesign (owner 11-12-2026): Home's photo on white
-  thumb: { width: 96, height: 96, overflow: 'hidden' },
-  main: { flex: 1, gap: 3 },
+  lineTop: { flexDirection: 'row', gap: 12 },
+  main: { flex: 1, gap: 2 },
   // Owner 25-11: the brand and name (a link to the product when it can open)
   nameBox: { gap: 2 },
   openTarget: { minHeight: TARGET },
@@ -896,9 +915,10 @@ const c = StyleSheet.create({
   // Ruling 551: the compact pill (Delete, Save for later, Move to cart, a saved Delete): its own
   // width, 36 tall (44 with the hit slop), Amazon's secondary colours
   // cart redesign: Save for later and Delete as quiet ink links (44 pt targets)
-  pills: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, marginTop: 4 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
+  savedPills: { marginTop: 4 },
   pill: { minHeight: TARGET, justifyContent: 'center' },
-  pillText: { fontFamily: fontFamily.medium, fontSize: 14, lineHeight: 20, color: t.ink700 },
+  pillText: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: t.ink700 },
   pillStrong: { fontFamily: fontFamily.semibold },
   inclGst: { fontFamily: fontFamily.regular, fontSize: 13, lineHeight: 17, color: t.ink600 },
   // Ruling 551: Saved for later as rows like the cart lines
@@ -916,21 +936,20 @@ const c = StyleSheet.create({
   },
   emptyGo: { marginTop: 12, alignSelf: 'stretch' },
   // Ruling 429: the subtotal as a floating white card
-  sumWrap: { paddingHorizontal: 16, paddingVertical: 16, backgroundColor: t.surface },
+  sumWrap: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: t.surface },
   sumCard: { gap: 2 },
   was: { fontFamily: fontFamily.regular, fontSize: 13, color: t.amber800 },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    rowGap: 8,
-    columnGap: 24,
-    marginTop: 8,
+    rowGap: 4,
+    columnGap: 16,
   },
   gone: { opacity: 0.55 },
   inkLink: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.ink900 },
   model: { fontFamily: fontFamily.medium, fontSize: 13, lineHeight: 18, color: t.ink700 },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 4 },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 2 },
   incl: { fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   emptySub: { textAlign: 'center' },
   bar: {

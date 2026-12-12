@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Cart, Product } from '@mygronext/shared';
@@ -267,18 +269,18 @@ describe('the cart (Ruling 429)', () => {
     expect(flat((bar as El).props['style'])?.['paddingBottom']).toBe(88);
   });
 
-  it('Save for later and Delete are quiet 14 pt ink links with a 44 pt target; the photo is 96', () => {
+  it('Save for later and Delete are quiet 13 pt ink links with a 44 pt target; the photo is 76 (owner 12-12-2026: a shorter cart line)', () => {
     const t = render(cs.CartView, { ...base, cart: cart() });
     const del = all(t).find((e) => e.props['accessibilityLabel'] === 'Delete Nova Book 14')!;
     const label = all(del).find((e) => e.type === 'Text')!;
-    expect(flat(label.props['style'])?.['fontSize']).toBe(14);
+    expect(flat(label.props['style'])?.['fontSize']).toBe(13);
     const style = del.props['style'] as (s: { pressed: boolean }) => unknown;
     const st = flat(style({ pressed: false }));
     expect(st?.['borderWidth']).toBeUndefined();
     expect(st?.['minHeight']).toBe(44);
     expect(st?.['flex']).toBeUndefined();
-    const plate = all(t).find((e) => flat(e.props['style'])?.['width'] === 96);
-    expect(flat(plate?.props['style'])?.['height']).toBe(96);
+    const plate = all(t).find((e) => flat(e.props['style'])?.['width'] === 76);
+    expect(flat(plate?.props['style'])?.['height']).toBe(76);
   });
 
   it('an empty cart: the empty state, its Go to Shop, nothing pinned', () => {
@@ -294,5 +296,13 @@ describe('the cart (Ruling 429)', () => {
     const btn = all(t).find((e) => textOf(e) === 'Go to Shop' && e.props['onPress']);
     (btn?.props['onPress'] as () => void)();
     expect(go).toHaveBeenCalled();
+  });
+});
+
+describe('a shorter cart line (owner 12-12-2026: "The cart size is very big")', () => {
+  it('the controls are one row under the photo and text; the model shows only when the name lacks it', () => {
+    const src = readFileSync(join(__dirname, '..', 'src', 'ordering', 'CartScreen.tsx'), 'utf8');
+    expect(src).toMatch(/lineTop: \{ flexDirection: 'row', gap: 12 \}/);
+    expect(src).toMatch(/!l\.product\.name\.toLowerCase\(\)\.includes\(model\.toLowerCase\(\)\)/);
   });
 });
