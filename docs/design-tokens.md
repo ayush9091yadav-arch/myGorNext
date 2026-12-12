@@ -86,9 +86,9 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
   content scrolls behind it; page scrollers keep `pillSpace` = 6 + 64 + max(bottom inset - 6, 10)
   - 12 pt at their foot so the last item clears it) (16 pt side inset, 32 pt radius, `glass`
     `rgba(255,255,255,0.94)` with a `glassEdge` hairline and a soft shadow), the open tab a filled icon on a light
-    logo-orange pill (`onPill` `#FDEBD3`). Android shows a Material 3 navigation bar (Android review 11-12-2026): `material` `#F3F4F4`
-    with a 1 dp `materialEdge` `#D5D9D9` line on top, 80 dp tall with its labels, 24 dp icons (ink 700, the open
-    one filled ink 900), 12 sp labels (semibold when open), and a 64 x 32 `onPill` indicator that grows from its
+    logo-orange pill (`onPill` `#FDEBD3`). Owner 12-12-2026: Android shows the same floating pill (solid `glass` white, no blur, shadow by `elevation` 8). The Material 3 bar below is kept only behind the web preview's `?bar=android`: `material` `#F3F4F4`
+    with a 1 dp `materialEdge` `#D5D9D9` line on top, 64 dp tall with its labels (the iOS pill's height; owner 12-12-2026: 80 dp was "very big compared to ios"), 22 dp icons (ink 700, the open
+    one filled ink 900), 11 sp labels (semibold when open), and a 56 x 28 `onPill` indicator that grows from its
     centre when a tab opens (scale 0.4 to 1 and fade, 200 ms, Material's emphasized decelerate curve); the press
     ripple is drawn inside that pill only. The wide-window rail is unchanged.
 

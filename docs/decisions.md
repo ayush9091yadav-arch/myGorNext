@@ -4830,3 +4830,14 @@ runtimes; nothing native changed):
   Amends the Home preview's "no shortcut row" (11-12-2026) for these five only.
 
 Why: owner's word. Undo: revert the `fix/android-review` commits.
+
+## Android bottom bar size (owner 12-12-2026)
+
+Owner: "The navbar in Android is very big compared to ios". The Android bar goes from Material 3's 80 dp to 64 dp, the
+height of the iOS pill: a 56 x 28 indicator, 22 dp icons and 11 sp labels. Colours, the hairline on top, the indicator
+that grows from its centre and the ripple inside it are unchanged.
+
+Later the same day the owner sent a photo of a floating rounded bar on Android ("In Android can we do nav bar like
+this"; "Ios is nice just android"): Android now shows the same floating pill as the iPhone (glide, drag along the
+bar), drawn solid white with a shadow because Android has no blur. The 64 dp Material bar above stays in the code
+only behind the web preview's `?bar=android`.
