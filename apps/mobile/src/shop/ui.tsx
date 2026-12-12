@@ -133,6 +133,20 @@ export const PhotoAuth = createContext<Record<string, string> | null>(null);
  */
 export const PhotoOnWhite = createContext(true);
 
+/**
+ * Android review (owner 11-12-2026, "reduce the size of each product on Home"): Home's product
+ * rows use a smaller tile, about two and a half across a phone, with the photo, a two-line name
+ * and the price only (the model and spec lines stay on the lists and the product page).
+ */
+export const CompactTile = createContext(false);
+function useCompactTile(): boolean {
+  try {
+    return useContext(CompactTile);
+  } catch {
+    return false;
+  }
+}
+
 /** A product photo on a square tile; no photo, or one that fails, shows the glyph. */
 export function Photo({
   id,
@@ -494,7 +508,8 @@ export function ProductTile({
   onOpen: (id: string) => void;
   width?: number;
 }) {
-  const spec = (p.why !== undefined ? p.why : p.specLine) || null;
+  const compact = useCompactTile();
+  const spec = compact ? null : (p.why !== undefined ? p.why : p.specLine) || null;
   return (
     <PressScale
       scale={MOTION.cardScale}
@@ -516,12 +531,12 @@ export function ProductTile({
       </View>
       {/* the model code is on the line under, so the title lines carry the specs; Ruling 424:
           with a spec line the title stops before "(" */}
-      <ClampedName style={u.name} lines={2} label={p.name}>
-        {specTitle(p.name, modelText(p.model), spec)}
+      <ClampedName style={[u.name, compact && u.nameCompact]} lines={2} label={p.name}>
+        {compact ? p.name : specTitle(p.name, modelText(p.model), spec)}
       </ClampedName>
       {/* Ruling 422 (a), amended by 424: the model whole, one size; a long code wraps onto a
           second line (never shrunk, never "…"); no line without a model, the foot is pinned */}
-      {modelText(p.model) && (
+      {!compact && modelText(p.model) && (
         <Text style={u.sub} numberOfLines={2}>
           {modelText(p.model)}
         </Text>
@@ -535,7 +550,7 @@ export function ProductTile({
             {withText(p.bundle)}
           </ClampedName>
         )}
-        <CardPrice p={p} />
+        <CardPrice p={p} size={compact ? 17 : 20} />
         {/* Ruling 433 (review point 30): "Price on request" has a next step */}
         {onRequest(p) && <AskPrice name={p.name} />}
       </View>
@@ -725,7 +740,8 @@ export function ProductRail({
 }) {
   const cw = usePaneContentWidth();
   const sheetPad = useSheetPad();
-  const row = useCardRow(2, 4);
+  // Android review 11-12-2026: Home's tiles are smaller, about 2.5 across a phone
+  const row = useCardRow(2, 4, home ? 'half' : undefined);
   const width = home ? row.width : railCardWidth(cw, railVisible(cw));
   const tiles = items.map((p) =>
     addable && priceView(p)?.kind === 'price' ? (
@@ -741,19 +757,21 @@ export function ProductRail({
     return (
       <PhotoOnWhite.Provider value>
         <WholePrice.Provider value>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={row.scroll}
-            contentContainerStyle={row.content}
-            decelerationRate="fast"
-            snapToInterval={width + 10}
-            accessibilityLabel="Products"
-          >
-            <PrefetchFirst ids={items.map((p) => p.id)} />
-            {lead?.(width)}
-            {tiles}
-          </ScrollView>
+          <CompactTile.Provider value>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={row.scroll}
+              contentContainerStyle={row.content}
+              decelerationRate="fast"
+              snapToInterval={width + 10}
+              accessibilityLabel="Products"
+            >
+              <PrefetchFirst ids={items.map((p) => p.id)} />
+              {lead?.(width)}
+              {tiles}
+            </ScrollView>
+          </CompactTile.Provider>
         </WholePrice.Provider>
       </PhotoOnWhite.Provider>
     );
@@ -1276,6 +1294,7 @@ export const u = StyleSheet.create({
     lineHeight: 18,
     color: t.ink900,
   },
+  nameCompact: { fontSize: 13, lineHeight: 17 },
   // the unseen copy a clamped title is laid out in
   measure: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
   // Ruling 424: the model, 13px semibold and dark (amends 422's 12px grey)

@@ -14,6 +14,8 @@ import type { ShopRoute } from '../shop/model';
 import { recordUsage } from '../usage';
 import { SkeletonHero } from '../ui/Skeleton';
 import { BASE_H, HeroSlides, heroSlideWidth } from './HeroSlides';
+import { QuickRow, quickLinks, type QuickKey } from './QuickRow';
+import { mayOrder } from '../ordering/model';
 
 /** Where a banner opens on the phone (a Shop screen). */
 export function bannerRoute(t: BannerTarget): ShopRoute {
@@ -39,16 +41,19 @@ export function bannerRoute(t: BannerTarget): ShopRoute {
 }
 
 /**
- * The top of Home on the phone. Home preview, third pass (owner 11-12-2026): the hero slides
- * only, then straight to the shopping sections. The round shortcut row and the summary cards
- * under the slides are gone; each of their places is still one tap away elsewhere:
+ * The top of Home on the phone. Android review (owner 11-12-2026): a compact quick-link row
+ * (Buy again, Orders, Total Receivable, Letters, New launches) and then the hero slides. Home
+ * preview, third pass (owner 11-12-2026): the summary cards under the slides are gone; each of their places is still one tap away elsewhere:
  * Buy again, New launches, Bundles and Shop by brand are Home sections (and Shop), Orders,
  * Outstanding, Letters and Wish List are on You (Orders and Outstanding also in the Total
  * Receivable card at the foot of Home, new letters in Home's letters strip), Customer offers
  * in Shop. Never a "Buy for" price or a day goods will come.
  */
 export function HomeHero({
+  me,
+  go,
   shop,
+  orders,
   letter,
 }: {
   me: Me;
@@ -77,9 +82,26 @@ export function HomeHero({
   const banners = shop ? (h?.banners ?? []) : [];
   const loadingHero = shop !== undefined && qh.state === 'loading';
   const full = useContentWidth() + useRightInset();
+  // Android review (owner 11-12-2026): the compact quick links under the header; a brand login
+  // has no store account, orders or letters of its own
+  const links = quickLinks({
+    catalogue: shop !== undefined,
+    order: mayOrder(me),
+    orders: orders !== undefined && !brand,
+    receivable: !brand,
+    letters: letter !== undefined && !brand,
+  });
+  const openQuick = (k: QuickKey) => {
+    if (k === 'bought') shop?.({ name: 'bought' });
+    else if (k === 'orders') orders?.();
+    else if (k === 'receivable') go('outstanding');
+    else if (k === 'letters') go('letters');
+    else shop?.({ name: 'products', query: { new: '1' } });
+  };
 
   return (
-    <View style={{ paddingTop: 12 }}>
+    <View style={{ paddingTop: 4 }}>
+      <QuickRow links={links} onOpen={openQuick} />
       {loadingHero && (
         <View style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
           <SkeletonHero width={heroSlideWidth(full)} height={BASE_H} />

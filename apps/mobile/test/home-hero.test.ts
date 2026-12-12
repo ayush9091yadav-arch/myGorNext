@@ -378,7 +378,7 @@ describe('Home sections without tints, one product tile (owner 11-12-2026)', () 
     const ui = read('shop/ui.tsx');
     // the photo straight on the white card, the row clipped at the card's own edge
     expect(ui).toMatch(
-      /<PhotoOnWhite\.Provider value>[\s\S]{0,80}<WholePrice\.Provider value>\s*<ScrollView[\s\S]{0,120}style=\{row\.scroll\}/,
+      /<PhotoOnWhite\.Provider value>[\s\S]{0,80}<WholePrice\.Provider value>\s*<CompactTile\.Provider value>\s*<ScrollView[\s\S]{0,120}style=\{row\.scroll\}/,
     );
     expect(ui).toMatch(/<QuickAdd productId=\{p\.id\}/);
     expect(read('shop/RecentRows.tsx')).toMatch(/<ProductRail\s+home/);
