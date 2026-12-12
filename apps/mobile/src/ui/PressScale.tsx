@@ -8,7 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { RIPPLE } from './Press';
+import { RIPPLE, useShapeRipple, withLayer } from './Press';
 import { MOTION, animateTo, pressTarget, useAnimatedValue, useReduceMotionSafe } from './motion';
 
 /**
@@ -44,6 +44,12 @@ export function PressScale({ scale = MOTION.pressScale, ...props }: PressScalePr
   const v = useAnimatedValue(1);
   const reduce = useReduceMotionSafe();
   const state = usePressed();
+  // Android review 11-12-2026: a rounded control's ripple keeps to its corners
+  const shape = useShapeRipple(
+    props.style,
+    props.android_ripple === undefined ? RIPPLE : props.android_ripple,
+    props.disabled === true,
+  );
   if (!v || !state) return <Pressable {...props} />;
   const [pressed, setPressed] = state;
   const { style, children, onPressIn, onPressOut, ...rest } = props;
@@ -58,21 +64,27 @@ export function PressScale({ scale = MOTION.pressScale, ...props }: PressScalePr
   return (
     <AP
       // native feel: the Material ripple on Android under the sink (iOS has the sink alone)
-      android_ripple={RIPPLE}
       {...rest}
+      android_ripple={shape ? undefined : (rest.android_ripple ?? RIPPLE)}
       onPressIn={(e: GestureResponderEvent) => {
+        shape?.onPressIn(e);
         setPressed(true);
         go(true);
         onPressIn?.(e);
       }}
+      onPressMove={(e: GestureResponderEvent) => {
+        shape?.onPressMove(e);
+        rest.onPressMove?.(e);
+      }}
       onPressOut={(e: GestureResponderEvent) => {
+        shape?.onPressOut();
         setPressed(false);
         go(false);
         onPressOut?.(e);
       }}
       style={[own, { transform: [{ scale: v }] }] as unknown as StyleProp<ViewStyle>}
     >
-      {typeof children === 'function' ? children(at) : children}
+      {withLayer(typeof children === 'function' ? children(at) : children, shape?.layer)}
     </AP>
   );
 }

@@ -30,7 +30,7 @@ import {
 } from '@mygronext/shared';
 import { Icon } from '../account/icons';
 import { useAccountQuery } from '../account/useAccountQuery';
-import { CardPrice, ClampedName, Photo, PriceFig, CATEGORY_GLYPH } from '../shop/ui';
+import { CardPrice, ClampedName, Photo, PriceFig, WholePrice, CATEGORY_GLYPH } from '../shop/ui';
 import { fontFamily, t, TARGET } from '../theme';
 import { errorText } from './api';
 import { changeCart, useCart } from './cart-store';
@@ -76,6 +76,12 @@ export interface AddedSheetViewProps {
   wide?: boolean;
   /** Ruling 500: the head row keeps clear of the Duo's clock (pt); the rest spans the panel. */
   headRight?: number;
+  /**
+   * Android review 11-12-2026: the sheet draws its head (product, subtotal, Cart and Proceed)
+   * above its scroller and the suggestions inside it, so a drag on the head always moves the
+   * sheet (a scroller under the finger took the drag on Android). Default: both.
+   */
+  part?: 'head' | 'body';
 }
 
 /** One suggestion: photo, teal name, the GST-inclusive price and a yellow "+ Add". */
@@ -141,87 +147,104 @@ function Row({
  * suggestions grouped by item group ("Mouse (3)"), at most 2 rows each with "See more".
  */
 export function AddedSheetView(p: AddedSheetViewProps) {
+  const head = p.part !== 'body';
+  const body = p.part !== 'head';
   return (
-    <View style={x.body}>
-      <View style={[x.top, p.headRight ? { marginRight: p.headRight } : null]}>
-        {p.line && (
-          <Photo
-            id={p.line.product.photo?.id}
-            glyph={CATEGORY_GLYPH[p.line.product.category]}
-            style={x.thumb}
-          />
-        )}
-        <View style={x.okRow} accessibilityRole="header">
-          <Icon name="check" size={20} color={t.green700} />
-          <Text style={x.ok}>Added to cart</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={p.onClose}
-          hitSlop={8}
-          style={({ pressed }) => [x.close, pressed && pressedFx]}
-        >
-          <Icon name="close" size={22} />
-        </Pressable>
-      </View>
-      {p.cart && (
-        <View style={x.subRow}>
-          <Text style={x.sub}>Cart {subtotalLabel(p.cart.units).toLowerCase()} </Text>
-          <PriceFig fig={rupees(p.cart.totalInclGst)} size={17} />
-          <Text style={o.sub}> incl. GST</Text>
-        </View>
+    <View style={[x.body, p.part === 'head' && x.bodyHead, p.part === 'body' && x.bodyRest]}>
+      {head && (
+        <>
+          <View style={[x.top, p.headRight ? { marginRight: p.headRight } : null]}>
+            {p.line && (
+              <Photo
+                id={p.line.product.photo?.id}
+                glyph={CATEGORY_GLYPH[p.line.product.category]}
+                style={x.thumb}
+              />
+            )}
+            <View style={x.okRow} accessibilityRole="header">
+              <Icon name="check" size={20} color={t.green700} />
+              <Text style={x.ok}>Added to cart</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              onPress={p.onClose}
+              hitSlop={8}
+              style={({ pressed }) => [x.close, pressed && pressedFx]}
+            >
+              <Icon name="close" size={22} />
+            </Pressable>
+          </View>
+          {p.cart && (
+            <View style={x.subRow}>
+              <Text style={x.sub}>Cart {subtotalLabel(p.cart.units).toLowerCase()} </Text>
+              <PriceFig fig={rupees(p.cart.totalInclGst)} size={17} />
+              <Text style={o.sub}> incl. GST</Text>
+            </View>
+          )}
+          <View style={[x.btns, p.wide && x.btnsAside]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={p.onCart}
+              style={({ pressed }) => [
+                x.btn,
+                x.btnPlain,
+                p.wide && x.btnSmall,
+                pressed && pressedFx,
+              ]}
+            >
+              <Text style={x.btnText}>Cart</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !p.cart?.ready }}
+              disabled={!p.cart?.ready}
+              onPress={p.onReview}
+              style={({ pressed }) => [
+                x.btn,
+                x.btnGold,
+                !p.cart?.ready && o.off,
+                pressed && pressedFx,
+              ]}
+            >
+              <Text style={x.btnText}>Proceed to order</Text>
+            </Pressable>
+          </View>
+        </>
       )}
-      <View style={[x.btns, p.wide && x.btnsAside]}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={p.onCart}
-          style={({ pressed }) => [x.btn, x.btnPlain, p.wide && x.btnSmall, pressed && pressedFx]}
-        >
-          <Text style={x.btnText}>Cart</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !p.cart?.ready }}
-          disabled={!p.cart?.ready}
-          onPress={p.onReview}
-          style={({ pressed }) => [x.btn, x.btnGold, !p.cart?.ready && o.off, pressed && pressedFx]}
-        >
-          <Text style={x.btnText}>Proceed to order</Text>
-        </Pressable>
-      </View>
-      {p.groups.length > 0 && (
+      {body && p.groups.length > 0 && (
         <Text style={x.recs} accessibilityRole="header">
           {p.title}
         </Text>
       )}
-      {p.groups.map((g) => (
-        <View key={g.key} style={x.group} accessibilityLabel={g.title}>
-          {/* Ruling 480: a plain subheading (no grey bar, no count), like the shop's own sections */}
-          <Text style={x.gh}>{g.title}</Text>
-          {g.items.map((c) => (
-            <Row
-              key={c.id}
-              p={c}
-              done={p.added.has(c.id)}
-              busy={p.busy === c.id}
-              onAdd={() => p.onAdd(c)}
-              onProduct={p.onProduct}
-            />
-          ))}
-          {p.onSeeMore && (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => p.onSeeMore?.(g)}
-              hitSlop={8}
-              style={({ pressed }) => [x.more, pressed && pressedFx]}
-            >
-              <Text style={x.moreText}>See more</Text>
-            </Pressable>
-          )}
-        </View>
-      ))}
-      {p.error && (
+      {body &&
+        p.groups.map((g) => (
+          <View key={g.key} style={x.group} accessibilityLabel={g.title}>
+            {/* Ruling 480: a plain subheading (no grey bar, no count), like the shop's own sections */}
+            <Text style={x.gh}>{g.title}</Text>
+            {g.items.map((c) => (
+              <Row
+                key={c.id}
+                p={c}
+                done={p.added.has(c.id)}
+                busy={p.busy === c.id}
+                onAdd={() => p.onAdd(c)}
+                onProduct={p.onProduct}
+              />
+            ))}
+            {p.onSeeMore && (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => p.onSeeMore?.(g)}
+                hitSlop={8}
+                style={({ pressed }) => [x.more, pressed && pressedFx]}
+              >
+                <Text style={x.moreText}>See more</Text>
+              </Pressable>
+            )}
+          </View>
+        ))}
+      {body && p.error && (
         <Text style={o.error} accessibilityRole="alert">
           {p.error}
         </Text>
@@ -306,6 +329,8 @@ function Shown({
   const recs = useRecs(added.productId, cart);
   const [waited, setWaited] = useState(false);
   const [grace, setGrace] = useState(false);
+  // the fixed head's height: the sheet drags from anywhere on it
+  const [headH, setHeadH] = useState(64);
   const [addedIds, setAddedIds] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -383,6 +408,24 @@ function Shown({
     closeAdded();
     fn();
   };
+  const view: AddedSheetViewProps = {
+    headRight: wide ? insets.right : 0,
+    line: cart?.lines.find((l) => l.product.id === added.productId),
+    cart,
+    title: shown.current?.title ?? '',
+    groups: shown.current?.groups ?? [],
+    added: addedIds,
+    busy,
+    error,
+    onClose: closeAdded,
+    onCart: go(onCart),
+    onReview: go(onReview),
+    onAdd: (p) => void add(p),
+    onProduct: onProduct ? (id) => go(() => onProduct(id))() : undefined,
+    onSeeMore: onList
+      ? (g) => go(() => (g.group ? onList({ group: g.group }) : onProduct?.(added.productId)))()
+      : undefined,
+  };
   return (
     <>
       <AddedToast
@@ -408,34 +451,22 @@ function Shown({
               edge={wide ? 'right' : 'bottom'}
               handle={false}
               onClose={closeAdded}
+              dragArea={headH}
               accessibilityViewIsModal
             >
-              {!wide && <View style={x.grip} />}
-              <ScrollView contentContainerStyle={x.scroll}>
-                <AddedSheetView
-                  headRight={wide ? insets.right : 0}
-                  line={cart?.lines.find((l) => l.product.id === added.productId)}
-                  cart={cart}
-                  title={shown.current.title}
-                  groups={shown.current.groups}
-                  added={addedIds}
-                  busy={busy}
-                  error={error}
-                  onClose={closeAdded}
-                  onCart={go(onCart)}
-                  onReview={go(onReview)}
-                  onAdd={(p) => void add(p)}
-                  onProduct={onProduct ? (id) => go(() => onProduct(id))() : undefined}
-                  onSeeMore={
-                    onList
-                      ? (g) =>
-                          go(() =>
-                            g.group ? onList({ group: g.group }) : onProduct?.(added.productId),
-                          )()
-                      : undefined
+              <WholePrice.Provider value>
+                <View
+                  onLayout={(e) =>
+                    setHeadH(Math.max(64, Math.round(e.nativeEvent.layout.height + 8)))
                   }
-                />
-              </ScrollView>
+                >
+                  {!wide && <View style={x.grip} />}
+                  <AddedSheetView part="head" {...view} />
+                </View>
+                <ScrollView contentContainerStyle={x.scroll}>
+                  <AddedSheetView part="body" {...view} />
+                </ScrollView>
+              </WholePrice.Provider>
             </SheetPanel>
           </SheetScrim>
         </SheetModal>
@@ -503,6 +534,8 @@ const x = StyleSheet.create({
   },
   scroll: { paddingHorizontal: 16, paddingBottom: 28 },
   body: { gap: 10 },
+  bodyHead: { paddingHorizontal: 16, paddingBottom: 10 },
+  bodyRest: { paddingTop: 2 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8 },
   thumb: { width: 56, height: 56, borderRadius: 6 },
   okRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },

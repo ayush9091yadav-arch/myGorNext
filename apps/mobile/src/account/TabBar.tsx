@@ -4,6 +4,7 @@ import { blurView } from '../native/optional';
 import { useEffect, useRef } from 'react';
 import {
   Animated,
+  Easing,
   PanResponder,
   Platform,
   StyleSheet,
@@ -22,7 +23,7 @@ import {
   nearestTab,
   startsGlide,
 } from './tabGlide';
-import { Pressable } from '../ui/Press';
+import { NO_RIPPLE, Pressable, RIPPLE, useShapeRipple } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { az } from '../amazon';
 import { fontFamily, tabBar, t } from '../theme';
@@ -312,15 +313,30 @@ export function TabBar({
   const items = tabs.map((tab) => {
     const on = tab === current;
     const badge = tab === 'cart' ? tabBadge(cartUnits) : null;
+    const label = badge
+      ? `${TAB_LABEL[tab]}, ${cartUnits} ${cartUnits === 1 ? 'item' : 'items'}`
+      : TAB_LABEL[tab];
+    if (material)
+      return (
+        <MaterialTab
+          key={tab}
+          on={on}
+          icon={TAB_ICON[tab]}
+          label={TAB_LABEL[tab]}
+          a11y={label}
+          badge={badge}
+          pop={pop}
+          onPress={() => {
+            if (on) scrollTabToTop(tab);
+            onPick(tab);
+          }}
+        />
+      );
     return (
       <Pressable
         key={tab}
         accessibilityRole="tab"
-        accessibilityLabel={
-          badge
-            ? `${TAB_LABEL[tab]}, ${cartUnits} ${cartUnits === 1 ? 'item' : 'items'}`
-            : TAB_LABEL[tab]
-        }
+        accessibilityLabel={label}
         accessibilityState={{ selected: on }}
         onPress={() => {
           // native feel: the open tab tapped again scrolls its page to the top
@@ -479,6 +495,102 @@ export function TabBar({
 }
 
 /**
+ * Android review (owner 11-12-2026, "very bad"): one tab of Material 3's navigation bar. 80 dp
+ * with its label; a 64 x 32 indicator pill behind the 24 dp icon that grows from its centre when
+ * the tab opens (scale and fade, 200 ms, emphasized) instead of sliding across; the press ripple
+ * kept inside that pill (never the tab's whole rectangle); 12 sp label, semibold when open.
+ */
+function MaterialTab({
+  on,
+  icon,
+  label,
+  a11y,
+  badge,
+  pop,
+  onPress,
+}: {
+  on: boolean;
+  icon: IconName;
+  label: string;
+  a11y: string;
+  badge: string | null;
+  pop: Animated.Value | null;
+  onPress: () => void;
+}) {
+  const sel = useAnimatedValue(on ? 1 : 0);
+  const reduce = useReduceMotionSafe();
+  // the ripple starts at the pill's centre wherever the tab is touched
+  const ripple = useShapeRipple(s.mIndicator, RIPPLE, false, { x: 32, y: 16 });
+  try {
+    useEffect(() => {
+      if (!sel) return;
+      if (reduce) sel.setValue(on ? 1 : 0);
+      else animateTo(sel, on ? 1 : 0, MOTION.tabMs, EMPHASIZED());
+    }, [sel, on, reduce]);
+  } catch {
+    // no renderer (node tests)
+  }
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={a11y}
+      accessibilityState={{ selected: on }}
+      android_ripple={NO_RIPPLE}
+      onPressIn={ripple?.onPressIn}
+      onPressOut={ripple?.onPressOut}
+      onPress={onPress}
+      style={s.tabM3}
+    >
+      <View style={s.mIndicator}>
+        {sel ? (
+          <Animated.View
+            testID={on ? 'tab-marker' : undefined}
+            style={[
+              s.mIndicatorFill,
+              {
+                opacity: sel,
+                transform: [
+                  { scaleX: sel.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
+                ],
+              },
+            ]}
+          />
+        ) : on ? (
+          <View testID="tab-marker" style={s.mIndicatorFill} />
+        ) : null}
+        {ripple?.layer}
+      </View>
+      <View style={s.mIcon}>
+        <Icon name={icon} size={24} filled={on} color={on ? tabBar.onInk : t.ink700} />
+        {badge && (
+          <Animated.View
+            style={[s.badge, pop ? { transform: [{ scale: pop }] } : null]}
+            testID="tab-badge"
+            importantForAccessibility="no-hide-descendants"
+          >
+            <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+              {badge}
+            </Text>
+          </Animated.View>
+        )}
+      </View>
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.tight}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        style={[s.mLabel, on && s.mLabelOn]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Material 3's "emphasized decelerate" curve (an indicator appearing). */
+const EMPHASIZED = () => Easing.bezier(0.05, 0.7, 0.1, 1);
+
+/**
  * A pill tab's icon and label in two faces: the plain one and the open one (filled icon, bold
  * label), cross-faded by how close the gliding highlight is, so the look changes as it passes.
  */
@@ -622,8 +734,36 @@ const s = StyleSheet.create({
   },
   labelPill: { fontSize: 11, lineHeight: 14 },
   labelOnNew: { fontFamily: fontFamily.bold, color: tabBar.onInk },
-  /** Android: Material 3's navigation bar, the pill indicator behind the open tab's icon. */
-  barMaterial: { borderTopWidth: 0, backgroundColor: tabBar.material },
+  /**
+   * Android: Material 3's navigation bar on a surface-container tone, with a hairline on top so
+   * the page scrolling under it never runs into it (Android review 11-12-2026).
+   */
+  barMaterial: {
+    borderTopWidth: 1,
+    borderTopColor: tabBar.materialEdge,
+    backgroundColor: tabBar.material,
+  },
+  tabM3: { flex: 1, height: 80, alignItems: 'center', paddingTop: 12 },
+  mIndicator: { width: 64, height: 32, borderRadius: 16, overflow: 'hidden' },
+  mIndicatorFill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 16,
+    backgroundColor: tabBar.onPill,
+  },
+  /** The icon over the indicator (outside its clip, so the cart count is never cut). */
+  mIcon: { position: 'absolute', top: 16, height: 24, alignItems: 'center' },
+  mLabel: {
+    marginTop: 4,
+    fontFamily: fontFamily.medium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: t.ink700,
+  },
+  mLabelOn: { fontFamily: fontFamily.semibold, color: tabBar.onInk },
   tabMaterial: { height: 76, gap: 4 },
   markerMaterial: {
     position: 'absolute',

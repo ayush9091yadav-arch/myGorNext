@@ -67,13 +67,17 @@ New devices: when you sign in on a new phone or computer, your other devices sho
 ## 4. Home
 
 A panel that slides up from the bottom (filters, period, Added to cart and others) closes with its **X**, by tapping
-the dimmed area, or by dragging it down from its top.
+the dimmed area, or by dragging it down from its top. On **Added to cart** the product, the subtotal and the Cart and
+Proceed buttons stay at the top while the suggestions scroll under them; drag down anywhere on that top part to close
+it. Prices there are in whole rupees, as in the cart.
 
 Home shows, from the top:
 
 - The myGroNext logo, a phone button that calls GroNext, and the bell (your notifications).
 - The search box.
 - The store you are working for ("Ordering for: <store>"). Tap it to open **Switch store** if you have more than one.
+- A row of quick links with small round icons: **Buy again**, **Orders**, **Total Receivable**, **Letters** and
+  **New launches** (only the ones your login may open). On a narrow phone, slide the row sideways to see them all.
 - The announcement bar: one short line from GroNext, such as a cut-off time. Tap its words to read the whole notice
   (with a button to its page, if it has one). The arrow at the end opens the page at once. You can close it.
 - Offer slides: big rounded cards, each in its brand's colour with its own picture. Swipe left or right for the next
@@ -82,7 +86,8 @@ Home shows, from the top:
   "18 / 20"), the next step ("2 more → ₹30,000 CN") and the days left (red on the last day). Tap a card for the full
   scheme, with the target and the estimate (confirmed by the GroNext team).
 - Buy again (with Add to cart on each product), Shop by category, New launches, your recently viewed items and
-  Shop by brand. "See all ›" or "Show all ›" at the right of a section's title shows all of it.
+  Shop by brand. The product rows show smaller cards (about two and a half across a phone): the photo, the name and
+  the price; open a product for its model and details. "See all ›" or "Show all ›" at the right of a section's title shows all of it.
 - New letters from GroNext and your brands.
 - **Total Receivable**, at the end of Home: what you owe GroNext (Dr) or GroNext owes you (Cr), what is overdue (in
   red), what falls due in the next 7 days, and a bar showing that split. Under it, one line about your orders (for
@@ -90,12 +95,11 @@ Home shows, from the top:
   bills. Tap the card to open the Total Receivable page.
 - Your GroNext team: who to call for IT, CE and SDA.
 
-The round shortcut buttons that used to sit at the top are gone; everything they opened is still one tap away: Buy
-again and New launches on Home and in Shop, Orders, Total Receivable, Letters and Wish List under **You**, customer offers
-in Shop. On a computer (the web), the bar at the top opens Orders, Total Receivable, Documents, Buy again and Wish List.
+The quick links are also on the web's Home. Wish List and customer offers are under **You** and in Shop. On a computer (the web), the bar at the top opens Orders, Total Receivable, Documents, Buy again and Wish List.
 
 At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar over the page, which scrolls behind it; the open
-tab has a light amber pill). The number on **Cart** is the number of
+tab has a light amber pill; on Android a light grey bar with a thin line on top, where a light amber pill grows behind
+the open tab's icon and a tap shows a soft ripple inside that pill). The number on **Cart** is the number of
 units in your cart, the same as "Subtotal (N items)" in the cart.
 
 **Buy again** (Home, Shop, Cart, Your Orders) lists the products your store bought before. A login that cannot order

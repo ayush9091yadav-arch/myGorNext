@@ -72,6 +72,11 @@ function useFlatSheet(): boolean {
 export function useCardRow(
   phone: number,
   wide = phone + 1,
+  /**
+   * 'half' (Android review 11-12-2026, Home's product rows): the next card shows by half a card
+   * (about 2.5 across a phone) instead of a 24 pt peek, so the cards are smaller.
+   */
+  peekMode?: 'half',
 ): { width: number; scroll: ViewStyle; content: ViewStyle; peek: number } {
   const cw = usePaneContentWidth();
   const pad = useSheetPad();
@@ -81,10 +86,13 @@ export function useCardRow(
   const c = layoutClass(cw);
   const full = c === 'compact' ? phone : c === 'medium' ? wide : wide + 1;
   const gap = 10;
-  const width = peekCardWidth(row, full, { inset, gap, peek: 24 });
+  const width =
+    peekMode === 'half'
+      ? Math.max(112, Math.floor((row - inset - gap * full) / (full + 0.5)))
+      : peekCardWidth(row, full, { inset, gap, peek: 24 });
   return {
     width,
-    peek: 24,
+    peek: peekMode === 'half' ? Math.round(width / 2) : 24,
     scroll: { marginHorizontal: -inset },
     content: { gap, paddingHorizontal: inset },
   };

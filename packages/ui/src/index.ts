@@ -276,8 +276,12 @@ export const tabBar = {
   /** The open tab's amber pill and its ink (16:1). */
   onPill: '#FDEBD3',
   onInk: '#0F1111',
-  /** Android's bar: a light surface tone. */
-  material: '#F6F7F7',
+  /**
+   * Android's Material 3 bar (Android review 11-12-2026): a surface-container tone set apart from
+   * the white cards and the grey page, and a 1 dp edge on top so content never runs into it.
+   */
+  material: '#F3F4F4',
+  materialEdge: '#D5D9D9',
 } as const;
 
 /** Ruling 428: Home below the hero (the web's tokens of the same names). */
