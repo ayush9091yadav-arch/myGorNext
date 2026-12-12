@@ -2,7 +2,26 @@ import { TEXT_CAP } from '../ui/ds';
 import { scrollTabToTop } from '../ui/tabTop';
 import { blurView } from '../native/optional';
 import { useEffect, useRef } from 'react';
-import { Animated, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Animated,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type PanResponderGestureState,
+  type PanResponderInstance,
+} from 'react-native';
+import { select as hapticSelect } from '../haptics';
+import {
+  GLIDE_HOLD_SCALE,
+  GLIDE_SPRING,
+  clampGlide,
+  glideTarget,
+  nearestTab,
+  startsGlide,
+} from './tabGlide';
 import { Pressable } from '../ui/Press';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { az } from '../amazon';
@@ -96,6 +115,117 @@ function useBadgePop(badge: string | null): Animated.Value | null {
   return v;
 }
 
+/**
+ * The iOS pill's gliding highlight (owner 11-12-2026, "the continuity is not there"): one
+ * highlight in the pill at `index * step`, moved on a spring from wherever it is (a tap during a
+ * move carries on, no jump), and draggable along the bar: it follows the finger, grows a little,
+ * ticks on each tab, and on release settles on the tab it is thrown towards. Null without a
+ * renderer (node tests), where the bar keeps its plain marker.
+ */
+function usePillGlide(
+  index: number,
+  step: number,
+  n: number,
+  enabled: boolean,
+  pick: (i: number) => void,
+): { pos: Animated.Value; hold: Animated.Value; pan: PanResponderInstance } | null {
+  const pos = useAnimatedValue(index * step);
+  const hold = useAnimatedValue(1);
+  const reduce = useReduceMotionSafe();
+  try {
+    const live = useRef({ step, n, index, pick, reduce });
+    live.current = { step, n, index, pick, reduce };
+    // the highlight's offset now, kept by a listener (it also moves on the native driver)
+    const at = useRef(index * step);
+    const start = useRef(0);
+    const tick = useRef(index);
+    // a release that already springs to this tab: the tab change it causes must not restart it
+    const thrownTo = useRef<number | null>(null);
+    useEffect(() => {
+      if (!pos) return;
+      const id = pos.addListener(({ value }) => {
+        at.current = value;
+      });
+      return () => pos.removeListener(id);
+    }, [pos]);
+    useEffect(() => {
+      if (!pos || !enabled) return;
+      tick.current = index;
+      if (thrownTo.current === index) {
+        thrownTo.current = null;
+        return;
+      }
+      thrownTo.current = null;
+      const to = index * step;
+      if (reduce) {
+        pos.stopAnimation();
+        pos.setValue(to);
+        return;
+      }
+      Animated.spring(pos, {
+        toValue: to,
+        ...GLIDE_SPRING,
+        useNativeDriver: nativeDriver(),
+      }).start();
+    }, [pos, index, step, enabled, reduce]);
+    const panRef = useRef<PanResponderInstance | null>(null);
+    if (panRef.current === null && pos && hold) {
+      const springHold = (to: number) =>
+        Animated.spring(hold, {
+          toValue: to,
+          ...GLIDE_SPRING,
+          useNativeDriver: nativeDriver(),
+        }).start();
+      const finish = (g: PanResponderGestureState) => {
+        const { step: w, n: count, index: open, pick: choose, reduce: still } = live.current;
+        const x = clampGlide(start.current + g.dx, w, count);
+        const k = glideTarget(x, g.vx, w, count);
+        springHold(1);
+        if (still) pos.setValue(k * w);
+        else
+          Animated.spring(pos, {
+            toValue: k * w,
+            // PanResponder's vx is pt per ms; a spring's velocity is per second
+            velocity: g.vx * 1000,
+            ...GLIDE_SPRING,
+            useNativeDriver: nativeDriver(),
+          }).start();
+        if (k !== open) {
+          thrownTo.current = k;
+          choose(k);
+        }
+      };
+      panRef.current = PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_e, g) => startsGlide(g.dx, g.dy),
+        onPanResponderGrant: () => {
+          pos.stopAnimation();
+          start.current = at.current;
+          pos.setValue(start.current);
+          tick.current = nearestTab(start.current, live.current.step, live.current.n);
+          if (!live.current.reduce) springHold(GLIDE_HOLD_SCALE);
+        },
+        onPanResponderMove: (_e, g) => {
+          const { step: w, n: count } = live.current;
+          const x = clampGlide(start.current + g.dx, w, count);
+          pos.setValue(x);
+          const k = nearestTab(x, w, count);
+          if (k !== tick.current) {
+            tick.current = k;
+            hapticSelect();
+          }
+        },
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderRelease: (_e, g) => finish(g),
+        onPanResponderTerminate: (_e, g) => finish(g),
+      });
+    }
+    if (!pos || !hold || !panRef.current) return null;
+    return { pos, hold, pan: panRef.current };
+  } catch {
+    return null;
+  }
+}
+
 const TAB_ICON: Record<Tab, IconName> = {
   home: 'home',
   shop: 'shop',
@@ -172,6 +302,12 @@ export function TabBar({
     : (win.width - insets.left - barRight - (pill ? 2 * PILL_SIDE + 12 : 0)) /
       Math.max(1, tabs.length);
   const slide = useTabSlide(tabs.indexOf(current), step);
+  const glide = usePillGlide(tabs.indexOf(current), step, tabs.length, pill, (i) => {
+    const tab = tabs[i];
+    if (tab) onPick(tab);
+  });
+  // the pill with a renderer: one gliding highlight and faces that fade with it
+  const glides = pill && glide !== null;
   const pop = useBadgePop(tabs.includes('cart') ? tabBadge(cartUnits) : null);
   const items = tabs.map((tab) => {
     const on = tab === current;
@@ -200,6 +336,7 @@ export function TabBar({
         ]}
       >
         {on &&
+          !glides &&
           (slide ? (
             <Animated.View
               style={[
@@ -216,51 +353,66 @@ export function TabBar({
               testID="tab-marker"
             />
           ))}
-        <View>
-          <Icon
-            name={TAB_ICON[tab]}
-            size={pill ? 23 : 24}
-            filled={on && (pill || material)}
-            color={on ? (pill || material ? tabBar.onInk : az.link) : t.ink900}
+        {glides && glide ? (
+          <GlideFaces
+            index={tabs.indexOf(tab)}
+            step={step}
+            pos={glide.pos}
+            icon={TAB_ICON[tab]}
+            label={TAB_LABEL[tab]}
+            six={tabs.length > 5}
+            badge={badge}
+            pop={pop}
           />
-          {badge &&
-            (pop ? (
-              <Animated.View
-                style={[s.badge, { transform: [{ scale: pop }] }]}
-                testID="tab-badge"
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
-                  {badge}
-                </Text>
-              </Animated.View>
-            ) : (
-              <View
-                style={s.badge}
-                testID="tab-badge"
-                importantForAccessibility="no-hide-descendants"
-              >
-                <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
-                  {badge}
-                </Text>
-              </View>
-            ))}
-        </View>
-        <Text
-          maxFontSizeMultiplier={TEXT_CAP.tight}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={[
-            s.label,
-            pill && s.labelPill,
-            tabs.length > 5 && s.labelSix,
-            on && s.labelOn,
-            on && (pill || material) && s.labelOnNew,
-          ]}
-        >
-          {TAB_LABEL[tab]}
-        </Text>
+        ) : (
+          <>
+            <View>
+              <Icon
+                name={TAB_ICON[tab]}
+                size={pill ? 23 : 24}
+                filled={on && (pill || material)}
+                color={on ? (pill || material ? tabBar.onInk : az.link) : t.ink900}
+              />
+              {badge &&
+                (pop ? (
+                  <Animated.View
+                    style={[s.badge, { transform: [{ scale: pop }] }]}
+                    testID="tab-badge"
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+                      {badge}
+                    </Text>
+                  </Animated.View>
+                ) : (
+                  <View
+                    style={s.badge}
+                    testID="tab-badge"
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+                      {badge}
+                    </Text>
+                  </View>
+                ))}
+            </View>
+            <Text
+              maxFontSizeMultiplier={TEXT_CAP.tight}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              style={[
+                s.label,
+                pill && s.labelPill,
+                tabs.length > 5 && s.labelSix,
+                on && s.labelOn,
+                on && (pill || material) && s.labelOnNew,
+              ]}
+            >
+              {TAB_LABEL[tab]}
+            </Text>
+          </>
+        )}
       </Pressable>
     );
   });
@@ -300,17 +452,124 @@ export function TabBar({
       }
     >
       {/* one tree always (Ruling 471): the inner row is there in every look */}
-      <View style={pill ? [s.pill, Blur && s.pillFrosted] : rail ? s.innerRail : s.innerBar}>
+      <View
+        style={pill ? [s.pill, Blur && s.pillFrosted] : rail ? s.innerRail : s.innerBar}
+        {...(glides && glide ? glide.pan.panHandlers : {})}
+      >
         {/* native feel wave 2: real frosted glass where the build has expo-blur (iOS); else the
             near-white fill */}
         {Blur && <Blur intensity={70} tint="systemChromeMaterialLight" style={s.frost} />}
+        {glides && glide && (
+          <Animated.View
+            pointerEvents="none"
+            testID="tab-marker"
+            style={[
+              s.markerGlide,
+              {
+                width: Math.max(0, step - 4),
+                transform: [{ translateX: glide.pos }, { scale: glide.hold }],
+              },
+            ]}
+          />
+        )}
         {items}
       </View>
     </View>
   );
 }
 
+/**
+ * A pill tab's icon and label in two faces: the plain one and the open one (filled icon, bold
+ * label), cross-faded by how close the gliding highlight is, so the look changes as it passes.
+ */
+function GlideFaces({
+  index,
+  step,
+  pos,
+  icon,
+  label,
+  six,
+  badge,
+  pop,
+}: {
+  index: number;
+  step: number;
+  pos: Animated.Value;
+  icon: IconName;
+  label: string;
+  six: boolean;
+  badge: string | null;
+  pop: Animated.Value | null;
+}) {
+  const w = Math.max(1, step);
+  const share = pos.interpolate({
+    inputRange: [(index - 1) * w, index * w, (index + 1) * w],
+    outputRange: [0, 1, 0],
+    extrapolate: 'clamp',
+  });
+  const plain = share.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  // the count is drawn in both faces, so it stays while they cross-fade
+  const badgeEl = (main: boolean) =>
+    badge ? (
+      <Animated.View
+        style={[s.badge, pop ? { transform: [{ scale: pop }] } : null]}
+        testID={main ? 'tab-badge' : undefined}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
+        <Text maxFontSizeMultiplier={TEXT_CAP.tight} style={s.badgeText}>
+          {badge}
+        </Text>
+      </Animated.View>
+    ) : null;
+  const face = (open: boolean) => (
+    <>
+      <View>
+        <Icon name={icon} size={23} filled={open} color={open ? tabBar.onInk : t.ink900} />
+        {badgeEl(!open)}
+      </View>
+      <Text
+        maxFontSizeMultiplier={TEXT_CAP.tight}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        style={[s.label, s.labelPill, six && s.labelSix, open && s.labelOn, open && s.labelOnNew]}
+      >
+        {label}
+      </Text>
+    </>
+  );
+  return (
+    <>
+      <Animated.View style={[s.face, { opacity: plain }]}>{face(false)}</Animated.View>
+      <Animated.View pointerEvents="none" style={[s.faceOpen, { opacity: share }]}>
+        {face(true)}
+      </Animated.View>
+    </>
+  );
+}
+
 const s = StyleSheet.create({
+  face: { alignItems: 'center', justifyContent: 'center', gap: 2 },
+  faceOpen: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  /** The gliding highlight: placed by translateX from the row's first tab (6 pad + 2 inset). */
+  markerGlide: {
+    position: 'absolute',
+    top: 6,
+    bottom: 6,
+    left: 8,
+    borderRadius: 26,
+    backgroundColor: tabBar.onPill,
+  },
   pillFrosted: { backgroundColor: tabBar.frosted },
   frost: {
     position: 'absolute',

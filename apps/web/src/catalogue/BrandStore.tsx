@@ -56,7 +56,6 @@ import { OfferCard } from './OfferCard';
 import { CATEGORY_GLYPH } from './CategoryGrid';
 import { CatalogueAsOf, CatalogueNotice, Photo, ProductCard } from './ProductCard';
 import {
-  brandHash,
   listHash,
   productsPath,
   useBrandStore,
@@ -424,42 +423,6 @@ function StoreRail({
 }
 
 /**
- * Amazon-v2: share the store (the system sheet where there is one, else the link is copied).
- * The words are the store's name and its link only.
- */
-function StoreShare({ slug, name }: { slug: string; name: string }) {
-  const [said, setSaid] = useState('');
-  const share = async () => {
-    const url = `${window.location.origin}${window.location.pathname}${brandHash(slug)}`;
-    try {
-      if (typeof navigator.share === 'function') {
-        await navigator.share({ title: `${name} store`, url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      setSaid('Link copied');
-    } catch {
-      /* closed, or no clipboard: nothing to say */
-    }
-  };
-  return (
-    <span className="sf-share">
-      <button
-        type="button"
-        className="sf-share-btn"
-        aria-label={`Share the ${name} store`}
-        onClick={() => void share()}
-      >
-        <Icon name="share" size={20} />
-      </button>
-      <span className="sf-share-said" role="status">
-        {said}
-      </span>
-    </span>
-  );
-}
-
-/**
  * Ruling 421: the store's bar, sticky under the app's band: the tabs (All, the groups, Customer
  * offers; review P1 points 34-35: the store's one slim category row, and the offers' only place)
  * and the brand's search. On a phone the tabs scroll sideways and the search opens over them.
@@ -681,7 +644,6 @@ function StoreBar({
         <Icon name="search" size={22} />
       </button>
       <SearchForm d={d} field={field} onClose={() => setOpen(false)} />
-      <StoreShare slug={d.brand.slug} name={d.brand.name} />
     </nav>
   );
 }

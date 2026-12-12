@@ -10,7 +10,6 @@ import {
 } from 'react';
 import {
   Image,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -18,7 +17,6 @@ import {
   useWindowDimensions,
   type ScrollViewInstance,
 } from 'react-native';
-import { shareIcon } from '../ui/platform';
 import { Pressable } from '../ui/Press';
 import { SheetModal, SheetOutside, SheetPanel, SheetPresence, SheetScrim } from '../ui/Sheet';
 import { EdgeScroll, Band, useBleed } from '../ui/Bleed';
@@ -737,24 +735,10 @@ export interface StoreSearch {
   setWords: (words: string) => void;
 }
 
-/** The store's share text: its name and its real categories with counts; no link, no price. */
-export function storeShareText(d: Pick<BrandStore, 'brand' | 'groups'>): string {
-  const lines = d.groups.map((g) => `${g.name}: ${productsText(g.count)}`);
-  return [`${d.brand.name} at GroNext`, ...lines].join('\n');
-}
-
-async function shareStore(d: BrandStore): Promise<void> {
-  try {
-    await Share.share({ title: `${d.brand.name} at GroNext`, message: storeShareText(d) });
-  } catch {
-    // the sheet did not open: nothing was shared
-  }
-}
-
 /**
  * Owner 27-11-2026 (Amazon's store bar), pinned under the top: ☰ opens the store's sections (All,
  * its categories, Customer offers), the search icon searches this brand, the picked section's
- * name, and Share at the right (no "Follow": there is none).
+ * name (no "Follow": there is none; owner 11-12-2026: no Share on the brand store).
  */
 function Bar({
   d,
@@ -889,14 +873,6 @@ function Bar({
           </Pressable>
         )}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Share the ${d.brand.name} store`}
-        onPress={() => void shareStore(d)}
-        style={({ pressed }) => [b.iconBtn, pressed && pressedFx]}
-      >
-        <Icon name={shareIcon()} size={22} />
-      </Pressable>
       <SheetPresence show={menu}>
         {menu && (
           <SheetModal onRequestClose={() => setMenu(false)}>
