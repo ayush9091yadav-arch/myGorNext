@@ -39,11 +39,11 @@ describe('press feedback keeps the control shape', () => {
     expect(plain['borderless']).toBe(false);
     expect(rippleNative({ color: '#00000014', radius: 20 })['rippleRadius']).toBe(20);
   });
-  it('the Android tab bar is Material 3: 80 dp tab, 64 x 32 indicator that grows, ripple in the pill', () => {
+  it('the Android tab bar is Material 3: 64 dp tab (the iOS pill height), 56 x 28 indicator that grows, ripple in the pill', () => {
     const src = read('account/TabBar.tsx');
-    expect(src).toMatch(/tabM3: \{ flex: 1, height: 80/);
+    expect(src).toMatch(/tabM3: \{ flex: 1, height: 64/);
     expect(src).toMatch(
-      /mIndicator: \{ width: 64, height: 32, borderRadius: 16, overflow: 'hidden' \}/,
+      /mIndicator: \{ width: 56, height: 28, borderRadius: 14, overflow: 'hidden' \}/,
     );
     expect(src).toMatch(/scaleX: sel\.interpolate/);
     expect(src).toMatch(/android_ripple=\{NO_RIPPLE\}/);

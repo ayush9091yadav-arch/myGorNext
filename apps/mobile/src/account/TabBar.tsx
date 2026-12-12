@@ -244,11 +244,11 @@ export const tabBadge = (n: number): string | null => (n <= 0 ? null : n > 99 ? 
 export type BarLook = 'pill' | 'material';
 
 /**
- * Home hero redesign (owner 11-12-2026): iOS gets the floating pill, Android the Material 3 bar.
- * The web build (and the preview's captures) shows the pill; `?bar=android` shows the other.
+ * Owner 12-12-2026 (a floating bar photo: "In Android can we do nav bar like this"): Android shows
+ * the same floating pill as iOS (no blur there: the solid white pill with its shadow). The
+ * Material 3 bar stays only behind the web preview's `?bar=android` for comparison.
  */
 export function barLook(os: string = Platform.OS): BarLook {
-  if (os === 'android') return 'material';
   const search = (globalThis as { location?: { search?: string } }).location?.search ?? '';
   if (os === 'web' && /[?&]bar=android\b/.test(search)) return 'material';
   return 'pill';
@@ -495,10 +495,11 @@ export function TabBar({
 }
 
 /**
- * Android review (owner 11-12-2026, "very bad"): one tab of Material 3's navigation bar. 80 dp
- * with its label; a 64 x 32 indicator pill behind the 24 dp icon that grows from its centre when
+ * Android review (owner 11-12-2026, "very bad"): one tab of Material 3's navigation bar. 64 dp
+ * (owner 12-12-2026: 80 dp was "very big compared to ios"; now the iOS pill's height)
+ * with its label; a 56 x 28 indicator pill behind the 22 dp icon that grows from its centre when
  * the tab opens (scale and fade, 200 ms, emphasized) instead of sliding across; the press ripple
- * kept inside that pill (never the tab's whole rectangle); 12 sp label, semibold when open.
+ * kept inside that pill (never the tab's whole rectangle); 11 sp label, semibold when open.
  */
 function MaterialTab({
   on,
@@ -520,7 +521,7 @@ function MaterialTab({
   const sel = useAnimatedValue(on ? 1 : 0);
   const reduce = useReduceMotionSafe();
   // the ripple starts at the pill's centre wherever the tab is touched
-  const ripple = useShapeRipple(s.mIndicator, RIPPLE, false, { x: 32, y: 16 });
+  const ripple = useShapeRipple(s.mIndicator, RIPPLE, false, { x: 28, y: 14 });
   try {
     useEffect(() => {
       if (!sel) return;
@@ -561,7 +562,7 @@ function MaterialTab({
         {ripple?.layer}
       </View>
       <View style={s.mIcon}>
-        <Icon name={icon} size={24} filled={on} color={on ? tabBar.onInk : t.ink700} />
+        <Icon name={icon} size={22} filled={on} color={on ? tabBar.onInk : t.ink700} />
         {badge && (
           <Animated.View
             style={[s.badge, pop ? { transform: [{ scale: pop }] } : null]}
@@ -711,7 +712,8 @@ const s = StyleSheet.create({
     height: 64,
     paddingHorizontal: 6,
     borderRadius: 32,
-    backgroundColor: tabBar.glass,
+    // Android: solid white (its elevation shadow shows through a see-through fill as a grey cast)
+    backgroundColor: Platform.OS === 'android' ? t.surface : tabBar.glass,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: tabBar.glassEdge,
     shadowColor: '#000000',
@@ -743,24 +745,24 @@ const s = StyleSheet.create({
     borderTopColor: tabBar.materialEdge,
     backgroundColor: tabBar.material,
   },
-  tabM3: { flex: 1, height: 80, alignItems: 'center', paddingTop: 12 },
-  mIndicator: { width: 64, height: 32, borderRadius: 16, overflow: 'hidden' },
+  tabM3: { flex: 1, height: 64, alignItems: 'center', paddingTop: 8 },
+  mIndicator: { width: 56, height: 28, borderRadius: 14, overflow: 'hidden' },
   mIndicatorFill: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
-    borderRadius: 16,
+    borderRadius: 14,
     backgroundColor: tabBar.onPill,
   },
   /** The icon over the indicator (outside its clip, so the cart count is never cut). */
-  mIcon: { position: 'absolute', top: 16, height: 24, alignItems: 'center' },
+  mIcon: { position: 'absolute', top: 11, height: 22, alignItems: 'center' },
   mLabel: {
-    marginTop: 4,
+    marginTop: 3,
     fontFamily: fontFamily.medium,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 14,
     color: t.ink700,
   },
   mLabelOn: { fontFamily: fontFamily.semibold, color: tabBar.onInk },

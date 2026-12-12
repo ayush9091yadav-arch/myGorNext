@@ -97,9 +97,8 @@ Home shows, from the top:
 
 The quick links are also on the web's Home. Wish List and customer offers are under **You** and in Shop. On a computer (the web), the bar at the top opens Orders, Total Receivable, Documents, Buy again and Wish List.
 
-At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar over the page, which scrolls behind it; the open
-tab has a light amber pill; on Android a light grey bar with a thin line on top, where a light amber pill grows behind
-the open tab's icon and a tap shows a soft ripple inside that pill). The number on **Cart** is the number of
+At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on iPhone and Android a floating rounded bar over the page, which scrolls behind it; the open
+tab has a light amber pill that glides to the tab you pick, and you can slide your finger along the bar). The number on **Cart** is the number of
 units in your cart, the same as "Subtotal (N items)" in the cart.
 
 **Buy again** (Home, Shop, Cart, Your Orders) lists the products your store bought before. A login that cannot order
