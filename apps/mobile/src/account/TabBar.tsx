@@ -338,6 +338,9 @@ export function TabBar({
         accessibilityRole="tab"
         accessibilityLabel={label}
         accessibilityState={{ selected: on }}
+        // owner 12-12-2026 ("on selection complete box ... the grey one"): Android's square ripple
+        // filled the whole tab; the amber pill is the feedback, as on the old Material bar
+        android_ripple={NO_RIPPLE}
         onPress={() => {
           // native feel: the open tab tapped again scrolls its page to the top
           if (on) scrollTabToTop(tab);

@@ -29,3 +29,10 @@ describe('sheet drag from anywhere when the list fits', () => {
     expect(fs).not.toMatch(/<ScrollView/);
   });
 });
+
+describe('the floating bar on Android: no square ripple (owner 12-12-2026)', () => {
+  it('the pill and rail tabs turn the Android ripple off', () => {
+    const src = read('account/TabBar.tsx');
+    expect(src.match(/android_ripple=\{NO_RIPPLE\}/g)?.length).toBe(2);
+  });
+});

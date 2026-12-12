@@ -4848,3 +4848,7 @@ Owner (photo of Switch store): "swipe up and down is not working on android and 
 from its top 64 pt, so a swipe on the store list did nothing. A sheet list (`SheetScroll`) that fits without scrolling
 no longer scrolls, and the whole sheet can then be dragged down to close it, as in iOS's own sheets. A list that
 scrolls keeps scrolling, and the sheet still drags from its head. Used first by Switch store.
+
+Owner (photo, Cart tab held on Android): "Still the navbar on selection complete box not proper the grey one". The
+floating bar's tabs had the app's default Android ripple, which is square and filled the whole tab. They now have no
+ripple; the amber pill is the feedback, as on iPhone.
