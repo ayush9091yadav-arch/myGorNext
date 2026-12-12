@@ -139,9 +139,15 @@ check_layout() { # label template header-name
   [ "$(code -H "$hdr: 203.0.113.20" -H "Authorization: Bearer $(tok m)" "$pdf")" = 200 ] ||
     fail "$label: a second session on the same address was refused"
   [ "$(code -H "$hdr: 203.0.113.20" "$pdf")" = 200 ] || fail "$label: a request without a session was refused"
-  # The key is the token prefix: a token differing only after character 22 shares the bucket.
-  [ "$(code -H "$hdr: 203.0.113.21" -H "Cookie: __Host-sid=$(tok k | cut -c1-22)$(printf 'Z%.0s' $(seq 1 21))" "$pdf")" = 429 ] ||
-    fail "$label: the session key is not the token prefix"
+  # The key is the token prefix: a token differing only after character 22 shares the (now spent)
+  # bucket, so a quick run of 10 is refused at least once; its own bucket (burst 30) would pass all
+  # 10. Not a single request: under load the bucket leaks a slot (5 a second) before it arrives.
+  local twin refused=0
+  twin="$(tok k | cut -c1-22)$(printf 'Z%.0s' $(seq 1 21))"
+  for _ in $(seq 1 10); do
+    [ "$(code -H "$hdr: 203.0.113.21" -H "Cookie: __Host-sid=$twin" "$pdf")" = 429 ] && refused=$((refused + 1))
+  done
+  [ "$refused" -ge 1 ] || fail "$label: the session key is not the token prefix"
   # A malformed token counts as no session: per address, 2 a second and a burst of 10.
   ok=0
   for _ in $(seq 1 30); do
