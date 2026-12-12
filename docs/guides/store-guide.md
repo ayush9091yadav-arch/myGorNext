@@ -2,7 +2,7 @@
 
 Who this is for: people who work at a GroNext store and use the myGroNext app or website. No IT knowledge needed.
 
-myGroNext shows your store's products, offers, invoices, credit notes, receipts and outstanding, and your GroNext team's phone number. If your store's orders feature is on, you can also send order requests.
+myGroNext shows your store's products, offers, invoices, credit notes, receipts and total receivable (what is due), and your GroNext team's phone number. If your store's orders feature is on, you can also send order requests.
 
 Language: the app and website are in English only today.
 
@@ -19,7 +19,7 @@ Your role decides what you see:
 | Accounts  | No     | No     | No      | Yes                          |
 | Viewer    | No     | No     | No      | No                           |
 
-Everyone can see products, offers, outstanding, documents, notifications, the GroNext team card, and Report a problem. If you see "Prices are not shown on this login", your role does not include prices.
+Everyone can see products, offers, Total Receivable, documents, notifications, the GroNext team card, and Report a problem. If you see "Prices are not shown on this login", your role does not include prices.
 
 Stock is never shown to stores.
 
@@ -87,12 +87,12 @@ Home shows, from the top:
 - **Total Receivable**, at the end of Home: what you owe GroNext (Dr) or GroNext owes you (Cr), what is overdue (in
   red), what falls due in the next 7 days, and a bar showing that split. Under it, one line about your orders (for
   example "2 awaiting approval · 1 on the way"; it is hidden when there is nothing to say), then your oldest open
-  bills. Tap the card to open Outstanding.
+  bills. Tap the card to open the Total Receivable page.
 - Your GroNext team: who to call for IT, CE and SDA.
 
 The round shortcut buttons that used to sit at the top are gone; everything they opened is still one tap away: Buy
-again and New launches on Home and in Shop, Orders, Outstanding, Letters and Wish List under **You**, customer offers
-in Shop. On a computer (the web), the bar at the top opens Orders, Outstanding, Documents, Buy again and Wish List.
+again and New launches on Home and in Shop, Orders, Total Receivable, Letters and Wish List under **You**, customer offers
+in Shop. On a computer (the web), the bar at the top opens Orders, Total Receivable, Documents, Buy again and Wish List.
 
 At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar over the page, which scrolls behind it; the open
 tab has a light amber pill). The number on **Cart** is the number of
@@ -196,9 +196,9 @@ You need an internet connection to send an order. Orders are never queued for la
 
 If you switch to another store (for example in another browser tab) after opening the order review, sending is stopped with "You switched to another store. Open the cart again ..." so an order never goes to the wrong store.
 
-## 9. Invoices, credit notes, receipts and outstanding
+## 9. Invoices, credit notes, receipts and Total Receivable
 
-- **You, Outstanding**: what is due and what is overdue, and how to pay. The big figure is **Total Receivable** (also on Home's account card).
+- **You, Total Receivable**: what is due and what is overdue, and how to pay. The big figure is **Total Receivable** (incl. cheques in hand; also on Home's Total Receivable card). With nothing to pay it says "Nothing due".
 - **You, Documents**: invoices (IN), credit notes (CN, including returns GR) and receipts (RCT). Use the date filter. Tap a line for details.
 - **PDF**: Owners, Accounts and Purchasers get the exact PDF GroNext prints. If it says "PDF not available yet", it is still being prepared. Try again later. Receipts have no PDF. You can download 60 PDFs an hour.
 - Figures refresh about every 15 minutes. "Your account figures are being refreshed" means they are over a day old. "Your account is being set up" means your store is new.
@@ -226,7 +226,7 @@ The phone app keeps you signed in for up to 7 days of not using it, and at most 
 
 ## 13. Your account, your team, and contacting GroNext
 
-- **You** shows your store, role, Orders, Outstanding, Documents, Wish List and Letters.
+- **You** shows your store, role, Orders, Total Receivable, Documents, Wish List and Letters.
 - **Your GroNext team**: the salesperson for each category if GroNext has set it, otherwise the GroNext desk. Tap **Call** to ring. GroNext's single contact button is **Call GroNext**.
 - Staff phone numbers are never shown. Only desk numbers.
 
@@ -254,7 +254,7 @@ The app updates through the store. Small updates can arrive by themselves. If it
 ## 17. If the phone is offline
 
 When the app cannot reach myGroNext (your internet is off, or myGroNext is not answering), it shows saved copies of
-your catalogue, cart, outstanding and documents with "Can't reach myGroNext". A page that cannot load says
+your catalogue, cart, Total Receivable and documents with "Can't reach myGroNext". A page that cannot load says
 "myGroNext can't be reached right now. Check your internet, or try again in a minute." You cannot send orders until
 the app reaches myGroNext again.
 
@@ -270,7 +270,7 @@ your mobile number and the WhatsApp code. You see only your brands (one or sever
 - **Home** is the store app's Home: the search bar, the round row (**New launches**, **Brands**, **Customer offers**
   and your brands' logos), the slider (each brand's best live customer offer, its new launches and its store),
   **Shop by category**, **New launches** and **Shop by brand**. The parts of Home that belong to a store (Buy again,
-  Outstanding, orders, deliveries, Wish List, letters, schemes, the store's name, the GroNext team card) are not
+  Total Receivable, orders, deliveries, Wish List, letters, schemes, the store's name, the GroNext team card) are not
   shown, and there is no bell. The slider is a little shorter than a store's, because a store's cards sit over its
   foot and you have none.
 - **Shop** is the store app's Shop: your categories, your brands and the customer offers. Search, the results list,

@@ -498,7 +498,7 @@ describe('home modules', () => {
       'href',
       '#outstanding',
     );
-    expect(within(acct).queryByRole('link', { name: 'View outstanding' })).toBeNull();
+    expect(within(acct).queryByRole('link', { name: 'View Total Receivable' })).toBeNull();
     // one shape for every row: the date on each
     for (const c of cards) expect(c.textContent).toMatch(/(due|before) \d{2}-\d{2}-\d{4}/);
     // the cheque is not a bill: it never shows as due

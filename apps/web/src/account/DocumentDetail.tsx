@@ -695,7 +695,7 @@ export function DocumentDetail({
               )}
               {os.state === 'ok' && invoice && open && (
                 <a className="dd-link" href="#outstanding">
-                  See Outstanding
+                  See Total Receivable
                 </a>
               )}
             </BoxSection>

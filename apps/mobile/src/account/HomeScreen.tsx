@@ -153,7 +153,7 @@ export function ReceivableCard({
         accessibilityRole="link"
         accessibilityLabel={`Total Receivable ${formatDrCr(sum.outstanding)}${
           od > 0 ? `, ${formatInr(overdue)} overdue` : ''
-        }${wk > 0 ? `, ${formatInr(week)} due in 7 days` : ''}. Opens Outstanding.`}
+        }${wk > 0 ? `, ${formatInr(week)} due in 7 days` : ''}. Opens Total Receivable.`}
         onPress={onOpen}
         style={({ pressed }) => [pressed && pressedFx]}
       >
@@ -358,9 +358,7 @@ export function HomeScreen({
                           <Text style={h.billsTitle} accessibilityRole="header">
                             Oldest open bills
                           </Text>
-                          {o && owed.length === 0 && (
-                            <Text style={h.empty}>Nothing outstanding</Text>
-                          )}
+                          {o && owed.length === 0 && <Text style={h.empty}>No open bills</Text>}
                           {o &&
                             owed
                               .slice(0, HOME_BILLS)
@@ -386,7 +384,7 @@ export function HomeScreen({
                           <Text style={h.countText}>
                             {owed.length > HOME_BILLS
                               ? `Show all ${owed.length} open items ›`
-                              : 'View outstanding ›'}
+                              : 'View Total Receivable ›'}
                           </Text>
                         </Pressable>
                       </ReceivableCard>

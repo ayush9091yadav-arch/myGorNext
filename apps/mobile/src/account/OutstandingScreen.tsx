@@ -254,11 +254,9 @@ export function OutstandingScreen({
                 )}
                 ListHeaderComponent={
                   <View style={[listPage.head, rows.length > 0 && listPage.headGap]}>
-                    <PageHead title="Outstanding" onBack={onBack} />
+                    <PageHead title="Total Receivable" onBack={onBack} />
                     <Notice q={q} loading={<SkeletonOutstanding />} />
-                    {o && o.items.length === 0 && (
-                      <Text style={o_.emptyBig}>Nothing outstanding</Text>
-                    )}
+                    {o && o.items.length === 0 && <Text style={o_.emptyBig}>Nothing due</Text>}
                     {o && o.items.length > 0 && (
                       <>
                         <Band style={o_.band}>
@@ -345,7 +343,7 @@ export function OutstandingScreen({
                     <View style={listPage.foot}>
                       {o && o.items.length > 0 && (
                         <>
-                          <Sheet label="Outstanding by due date" dense>
+                          <Sheet label="Total Receivable by due date" dense>
                             <Text style={o_.cardTitle} accessibilityRole="header">
                               By due date
                             </Text>
@@ -412,7 +410,7 @@ export function OutstandingScreen({
                     today={today}
                     mayPdf={mayDetail}
                     onBack={() => setDoc(null)}
-                    backLabel="Outstanding"
+                    backLabel="Total Receivable"
                     openProduct={openProduct}
                     role={role}
                     firmName={firmName}

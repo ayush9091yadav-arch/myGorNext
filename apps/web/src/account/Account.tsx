@@ -214,7 +214,7 @@ export function Account() {
                 id="h-pay"
                 title="Your payments"
                 href="#outstanding"
-                linkLabel="Outstanding"
+                linkLabel="Total Receivable"
               />
               <ul className="nest-rail">
                 <li className="nest-card">

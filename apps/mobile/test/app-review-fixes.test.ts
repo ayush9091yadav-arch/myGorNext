@@ -202,12 +202,12 @@ describe('H6: the due card says what it shows, in paise', () => {
   it('two figures, no float', () => {
     const c = {
       key: 'due',
-      title: 'Outstanding due',
+      title: 'Amount due',
       dueThisWeek: '1095912.04',
       overdue: '980000.01',
     } as const;
     expect(hero.dueFigures(c)).toEqual({ overdue: '980000.01', soon: '115912.03' });
-    expect(hero.cardLabel(c)).toBe('Outstanding due: ₹9.8 lakh overdue, ₹1.2 lakh due in 7 days');
+    expect(hero.cardLabel(c)).toBe('Amount due: ₹9.8 lakh overdue, ₹1.2 lakh due in 7 days');
     expect(hero.dueFigures({ dueThisWeek: '0.10', overdue: '0.00' })).toEqual({
       overdue: null,
       soon: '0.10',

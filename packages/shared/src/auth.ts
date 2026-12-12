@@ -319,7 +319,7 @@ export const BUNDLED_SLIDE_ALTS = [
   'All your brands in one place',
   'Customer offers, clear and simple',
   'Find any product in a few taps',
-  'Your invoices and outstanding, anytime',
+  'Your invoices and amounts due, anytime',
   'Your GroNext team, one call away',
 ] as const;
 export const LoginSlide = z.object({
