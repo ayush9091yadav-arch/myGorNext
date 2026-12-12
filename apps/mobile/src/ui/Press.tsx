@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 import { useRef, type ReactNode } from 'react';
 import {
   Platform,
@@ -13,6 +12,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { loadViewCommands, type ViewCommands } from './viewCommands';
 
 /**
  * Native feel, wave 1 (owner 11-12-2026, "feel like the Flipkart app"): every pressable gives the
@@ -89,25 +89,10 @@ export function rippleCorners(style: PressableProps['style']): Corners | null {
   return round ? out : null;
 }
 
-interface ViewCommands {
-  hotspotUpdate: (view: unknown, x: number, y: number) => void;
-  setPressed: (view: unknown, pressed: boolean) => void;
-}
 let commands: ViewCommands | null | undefined;
-/** The host View's ripple commands (what Pressable itself uses); loaded on first use. */
+/** The host View's ripple commands; loaded on first use (none on the web). */
 function viewCommands(): ViewCommands | null {
-  if (commands === undefined) {
-    try {
-      commands =
-        (
-          require('react-native/Libraries/Components/View/ViewNativeComponent') as {
-            Commands?: ViewCommands;
-          }
-        ).Commands ?? null;
-    } catch {
-      commands = null;
-    }
-  }
+  if (commands === undefined) commands = loadViewCommands();
   return commands;
 }
 
