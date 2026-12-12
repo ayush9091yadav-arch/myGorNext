@@ -79,7 +79,8 @@ export function RecentInvoices({
 const k = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   hair: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line200 },
-  pressed: { opacity: 0.7 },
+  // owner 12-12-2026: no grey press tint
+  pressed: {},
   photo: { width: 48, height: 48, borderRadius: 6 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },

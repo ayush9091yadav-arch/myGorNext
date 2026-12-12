@@ -151,7 +151,8 @@ const s = StyleSheet.create({
     borderRadius: r.card,
     backgroundColor: t.surface,
   },
-  pressed: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  pressed: {},
   rowLogo: { width: 64, alignItems: 'flex-start', justifyContent: 'center' },
   rowWords: { flex: 1, gap: 2 },
   rowName: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 22, color: t.ink900 },

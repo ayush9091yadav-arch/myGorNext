@@ -785,7 +785,8 @@ const x_ = StyleSheet.create({
     borderColor: t.btnSecondaryEdge,
     backgroundColor: t.btnSecondary,
   },
-  btnOn: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  btnOn: {},
   btnMain: { borderColor: t.btnPrimary, backgroundColor: t.btnPrimary },
   btnMainOn: { borderColor: t.btnPrimaryPressed, backgroundColor: t.btnPrimaryPressed },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 15, color: t.btnText },

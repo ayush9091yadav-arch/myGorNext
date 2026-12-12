@@ -445,7 +445,8 @@ export const o = StyleSheet.create({
   amber: { backgroundColor: t.btnBuy },
   amberOn: { backgroundColor: t.btnBuyPressed },
   plain: { backgroundColor: t.btnSecondary, borderWidth: 1, borderColor: t.btnSecondaryEdge },
-  plainOn: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  plainOn: {},
   off: { opacity: 0.55 },
   btnText: { fontFamily: fontFamily.semibold, fontSize: 16, color: t.btnText },
   add: { marginTop: 16, gap: 10 },

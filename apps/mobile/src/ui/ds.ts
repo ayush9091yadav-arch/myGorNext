@@ -1,4 +1,4 @@
-import { Platform, type TextStyle, type ViewStyle } from 'react-native';
+import { type TextStyle, type ViewStyle } from 'react-native';
 import { cardShadow, fontFamily, r, t, TARGET } from '../theme';
 
 /**
@@ -77,7 +77,8 @@ export const tapRow: ViewStyle = { minHeight: TARGET + 4, justifyContent: 'cente
  */
 // native feel (owner 11-12-2026): on Android the Material ripple (ui/Press.tsx) is the feedback,
 // so nothing dims there; iOS and the web build keep the UIKit-style dim
-export const pressedFx: ViewStyle = Platform.OS === 'android' ? {} : { opacity: 0.62 };
+// owner 12-12-2026: no grey press tint (a dimmed white card showed the grey page through it)
+export const pressedFx: ViewStyle = {};
 
 /**
  * Native feel (owner 11-12-2026): the largest system text size a fixed-height control follows.

@@ -8,7 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { RIPPLE, useShapeRipple, withLayer } from './Press';
+import { useShapeRipple, withLayer } from './Press';
 import { MOTION, animateTo, pressTarget, useAnimatedValue, useReduceMotionSafe } from './motion';
 
 /**
@@ -47,7 +47,8 @@ export function PressScale({ scale = MOTION.pressScale, ...props }: PressScalePr
   // Android review 11-12-2026: a rounded control's ripple keeps to its corners
   const shape = useShapeRipple(
     props.style,
-    props.android_ripple === undefined ? RIPPLE : props.android_ripple,
+    // owner 12-12-2026: no grey press tint; the sink is the feedback (a control's own ripple stays)
+    props.android_ripple,
     props.disabled === true,
   );
   if (!v || !state) return <Pressable {...props} />;
@@ -65,7 +66,7 @@ export function PressScale({ scale = MOTION.pressScale, ...props }: PressScalePr
     <AP
       // native feel: the Material ripple on Android under the sink (iOS has the sink alone)
       {...rest}
-      android_ripple={shape ? undefined : (rest.android_ripple ?? RIPPLE)}
+      android_ripple={shape ? undefined : rest.android_ripple}
       onPressIn={(e: GestureResponderEvent) => {
         shape?.onPressIn(e);
         setPressed(true);

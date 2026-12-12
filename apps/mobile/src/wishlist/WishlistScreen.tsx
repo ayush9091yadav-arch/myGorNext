@@ -398,7 +398,8 @@ const w = StyleSheet.create({
     borderColor: t.line300,
     backgroundColor: t.surface,
   },
-  btnOn: { backgroundColor: t.floor },
+  // owner 12-12-2026: no grey press tint
+  btnOn: {},
   btnText: { fontFamily: fontFamily.medium, fontSize: 15, color: t.ink900 },
   row: {
     flexDirection: 'row',

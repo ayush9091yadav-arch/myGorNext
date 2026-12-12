@@ -141,7 +141,6 @@ export function FirmRow({
       accessibilityState={{ selected: row.current, disabled: row.current || busy, busy: switching }}
       disabled={row.current || busy}
       onPress={() => onPick(row)}
-      android_ripple={{ color: t.btnSecondaryPressed }}
       style={({ pressed }) => [
         f.row,
         pressed && f.rowPressed,
@@ -399,7 +398,6 @@ export function PartnerCard({
       accessibilityRole="button"
       accessibilityLabel={`Business Partner: ${me.firm.name}, ${me.firm.code}, ${role}. ${SWITCH_TITLE}`}
       onPress={onPress}
-      android_ripple={{ color: t.btnSecondaryPressed }}
       style={({ pressed }) => [f.card, pressed && f.rowPressed]}
     >
       <View style={f.grow}>
@@ -577,7 +575,8 @@ const f = StyleSheet.create({
     paddingVertical: 10,
     backgroundColor: t.surface,
   },
-  rowPressed: { backgroundColor: t.btnSecondaryPressed },
+  // owner 12-12-2026: no grey press tint
+  rowPressed: {},
   rowWait: { opacity: 0.5 },
   hair: {
     position: 'absolute',

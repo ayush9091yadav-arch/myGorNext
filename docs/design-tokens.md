@@ -198,7 +198,7 @@ React Native's own `Animated` (native driver; JS-driven on the web build), `Layo
 | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Button press (`PressScale`: `Btn`, `Pill`, `Chip`, login button, empty-state button, Add to cart, Buy again, cart pills) | scale 0.97, in 100 ms, out 150 ms                                                                                                                                 |
 | Card press (product and offer tiles, You grid, Help card, store card)                                                    | scale 0.98, same timings                                                                                                                                          |
-| Every other tappable row, link and icon (`pressedFx` in `ds.ts`)                                                         | opacity 0.62 while pressed, no timing                                                                                                                             |
+| Every other tappable row, link and icon (`pressedFx` in `ds.ts`)                                                         | nothing (owner 12-12-2026: no grey press tint)                                                                                                                    |
 | Tab bar marker sliding to the new tab (bar and rail)                                                                     | 200 ms, `easeInOut`                                                                                                                                               |
 | Tab change (content)                                                                                                     | fade from 0.5, 120 ms                                                                                                                                             |
 | Screen push and pop (`StackView`)                                                                                        | `easeSheet` push, `easeOut` pop                                                                                                                                   |
@@ -317,13 +317,13 @@ Wave 1 is JavaScript only, so it ships by OTA to the current builds. Wave 2 adds
 modules that light up only in a store build that includes them (see the list at the end).
 
 - **Press feedback** (`ui/Press.tsx`): every pressable goes through `Pressable` from `ui/Press`.
-  Android draws the Material ripple (`RIPPLE`, 10% ink, drawn over the control) and nothing
-  dims (`pressedFx` is empty there). React Native's ripple is square, so a control whose style has
-  a corner radius draws it in its own layer clipped to those corners (`useShapeRipple`, Android
-  review 11-12-2026): a pill button ripples as a pill, a tile as a rounded tile; `NO_RIPPLE` turns
-  it off for a control that draws its own (the tab bar); iOS and the web build dim the control to 0.62 while held
-  (`HIGHLIGHT`, or the control's own `pressedFx`). `PressScale` keeps its sink and adds the
-  ripple on Android.
+  Owner 12-12-2026 ("on selection grey tint ... not looking good ... correct that ... or remove it"):
+  no grey press tint anywhere. Nothing adds an Android ripple by default and nothing dims on iOS or
+  the web build (`HIGHLIGHT` and `pressedFx` are empty), because a dimmed white card or row let the
+  grey page show through as a grey square and React Native's ripple was square too. Buttons and
+  cards built on `PressScale` keep their sink (0.97 / 0.98); coloured buttons keep their own
+  pressed colour (amber and gold). A control that sets its own `android_ripple` keeps it; the
+  shape-clipped ripple (`useShapeRipple`) still serves those.
 - **Sideways rows** stop quickly after a flick (`decelerationRate: 'fast'` on every horizontal
   `EdgeScroll`); card rails snap to a card (`snapToInterval` = card width + gap).
 - **Back and share per platform** (`ui/platform.ts`): Android shows Material's arrow back and the
