@@ -4852,3 +4852,10 @@ scrolls keeps scrolling, and the sheet still drags from its head. Used first by 
 Owner (photo, Cart tab held on Android): "Still the navbar on selection complete box not proper the grey one". The
 floating bar's tabs had the app's default Android ripple, which is square and filled the whole tab. They now have no
 ripple; the amber pill is the feedback, as on iPhone.
+
+## A shorter cart line (owner 12-12-2026)
+
+Owner (photo of the cart): "The cart size is very big", then "Do it in both android and iOS make this better". A cart
+line keeps the photo (now 76 pt) and its text side by side, and puts the units stepper, Save for later and Delete in
+one full-width row under them. The model line shows only when the name does not already contain it; spacing is
+tighter (12 pt rows, 13 pt action links with 44 pt targets). Saved for later rows are unchanged.
