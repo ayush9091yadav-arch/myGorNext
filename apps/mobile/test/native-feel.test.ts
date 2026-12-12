@@ -42,7 +42,7 @@ describe('press feedback on every pressable', () => {
         /import \{[^}]*\bPressable\b[^}]*\} from 'react-native'/.test(readFileSync(f, 'utf8')),
       );
     expect(direct).toEqual([]);
-    expect(read('ui/PressScale.tsx')).toMatch(/android_ripple=\{RIPPLE\}/);
+    expect(read('ui/PressScale.tsx')).toMatch(/rest\.android_ripple \?\? RIPPLE/);
   });
   it('sideways rows stop quickly after a flick; card rails snap to a card', () => {
     expect(read('ui/Bleed.tsx')).toMatch(/vertical \? null : \{ decelerationRate: 'fast'/);
