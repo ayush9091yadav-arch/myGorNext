@@ -4741,3 +4741,33 @@ and the wide rail are unchanged. Code: `apps/mobile/src/account/tabGlide.ts`, `T
   change fades the page in from half while the page re-renders as it loads, and on iPhone a fade
   cut short stayed at half. `TabFade` now always ends at fully shown, whatever stops the fade.
 - The brand store (app and web) has no Share button any more; the product page keeps its Share.
+
+## Android review (owner 11-12-2026): "do a complete android review via emulator, correct all those"
+
+Owner's photos from real Android phones, all fixed in JavaScript only (ships as an OTA to both
+runtimes; nothing native changed):
+
+- **Navigation bar.** A proper Material 3 bar: surface-container tone `#F3F4F4` with a 1 dp edge
+  on top (the page no longer runs into it), 80 dp with labels, 24 dp icons, 12 sp labels
+  (semibold when open), a 64 x 32 amber indicator that grows from its centre (scale and fade,
+  200 ms, emphasized decelerate) instead of sliding across, and the press ripple kept inside that
+  pill (it was a grey rectangle over the whole tab). The iOS pill and its glide are unchanged.
+- **Press feedback follows the shape.** React Native's `android_ripple` has a square mask and is
+  never clipped to `borderRadius`; a rounded control (Add to cart pill, tiles, chips) showed a
+  grey square. `ui/Press.tsx` now draws the ripple of a control with a corner radius in a layer
+  clipped to those corners (`useShapeRipple`); square controls keep React Native's ripple. iOS
+  and the web dim the whole control (opacity), which already keeps its shape.
+- **Added to cart sheet** could not be dragged down on Android: its head was inside the
+  suggestions' scroller, which took the drag. The head (product, subtotal, Cart, Proceed) now
+  sits above the scroller and the whole head is the drag area (`SheetPanel` `dragArea`). The
+  other sheets already had their heads outside a scroller. Its prices are whole rupees, as the
+  cart's (the sheet had shown paise, "₹2,35,400⁰⁰").
+- **Home product rows are smaller**: about two and a half tiles across a phone (photo, two-line
+  name, price incl. GST; the model and spec lines stay on lists and the product page), same on
+  iOS. Tap targets stay at least 44 pt.
+- **Quick links back on Home** (owner: "should we add this?" - yes), compact, under the
+  "Ordering for" line: Buy again, Orders, Total Receivable, Letters, New launches, by permission,
+  44 pt light-grey circles, sliding sideways on a narrow phone; the web's Home has the same row.
+  Amends the Home preview's "no shortcut row" (11-12-2026) for these five only.
+
+Why: owner's word. Undo: revert the `fix/android-review` commits.
