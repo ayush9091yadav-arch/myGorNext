@@ -4,7 +4,6 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,7 +12,7 @@ import {
 } from 'react-native';
 import { confirmNative } from '../ui/confirm';
 import { Pressable } from '../ui/Press';
-import { SheetModal, SheetOutside, SheetPanel, SheetScrim } from '../ui/Sheet';
+import { SheetModal, SheetOutside, SheetPanel, SheetScrim, SheetScroll } from '../ui/Sheet';
 import { ToastIn } from '../ui/Toast';
 import {
   FIRM_SEARCH_MIN,
@@ -281,7 +280,7 @@ export function FirmSheetBody({
               />
             </View>
           )}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={f.list}>
+          <SheetScroll keyboardShouldPersistTaps="handled" contentContainerStyle={f.list}>
             {shown.map((x, i) => (
               <FirmRow
                 key={x.id}
@@ -293,7 +292,7 @@ export function FirmSheetBody({
               />
             ))}
             {shown.length === 0 && <Text style={f.none}>{SWITCH_NONE}</Text>}
-          </ScrollView>
+          </SheetScroll>
         </>
       )}
       {v.error !== '' && (

@@ -4841,3 +4841,10 @@ Later the same day the owner sent a photo of a floating rounded bar on Android (
 this"; "Ios is nice just android"): Android now shows the same floating pill as the iPhone (glide, drag along the
 bar), drawn solid white with a shadow because Android has no blur. The 64 dp Material bar above stays in the code
 only behind the web preview's `?bar=android`.
+
+## Sheets drag from anywhere when their list fits (owner 12-12-2026)
+
+Owner (photo of Switch store): "swipe up and down is not working on android and iOS". A sheet followed the finger only
+from its top 64 pt, so a swipe on the store list did nothing. A sheet list (`SheetScroll`) that fits without scrolling
+no longer scrolls, and the whole sheet can then be dragged down to close it, as in iOS's own sheets. A list that
+scrolls keeps scrolling, and the sheet still drags from its head. Used first by Switch store.

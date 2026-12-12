@@ -12,10 +12,12 @@ import {
   Animated,
   Modal,
   PanResponder,
+  ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
   type LayoutChangeEvent,
+  type ScrollViewProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -467,6 +469,54 @@ interface Measurable {
 const DRAG_AREA = 64;
 
 /**
+ * Owner 12-12-2026 (Switch store: "swipe up and down is not working"): a sheet whose list fits
+ * without scrolling can be dragged from anywhere on it, like an iOS sheet; one whose list scrolls
+ * keeps the drag on its head so the list scrolls. `SheetScroll` reports whether it fits.
+ */
+const SheetFitCtx = createContext<{ current: boolean } | null>(null);
+
+/** Whether a list fits its box (pure, tested): content no taller than the box (1 pt slack). */
+export function listFits(content: number, box: number): boolean {
+  return box > 0 && content <= box + 1;
+}
+
+/**
+ * A sheet's ScrollView: when its content fits it does not scroll (so a native scroll view never
+ * takes the touch) and tells the sheet it may be dragged from anywhere.
+ */
+export function SheetScroll(props: ScrollViewProps & { children?: ReactNode }) {
+  const fit = useSafe(() => useContext(SheetFitCtx), null);
+  const [box, setBox] = useSafe(() => useState(0), [0, () => {}] as const);
+  const [content, setContent] = useSafe(() => useState(0), [0, () => {}] as const);
+  const fits = listFits(content, box);
+  if (fit) fit.current = fits;
+  useSafe(
+    () =>
+      useEffect(
+        () => () => {
+          if (fit) fit.current = false;
+        },
+        [fit],
+      ),
+    undefined,
+  );
+  return (
+    <ScrollView
+      {...props}
+      scrollEnabled={props.scrollEnabled !== false && !fits}
+      onLayout={(e) => {
+        setBox(e.nativeEvent.layout.height);
+        props.onLayout?.(e);
+      }}
+      onContentSizeChange={(w, hgt) => {
+        setContent(hgt);
+        props.onContentSizeChange?.(w, hgt);
+      }}
+    />
+  );
+}
+
+/**
  * The sheet itself: slides into place by its own size, follows a drag from its top 64 pt (a panel
  * from the right: a sideways swipe anywhere), and shows a small handle. `onClose` is what a drag
  * that closes it calls (the sheet's own close).
@@ -500,6 +550,7 @@ export function SheetPanel({
   const ctx = useSafe(() => useContext(SheetCtx), null);
   const viewRef = useSafe(() => useRef<Measurable | null>(null), { current: null });
   const startRef = useSafe(() => useRef(0), { current: 0 });
+  const fitRef = useSafe(() => useRef(false), { current: false });
   /**
    * `measure` gives the panel's top in the same frame as a touch's pageY (the Modal's root), so
    * a status bar, a keyboard lifting the panel or a wide window never shifts the drag zone.
@@ -531,8 +582,10 @@ export function SheetPanel({
               if (!c || c.closing) return false;
               if (live.current.edge === 'right') return g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy);
               // (g.y0 is only set once a responder is granted: the start is kept above)
+              // a list that fits: the whole sheet drags (Infinity: anywhere below its top)
+              const depth = fitRef.current ? Infinity : live.current.dragArea;
               return (
-                inDragZone(startRef.current, topRef.current, live.current.dragArea) &&
+                inDragZone(startRef.current, topRef.current, depth) &&
                 Math.abs(g.dy) > 8 &&
                 Math.abs(g.dy) > Math.abs(g.dx)
               );
@@ -626,7 +679,7 @@ export function SheetPanel({
       {...pan.panHandlers}
     >
       {handle && edge === 'bottom' && <View style={h.handle} pointerEvents="none" />}
-      {children}
+      <SheetFitCtx.Provider value={fitRef}>{children}</SheetFitCtx.Provider>
     </Animated.View>
   );
 }

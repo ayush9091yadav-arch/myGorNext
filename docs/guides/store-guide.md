@@ -75,7 +75,7 @@ Home shows, from the top:
 
 - The myGroNext logo, a phone button that calls GroNext, and the bell (your notifications).
 - The search box.
-- The store you are working for ("Ordering for: <store>"). Tap it to open **Switch store** if you have more than one.
+- The store you are working for ("Ordering for: <store>"). Tap it to open **Switch store** if you have more than one. Slide the sheet down anywhere on it to close it (if your list of stores is long, it scrolls, and you slide it down from its title).
 - A row of quick links with small round icons: **Buy again**, **Orders**, **Total Receivable**, **Letters** and
   **New launches** (only the ones your login may open). On a narrow phone, slide the row sideways to see them all.
 - The announcement bar: one short line from GroNext, such as a cut-off time. Tap its words to read the whole notice
