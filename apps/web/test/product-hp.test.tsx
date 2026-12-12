@@ -92,6 +92,28 @@ describe('product page with HP content', () => {
     expect(srcs.slice(2)).toEqual([IMG1, IMG2]);
   });
 
+  it('owner 12-12-2026: the rails read the similar match with the product, never the group list first', async () => {
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    f.api({
+      [`GET /catalogue/products/${PID(1)}`]: [
+        { ...catProduct({ hp: hp(), brandSlug: 'nimbus' }), wait: held },
+      ],
+    });
+    await open(`#product/${PID(1)}`);
+    // the product read is still on its way: the similar read has already gone out
+    await waitFor(() =>
+      expect(f.sent('GET', `/catalogue/products/${PID(1)}/similar`)).toHaveLength(1),
+    );
+    release();
+    await screen.findByRole('heading', { level: 1 });
+    await waitFor(() => expect(f.sent('GET', '/catalogue/products?brand=nimbus')).toHaveLength(1));
+    // the product carries its brand slug: the item group's whole list is not read
+    expect(f.sent('GET', '/catalogue/products?group=laptops')).toHaveLength(0);
+    // an empty rails block never hides HP's "Goes well with"
+    expect(screen.getByRole('region', { name: 'Goes well with' })).toBeInTheDocument();
+  });
+
   it('does not replace our own price, name or warranty', async () => {
     f.api({
       [`GET /catalogue/products/${PID(1)}`]: [

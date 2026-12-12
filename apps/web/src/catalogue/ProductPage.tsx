@@ -19,7 +19,8 @@ import {
   SimilarResponse,
   aboutItem,
   accessoryGroups,
-  brandSlugOf,
+  railBrandSlug,
+  railGroupPath,
   callUrl,
   can,
   FAMILY_VALUES_SHOWN,
@@ -85,6 +86,7 @@ import './product-v2.css';
 import './pp-fill.css';
 import './pdp-web.css';
 import { useUsageView } from '../usage';
+import type { AccountQuery } from '../account/useAccountQuery';
 
 /**
  * Where modules add blocks to a product without moving the layout: plan 7's bundle block. The
@@ -453,10 +455,17 @@ export const RELATED_TITLE = 'Products related to this item';
  * recently viewed items". Never the product itself; a row of fewer than 2 cards is left out;
  * each row opens on cards not shown higher up (shop-landing's underItems).
  */
-export function ProductRails({ p }: { p: Product }) {
-  const group = useCatalogueQuery(productsPath({ group: p.group.slug }), ProductsResponse);
-  const sd = group.state === 'ok' ? group.data : undefined;
-  const sim = useCatalogueQuery(`/catalogue/products/${p.id}/similar`, SimilarResponse);
+export function ProductRails({
+  p,
+  sim,
+}: {
+  p: Product;
+  sim: AccountQuery<SimilarResponse['data']>;
+}) {
+  // Owner 12-12-2026: the brand's slug is the product's own (Ruling 418); the item group's list
+  // is read only from an older API without it. The similar read starts with the product read.
+  const group = useCatalogueQuery(railGroupPath(p), ProductsResponse);
+  const brandSlug = railBrandSlug(p, group.state === 'ok' ? group.data?.facets.brands : undefined);
   const recent = useCatalogueQuery(RECENT_PATH, HomeRecentResponse);
   // A failed similar read only leaves that row out; the other rows still show.
   const like = (sim.state === 'ok' ? sim.data : undefined) ?? {
@@ -467,8 +476,12 @@ export function ProductRails({ p }: { p: Product }) {
   const report = useCallback((id: string, items: readonly Card[]) => {
     setSeen((x) => (x[id] === items ? x : { ...x, [id]: items }));
   }, []);
-  if (!sd || sim.state === 'loading') return null;
-  const rails = productRails(p, brandSlugOf(sd.facets.brands, p.brand));
+  const rails = productRails(p, brandSlug);
+  // the brand rail's read starts at once; the rows show once the similar match is in
+  const fetches = rails.map((r) =>
+    r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
+  );
+  if (sim.state === 'loading') return <>{fetches}</>;
   const viewed = (recent.state === 'ok' ? (recent.data?.recentlyViewed ?? []) : []).filter(
     (c) => c.id !== p.id,
   );
@@ -480,9 +493,7 @@ export function ProductRails({ p }: { p: Product }) {
   ]);
   return (
     <>
-      {rails.map((r) =>
-        r.id === 'similar' ? null : <RailFetch key={r.id} rail={r} report={report} />,
-      )}
+      {fetches}
       <div className="pdp-rows">
         {rails.map((r) => (
           <ProductCarousel
@@ -696,6 +707,8 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
   const me = useMe();
   const priced = can(me.role, 'catalogue.price');
   const q = useCatalogueQuery(`/catalogue/products/${id}`, ProductResponse);
+  // Owner 12-12-2026: the similar match is read with the product, not after it (the rails)
+  const sim = useCatalogueQuery(`/catalogue/products/${id}/similar`, SimilarResponse);
   const p = q.state === 'ok' ? q.data : undefined;
   const buyBox = useRef<HTMLDivElement>(null);
   const [reporting, setReporting] = useState(false);
@@ -827,7 +840,7 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
         <HpSpecs hp={p.hp} />
         <HpDocuments hp={p.hp} />
         <HpGoesWith hp={p.hp} />
-        <ProductRails p={p} />
+        <ProductRails p={p} sim={sim} />
         <p className="pp-report-row">
           <button type="button" className="pp-report" onClick={() => setReporting(true)}>
             Report an issue with this product

@@ -1,6 +1,6 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Product, ProductCard, ProductsResponse, SimilarResponse } from '@mygronext/shared';
+import type { Product, ProductCard, SimilarResponse } from '@mygronext/shared';
 import { rnMock } from './rn-shim';
 
 vi.mock('react-native', () => ({
@@ -102,12 +102,6 @@ const like = (
   items: SimilarResponse['data']['items'],
   basis: SimilarResponse['data']['basis'] = 'specs',
 ): SimilarResponse['data'] => ({ basis, items });
-const list = (items: ProductCard[]): ProductsResponse['data'] => ({
-  items,
-  nextCursor: null,
-  total: items.length,
-  facets: { brands: [{ slug: 'nova', name: 'Nova', count: 9 }], categories: [], groups: [] },
-});
 const headers = (tree: unknown) =>
   all(tree)
     .filter(
@@ -146,7 +140,7 @@ describe('product page on the phone (Ruling 387)', () => {
       p,
       role: 'owner',
       nav: { open: vi.fn() },
-      group: list([priced(1, '64000.00')]),
+      brandSlug: 'nova',
       like: like([
         { ...priced(4, '65000.00'), why: 'Core 3 · 8 GB · 512 GB · 15.6"' },
         { ...priced(3, '90000.00'), why: null },
@@ -177,7 +171,7 @@ describe('product page on the phone (Ruling 387)', () => {
       p: product({ price: undefined }),
       role: 'viewer',
       nav: { open: vi.fn() },
-      group: list([plain(1)]),
+      brandSlug: 'nova',
       like: like([plain(2), plain(3)].map((c) => ({ ...c, why: null }))),
       seen: { brand: [plain(1), plain(2)], 'group-offers': [plain(5), plain(6)] },
     });
@@ -219,7 +213,7 @@ describe('similar products and spec chips on the phone (Ruling 415)', () => {
     const low = render(ps.ProductRailsView, {
       p: product(),
       nav: { open: vi.fn() },
-      group: list([card(1)]),
+      brandSlug: 'nova',
       like: like(
         [card(2), card(3)].map((c) => ({ ...c, why: null })),
         'group',
@@ -230,7 +224,7 @@ describe('similar products and spec chips on the phone (Ruling 415)', () => {
     const none = render(ps.ProductRailsView, {
       p: product(),
       nav: { open: vi.fn() },
-      group: list([card(1)]),
+      brandSlug: 'nova',
       like: like([{ ...card(2), why: 'x' }]),
       seen: {},
     });

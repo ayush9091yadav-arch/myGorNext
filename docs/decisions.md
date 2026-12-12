@@ -4867,3 +4867,15 @@ that as it is squared etc or remove it". Removed: the default Android ripple (sq
 web dim while held (a dimmed white card showed the grey page through it as a grey square), and the near-grey pressed
 backgrounds of rows and white buttons. Buttons and cards keep their small sink, and the amber and gold buttons keep
 their pressed colour.
+
+## Product page rails (owner 12-12-2026)
+
+Owner (photos of an ASUS and an HP product page): the rails under the specifications were missing, then "This part take
+time to load in product??". Nothing had been removed: the rails came after three reads one after the other (the
+product, then the item group's whole list only to find the brand's slug, then the brand's list), so on a phone network
+they arrived seconds late and a photo taken before then showed none. The product read already carries the brand's slug,
+so the group list is no longer read (only an older API without the slug falls back to it). The similar match is read
+together with the product read; the brand's list and Recently viewed are read as soon as the product is in (at once
+when the product was fetched ahead from a list). Each rail's place shows a grey placeholder of the rail's height while
+its read is on its way, so the page does not jump; a failed read only leaves its rail out. On the web the reads start
+the same way, and an empty rails block no longer hides the other rows under it (HP's "Goes well with").

@@ -542,7 +542,9 @@ a.pp-fam-opt:focus-visible,
   color: var(--ink-600);
   font-size: 13px;
 }
-.pdp-below:has(> .pdp-rows:empty) > .pdp-rows {
+/* only the empty row block is left out (a `:has()` here once hid every block, HP's "Goes well
+   with" included, whenever the rails had no row) */
+.pdp-below > .pdp-rows:empty {
   display: none;
 }
 
