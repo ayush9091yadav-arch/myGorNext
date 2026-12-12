@@ -67,6 +67,8 @@ There is no image registry. `docker load` reads the compressed stream. Check aft
 
 If the code in `/srv/mygronext/repo` must change too (only when the release changes `infra/postgres`, `infra/nginx` or `infra/tls`), update that checkout from a Git bundle and re-run `deploy/setup-r440.sh --no-build` instead of the manual steps below (it renders the files again, runs the checks and the migrations and starts the stack). Otherwise skip it.
 
+**nginx limits on the R440.** The live nginx reads `/srv/mygronext/config/portal.conf.template`, the R440's own copy with its real-IP and proxy-header edits, not the repo file. A release that changes the limits in `infra/nginx/portal.conf.template` (for example the per-session limits of 12-12-2026, [nginx limits](../deploy/nginx-ip-limits.md)) must carry the same change into that copy: back it up (`cp portal.conf.template portal.conf.template.bak-<date>`), apply only the changed limit lines (the `map` blocks and `limit_req_zone` lines above `server {`, and the `limit_req` lines in the locations), keep the R440's real-IP and header lines as they are, then `./dc.sh up -d --force-recreate nginx` and check `./dc.sh ps nginx` is healthy and `./dc.sh logs --since 1m nginx` has no `[emerg]`. Roll back by restoring the `.bak` copy and recreating nginx.
+
 ### 4. Set the tag, check the settings, migrate, start
 
 ```sh
