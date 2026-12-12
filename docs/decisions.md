@@ -4756,7 +4756,9 @@ runtimes; nothing native changed):
   never clipped to `borderRadius`; a rounded control (Add to cart pill, tiles, chips) showed a
   grey square. `ui/Press.tsx` now draws the ripple of a control with a corner radius in a layer
   clipped to those corners (`useShapeRipple`); square controls keep React Native's ripple. iOS
-  and the web dim the whole control (opacity), which already keeps its shape.
+  and the web dim the whole control (opacity), which already keeps its shape. The native ripple
+  description must leave unset numbers out (`rippleNative`): a `rippleRadius: null` made Android
+  throw in `getDouble` and closed the app on its first screen (found in logcat on the emulator).
 - **Added to cart sheet** could not be dragged down on Android: its head was inside the
   suggestions' scroller, which took the drag. The head (product, subtotal, Cart, Proceed) now
   sits above the scroller and the whole head is the drag area (`SheetPanel` `dragArea`). The
