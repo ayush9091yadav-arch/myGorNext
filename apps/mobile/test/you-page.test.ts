@@ -146,7 +146,7 @@ describe('the You page (Ruling 348)', () => {
     const btns = all(tree).filter((e) => e.type === 'Pressable');
     expect(btns.map((b) => String(b.props['accessibilityLabel']))).toEqual([
       'Your Orders, Status and history',
-      'Outstanding, ₹18,25,662.00 Dr',
+      'Total Receivable, ₹18,25,662.00 Dr',
       'Documents, Invoices, credit notes, returns',
       'Wish List, Saved to buy later',
       // Ruling 401: Letters for Owner and Purchaser
@@ -170,7 +170,7 @@ describe('the You page (Ruling 348)', () => {
       all(viewer)
         .filter((e) => e.type === 'Pressable')
         .map((e) => String(e.props['accessibilityLabel']).split(',')[0]),
-    ).toEqual(['Outstanding', 'Documents', 'Wish List']);
+    ).toEqual(['Total Receivable', 'Documents', 'Wish List']);
   });
 
   it('Your Orders rail: number, date and state; nothing at all when there are no orders', () => {
@@ -314,7 +314,7 @@ describe('the Amazon-style top (Ruling 350)', () => {
     });
     const cards = all(tree).filter((e) => e.props['accessibilityRole'] === 'link');
     expect(cards.map((c) => c.props['accessibilityLabel'])).toEqual([
-      'Outstanding, ₹25,000.00 Dr, ₹4,000.00 overdue',
+      'Total Receivable, ₹25,000.00 Dr, ₹4,000.00 overdue',
       'Deliveries, 2 out for delivery, 1 dispatched',
       'Your orders, 3 awaiting approval, Received by GroNext',
     ]);

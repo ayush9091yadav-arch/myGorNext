@@ -104,7 +104,7 @@ const NAV: readonly { page: Page; label: string; icon: IconName }[] = [
   { page: 'home', label: 'Home', icon: 'home' },
   { page: 'shop', label: 'Shop', icon: 'shop' },
   { page: 'orders', label: 'Orders', icon: 'orders' },
-  { page: 'outstanding', label: 'Outstanding', icon: 'dues' },
+  { page: 'outstanding', label: 'Total Receivable', icon: 'dues' },
   { page: 'documents', label: 'Documents', icon: 'documents' },
   // Review P1 point 58: "You", as on the phone (the address stays #account; #you opens it too).
   { page: 'account', label: YOU_LABEL, icon: 'account' },
@@ -832,7 +832,8 @@ export function Shell() {
                     onClick={go(n.page)}
                   >
                     <Icon name={n.icon} />
-                    <span>{n.label}</span>
+                    {/* Owner 11-12-2026: "Total Receivable" may take two lines on a phone's bar */}
+                    <span className={n.label.includes(' ') ? 'tab-2l' : undefined}>{n.label}</span>
                   </a>
                 </li>
               ))}

@@ -197,20 +197,55 @@ describe('OTP login: guessing, replaying and borrowing codes', () => {
     expect(await sends()).toBe(1);
   });
 
-  it('number spray: one address cannot make codes go to more than 10 different numbers a day', async () => {
-    // Migration 088 (owner 07-12-2026): 10 different numbers a day per IP (was 5).
-    const ip = freshIp();
-    const statuses: number[] = [];
-    for (let i = 0; i < 12; i++) {
-      const p = await partner();
-      statuses.push((await login.request(p.national, { ip })).statusCode);
+  it('number spray: one address may ask for many numbers (shared carrier IPs), but more than 20 wrong guesses an hour stop it', async () => {
+    // Migration 104 (owner 12-12-2026): no cap on different numbers per IP; a per-IP wrong-guess
+    // limit instead. Carriers (CGNAT) and office Wi-Fi put many stores behind one address.
+    // This case needs real client addresses, so its app trusts the edge's address header.
+    const edge = await makeApp({ TRUST_PROXY_HEADER: 'cf-connecting-ip' });
+    try {
+      const drv = new LoginDriver(edge);
+      const ip = freshIp();
+      const flows: { national: string; cookie: string; code: string }[] = [];
+      for (let i = 0; i < 12; i++) {
+        const p = await partner();
+        const req = await drv.request(p.national, { ip });
+        expect(req.statusCode, req.body).toBe(202);
+        flows.push({
+          national: p.national,
+          cookie: `${LOGIN_COOKIE}=${cookieOf(req, LOGIN_COOKIE) ?? ''}`,
+          code: await readIssuedCode(p.mobile),
+        });
+      }
+
+      // 7 codes x 3 wrong guesses = 21 on codes asked for from this address (counted against the
+      // address the code was asked from, wherever the guesses are sent from)
+      for (const f of flows.slice(0, 7)) {
+        let guess = f.code;
+        for (let i = 0; i < 3; i++) {
+          guess = wrongCode(guess);
+          const v = await drv.verify(f.national, guess, { cookie: f.cookie, ip: freshIp() });
+          expect(v.statusCode, v.body).toBe(401);
+        }
+      }
+      const refused = await drv.request((await partner()).national, { ip });
+      expect(refused.statusCode).toBe(429);
+      const body = refused.json() as {
+        error?: { code?: string; details?: { retryAfterSeconds?: number } };
+      };
+      expect(body.error?.code).toBe('rate_limited');
+      expect(body.error?.details?.retryAfterSeconds).toBeGreaterThan(3500);
+      // a right code asked for from that address waits too
+      const f = flows[11];
+      if (f === undefined) throw new Error('no flow');
+      const v = await drv.verify(f.national, f.code, { cookie: f.cookie, ip: freshIp() });
+      expect(v.statusCode).toBe(429);
+      expect(loggedIn(v)).toBe(false);
+      // another address is not affected
+      const other = await drv.request((await partner()).national, { ip: freshIp() });
+      expect(other.statusCode, other.body).toBe(202);
+    } finally {
+      await edge.close();
     }
-    const sent = await seed.admin.query(
-      `SELECT count(DISTINCT mobile)::int AS n FROM otp.challenge`,
-    );
-    expect((sent.rows[0] as { n: number }).n).toBe(10);
-    expect(statuses.slice(0, 10)).toEqual(Array(10).fill(202));
-    expect(statuses.slice(10)).not.toContain(202);
   });
 
   it('no Turnstile pass, no code: a missing, empty or made-up token sends nothing', async () => {

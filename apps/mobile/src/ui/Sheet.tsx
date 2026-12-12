@@ -478,6 +478,7 @@ export function SheetPanel({
   accessibilityViewIsModal,
   handle = true,
   edge = 'bottom',
+  dragArea = DRAG_AREA,
   testID,
 }: {
   style: StyleProp<ViewStyle>;
@@ -488,6 +489,12 @@ export function SheetPanel({
   handle?: boolean;
   /** A bottom sheet, or (a wide window's Added to cart) a full-height panel from the right. */
   edge?: 'bottom' | 'right';
+  /**
+   * How deep from the top a finger may drag the sheet (default 64 pt: the handle and the head).
+   * A sheet whose whole fixed head sits above its scroller passes that head's height (Android
+   * review 11-12-2026: the Added-to-cart sheet).
+   */
+  dragArea?: number;
   testID?: string;
 }) {
   const ctx = useSafe(() => useContext(SheetCtx), null);
@@ -502,8 +509,10 @@ export function SheetPanel({
       if (Number.isFinite(top)) topRef.current = top;
     });
   const topRef = useSafe(() => useRef<number | null>(null), { current: null });
-  const live = useSafe(() => useRef({ ctx, onClose, edge }), { current: { ctx, onClose, edge } });
-  live.current = { ctx, onClose, edge };
+  const live = useSafe(() => useRef({ ctx, onClose, edge, dragArea }), {
+    current: { ctx, onClose, edge, dragArea },
+  });
+  live.current = { ctx, onClose, edge, dragArea };
   const pan = useSafe(
     () =>
       useMemo(
@@ -523,7 +532,7 @@ export function SheetPanel({
               if (live.current.edge === 'right') return g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy);
               // (g.y0 is only set once a responder is granted: the start is kept above)
               return (
-                inDragZone(startRef.current, topRef.current, DRAG_AREA) &&
+                inDragZone(startRef.current, topRef.current, live.current.dragArea) &&
                 Math.abs(g.dy) > 8 &&
                 Math.abs(g.dy) > Math.abs(g.dx)
               );

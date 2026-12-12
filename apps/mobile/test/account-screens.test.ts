@@ -331,7 +331,7 @@ describe('home account card (Ruling 127)', () => {
     const home = readFileSync(join(dir, 'HomeScreen.tsx'), 'utf8');
     const outst = readFileSync(join(dir, 'OutstandingScreen.tsx'), 'utf8');
     expect(home).not.toMatch(/AgeingBar|glanceCards|BigAmount/);
-    expect(home).toMatch(/View outstanding/);
+    expect(home).toMatch(/View Total Receivable/);
     expect(outst).toMatch(/<AgeingBar/);
     expect(outst).toMatch(/glanceCards\(/);
   });

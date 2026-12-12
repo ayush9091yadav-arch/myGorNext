@@ -120,14 +120,14 @@ describe('rich Home on the phone (Ruling 419)', () => {
     const tree = render(hero.ShortcutRowView, {
       tiles: [
         { key: 'offers', label: 'Customer offers', photo: PH(1) },
-        { key: 'outstanding', label: 'Outstanding', photo: null },
+        { key: 'outstanding', label: 'Total Receivable', photo: null },
       ],
       onOpen,
     });
     const tiles = links(tree);
     expect(tiles.map((x) => x.props['accessibilityLabel'])).toEqual([
       'Customer offers',
-      'Outstanding',
+      'Total Receivable',
     ]);
     for (const x of tiles)
       expect(flatten(x.props['style'] as never)['minHeight'] ?? 64).toBeGreaterThanOrEqual(44);
@@ -270,7 +270,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
   it('cards: one per kind with data, in order; no offers card (review P0 point 4)', () => {
     const cards: HeroCard[] = [
       { key: 'deliveries', title: 'Deliveries', awaiting: 3, out: 0, lastDispatched: '2026-11-21' },
-      { key: 'due', title: 'Outstanding due', dueThisWeek: '2000.00', overdue: '1200.00' },
+      { key: 'due', title: 'Amount due', dueThisWeek: '2000.00', overdue: '1200.00' },
       {
         key: 'wish',
         title: 'Wish List',
@@ -283,7 +283,7 @@ describe('rich Home on the phone (Ruling 419)', () => {
     expect(links(tree).map((x) => x.props['accessibilityLabel'])).toEqual([
       'Deliveries: 3 awaiting delivery',
       // H6 (UX review 09-12-2026): the figures the card shows
-      'Outstanding due: ₹1,200 overdue, ₹800 due in 7 days',
+      'Amount due: ₹1,200 overdue, ₹800 due in 7 days',
       'Wish List: 2 products',
     ]);
     const text = textOf(tree);
@@ -378,7 +378,7 @@ describe('Home sections without tints, one product tile (owner 11-12-2026)', () 
     const ui = read('shop/ui.tsx');
     // the photo straight on the white card, the row clipped at the card's own edge
     expect(ui).toMatch(
-      /<PhotoOnWhite\.Provider value>[\s\S]{0,80}<WholePrice\.Provider value>\s*<ScrollView[\s\S]{0,120}style=\{row\.scroll\}/,
+      /<PhotoOnWhite\.Provider value>[\s\S]{0,80}<WholePrice\.Provider value>\s*<CompactTile\.Provider value>\s*<ScrollView[\s\S]{0,120}style=\{row\.scroll\}/,
     );
     expect(ui).toMatch(/<QuickAdd productId=\{p\.id\}/);
     expect(read('shop/RecentRows.tsx')).toMatch(/<ProductRail\s+home/);

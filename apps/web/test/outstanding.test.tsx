@@ -88,13 +88,13 @@ async function open(body: unknown, role: 'viewer' | 'owner' = 'viewer', routes =
     ...routes,
   });
   render(<App />);
-  await screen.findByRole('heading', { name: 'Outstanding' });
+  await screen.findByRole('heading', { name: 'Total Receivable' });
 }
 
 describe('outstanding', () => {
   it('outstanding lists documents and cheques', async () => {
     await open(ok({ data: outstanding, asOf: FRESH }));
-    const buckets = await screen.findByRole('region', { name: 'Outstanding by due date' });
+    const buckets = await screen.findByRole('region', { name: 'Total Receivable by due date' });
     const row = (name: string | RegExp) => within(buckets).getByText(name).closest('div');
     expect(row('Overdue')).toHaveTextContent('₹30,000.00');
     expect(row('Due in 7 days')).toHaveTextContent('₹8,000.00');
@@ -110,7 +110,7 @@ describe('outstanding', () => {
     expect(within(buckets).queryByText(/^Less cheques in hand/)).toBeNull();
 
     // the total leads, with the ageing of what is owed under it
-    const money = screen.getByRole('region', { name: 'Total Receivable' });
+    const money = screen.getByRole('region', { name: 'Total Receivable amount' });
     expect(money).toHaveTextContent('₹35,000.00 Dr');
     expect(money).toHaveTextContent('Amounts include GST');
     expect(money).toHaveTextContent('less credits to adjust ₹1,000.00');
@@ -206,7 +206,7 @@ describe('outstanding', () => {
         asOf: FRESH,
       }),
     );
-    expect(await screen.findByText('Nothing outstanding')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing due')).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
@@ -234,7 +234,7 @@ describe('outstanding', () => {
     await open(
       ok({ data: { ...outstanding, ledgerBalance: '51000.00', tiesToLedger: true }, asOf: FRESH }),
     );
-    const buckets = await screen.findByRole('region', { name: 'Outstanding by due date' });
+    const buckets = await screen.findByRole('region', { name: 'Total Receivable by due date' });
     expect(within(buckets).queryByText(/^Less cheques in hand/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/ledger|statement|51,000/i);
     expect(document.querySelector('a[href="#ledger"]')).toBeNull();
@@ -296,9 +296,9 @@ describe('outstanding rows open their document (Ruling 385)', () => {
     Object.defineProperty(window, 'scrollY', { value: 640, configurable: true });
     await user.click(btn);
     expect(await screen.findByText('Invoice no. 1234')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Outstanding' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: /^Outstanding$/ }));
-    expect(await screen.findByRole('heading', { name: 'Outstanding' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Total Receivable' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Total Receivable$/ }));
+    expect(await screen.findByRole('heading', { name: 'Total Receivable' })).toBeInTheDocument();
     await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith(0, 640));
     Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });
@@ -336,6 +336,6 @@ describe('outstanding rows open their document (Ruling 385)', () => {
     await user.click(await screen.findByRole('button', { name: 'Open IN 1234' }));
     expect(await screen.findByText('Details not available for this document')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Outstanding' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Total Receivable' })).toBeInTheDocument();
   });
 });

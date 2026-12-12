@@ -77,7 +77,7 @@ describe('login slide rules (Ruling 46/58, Task 12c)', () => {
     for (const a of BUNDLED_SLIDE_ALTS) expect(slideAltProblem(a, true), a).toBeNull();
     // Words that only contain a banned stem are fine.
     for (const a of [
-      'Your invoices and outstanding, anytime',
+      'Your invoices and amounts due, anytime',
       'Borderless brands',
       'Cartier-style displays',
       'Payroll-ready reports',
@@ -103,7 +103,7 @@ describe('Ruling 392: the new bundled slide set and the carousel rules', () => {
       'All your brands in one place',
       'Customer offers, clear and simple',
       'Find any product in a few taps',
-      'Your invoices and outstanding, anytime',
+      'Your invoices and amounts due, anytime',
       'Your GroNext team, one call away',
     ]);
     expect(BUNDLED_SLIDE_ALTS.length).toBeLessThanOrEqual(MAX_LOGIN_SLIDES);

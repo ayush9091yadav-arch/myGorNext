@@ -4,7 +4,9 @@
 # Checks, for the template as shipped (Cloudflare/DMZ: client in CF-Connecting-IP) and for the
 # single-host rewrite make-nginx-template.sh makes (client in X-Forwarded-For from Traefik):
 #   nginx -t passes; sign-in from one IP is refused with the API's 429 shape and Retry-After while a
-#   second IP still passes; normal API traffic of one IP passes; health is never limited.
+#   second IP still passes; normal API traffic of one IP passes; health is never limited; signed-in
+#   requests (bearer or __Host-sid) are limited per session, not per IP, and the per-IP flood
+#   guard stops made-up tokens; no token reaches the access log.
 # Usage: infra/test/nginx-limits.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -69,6 +71,8 @@ start_web() { # name template
 }
 
 code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$@"; }
+# A well-formed 43-character session token, the same for the same letter.
+tok() { printf '%s' "$(printf "$1%.0s" $(seq 1 22))$(printf 'x%.0s' $(seq 1 21))"; }
 
 check_layout() { # label template header-name
   local label="$1" tpl="$2" hdr="$3" ip a b c d
@@ -122,6 +126,68 @@ check_layout() { # label template header-name
     [ "$c" = 200 ] && ok=$((ok + 1))
   done
   [ "$ok" -ge 10 ] && [ "$ok" -le 14 ] || fail "$label: download limit let $ok of 30 through"
+  # Signed-in requests (owner 12-12-2026) are limited per session, not per address. Downloads:
+  # 5 a second and a burst of 30 per session; a second session, and a request without one, from
+  # the same address each have their own bucket.
+  pdf="http://$ip:8080/v1/documents/0a1b2c3d-0000-0000-0000-000000000000/pdf"
+  ok=0
+  for _ in $(seq 1 60); do
+    c="$(code -H "$hdr: 203.0.113.20" -H "Cookie: theme=x; __Host-sid=$(tok k)" "$pdf")"
+    [ "$c" = 200 ] && ok=$((ok + 1))
+  done
+  [ "$ok" -ge 30 ] && [ "$ok" -le 42 ] || fail "$label: per-session download limit let $ok of 60 through"
+  [ "$(code -H "$hdr: 203.0.113.20" -H "Authorization: Bearer $(tok m)" "$pdf")" = 200 ] ||
+    fail "$label: a second session on the same address was refused"
+  [ "$(code -H "$hdr: 203.0.113.20" "$pdf")" = 200 ] || fail "$label: a request without a session was refused"
+  # The key is the token prefix: a token differing only after character 22 shares the (now spent)
+  # bucket, so a quick run of 10 is refused at least once; its own bucket (burst 30) would pass all
+  # 10. Not a single request: under load the bucket leaks a slot (5 a second) before it arrives.
+  local twin refused=0
+  twin="$(tok k | cut -c1-22)$(printf 'Z%.0s' $(seq 1 21))"
+  for _ in $(seq 1 10); do
+    [ "$(code -H "$hdr: 203.0.113.21" -H "Cookie: __Host-sid=$twin" "$pdf")" = 429 ] && refused=$((refused + 1))
+  done
+  [ "$refused" -ge 1 ] || fail "$label: the session key is not the token prefix"
+  # A malformed token counts as no session: per address, 2 a second and a burst of 10.
+  ok=0
+  for _ in $(seq 1 30); do
+    c="$(code -H "$hdr: 203.0.113.22" -H "Authorization: Bearer short" "$pdf")"
+    [ "$c" = 200 ] && ok=$((ok + 1))
+  done
+  [ "$ok" -ge 10 ] && [ "$ok" -le 14 ] || fail "$label: malformed-token downloads let $ok of 30 through"
+  # API: 20 a second and a burst of 100 per session.
+  ok=0
+  for i in $(seq 1 160); do
+    c="$(code -H "$hdr: 203.0.113.23" -H "Authorization: Bearer $(tok n)" "http://$ip:8080/v1/home?i=$i")"
+    [ "$c" = 200 ] && ok=$((ok + 1))
+  done
+  [ "$ok" -ge 100 ] && [ "$ok" -lt 160 ] || fail "$label: per-session API limit let $ok of 160 through"
+  got=""
+  for _ in $(seq 1 40); do
+    curl -s -i -H "$hdr: 203.0.113.23" -H "Authorization: Bearer $(tok n)" "http://$ip:8080/v1/home" > "$work/s429.txt"
+    grep -q '^HTTP/1.1 429' "$work/s429.txt" && { got=1; break; }
+  done
+  [ -n "$got" ] && grep -qi '^retry-after: 5' "$work/s429.txt" || fail "$label: per-session refusal is not the API 429"
+  # The flood guard: many made-up tokens from one address hit the per-address ceiling
+  # (300 a second, burst 1000). 3000 requests, 50 at a time, each with its own token.
+  : > "$work/flood.cfg"
+  for i in $(seq 1 3000); do
+    printf 'url = "http://%s:8080/v1/home"\nheader = "%s: 203.0.113.24"\nheader = "Authorization: Bearer %s"\noutput = "/dev/null"\nwrite-out = "%%{http_code}\\n"\nnext\n' \
+      "$ip" "$hdr" "$(printf '%022dFFFFFFFFFFFFFFFFFFFFF' "$i")" >> "$work/flood.cfg"
+  done
+  sed -i '$d' "$work/flood.cfg" # no "next" after the last request
+  limited="$(curl -s --parallel --parallel-max 50 -K "$work/flood.cfg" | grep -c '^429$' || true)"
+  echo "  $label: the flood guard refused $limited of 3000"
+  [ "$limited" -ge 1 ] || fail "$label: 3000 made-up tokens from one address were never refused"
+  [ "$limited" -le 2000 ] || fail "$label: the flood guard refused within its burst of 1000 ($limited of 3000)"
+  [ "$(code -H "$hdr: 203.0.113.25" -H "Authorization: Bearer $(tok p)" "http://$ip:8080/v1/home")" = 200 ] ||
+    fail "$label: the flood guard refused another address"
+  # No token, cookie or Authorization value reaches the access log.
+  docker logs "mgn-web-$label-$$" > "$work/web.log" 2>&1
+  if grep -q "$(tok k | cut -c1-22)" "$work/web.log"; then
+    grep "$(tok k | cut -c1-22)" "$work/web.log" | head -3 >&2
+    fail "$label: a session token reached the access log"
+  fi
   # Health is never limited and /v1/ready stays hidden.
   for _ in $(seq 1 150); do [ "$(code "http://$ip:8080/nginx-health")" = 200 ] || fail "$label: health limited"; done
   [ "$(code "http://$ip:8080/v1/ready")" = 404 ] || fail "$label: /v1/ready exposed"

@@ -258,7 +258,7 @@ export function Outstanding() {
   const today = istToday(new Date());
   const [show, setShow] = useState<OpenGroup | 'all'>('all');
   // Ruling 385: an IN / CN / GR row opens its document.
-  const doc = useDocumentOpener('Outstanding');
+  const doc = useDocumentOpener('Total Receivable');
 
   const grouped = GROUPS.map((g) => ({
     ...g,
@@ -285,18 +285,18 @@ export function Outstanding() {
       <section className="page outst" aria-labelledby="t-outstanding" hidden={doc.opened !== null}>
         <div className="page-head">
           <h1 id="t-outstanding" className="page-title" tabIndex={-1}>
-            Outstanding
+            Total Receivable
           </h1>
         </div>
         <AccountNotice q={q} loading={<Skeleton shape="outstanding" />} />
         {o && q.asOf && (
           <>
             {o.items.length === 0 ? (
-              <p className="empty empty-big">Nothing outstanding</p>
+              <p className="empty empty-big">Nothing due</p>
             ) : (
               <div className="split">
                 <div className="split-main">
-                  <section className="money" aria-label="Total Receivable">
+                  <section className="money" aria-label="Total Receivable amount">
                     <div className="money-in">
                       <div className="money-lead">
                         <p className="money-label">
@@ -467,7 +467,7 @@ export function Outstanding() {
                 </div>
 
                 <aside className="split-side">
-                  <section className="card buckets-card" aria-label="Outstanding by due date">
+                  <section className="card buckets-card" aria-label="Total Receivable by due date">
                     <h2 className="card-title">By due date</h2>
                     <dl className="buckets">
                       <div className="bucket">

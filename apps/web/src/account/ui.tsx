@@ -108,7 +108,7 @@ export function AgeingBar({ ageing, href }: { ageing: Ageing; href?: string }) {
         <a
           className="ageing-link"
           href={href}
-          aria-label="Ageing of what is owed: open Outstanding"
+          aria-label="Ageing of what is owed: open Total Receivable"
         >
           {body}
         </a>

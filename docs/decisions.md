@@ -4722,3 +4722,111 @@ rung, note) and offers (each offer in its brand's card) screens; the scheme page
 (no kind-tone wash or big faded icon); notifications lose the tinted icon circle; letters' marks
 are white; applied filter chips are white with an ink edge; the brand store's offer tile loses
 its "Customer offer" badge (as (i)). Proof: `reports/2026-12-11-mygronext-home-hero/screens/`.
+
+## Tab bar glide (owner 11-12-2026): the iOS pill's highlight moves with continuity
+
+Owner 11-12-2026 on the live redesign: "the swipe native-ness in Apple is not like Apple iOS apps,
+the continuity is not there ... the navbar". The iOS pill (and the web pill) now has one highlight
+that lives in the bar, not inside the open tab: it moves on a spring (about 0.3 s, a hint of
+overshoot) from wherever it is, so a second tap during a move carries on without a jump; each
+tab's icon and label change to the open look as the highlight reaches them (cross-fade), not at
+once; and the highlight can be dragged along the bar: it follows the finger, grows a little,
+gives a selection tick on each tab (where the build has haptics) and on release settles on the
+tab it is thrown towards. Reduce Motion: no spring, it is placed at once. Android's Material bar
+and the wide rail are unchanged. Code: `apps/mobile/src/account/tabGlide.ts`, `TabBar.tsx`.
+
+## Owner 11-12-2026 (iPhone, live redesign): no grey pages, no Share on the brand store
+
+- A brand or category opened from Home showed the page "a bit greyed" (owner's photo): the tab
+  change fades the page in from half while the page re-renders as it loads, and on iPhone a fade
+  cut short stayed at half. `TabFade` now always ends at fully shown, whatever stops the fade.
+- The brand store (app and web) has no Share button any more; the product page keeps its Share.
+
+## Ruling 558 (owner 11-12-2026): "Total Receivable" instead of "Outstanding" in every store-facing place
+
+Owner: "instead of outstanding use words like total receivables and look over all places that it is
+written properly". Amends Ruling 554(c), which renamed only "Total outstanding".
+
+(a) The screen, page, tab, menu, button and card that were "Outstanding" are **Total Receivable**
+(singular, title case as a name; the figure's own label stays "Total Receivable (incl. cheques in
+hand)"): the app's You button and page title, its back label, the Home card's link and
+accessibility label, the account card, the summary card, an announcement's "Go to Total
+Receivable", a document's "See Total Receivable"; the web's bar tab, top links, page heading,
+section link and the product page's back link.
+
+(b) In sentences the words fit the meaning: an empty Total Receivable page says "Nothing due";
+Home's oldest-bills list with none says "No open bills"; the hero card "Outstanding due" (overdue
+plus due within 7 days) is "Amount due"; the login slide reads "Your invoices and amounts due,
+anytime" and the login showcase "Track deliveries, amounts due and documents". "₹X overdue" and
+"due in 7 days" are unchanged. The ageing section is "Total Receivable by due date"; on the web the
+figure's region is "Total Receivable amount" (the page itself is "Total Receivable").
+
+(c) Nothing else changes: routes (`#outstanding`, `/account/outstanding`), API fields, the
+`outstanding` keys, analytics (`outstanding_view`), test ids and CSS classes keep their names. On a
+phone-width web bar the tab's two words may take two lines (never "Total Rec…").
+
+(d) Not changed here, for the owner: the privacy notice (versioned, `pilot-2`) and the web terms
+and privacy pages still say "outstanding" in their legal text; the Sales Connect activity line
+"Opened Outstanding" (staff-facing, sync-worker) is unchanged.
+
+Undo: revert the strings.
+
+## Login limits (owner 12-12-2026)
+
+Owner 12-12-2026 said "Yes" to loosening the per-IP and per-network sign-in limits, and later the
+same day: "after a user logged in I think ip limiting should not be there rather user number of
+request limiting should be there". Reason: mobile carriers in India share one public IP across
+many people (CGNAT) and offices share Wi-Fi, so tight per-IP limits blocked real stores while an
+attacker simply changes IP. The per-number limits, the number lock, delivery on WhatsApp only,
+Turnstile (or app attestation) and the global daily cap are the real protection.
+
+(a) Sign-in codes (migration `104_login_ip_limits.sql`, `packages/shared/src/auth.ts`): one IP
+(new devices) 60 codes an hour and 300 a day (was 10 and 30); one network 200 an hour and 1000 a
+day (was 30 and 100); the "at most 10 different numbers a day from one IP" rule (088) is removed.
+
+(b) New: more than 20 new-device wrong guesses from one IP in an hour, across any numbers, refuse
+that IP's new-device code requests and code checks with the IP limit's answer (`rate_limited`,
+with the wait) until it is back to 20. Counted in `otp.fail_log` (new column `ip_key`, copied
+from the code's `otp.challenge.ip_key`). Trusted devices are not affected.
+
+(c) Unchanged: per-number limits, the trusted-device quota, the number lock, the spray breaker,
+the global daily cap, Turnstile and attestation.
+
+(d) Signed-in requests: nginx limits them per session (a prefix of the bearer token or the
+`__Host-sid` cookie), not per IP: 20 a second, burst 100 (general) and 5 a second, burst 30
+(downloads and order-help posts). Requests without a session keep the per-IP limits. One loose
+per-IP flood guard (300 a second, burst 1000) stays on the signed-in routes so made-up tokens
+cannot dodge the limits. The API's per-person budgets (120 a minute and the other buckets) stay
+the real per-user limit. See [nginx limits](deploy/nginx-ip-limits.md).
+
+## Android review (owner 11-12-2026): "do a complete android review via emulator, correct all those"
+
+Owner's photos from real Android phones, all fixed in JavaScript only (ships as an OTA to both
+runtimes; nothing native changed):
+
+- **Navigation bar.** A proper Material 3 bar: surface-container tone `#F3F4F4` with a 1 dp edge
+  on top (the page no longer runs into it), 80 dp with labels, 24 dp icons, 12 sp labels
+  (semibold when open), a 64 x 32 amber indicator that grows from its centre (scale and fade,
+  200 ms, emphasized decelerate) instead of sliding across, and the press ripple kept inside that
+  pill (it was a grey rectangle over the whole tab). The iOS pill and its glide are unchanged.
+- **Press feedback follows the shape.** React Native's `android_ripple` has a square mask and is
+  never clipped to `borderRadius`; a rounded control (Add to cart pill, tiles, chips) showed a
+  grey square. `ui/Press.tsx` now draws the ripple of a control with a corner radius in a layer
+  clipped to those corners (`useShapeRipple`); square controls keep React Native's ripple. iOS
+  and the web dim the whole control (opacity), which already keeps its shape. The native ripple
+  description must leave unset numbers out (`rippleNative`): a `rippleRadius: null` made Android
+  throw in `getDouble` and closed the app on its first screen (found in logcat on the emulator).
+- **Added to cart sheet** could not be dragged down on Android: its head was inside the
+  suggestions' scroller, which took the drag. The head (product, subtotal, Cart, Proceed) now
+  sits above the scroller and the whole head is the drag area (`SheetPanel` `dragArea`). The
+  other sheets already had their heads outside a scroller. Its prices are whole rupees, as the
+  cart's (the sheet had shown paise, "₹2,35,400⁰⁰").
+- **Home product rows are smaller**: about two and a half tiles across a phone (photo, two-line
+  name, price incl. GST; the model and spec lines stay on lists and the product page), same on
+  iOS. Tap targets stay at least 44 pt.
+- **Quick links back on Home** (owner: "should we add this?" - yes), compact, under the
+  "Ordering for" line: Buy again, Orders, Total Receivable, Letters, New launches, by permission,
+  44 pt light-grey circles, sliding sideways on a narrow phone; the web's Home has the same row.
+  Amends the Home preview's "no shortcut row" (11-12-2026) for these five only.
+
+Why: owner's word. Undo: revert the `fix/android-review` commits.

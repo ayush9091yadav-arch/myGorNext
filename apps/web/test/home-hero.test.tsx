@@ -68,7 +68,13 @@ describe('rich Home (Ruling 419, web)', () => {
     await screen.findByRole('region', { name: 'Highlights' });
     expect(screen.queryByRole('navigation', { name: 'Shortcuts' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'For you' })).toBeNull();
-    expect(document.querySelector('.hh-cards, .hh-shortcuts')).toBeNull();
+    expect(document.querySelector('.hh-cards, .hh-shortcuts:not(.hh-quick)')).toBeNull();
+    // Android review (owner 11-12-2026): the compact quick links are back, "Total Receivable"
+    const quick = screen.getByRole('navigation', { name: 'Quick links' });
+    expect(within(quick).getAllByRole('link').map((a) => a.textContent)).toContain(
+      'Total Receivable',
+    );
+    expect(quick.textContent).not.toMatch(/Outstanding/);
     expect(document.body.textContent).not.toMatch(/Outstanding due/);
     // every place the row and the cards opened is a link of the page's chrome (Orders and the
     // Wish List under You)

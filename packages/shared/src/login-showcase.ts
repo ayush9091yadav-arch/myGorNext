@@ -10,7 +10,7 @@ export const LOGIN_HEADLINE = 'Your GroNext business, in one place';
 /** Real facts about myGroNext, in this order. */
 export const LOGIN_VALUES = [
   'Order 24×7 from the live GroNext catalogue',
-  'Track deliveries, outstanding and documents',
+  'Track deliveries, amounts due and documents',
   'All your stores on one number',
 ] as const;
 

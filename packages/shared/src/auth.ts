@@ -36,6 +36,22 @@ export function otpLockSeconds(earlierLocks: number): number {
 /** Ruling 391: codes a number may get in 24 h, trusted and new devices alike (was 5). */
 export const OTP_DAILY_CODES = 10;
 /**
+ * Owner 12-12-2026 ("Login limits" in docs/decisions.md): new-device codes one IP (IPv6 /64) may
+ * ask for per hour and per 24 h (was 10 and 30), and one network (IPv4 /24, IPv6 /48) (was 30
+ * and 100). Carriers (CGNAT) and office Wi-Fi put many stores behind one IP, so these are loose;
+ * the "10 different numbers a day per IP" rule is gone. Kept in step with migration 104.
+ */
+export const OTP_IP_CODES_PER_HOUR = 60;
+export const OTP_IP_CODES_PER_DAY = 300;
+export const OTP_NET_CODES_PER_HOUR = 200;
+export const OTP_NET_CODES_PER_DAY = 1_000;
+/**
+ * Owner 12-12-2026: more than this many new-device wrong guesses (otp.fail_log) from one IP in
+ * an hour, across any numbers, refuse that IP's new-device code requests and verifies
+ * (`rate_limited`) until it is back to this many. Kept in step with migration 104.
+ */
+export const OTP_IP_WRONG_GUESSES_PER_HOUR = 20;
+/**
  * Ruling 391: real codes sent in 24 h before new-device sign-in pauses for everyone (was 200).
  * The default of auth.login_control.otp_daily_cap; the sync worker's OTP_GLOBAL_DAILY_CAP sets it.
  */
@@ -319,7 +335,7 @@ export const BUNDLED_SLIDE_ALTS = [
   'All your brands in one place',
   'Customer offers, clear and simple',
   'Find any product in a few taps',
-  'Your invoices and outstanding, anytime',
+  'Your invoices and amounts due, anytime',
   'Your GroNext team, one call away',
 ] as const;
 export const LoginSlide = z.object({

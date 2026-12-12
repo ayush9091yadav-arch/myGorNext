@@ -86,8 +86,11 @@ The owner's 11-12-2026 Home look (a preview, not released). App only (`@mygronex
   content scrolls behind it; page scrollers keep `pillSpace` = 6 + 64 + max(bottom inset - 6, 10)
   - 12 pt at their foot so the last item clears it) (16 pt side inset, 32 pt radius, `glass`
     `rgba(255,255,255,0.94)` with a `glassEdge` hairline and a soft shadow), the open tab a filled icon on a light
-    logo-orange pill (`onPill` `#FDEBD3`). Android shows a Material 3 full-width bar (`material` `#F6F7F7`) with the
-    amber pill behind the open tab's icon. The wide-window rail is unchanged.
+    logo-orange pill (`onPill` `#FDEBD3`). Android shows a Material 3 navigation bar (Android review 11-12-2026): `material` `#F3F4F4`
+    with a 1 dp `materialEdge` `#D5D9D9` line on top, 80 dp tall with its labels, 24 dp icons (ink 700, the open
+    one filled ink 900), 12 sp labels (semibold when open), and a 64 x 32 `onPill` indicator that grows from its
+    centre when a tab opens (scale 0.4 to 1 and fade, 200 ms, Material's emphasized decelerate curve); the press
+    ripple is drawn inside that pill only. The wide-window rail is unchanged.
 
 ## Search and product page (owner 11-12-2026, preview)
 
@@ -315,7 +318,10 @@ modules that light up only in a store build that includes them (see the list at 
 
 - **Press feedback** (`ui/Press.tsx`): every pressable goes through `Pressable` from `ui/Press`.
   Android draws the Material ripple (`RIPPLE`, 10% ink, drawn over the control) and nothing
-  dims (`pressedFx` is empty there); iOS and the web build dim the control to 0.62 while held
+  dims (`pressedFx` is empty there). React Native's ripple is square, so a control whose style has
+  a corner radius draws it in its own layer clipped to those corners (`useShapeRipple`, Android
+  review 11-12-2026): a pill button ripples as a pill, a tile as a rounded tile; `NO_RIPPLE` turns
+  it off for a control that draws its own (the tab bar); iOS and the web build dim the control to 0.62 while held
   (`HIGHLIGHT`, or the control's own `pressedFx`). `PressScale` keeps its sink and adds the
   ripple on Android.
 - **Sideways rows** stop quickly after a flick (`decelerationRate: 'fast'` on every horizontal

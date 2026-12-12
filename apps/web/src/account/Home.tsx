@@ -214,7 +214,7 @@ function ReceivableCard({
       )}
       {bills}
       <CountLink href="#outstanding">
-        {open > HOME_BILLS ? `Show all ${open} open items` : 'View outstanding'}
+        {open > HOME_BILLS ? `Show all ${open} open items` : 'View Total Receivable'}
       </CountLink>
     </section>
   );
@@ -286,7 +286,7 @@ export function Home() {
         Oldest open bills
       </h3>
       {qo.state === 'loading' && <Skeleton rows={3} className="skel-cards" />}
-      {o && owed.length === 0 && <p className="empty">Nothing outstanding</p>}
+      {o && owed.length === 0 && <p className="empty">No open bills</p>}
       {o && owed.length > 0 && (
         <>
           <ul className="due-grid">

@@ -137,7 +137,7 @@ export function linkLabel(l: AnnouncementLink): string {
     case 'orders':
       return 'Go to Your orders';
     case 'outstanding':
-      return 'Go to Outstanding';
+      return 'Go to Total Receivable';
     default:
       return 'Open';
   }

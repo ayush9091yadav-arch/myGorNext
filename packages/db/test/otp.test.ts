@@ -7,8 +7,12 @@ import {
   OTP_BURNT_CODES_LOCK,
   OTP_DAILY_CODES,
   OTP_GLOBAL_DAILY_CAP,
+  OTP_IP_CODES_PER_DAY,
+  OTP_IP_CODES_PER_HOUR,
   OTP_LOCK_STEPS_SECONDS,
   OTP_LOCK_WINDOW_SECONDS,
+  OTP_NET_CODES_PER_DAY,
+  OTP_NET_CODES_PER_HOUR,
   OTP_TRIES_PER_CODE,
   OTP_WRONG_GUESSES_LOCK,
 } from '@mygronext/shared';
@@ -76,19 +80,21 @@ async function seedLog(
     real?: boolean;
   },
 ): Promise<void> {
+  // One statement for all rows: the network limits need up to 1000 rows (104).
+  const mobiles: string[] = [];
+  const ips: string[] = [];
+  const nets: string[] = [];
   for (let i = 0; i < n; i++) {
-    await seed.admin.query(
-      `INSERT INTO otp.request_log (at, mobile, ip_key, net_key, trusted, real)
-       VALUES (now() - make_interval(secs => $1), $2, $3, $4, false, $5)`,
-      [
-        o.ago,
-        o.mobile?.(i) ?? seed.mobile(),
-        o.ip?.(i) ?? otp.key('ip'),
-        o.net ?? otp.key('net'),
-        o.real ?? false,
-      ],
-    );
+    mobiles.push(o.mobile?.(i) ?? seed.mobile());
+    ips.push(o.ip?.(i) ?? otp.key('ip'));
+    nets.push(o.net ?? otp.key('net'));
   }
+  await seed.admin.query(
+    `INSERT INTO otp.request_log (at, mobile, ip_key, net_key, trusted, real)
+     SELECT now() - make_interval(secs => $1), m, ip, net, false, $5
+       FROM unnest($2::text[], $3::text[], $4::text[]) AS u(m, ip, net)`,
+    [o.ago, mobiles, ips, nets, o.real ?? false],
+  );
 }
 
 async function challenges(mobile: string) {
@@ -322,9 +328,11 @@ describe('concurrency', () => {
   it('20 parallel requests from one IP for 20 numbers accept exactly the limit', async () => {
     const ip = otp.key('ip');
     const net = otp.key('net');
+    // 50 of the IP's 60 an hour (104) already used, by other numbers
+    await seedLog(OTP_IP_CODES_PER_HOUR - 10, { ip: () => ip, net, ago: 600 });
     const mobiles = Array.from({ length: 20 }, () => seed.mobile());
     const out = await parallel(20, (c, i) => req(c, mobiles[i] ?? '', ip, net));
-    expect(out.filter((o) => o === 'accepted')).toHaveLength(10); // 10 different numbers a day (088; was 5)
+    expect(out.filter((o) => o === 'accepted')).toHaveLength(10);
     expect(out.filter((o) => o !== 'accepted').every((o) => o === 'limited')).toBe(true);
   });
 
@@ -368,64 +376,65 @@ describe('send limits', () => {
     expect(day.retry_after_s).toBeLessThanOrEqual(24 * 3600);
   });
 
-  it('ip limits: 10/h, 30/day, 10 numbers/day', async () => {
-    // 10 per hour: five numbers, two requests each, from one IP
+  it('ip limits (104): 60/h, 300/day, no cap on different numbers', async () => {
+    // The old limits are gone: an 11th code in an hour, and 11 different numbers, are accepted.
     const ip = otp.key('ip');
-    const nums = Array.from({ length: 5 }, () => seed.mobile());
-    for (const m of nums) {
-      expect((await otp.request(m, { ip })).outcome).toBe('accepted');
-      await backdate(seed.admin, 'otp.request_log', m, 61);
-      expect((await otp.request(m, { ip })).outcome).toBe('accepted');
-      await backdate(seed.admin, 'otp.request_log', m, 61);
-    }
-    const hour = await otp.request(nums[0] ?? '', { ip });
+    const eleven = Array.from({ length: 11 }, () => seed.mobile());
+    for (const m of eleven) expect((await otp.request(m, { ip })).outcome).toBe('accepted');
+
+    // 60 per hour: the 61st is refused, the 60th accepted
+    const ipH = otp.key('ip');
+    await seedLog(OTP_IP_CODES_PER_HOUR - 1, { ip: () => ipH, ago: 600 });
+    expect((await otp.request(seed.mobile(), { ip: ipH })).outcome).toBe('accepted');
+    const hour = await otp.request(seed.mobile(), { ip: ipH });
     expect(hour.outcome).toBe('limited');
     expect(hour.retry_after_s).toBeGreaterThan(0);
     expect(hour.retry_after_s).toBeLessThanOrEqual(3600);
 
-    // 30 per day (older than an hour), from four numbers; a fifth number asks
-    const ip2 = otp.key('ip');
-    const four = Array.from({ length: 4 }, () => seed.mobile());
-    await seedLog(30, { mobile: (i) => four[i % 4] ?? '', ip: () => ip2, ago: 2 * 3600 });
-    const day = await otp.request(seed.mobile(), { ip: ip2 });
+    // 300 per day (older than an hour)
+    const ipD = otp.key('ip');
+    await seedLog(OTP_IP_CODES_PER_DAY, { ip: () => ipD, ago: 2 * 3600 });
+    const day = await otp.request(seed.mobile(), { ip: ipD });
     expect(day.outcome).toBe('limited');
     expect(day.retry_after_s).toBeGreaterThan(3600);
-    const ip2b = otp.key('ip');
-    await seedLog(29, { mobile: (i) => four[i % 4] ?? '', ip: () => ip2b, ago: 2 * 3600 });
-    expect((await otp.request(seed.mobile(), { ip: ip2b })).outcome).toBe('accepted');
-
-    // at most 10 different numbers per day (088, was 5): a 10th is still accepted, an 11th is
-    // refused, a known one is not
-    const ip4 = otp.key('ip');
-    const nine = Array.from({ length: 9 }, () => seed.mobile());
-    await seedLog(9, { mobile: (i) => nine[i] ?? '', ip: () => ip4, ago: 2 * 3600 });
-    expect((await otp.request(seed.mobile(), { ip: ip4 })).outcome).toBe('accepted');
-    const ip3 = otp.key('ip');
-    const known = Array.from({ length: 10 }, () => seed.mobile());
-    await seedLog(10, { mobile: (i) => known[i] ?? '', ip: () => ip3, ago: 2 * 3600 });
-    const eleventh = await otp.request(seed.mobile(), { ip: ip3 });
-    expect(eleventh.outcome).toBe('limited');
-    expect(eleventh.retry_after_s).toBeGreaterThan(3600);
-    expect((await otp.request(known[0] ?? '', { ip: ip3 })).outcome).toBe('accepted');
+    const ipD2 = otp.key('ip');
+    await seedLog(OTP_IP_CODES_PER_DAY - 1, { ip: () => ipD2, ago: 2 * 3600 });
+    expect((await otp.request(seed.mobile(), { ip: ipD2 })).outcome).toBe('accepted');
   });
 
-  it('subnet limits: 30/h, 100/day', async () => {
+  it('per-number limits still hold behind a busy IP (104)', async () => {
+    const ip = otp.key('ip');
+    const { mobile } = await registered();
+    expect((await otp.request(mobile, { ip })).outcome).toBe('accepted');
+    expect((await otp.request(mobile, { ip })).outcome).toBe('limited'); // 1 per 60 s
+    await backdate(seed.admin, 'otp.request_log', mobile, 61);
+    expect((await otp.request(mobile, { ip })).outcome).toBe('accepted');
+    await backdate(seed.admin, 'otp.request_log', mobile, 61);
+    expect((await otp.request(mobile, { ip })).outcome).toBe('accepted');
+    await backdate(seed.admin, 'otp.request_log', mobile, 61);
+    expect((await otp.request(mobile, { ip })).outcome).toBe('limited'); // 3 per 15 min
+  });
+
+  it('subnet limits (104): 200/h, 1000/day', async () => {
     const net = otp.key('net');
-    await seedLog(30, { net, ago: 600 });
+    await seedLog(OTP_NET_CODES_PER_HOUR, { net, ago: 600 });
     const hour = await otp.request(seed.mobile(), { net });
     expect(hour.outcome).toBe('limited');
     expect(hour.retry_after_s).toBeGreaterThan(0);
     expect(hour.retry_after_s).toBeLessThanOrEqual(3600);
 
     const net2 = otp.key('net');
-    await seedLog(100, { net: net2, ago: 2 * 3600 });
+    await seedLog(OTP_NET_CODES_PER_DAY, { net: net2, ago: 2 * 3600 });
     const day = await otp.request(seed.mobile(), { net: net2 });
     expect(day.outcome).toBe('limited');
     expect(day.retry_after_s).toBeGreaterThan(3600);
 
     const net3 = otp.key('net');
-    await seedLog(29, { net: net3, ago: 600 });
+    await seedLog(OTP_NET_CODES_PER_HOUR - 1, { net: net3, ago: 600 });
     expect((await otp.request(seed.mobile(), { net: net3 })).outcome).toBe('accepted');
+    const net4 = otp.key('net');
+    await seedLog(OTP_NET_CODES_PER_DAY - 1, { net: net4, ago: 2 * 3600 });
+    expect((await otp.request(seed.mobile(), { net: net4 })).outcome).toBe('accepted');
   });
 
   it('a limited request is not logged and sends nothing', async () => {
@@ -900,6 +909,86 @@ describe('locks, breakers and caps', () => {
       [c.mobile],
     );
     expect((await otp.request(c.mobile, { device: deviceC })).outcome).toBe('locked');
+  });
+});
+
+describe('per-IP wrong-guess limit (104)', () => {
+  /** One new-device code for a fresh unknown number from `ip`, and `n` wrong guesses on it. */
+  async function guessFrom(ip: string, net: string, n: number) {
+    const mobile = seed.mobile();
+    const r = await otp.request(mobile, { ip, net });
+    expect(r.outcome).toBe('accepted');
+    for (let i = 0; i < n; i++)
+      expect((await otp.verify(mobile, r.binding, '123456')).outcome).toBe('wrong');
+  }
+
+  it('request_otp keeps the IP on the challenge; verify_otp copies it into the fail log', async () => {
+    const ip = otp.key('ip');
+    await guessFrom(ip, otp.key('net'), 1);
+    const f = await seed.admin.query<{ ip_key: string }>('SELECT ip_key FROM otp.fail_log');
+    expect(f.rows).toEqual([{ ip_key: ip }]);
+  });
+
+  it('20 wrong guesses from one IP in an hour are fine; the 21st refuses its new requests and verifies', async () => {
+    const ip = otp.key('ip');
+    const net = otp.key('net'); // one network: the spray breaker needs 3
+    for (let i = 0; i < 6; i++) await guessFrom(ip, net, OTP_TRIES_PER_CODE); // 18
+    await guessFrom(ip, net, 2); // 20
+    // a live code from this IP, for a registered number, asked before the limit
+    const { mobile, personId } = await registered();
+    const live = await otp.issue(mobile, { ip, net });
+    expect((await otp.request(seed.mobile(), { ip, net })).outcome).toBe('accepted');
+
+    // the 21st wrong guess
+    const m21 = seed.mobile();
+    const r21 = await otp.request(m21, { ip, net });
+    expect((await otp.verify(m21, r21.binding, '123456')).outcome).toBe('wrong');
+
+    const refused = await otp.request(seed.mobile(), { ip, net });
+    expect(refused.outcome).toBe('limited');
+    expect(refused.retry_after_s).toBeGreaterThan(3500);
+    expect(refused.retry_after_s).toBeLessThanOrEqual(3600);
+    // a verify of a code asked for from that IP waits too, spending no try (even the right code)
+    expect((await otp.verify(mobile, live.binding, live.code)).outcome).toBe('limited');
+    const login = await auth.query<{ outcome: string; retry_after_s: number | null }>(
+      'SELECT outcome, retry_after_s FROM auth.verify_otp_login($1, $2, $3, $4)',
+      [mobile, live.binding, live.code, null],
+    );
+    expect(login.rows[0]?.outcome).toBe('limited');
+    expect(login.rows[0]?.retry_after_s).toBeGreaterThan(3500);
+    const tries = await seed.admin.query<{ tries_left: number }>(
+      'SELECT tries_left FROM otp.challenge WHERE mobile = $1 AND status = $2',
+      [mobile, 'live'],
+    );
+    expect(tries.rows).toEqual([{ tries_left: OTP_TRIES_PER_CODE }]);
+    const fails = await seed.admin.query<{ n: string }>('SELECT count(*) AS n FROM otp.fail_log');
+    expect(fails.rows[0]?.n).toBe('21');
+
+    // another IP on the same network, and a trusted device on the same IP, are not affected
+    expect((await otp.request(seed.mobile(), { ip: otp.key('ip'), net })).outcome).toBe('accepted');
+    const device = await trust(personId);
+    expect((await otp.request(mobile, { ip, net, device })).outcome).toBe('accepted');
+
+    // once the oldest guess leaves the hour, the IP is back to 20 and may ask again
+    await seed.admin.query(
+      `UPDATE otp.fail_log SET at = at - interval '1 hour' WHERE at = (SELECT min(at) FROM otp.fail_log)`,
+    );
+    expect((await otp.request(seed.mobile(), { ip, net })).outcome).toBe('accepted');
+  });
+
+  it('wrong guesses older than an hour, or from a trusted device, do not count', async () => {
+    const ip = otp.key('ip');
+    await seed.admin.query(
+      `INSERT INTO otp.fail_log (at, mobile, trusted, net_key, ip_key)
+       SELECT now() - interval '61 minutes', $1, false, 'n', $2 FROM generate_series(1, 30)`,
+      [seed.mobile(), ip],
+    );
+    await seed.admin.query(
+      `INSERT INTO otp.fail_log (at, mobile, trusted, net_key, ip_key)
+       SELECT now() - interval '5 minutes', $1, true, 'n', $2 FROM generate_series(1, 30)`,
+      [seed.mobile(), ip],
+    );
+    expect((await otp.request(seed.mobile(), { ip })).outcome).toBe('accepted');
   });
 });
 

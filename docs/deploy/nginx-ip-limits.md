@@ -8,18 +8,28 @@ and `apps/mobile/test/client.test.ts`.
 
 ## The limits
 
-| Zone / where                                                                              | Limit per IP             | Why this number                                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sign-in: `/v1/auth/otp/request`, `/otp/verify`, `/complete` (`mgn_login`)                 | 20 per minute, burst 20  | One sign-in is about 3 calls, so 20 + 20 is about 13 people signing in at once from one shared office or carrier address, then 6 more a minute. Far above a person; far below a script. Turnstile and the per-number limits do the precise work. |
-| Public pages: `/v1/public/contact`, `login-slides`, `app-updates/manifest` (`mgn_public`) | 60 per minute, burst 30  | Loaded once per sign-in screen or app start. There is no WhatsApp webhook any more (removed in PR #42).                                                                                                                                          |
-| App-update downloads: `/v1/public/app-updates/assets/<43-character hash>` (`mgn_public`)  | 60 per minute, burst 120 | Each is a streamed file, so not the general zone. An update is a handful of files, so the burst is larger than for the pages; the same per-address count is shared with the public pages.                                                        |
-| Everything else under `/v1/` (`mgn_api`)                                                  | 50 per second, burst 200 | A busy office of 50 phones on one NAT address, each loading a catalogue page of photos, stays well under this. A script flooding the API does not.                                                                                               |
-| Document/letter PDFs and order-help posts (`mgn_files`)                                   | 2 per second, burst 10   | Heavy (a PDF render, a 5 MB body). A person opens one at a time; the API also has its own download limit.                                                                                                                                        |
-| Requests in flight (`mgn_conn`)                                                           | 100 per IP               | In flight, not per minute: requests last milliseconds, so this only trips on a flood of held-open connections.                                                                                                                                   |
+| Zone / where                                                                              | Limit per IP                         | Why this number                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sign-in: `/v1/auth/otp/request`, `/otp/verify`, `/complete` (`mgn_login`)                 | 20 per minute, burst 20              | One sign-in is about 3 calls, so 20 + 20 is about 13 people signing in at once from one shared office or carrier address, then 6 more a minute. Far above a person; far below a script. Turnstile and the per-number limits do the precise work. |
+| Public pages: `/v1/public/contact`, `login-slides`, `app-updates/manifest` (`mgn_public`) | 60 per minute, burst 30              | Loaded once per sign-in screen or app start. There is no WhatsApp webhook any more (removed in PR #42).                                                                                                                                          |
+| App-update downloads: `/v1/public/app-updates/assets/<43-character hash>` (`mgn_public`)  | 60 per minute, burst 120             | Each is a streamed file, so not the general zone. An update is a handful of files, so the burst is larger than for the pages; the same per-address count is shared with the public pages.                                                        |
+| Everything else under `/v1/`, **without a session** (`mgn_api`)                           | 50 per second, burst 200             | A busy office of 50 phones on one NAT address stays well under this. A script flooding the API does not.                                                                                                                                         |
+| Everything else under `/v1/`, **with a session** (`mgn_api_sess`)                         | 20 per second, burst 100 per session | Per session, not per IP (owner 12-12-2026): one person on one device. A catalogue page of photos is well inside the burst; the API's per-person budgets (120 a minute and its buckets) are the precise limit.                                    |
+| Document/letter PDFs and order-help posts, **without a session** (`mgn_files`)            | 2 per second, burst 10               | Heavy (a PDF render, a 5 MB body). A person opens one at a time; the API also has its own download limit.                                                                                                                                        |
+| Document/letter PDFs and order-help posts, **with a session** (`mgn_files_sess`)          | 5 per second, burst 30 per session   | Per session (owner 12-12-2026). Heavy routes, but sized for one person; the API's download limit (60 per person an hour) still applies.                                                                                                          |
+| Flood guard on the routes above, every request (`mgn_flood`)                              | 300 per second, burst 1000           | Per IP, a flood guard only: a made-up token gets its own session bucket, so this stops one address dodging the limits with random tokens. A whole office or carrier address never comes near it.                                                 |
+| Requests in flight (`mgn_conn`)                                                           | 100 per IP                           | In flight, not per minute: requests last milliseconds, so this only trips on a flood of held-open connections.                                                                                                                                   |
+
+A request **has a session** when it carries a well-formed credential: `Authorization: Bearer <43
+characters>` (the app) or the `__Host-sid` cookie with a 43-character value (the web). The session key is
+the first 22 characters of it (132 bits, `map`s at the top of the template): enough to tell sessions
+apart, never a usable credential, kept only in nginx's shared memory and never in a log (no
+`log_format` may carry the `Authorization` or `Cookie` header). A malformed token counts as no session,
+so it is limited per IP. Sign-in and the public pages stay per IP (they carry no session).
 
 Burst is `nodelay`: the burst is served at once, then the rate applies, so a page that fires many calls
 at once is never slowed, only refused when an address keeps going. Zones are 10 MB each (about 160 000
-addresses). `/nginx-health` and `/v1/ready` are never limited.
+addresses or 80 000 sessions). `/nginx-health` and `/v1/ready` are never limited.
 
 ## The access log
 
@@ -27,7 +37,8 @@ addresses). `/nginx-health` and `/v1/ready` are never limited.
 
 ## The address that is counted
 
-Counts are per real client address (`$binary_remote_addr` after real_ip):
+Per-IP counts (sign-in, public pages, requests without a session, the flood guard) are per real
+client address (`$binary_remote_addr` after real_ip):
 
 - Cloudflare / DMZ layout (`infra/compose/dmz.yml`): nginx sits behind cloudflared, so the template trusts
   private peers and takes the address from `CF-Connecting-IP` (http-level `set_real_ip_from` /

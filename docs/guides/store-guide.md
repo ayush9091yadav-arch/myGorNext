@@ -2,7 +2,7 @@
 
 Who this is for: people who work at a GroNext store and use the myGroNext app or website. No IT knowledge needed.
 
-myGroNext shows your store's products, offers, invoices, credit notes, receipts and outstanding, and your GroNext team's phone number. If your store's orders feature is on, you can also send order requests.
+myGroNext shows your store's products, offers, invoices, credit notes, receipts and total receivable (what is due), and your GroNext team's phone number. If your store's orders feature is on, you can also send order requests.
 
 Language: the app and website are in English only today.
 
@@ -19,7 +19,7 @@ Your role decides what you see:
 | Accounts  | No     | No     | No      | Yes                          |
 | Viewer    | No     | No     | No      | No                           |
 
-Everyone can see products, offers, outstanding, documents, notifications, the GroNext team card, and Report a problem. If you see "Prices are not shown on this login", your role does not include prices.
+Everyone can see products, offers, Total Receivable, documents, notifications, the GroNext team card, and Report a problem. If you see "Prices are not shown on this login", your role does not include prices.
 
 Stock is never shown to stores.
 
@@ -60,20 +60,24 @@ On an Android phone the app's back arrow sits at the top left of a page and the 
 
 After you add a product, a short "Added to cart" message shows with **View cart** (at the bottom on Android, at the top on an iPhone). Questions such as "Switch store?" and "Log out all devices?" open as your phone's own dialog.
 
-Tap the tab you are on (Home, Shop, Cart, You) again to go back to the top of that page. On Home, when you scroll down, the top bar folds into just the search box; scroll up a little to see it again.
+Tap the tab you are on (Home, Shop, Cart, You) again to go back to the top of that page. On iPhone you can also slide your finger along the bottom bar: the highlight follows it, and the tab under it opens when you let go. On Home, when you scroll down, the top bar folds into just the search box; scroll up a little to see it again.
 
 New devices: when you sign in on a new phone or computer, your other devices show "New login on ..." with the time. Tap **It was me** if it was you, or **Not you? Log it out** (in red) if it was not you. The app remembers up to 3 devices for you.
 
 ## 4. Home
 
 A panel that slides up from the bottom (filters, period, Added to cart and others) closes with its **X**, by tapping
-the dimmed area, or by dragging it down from its top.
+the dimmed area, or by dragging it down from its top. On **Added to cart** the product, the subtotal and the Cart and
+Proceed buttons stay at the top while the suggestions scroll under them; drag down anywhere on that top part to close
+it. Prices there are in whole rupees, as in the cart.
 
 Home shows, from the top:
 
 - The myGroNext logo, a phone button that calls GroNext, and the bell (your notifications).
 - The search box.
 - The store you are working for ("Ordering for: <store>"). Tap it to open **Switch store** if you have more than one.
+- A row of quick links with small round icons: **Buy again**, **Orders**, **Total Receivable**, **Letters** and
+  **New launches** (only the ones your login may open). On a narrow phone, slide the row sideways to see them all.
 - The announcement bar: one short line from GroNext, such as a cut-off time. Tap its words to read the whole notice
   (with a button to its page, if it has one). The arrow at the end opens the page at once. You can close it.
 - Offer slides: big rounded cards, each in its brand's colour with its own picture. Swipe left or right for the next
@@ -82,20 +86,20 @@ Home shows, from the top:
   "18 / 20"), the next step ("2 more → ₹30,000 CN") and the days left (red on the last day). Tap a card for the full
   scheme, with the target and the estimate (confirmed by the GroNext team).
 - Buy again (with Add to cart on each product), Shop by category, New launches, your recently viewed items and
-  Shop by brand. "See all ›" or "Show all ›" at the right of a section's title shows all of it.
+  Shop by brand. The product rows show smaller cards (about two and a half across a phone): the photo, the name and
+  the price; open a product for its model and details. "See all ›" or "Show all ›" at the right of a section's title shows all of it.
 - New letters from GroNext and your brands.
 - **Total Receivable**, at the end of Home: what you owe GroNext (Dr) or GroNext owes you (Cr), what is overdue (in
   red), what falls due in the next 7 days, and a bar showing that split. Under it, one line about your orders (for
   example "2 awaiting approval · 1 on the way"; it is hidden when there is nothing to say), then your oldest open
-  bills. Tap the card to open Outstanding.
+  bills. Tap the card to open the Total Receivable page.
 - Your GroNext team: who to call for IT, CE and SDA.
 
-The round shortcut buttons that used to sit at the top are gone; everything they opened is still one tap away: Buy
-again and New launches on Home and in Shop, Orders, Outstanding, Letters and Wish List under **You**, customer offers
-in Shop. On a computer (the web), the bar at the top opens Orders, Outstanding, Documents, Buy again and Wish List.
+The quick links are also on the web's Home. Wish List and customer offers are under **You** and in Shop. On a computer (the web), the bar at the top opens Orders, Total Receivable, Documents, Buy again and Wish List.
 
 At the bottom: **Home**, **Shop**, **Cart** (only if you can order), **You** (on an iPhone a floating rounded bar over the page, which scrolls behind it; the open
-tab has a light amber pill). The number on **Cart** is the number of
+tab has a light amber pill; on Android a light grey bar with a thin line on top, where a light amber pill grows behind
+the open tab's icon and a tap shows a soft ripple inside that pill). The number on **Cart** is the number of
 units in your cart, the same as "Subtotal (N items)" in the cart.
 
 **Buy again** (Home, Shop, Cart, Your Orders) lists the products your store bought before. A login that cannot order
@@ -196,9 +200,9 @@ You need an internet connection to send an order. Orders are never queued for la
 
 If you switch to another store (for example in another browser tab) after opening the order review, sending is stopped with "You switched to another store. Open the cart again ..." so an order never goes to the wrong store.
 
-## 9. Invoices, credit notes, receipts and outstanding
+## 9. Invoices, credit notes, receipts and Total Receivable
 
-- **You, Outstanding**: what is due and what is overdue, and how to pay. The big figure is **Total Receivable** (also on Home's account card).
+- **You, Total Receivable**: what is due and what is overdue, and how to pay. The big figure is **Total Receivable** (incl. cheques in hand; also on Home's Total Receivable card). With nothing to pay it says "Nothing due".
 - **You, Documents**: invoices (IN), credit notes (CN, including returns GR) and receipts (RCT). Use the date filter. Tap a line for details.
 - **PDF**: Owners, Accounts and Purchasers get the exact PDF GroNext prints. If it says "PDF not available yet", it is still being prepared. Try again later. Receipts have no PDF. You can download 60 PDFs an hour.
 - Figures refresh about every 15 minutes. "Your account figures are being refreshed" means they are over a day old. "Your account is being set up" means your store is new.
@@ -226,7 +230,7 @@ The phone app keeps you signed in for up to 7 days of not using it, and at most 
 
 ## 13. Your account, your team, and contacting GroNext
 
-- **You** shows your store, role, Orders, Outstanding, Documents, Wish List and Letters.
+- **You** shows your store, role, Orders, Total Receivable, Documents, Wish List and Letters.
 - **Your GroNext team**: the salesperson for each category if GroNext has set it, otherwise the GroNext desk. Tap **Call** to ring. GroNext's single contact button is **Call GroNext**.
 - Staff phone numbers are never shown. Only desk numbers.
 
@@ -254,7 +258,7 @@ The app updates through the store. Small updates can arrive by themselves. If it
 ## 17. If the phone is offline
 
 When the app cannot reach myGroNext (your internet is off, or myGroNext is not answering), it shows saved copies of
-your catalogue, cart, outstanding and documents with "Can't reach myGroNext". A page that cannot load says
+your catalogue, cart, Total Receivable and documents with "Can't reach myGroNext". A page that cannot load says
 "myGroNext can't be reached right now. Check your internet, or try again in a minute." You cannot send orders until
 the app reaches myGroNext again.
 
@@ -270,7 +274,7 @@ your mobile number and the WhatsApp code. You see only your brands (one or sever
 - **Home** is the store app's Home: the search bar, the round row (**New launches**, **Brands**, **Customer offers**
   and your brands' logos), the slider (each brand's best live customer offer, its new launches and its store),
   **Shop by category**, **New launches** and **Shop by brand**. The parts of Home that belong to a store (Buy again,
-  Outstanding, orders, deliveries, Wish List, letters, schemes, the store's name, the GroNext team card) are not
+  Total Receivable, orders, deliveries, Wish List, letters, schemes, the store's name, the GroNext team card) are not
   shown, and there is no bell. The slider is a little shorter than a store's, because a store's cards sit over its
   foot and you have none.
 - **Shop** is the store app's Shop: your categories, your brands and the customer offers. Search, the results list,

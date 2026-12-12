@@ -6,17 +6,17 @@ Who this is for: developers, the technical operator and anyone answering a secur
 
 What we protect: each store's account data and prices, the login of each person, and GroNext's systems behind myGroNext (SAP and Sales Connect).
 
-| Threat                                              | Main controls                                                                                                     |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| One store sees another store's data                 | Postgres row-level security keyed by the session; store id never taken from the request; leak test on every route |
-| Guessing or farming login codes, locking others out | Turnstile, per-number, per-IP and per-network limits, number lock, spray breaker, HMAC-only code storage          |
-| Stolen session or cookie                            | `__Host-` cookies, sessions bound to browser family, transport and country, short idle times, revocation checks   |
-| A person who should lose access still has it        | Person version check on every request (15 s cache plus instant `NOTIFY`), device removal, kill switches           |
-| Internet-facing part reaches SAP or Sales Connect   | The API has no SAP or Sales Connect settings; only the worker does; network rules on the host                     |
-| Forged push from "Sales Connect"                    | HMAC-signed requests, timestamp window, event ids, one key set per channel, allowed source IPs                    |
-| A malicious or mistaken feed                        | Strict schemas, stock-key scan, shrink guard, all-or-nothing runs, photo host allow-list                          |
-| Leaked secrets or poisoned dependencies             | Secrets only in files outside git, CI secret scan, code scan, dependency audit, pinned image digests              |
-| Old app builds with known flaws                     | Minimum app version, signed OTA updates                                                                           |
+| Threat                                              | Main controls                                                                                                                      |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| One store sees another store's data                 | Postgres row-level security keyed by the session; store id never taken from the request; leak test on every route                  |
+| Guessing or farming login codes, locking others out | Turnstile, per-number, per-IP and per-network limits, per-IP wrong-guess limit, number lock, spray breaker, HMAC-only code storage |
+| Stolen session or cookie                            | `__Host-` cookies, sessions bound to browser family, transport and country, short idle times, revocation checks                    |
+| A person who should lose access still has it        | Person version check on every request (15 s cache plus instant `NOTIFY`), device removal, kill switches                            |
+| Internet-facing part reaches SAP or Sales Connect   | The API has no SAP or Sales Connect settings; only the worker does; network rules on the host                                      |
+| Forged push from "Sales Connect"                    | HMAC-signed requests, timestamp window, event ids, one key set per channel, allowed source IPs                                     |
+| A malicious or mistaken feed                        | Strict schemas, stock-key scan, shrink guard, all-or-nothing runs, photo host allow-list                                           |
+| Leaked secrets or poisoned dependencies             | Secrets only in files outside git, CI secret scan, code scan, dependency audit, pinned image digests                               |
+| Old app builds with known flaws                     | Minimum app version, signed OTA updates                                                                                            |
 
 Out of scope: consumers (no consumer data is held), payments (none are taken), and a compromised GroNext server or operator account.
 
@@ -117,16 +117,18 @@ How a store stops WhatsApp alerts instead: the store raises an issue (Report a p
 - Six digits (`OTP_LENGTH`), valid 5 minutes, 3 tries per code, 5 verifies per login flow.
 - The worker makes the code and sends it on WhatsApp (template `gn_login_code`). The database stores only an HMAC-SHA256 of it, keyed by a secret in `otp.secret`. The plain code lives in the worker's memory and the Meta call, and is never logged. The code is not in Redis.
 - A request for a number gets the same answer whether or not the number is registered, so the form cannot be used to find out who is a store.
-- Limits (all in `auth.request_otp` / `auth.verify_otp`, migrations 041 and 068, mirrored in `packages/shared/src/auth.ts`):
+- Limits (all in `auth.request_otp` / `auth.verify_otp`, migrations 041, 068 and 104, mirrored in `packages/shared/src/auth.ts`):
 
-| Limit                     | Value                                                                                                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New device, one number    | 1 per 60 s, 3 per 15 min, 10 per 24 h                                                                                                                          |
-| Trusted device            | its own quota: 10 per 24 h                                                                                                                                     |
-| One IP (new devices)      | 10 per hour, 30 per 24 h, and at most 10 different numbers a day                                                                                               |
-| One network (new devices) | 30 per hour, 100 per 24 h                                                                                                                                      |
-| Global                    | `OTP_GLOBAL_DAILY_CAP` real codes per 24 h (default 2000); alerts at 70 % and 90 %; at the cap, new-device login pauses for everyone, trusted devices carry on |
+| Limit                     | Value                                                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New device, one number    | 1 per 60 s, 3 per 15 min, 10 per 24 h                                                                                                                            |
+| Trusted device            | its own quota: 10 per 24 h                                                                                                                                       |
+| One IP (new devices)      | 60 per hour, 300 per 24 h; no cap on how many different numbers (owner 12-12-2026; was 10, 30 and 10 numbers a day)                                              |
+| One network (new devices) | 200 per hour, 1000 per 24 h (owner 12-12-2026; was 30 and 100)                                                                                                   |
+| Wrong guesses, one IP     | more than 20 new-device wrong guesses in an hour (any numbers) refuse that IP's new-device code requests and code checks (`rate_limited`) until it is back to 20 |
+| Global                    | `OTP_GLOBAL_DAILY_CAP` real codes per 24 h (default 2000); alerts at 70 % and 90 %; at the cap, new-device login pauses for everyone, trusted devices carry on   |
 
+- **Why the IP limits are loose** (owner 12-12-2026, [decision](decisions.md#login-limits-owner-12-12-2026)): mobile carriers in India share one public IP across many people (CGNAT) and offices share Wi-Fi, so tight per-IP limits blocked real stores while an attacker simply changes IP. The real protection is the per-number limits, the number lock, delivery on WhatsApp only, Turnstile (or app attestation) and the global cap. What does signal abuse from one IP is wrong guesses, so those are counted per IP: each code keeps the IP it was asked from (`otp.challenge.ip_key`), each wrong guess copies it into `otp.fail_log.ip_key`, and a code asked from a refused IP waits too (no try spent). Trusted devices are never refused by it.
 - **Number lock**: 3 codes used up by wrong tries, or 9 wrong guesses on the new-device lane, locks the number. First lock 15 minutes, a second within 24 hours 1 hour, a third or later 4 hours. Staff clear it with Sales Connect "Unlock myGroNext login" or `number:unlock`. Trusted and new-device lanes are separate, so a stranger cannot lock a signed-in store out.
 - **Spray breaker**: more than 10 numbers with wrong guesses from at least 3 networks in 10 minutes pauses each network seen for 15 minutes (`otp.network_pause`). 50 numbers from 10 networks pauses new-device login for everyone for 15 minutes. An admin can resume (`otp:resume`).
 - All request and verify checks run under one global lock inside one read-committed transaction, so counts are exact under concurrency.
@@ -142,6 +144,7 @@ How a store stops WhatsApp alerts instead: the store raises an issue (Report a p
 - **Bindings**: a session is tied to its transport (cookie or bearer), its browser family (app for bearer) and, when the edge supplies one, its country. A break destroys the session and raises a `session_binding_killed` alert.
 - **Revocation**: every request checks the person's version, status and membership (`PersonVersionCache`, 15 s cache, evicted at once by Postgres `NOTIFY person_changed`). A blocked person or membership loses access immediately; a blocked store within 15 seconds.
 - **Device list**: each person keeps at most 3 trusted devices, can see them with city and last use, and can log one out or all. A device unused for 90 days is deleted.
+- **Signed-in requests are never limited per IP** (owner 12-12-2026): nginx keys its general and download limits on the session credential when a request carries one (a prefix of the bearer token or `__Host-sid`, never logged), and on the address only for requests without one, under one loose per-address flood guard (300 a second). See [nginx limits](deploy/nginx-ip-limits.md). The API has no per-IP limit on signed-in routes; its per-IP limits are on sign-in, account deletion and the public routes only.
 - **Per-session rate limit**: 120 requests a minute (separate buckets for photos, usage events, look-ahead and search). The budgets (and the screenshot-report cap) are kept per person on a device, not per session id, so switching store (a new id) does not start them again (deep review L1, 09-12-2026). PDF downloads: 60 per person an hour, 300 per store a day, with an alert on the first refusal.
 - **Roles**: deny by default. Every non-public route must declare a permission (`apps/api/src/scope/permission.decorator.ts`); the role comes from the database, not the session.
 

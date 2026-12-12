@@ -190,7 +190,7 @@ Codes are never logged anywhere, so the inbox is the only place to see one. Type
 
 Notes:
 
-- New-device codes are limited per number (one a minute, 3 in 15 minutes, 5 a day) and per IP (10 requests an hour, 10 different numbers a day). A local run that probes many numbers will hit them. Recreate the database, or wait.
+- New-device codes are limited per number (one a minute, 3 in 15 minutes, 10 a day), per IP (60 requests an hour, 300 a day) and per IP wrong guesses (more than 20 in an hour refuse that IP). A local run that probes many numbers will hit them. Recreate the database, or wait.
 - `dev-seed` adds an Owner. A second Owner on the same store is held for 24 hours by design, so seed more logins with `--role viewer`.
 - `dev-seed` refuses unless `NODE_ENV=development` and only works with the shipped dev key (key id `dev`). Roles: `owner`, `accounts`, `purchaser`, `viewer`. Options: `--mobile` (10 digits, 6-9 first), `--role`, `--name`, and repeatable `--card` (default `C-DEV-0001`).
 - The three dev stores are made by `apps/sync-worker/scripts/dev-firms.ts`: `C-DEV-0001` Sample Electronics and `C-DEV-0002` Sample Appliances (one group, so one person can hold both) and `C-DEV-0003` Sample Digital. All data is synthetic.
