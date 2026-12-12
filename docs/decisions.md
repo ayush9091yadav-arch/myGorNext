@@ -4770,3 +4770,31 @@ and privacy pages still say "outstanding" in their legal text; the Sales Connect
 "Opened Outstanding" (staff-facing, sync-worker) is unchanged.
 
 Undo: revert the strings.
+
+## Login limits (owner 12-12-2026)
+
+Owner 12-12-2026 said "Yes" to loosening the per-IP and per-network sign-in limits, and later the
+same day: "after a user logged in I think ip limiting should not be there rather user number of
+request limiting should be there". Reason: mobile carriers in India share one public IP across
+many people (CGNAT) and offices share Wi-Fi, so tight per-IP limits blocked real stores while an
+attacker simply changes IP. The per-number limits, the number lock, delivery on WhatsApp only,
+Turnstile (or app attestation) and the global daily cap are the real protection.
+
+(a) Sign-in codes (migration `104_login_ip_limits.sql`, `packages/shared/src/auth.ts`): one IP
+(new devices) 60 codes an hour and 300 a day (was 10 and 30); one network 200 an hour and 1000 a
+day (was 30 and 100); the "at most 10 different numbers a day from one IP" rule (088) is removed.
+
+(b) New: more than 20 new-device wrong guesses from one IP in an hour, across any numbers, refuse
+that IP's new-device code requests and code checks with the IP limit's answer (`rate_limited`,
+with the wait) until it is back to 20. Counted in `otp.fail_log` (new column `ip_key`, copied
+from the code's `otp.challenge.ip_key`). Trusted devices are not affected.
+
+(c) Unchanged: per-number limits, the trusted-device quota, the number lock, the spray breaker,
+the global daily cap, Turnstile and attestation.
+
+(d) Signed-in requests: nginx limits them per session (a prefix of the bearer token or the
+`__Host-sid` cookie), not per IP: 20 a second, burst 100 (general) and 5 a second, burst 30
+(downloads and order-help posts). Requests without a session keep the per-IP limits. One loose
+per-IP flood guard (300 a second, burst 1000) stays on the signed-in routes so made-up tokens
+cannot dodge the limits. The API's per-person budgets (120 a minute and the other buckets) stay
+the real per-user limit. See [nginx limits](deploy/nginx-ip-limits.md).

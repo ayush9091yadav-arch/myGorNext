@@ -19,13 +19,43 @@ set_real_ip_from 192.168.0.0/16;
 real_ip_header CF-Connecting-IP;
 real_ip_recursive off;
 
-# Zones (10 MB holds about 160 000 addresses each). Many stores share one office or mobile-carrier
-# address, so only sign-in and the public pages are strict; the API's own per-number and per-session
-# limits stay the precise ones. Numbers and reasons: docs/deploy/nginx-ip-limits.md.
+# Signed-in requests are limited per session, not per address (owner 12-12-2026): many stores share
+# one office or mobile-carrier (CGNAT) address. The key is the first 22 characters (132 bits) of
+# the session credential: the app's "Authorization: Bearer <43>" or the web's __Host-sid cookie.
+# Only a prefix, so the zone (shared memory, never logged; no log_format may carry these headers)
+# never holds a usable credential. A request without a well-formed credential has an empty session
+# key and is limited per address instead; an empty key is never counted by nginx.
+map $http_authorization $mgn_bearer {
+    "~^Bearer ([A-Za-z0-9_-]{22})[A-Za-z0-9_-]{21}$"  "b$1";
+    default                                          "";
+}
+map $http_cookie $mgn_cookie {
+    "~(?:^|;)\s*__Host-sid=([A-Za-z0-9_-]{22})[A-Za-z0-9_-]{21}(?:;|$)"  "c$1";
+    default                                                              "";
+}
+map $mgn_bearer$mgn_cookie $mgn_session {
+    default  $mgn_bearer$mgn_cookie;
+}
+map $mgn_session $mgn_anon_addr {
+    ""       $binary_remote_addr;
+    default  "";
+}
+
+# Zones (10 MB holds about 160 000 addresses or 80 000 sessions each). Only sign-in and the public
+# pages are strict per address; the API's own per-number and per-person limits stay the precise
+# ones. Numbers and reasons: docs/deploy/nginx-ip-limits.md.
 limit_req_zone $binary_remote_addr zone=mgn_login:10m rate=20r/m;
 limit_req_zone $binary_remote_addr zone=mgn_public:10m rate=60r/m;
-limit_req_zone $binary_remote_addr zone=mgn_api:10m rate=50r/s;
-limit_req_zone $binary_remote_addr zone=mgn_files:10m rate=2r/s;
+# Requests without a session, per address (as before 12-12-2026).
+limit_req_zone $mgn_anon_addr zone=mgn_api:10m rate=50r/s;
+limit_req_zone $mgn_anon_addr zone=mgn_files:10m rate=2r/s;
+# Requests with a session, per session (one person on one device).
+limit_req_zone $mgn_session zone=mgn_api_sess:10m rate=20r/s;
+limit_req_zone $mgn_session zone=mgn_files_sess:10m rate=5r/s;
+# One very loose per-address ceiling on all API traffic, a flood guard only: made-up tokens each
+# get their own session bucket, so this stops one address from dodging the limits with them. A
+# whole office or carrier address never comes near it.
+limit_req_zone $binary_remote_addr zone=mgn_flood:10m rate=300r/s;
 limit_conn_zone $binary_remote_addr zone=mgn_conn:10m;
 limit_req_status 429;
 limit_conn_status 429;
@@ -124,6 +154,8 @@ server {
     # `as=view` only, and helmet's 'none' / DENY for everything else.
     location ~ ^/v1/(letters/[0-9a-f-]+/files/[0-9a-f-]+|documents/[0-9a-f-]+/pdf)$ {
         limit_req zone=mgn_files burst=10 nodelay;
+        limit_req zone=mgn_files_sess burst=30 nodelay;
+        limit_req zone=mgn_flood burst=1000 nodelay;
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "no-referrer" always;
@@ -142,6 +174,8 @@ server {
     location ~ ^/v1/orders/[0-9a-f-]+/issues$ {
         client_max_body_size 6m;
         limit_req zone=mgn_files burst=10 nodelay;
+        limit_req zone=mgn_files_sess burst=30 nodelay;
+        limit_req zone=mgn_flood burst=1000 nodelay;
         resolver 127.0.0.11 valid=10s;
         set $api http://api:3000;
         proxy_pass $api;
@@ -195,6 +229,8 @@ server {
 
     location /v1/ {
         limit_req zone=mgn_api burst=200 nodelay;
+        limit_req zone=mgn_api_sess burst=100 nodelay;
+        limit_req zone=mgn_flood burst=1000 nodelay;
         # Docker DNS resolves "api" to all replicas.
         resolver 127.0.0.11 valid=10s;
         set $api http://api:3000;
