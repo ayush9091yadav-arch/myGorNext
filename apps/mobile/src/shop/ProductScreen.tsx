@@ -21,7 +21,6 @@ import {
   customerOffers,
   railBrandSlug,
   railGroupPath,
-  formatDmy,
   lastBoughtText,
   gstLine,
   productPath,
@@ -101,7 +100,6 @@ export function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
         {p.gstPct && p.price?.amountInclGst ? (
           <Text style={p_.taxable}>{gstLine(p.price.amountInclGst, p.gstPct)}</Text>
         ) : null}
-        {p.price?.from && <Text style={p_.from}>Price since {formatDmy(p.price.from)}</Text>}
       </>
     );
   else if (v?.kind === 'ask') body = <Text style={p_.ask}>Price on request</Text>;
@@ -925,7 +923,6 @@ const p_ = StyleSheet.create({
     lineHeight: 18,
     color: t.ink600,
   },
-  from: { marginTop: 2, fontFamily: fontFamily.regular, fontSize: 12, color: t.ink600 },
   ask: { fontFamily: fontFamily.semibold, fontSize: 20, color: t.ink900 },
   bought: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, marginTop: 4 },
   boughtText: { flexShrink: 1, fontFamily: fontFamily.regular, fontSize: 14, color: t.ink700 },

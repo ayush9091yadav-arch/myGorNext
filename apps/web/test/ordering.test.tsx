@@ -264,9 +264,17 @@ describe('add to cart (Ruling 263)', () => {
     const user = await open(`#product/${PID(1)}`);
     await screen.findByRole('heading', { level: 1, name: /Nimbus Book 1/ });
     expect(screen.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '#cart');
-    // web redesign: the buy area has the − n + stepper next to Add to cart
-    const box = screen.getByRole('textbox', { name: 'Units' });
-    expect(box).toHaveValue('1');
+    // owner 27-11 (Amazon's buy box, back 14-12): "Quantity:" lists 1 to 9, then "10+" opens a box
+    const units = screen.getByRole('combobox', { name: /Quantity/ });
+    expect(
+      within(units)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([...Array.from({ length: 9 }, (_, i) => String(i + 1)), '10+']);
+    expect(units).toHaveValue('1');
+    await user.selectOptions(units, 'more');
+    const box = screen.getByRole('textbox', { name: 'Quantity' });
+    expect(box).toHaveValue('10');
     await user.clear(box);
     await user.type(box, '75');
     await user.tab();
@@ -347,7 +355,7 @@ describe('#cart', () => {
     expect(main().getByText('Bundle + Laptop bag')).toBeInTheDocument();
     expect(main().getByText(/Price on request\. Contact GroNext team/)).toBeInTheDocument();
     expect(main().getAllByText(/No longer offered by GroNext/)[0]).toBeInTheDocument();
-    expect(main().getByRole('button', { name: 'Place order' })).toBeDisabled();
+    expect(main().getByRole('button', { name: 'Proceed to order' })).toBeDisabled();
     expect(visible()).not.toMatch(BANNED_ORDER_WORDS);
     expect(visible()).not.toMatch(/pay now|credit limit|payment days|cash discount/i);
   });
@@ -360,7 +368,7 @@ describe('#cart', () => {
     });
     const user = await open('#cart');
     await screen.findByRole('group', { name: /Units of Nimbus Book 1/ });
-    expect((await main().findAllByRole('link', { name: 'Place order' }))[0]).toHaveAttribute(
+    expect(await main().findByRole('link', { name: 'Proceed to order' })).toHaveAttribute(
       'href',
       '#checkout',
     );

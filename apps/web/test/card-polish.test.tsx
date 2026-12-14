@@ -162,16 +162,15 @@ describe('Ruling 422: product cards line up and read cleanly (web)', () => {
     );
   });
 
-  // Ruling 551 on the web too (cart redesign, owner 11-12-2026): Save for later, then Delete;
-  // no See more like this or Share in the cart
-  it('cart: Save for later and Delete side by side, nothing else', () => {
+  // amended by the owner 27-11 (Amazon cart): Delete | Save for later | See more like this | Share
+  it('cart: Delete, Save for later, See more like this and Share side by side', () => {
     const src = read('orders/CartPage.tsx');
     const i = src.indexOf('<span className="ct-links">');
     expect(i).toBeGreaterThan(-1);
     const at = (w: string) => src.indexOf(w, i);
-    expect(at('Save for later')).toBeLessThan(at('Delete'));
-    expect(src).not.toContain('See more like this');
-    expect(src).not.toContain('<ShareButton');
+    expect(at('Delete')).toBeLessThan(at('Save for later'));
+    expect(at('Save for later')).toBeLessThan(at('See more like this'));
+    expect(at('See more like this')).toBeLessThan(at('<ShareButton link'));
     expect(rule(read('orders/cart-v2.css'), '.ct-links')).toMatch(/display:\s*flex/);
   });
 

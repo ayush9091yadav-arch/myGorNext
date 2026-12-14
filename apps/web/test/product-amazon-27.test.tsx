@@ -184,7 +184,9 @@ describe('product page as Amazon (owner 27-11)', () => {
     await screen.findByRole('heading', { level: 1 });
     const box = document.querySelector('.pp-buy') as HTMLElement;
     const buy = within(box);
-    expect(buy.getByRole('textbox', { name: 'Units' })).toHaveValue('1');
+    expect(buy.getByRole('combobox', { name: /Quantity/ })).toHaveValue('1');
+    // owner 14-12: the price is back in the buy box
+    expect(buy.getByRole('region', { name: 'Price' })).toBeInTheDocument();
     expect(buy.getByRole('button', { name: 'Add to cart' })).toBeInTheDocument();
     // the heart lives in the slim top bar now
     expect(
