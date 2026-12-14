@@ -50,7 +50,7 @@ Until every store has updated from the store, there are phones on two native bui
 - `pnpm ota:production` on `main` now publishes for runtime `1.1.0` only. It reaches **no** 1.0.1 phone. Do not publish an update to 1.0.1 phones from `main`.
 - A fix that both need is published twice: once from the `fix/push-tap-switch-1.0.1` checkout, once from `main`.
 - The 1.0.1 line ends when `MIN_APP_VERSION` is raised to `1.1.0` (below). Plan: 4 weeks after 1.1.0 is in both stores, or when nearly all app requests carry `X-App-Version: 1.1.0`.
-- Build 1.1.0 for the stores with the **production OTA certificate** (`OTA_CERTIFICATE_PATH`); the production profile refuses the development one. A store build without the right certificate can never take an update.
+- Build 1.1.0 for the stores with the **production OTA certificate** (`OTA_CERTIFICATE_PATH`); the production profile refuses the development one. A store build without the right certificate can never take an update. `OTA_CERTIFICATE_PATH` may be an absolute path outside the repository; `app.config.ts` hands it to Expo relative to `apps/mobile` (Expo joins the path onto the project folder, so an absolute one used to fail prebuild with "File not found"). Check the built app: the Android `AndroidManifest.xml` must carry the `CODE_SIGNING_CERTIFICATE` meta-data.
 
 ## Signing keys
 

@@ -14,6 +14,7 @@ import createConfig, {
   buildEnv,
   channelOf,
   DEV_CERTIFICATE,
+  certificateForExpo,
   profileOf,
   updatesUrlProblem,
   IPAD_ORIENTATIONS,
@@ -98,6 +99,15 @@ describe('app.config', () => {
     expect(cfg.runtimeVersion).toBe(NATIVE_RUNTIME_VERSION);
     expect(cfg.updates?.codeSigningCertificate).toBe('./certs/ota-certificate.pem');
     expect(cfg.updates?.codeSigningMetadata).toEqual({ keyid: 'main', alg: 'rsa-v1_5-sha256' });
+  });
+
+  it('gives Expo the OTA certificate relative to the project (an absolute path made prebuild fail)', () => {
+    const here = join(import.meta.dirname, '..');
+    expect(certificateForExpo('./certs/ota-certificate.pem')).toBe('./certs/ota-certificate.pem');
+    const abs = join(here, '..', '..', '..', 'secure', 'ota', 'certificate.pem');
+    const rel = certificateForExpo(abs);
+    expect(rel.startsWith('/')).toBe(false);
+    expect(join(here, rel)).toBe(abs);
   });
 
   it('is light mode only (owner decision: no dark mode at launch)', () => {
