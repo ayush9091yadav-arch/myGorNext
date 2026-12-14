@@ -114,7 +114,7 @@ services:
   # The bucket, a put-only writer (Inkwell's role) and a get+list reader (the portal's).
   minio-init:
     profiles: [pdf-store]
-    image: cgr.dev/chainguard/minio-client@sha256:242581d345b69d17d2c43eed9b2eef0fe0a281489c13d7733281616bcb6cc192
+    image: cgr.dev/chainguard/minio-client@sha256:56fc06cf128a1398407497cadae256989dd244e2d15865cf81fc3c7aa06e3356
     restart: 'no'
     entrypoint: ['/bin/sh', '/init/minio-init.sh']
     read_only: true
