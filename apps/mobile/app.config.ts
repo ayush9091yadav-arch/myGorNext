@@ -129,6 +129,11 @@ export function buildEnv(env: Readonly<Record<string, string | undefined>>): Bui
 /** The repository root (two levels above apps/mobile). */
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
 
+/** The OTA certificate path as Expo's updates config wants it: relative to this project folder. */
+export function certificateForExpo(path: string): string {
+  return isAbsolute(path) ? relative(import.meta.dirname, path) : path;
+}
+
 /**
  * Ruling 329: GOOGLE_SERVICES_FILE must be an absolute path outside the repository to a readable
  * regular file holding Firebase's JSON (with `project_info`), as the OTA key rule of Ruling 224.
@@ -422,7 +427,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         ...(channel !== undefined ? { requestHeaders: { 'expo-channel-name': channel } } : {}),
         checkAutomatically: 'ON_LOAD',
         fallbackToCacheTimeout: 0,
-        codeSigningCertificate: b.certificatePath,
+        // Expo joins this onto the project folder, so an absolute OTA_CERTIFICATE_PATH (the
+        // production certificate lives outside the repo) must be given relative to it, or prebuild
+        // fails with "File not found" (found 14-12-2026 on the first 1.1.0 build).
+        codeSigningCertificate: certificateForExpo(b.certificatePath),
         codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
       },
       extra: {
