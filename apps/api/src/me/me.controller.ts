@@ -332,6 +332,18 @@ export class MeController {
     if (!(await this.devices.acknowledge(s.personId, id, s.deviceId))) throw notFound();
   }
 
+  /**
+   * Ruling 555: the new-login notice went away by itself after about 8 s. Not India-only: it
+   * silences nothing that matters (the device stays in You > Devices and can be logged out).
+   */
+  @Post('devices/:id/seen')
+  @RequirePermission('self.manage')
+  @HttpCode(204)
+  async seen(@CurrentSession() s: SessionData, @Param('id') id: string): Promise<void> {
+    if (!DeviceId.safeParse(id).success) throw notFound();
+    if (!(await this.devices.markSeen(s.personId, id, s.deviceId))) throw notFound();
+  }
+
   /** Ends every session of the person; trusted devices stay. */
   @Post('logout-all')
   @RequirePermission('self.manage')

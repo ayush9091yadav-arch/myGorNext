@@ -135,6 +135,7 @@ How a store stops WhatsApp alerts instead: the store raises an issue (Report a p
 - **Login alerts**: a new device sends a notice to the person (WhatsApp and e-mail). The store's Owners get the
   e-mail only, which names the person; the WhatsApp alert says "Your account" and names nobody, so it goes to the
   person alone (owner 09-12-2026).
+  The "New login" notice on the other devices is shown once for about 8 seconds, then marked seen (Ruling 555); the device stays in You > Devices.
 
 ### Sessions, cookies and devices
 

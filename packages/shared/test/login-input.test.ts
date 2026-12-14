@@ -6,6 +6,8 @@ import {
   phoneProblem,
   formatMobileDisplay,
   formatResendTimer,
+  NEW_LOGIN_ALERT_HOURS,
+  newLoginAlertOpen,
   maskMobileForCode,
   normaliseMobile,
   wrongCodeMessage,
@@ -83,5 +85,16 @@ describe('phoneProblem and loginHint (shared by the web and the app)', () => {
     expect(duration(5400)).toBe('2 hours');
     expect(duration(7200)).toBe('2 hours');
     expect(duration(86_400)).toBe('24 hours');
+  });
+});
+
+describe('newLoginAlertOpen (owner 11-12-2026: 24 h)', () => {
+  const now = Date.parse('2026-12-11T12:00:00.000Z');
+  const ago = (h: number) => new Date(now - h * 3_600_000).toISOString();
+  it('is open at 23 h and closed at 25 h', () => {
+    expect(NEW_LOGIN_ALERT_HOURS).toBe(24);
+    expect(newLoginAlertOpen(ago(23), now)).toBe(true);
+    expect(newLoginAlertOpen(ago(25), now)).toBe(false);
+    expect(newLoginAlertOpen('not a date', now)).toBe(false);
   });
 });

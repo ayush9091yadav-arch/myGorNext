@@ -98,4 +98,16 @@ export function loginHint(code: string, retryAfterSeconds?: number): string {
  * Ruling 514: a trusted device used outside India may not answer "It was me" to the new-login
  * banner (the API says region_blocked); it may still log the new device out.
  */
+/** Owner 11-12-2026: the notice is shown once for this long (ms), then marked seen on the server. */
+export const NEW_LOGIN_TOAST_MS = 8000;
+
+/** Backstop (Ruling 555): the API never reports an unanswered new device older than this. */
+export const NEW_LOGIN_ALERT_HOURS = 24;
+
+/** True while a new device's banner may still show (the API applies the same rule; this stops a stale screen). */
+export function newLoginAlertOpen(at: string, now: number = Date.now()): boolean {
+  const t = Date.parse(at);
+  return Number.isFinite(t) && now - t < NEW_LOGIN_ALERT_HOURS * 3_600_000;
+}
+
 export const NEW_LOGIN_ABROAD = 'You can confirm this from India. Not you? Log it out now.';

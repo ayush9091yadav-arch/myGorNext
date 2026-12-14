@@ -62,7 +62,7 @@ After you add a product, a short "Added to cart" message shows with **View cart*
 
 Tap the tab you are on (Home, Shop, Cart, You) again to go back to the top of that page. On iPhone you can also slide your finger along the bottom bar: the highlight follows it, and the tab under it opens when you let go. On Home, when you scroll down, the top bar folds into just the search box; scroll up a little to see it again.
 
-New devices: when you sign in on a new phone or computer, your other devices show "New login on ..." with the time. Tap **It was me** if it was you, or **Not you? Log it out** (in red) if it was not you. The app remembers up to 3 devices for you.
+New devices: when you sign in on a new phone or computer, your other devices show "New login on ..." with the time, for a few seconds (at the top on iPhone, at the bottom on Android and the web). Tap **It was me** if it was you, or **Not you? Log it out** (in red) if it was not you. Touching the notice keeps it open; left alone it goes away by itself and does not come back. The new device stays listed under You > Devices, where you can always log it out. The app remembers up to 3 devices for you.
 
 ## 4. Home
 

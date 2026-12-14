@@ -38,6 +38,10 @@ export const ROUTE_TESTS: Record<string, RouteTests> = {
     leakTest: "two-person leak: a person cannot ack another person's device",
     roleTest: 'role: every role can ack its own device',
   },
+  'POST /v1/me/devices/:id/seen': {
+    leakTest: "two-person leak: a person cannot mark another person's device seen",
+    roleTest: 'role: every role can mark its own device seen',
+  },
   'POST /v1/me/firm': {
     leakTest: 'two-firm user: switch rotates the session and refuses foreign firms',
     roleTest: 'role: every role can switch to its own other firm',

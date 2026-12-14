@@ -236,6 +236,74 @@ describe('GET /v1/me', () => {
   });
 });
 
+describe('new-device banner window (owner 11-12-2026: 24 h)', () => {
+  it('shows at 23 h, hidden at 25 h, answer still works, Devices list unaffected', async () => {
+    const p = await person();
+    const older = await device(p, { hoursAgo: 24 * 10 });
+    const at23 = await device(p, { hoursAgo: 23, label: 'Safari on iPhone' });
+    const onOlder = await session(p, older);
+    expect(Me.parse((await call('GET', '/v1/me', onOlder)).json()).newDevice).toMatchObject({
+      id: at23,
+    });
+    // "It was me" and "Log it out" still work inside the window
+    expect((await call('POST', `/v1/me/devices/${at23}/ack`, onOlder)).statusCode).toBe(204);
+    expect(Me.parse((await call('GET', '/v1/me', onOlder)).json()).newDevice).toBeNull();
+
+    const p2 = await person();
+    const older2 = await device(p2, { hoursAgo: 24 * 10 });
+    const at25 = await device(p2, { hoursAgo: 25, label: 'Edge on Windows' });
+    const onOlder2 = await session(p2, older2);
+    expect(Me.parse((await call('GET', '/v1/me', onOlder2)).json()).newDevice).toBeNull();
+    // the device is still listed, and can still be logged out
+    const list = DeviceList.parse((await call('GET', '/v1/me/devices', onOlder2)).json());
+    expect(list.devices.map((d) => d.id)).toContain(at25);
+    expect((await call('DELETE', `/v1/me/devices/${at25}`, onOlder2)).statusCode).toBe(204);
+  });
+});
+
+describe('POST /v1/me/devices/:id/seen', () => {
+  it('marks the notice seen: it does not come back, the device stays listed and unacknowledged', async () => {
+    const p = await person();
+    const older = await device(p, { hoursAgo: 24 * 10 });
+    const fresh = await device(p, { hoursAgo: 1, label: 'Safari on iPhone' });
+    const onOlder = await session(p, older);
+    expect(Me.parse((await call('GET', '/v1/me', onOlder)).json()).newDevice).toMatchObject({
+      id: fresh,
+    });
+    expect((await call('POST', `/v1/me/devices/${fresh}/seen`, onOlder)).statusCode).toBe(204);
+    expect(Me.parse((await call('GET', '/v1/me', onOlder)).json()).newDevice).toBeNull();
+    const list = DeviceList.parse((await call('GET', '/v1/me/devices', onOlder)).json());
+    expect(list.devices.map((d) => d.id)).toContain(fresh);
+    const row = await seed.admin.query<{ a: Date | null; s: Date | null }>(
+      'SELECT acknowledged_at AS a, banner_seen_at AS s FROM auth.trusted_device WHERE id = $1',
+      [fresh],
+    );
+    expect(row.rows[0]?.a).toBeNull();
+    expect(row.rows[0]?.s).not.toBeNull();
+    expect((await call('DELETE', `/v1/me/devices/${fresh}`, onOlder)).statusCode).toBe(204);
+  });
+
+  it("two-person leak: a person cannot mark another person's device seen", async () => {
+    const a = await person();
+    const b = await person();
+    const aDev = await device(a, { hoursAgo: 5 });
+    const bDev = await device(b, { hoursAgo: 1 });
+    const onA = await session(a, aDev);
+    expect((await call('POST', `/v1/me/devices/${aDev}/seen`, onA)).statusCode).toBe(404);
+    expect((await call('POST', `/v1/me/devices/${bDev}/seen`, onA)).statusCode).toBe(404);
+  });
+
+  it('role: every role can mark its own device seen', async () => {
+    for (const role of ROLES) {
+      const p = await person(role);
+      const old = await device(p, { hoursAgo: 24 * 10 });
+      const fresh = await device(p, { hoursAgo: 1 });
+      const s = await session(p, old, { role });
+      expect((await call('POST', `/v1/me/devices/${fresh}/seen`, s)).statusCode, role).toBe(204);
+    }
+  });
+});
+
 describe('GET /v1/me/devices', () => {
   it("two-person leak: devices never shows another person's devices", async () => {
     const a = await person();
