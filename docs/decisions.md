@@ -4879,3 +4879,8 @@ together with the product read; the brand's list and Recently viewed are read as
 when the product was fetched ahead from a list). Each rail's place shows a grey placeholder of the rail's height while
 its read is on its way, so the page does not jump; a failed read only leaves its rail out. On the web the reads start
 the same way, and an empty rails block no longer hides the other rows under it (HP's "Goes well with").
+
+## Ruling 555 (owner 11-12-2026): the "New login" notice is shown once, for about 8 seconds
+
+The "New login on <device>. Not you? Log it out / It was me" banner (Ruling 216) used to stay until answered (72 hours at most). It is now a notice shown once for about 8 seconds (`NEW_LOGIN_TOAST_MS`): at the top on iPhone, at the bottom on Android and the web, with both buttons. Touching it (or pointer or keyboard focus on the web) pauses the timer. When the time is up it hides by itself and the app or web tells the server (`POST /v1/me/devices/:id/seen`, migration 103, `auth.trusted_device.banner_seen_at`); `GET /v1/me` then stops reporting that device, so it does not come back on the next open or on the other surface. The server also never reports an unanswered new device older than 24 hours (`NEW_LOGIN_ALERT_HOURS`), as a backstop and so older app builds stop showing it. "Seen" is not "answered": `acknowledged_at` is untouched, and the `seen` call is not India-only (it silences nothing that matters).
+Security note: the device stays listed under You > Devices, where it can always be logged out; no data is deleted, and the login alert sent by WhatsApp and e-mail and the `login.new_device` audit event are unchanged. Undo: revert the branch (the extra column is harmless).

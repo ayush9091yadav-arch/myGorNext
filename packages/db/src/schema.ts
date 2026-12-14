@@ -317,6 +317,7 @@ export const trustedDevice = auth.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull().defaultNow(),
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+    bannerSeenAt: timestamp('banner_seen_at', { withTimezone: true }),
   },
   (t) => [index('trusted_device_person').on(t.personId, t.lastUsedAt)],
 );

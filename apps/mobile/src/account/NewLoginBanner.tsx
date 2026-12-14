@@ -1,8 +1,16 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from '../ui/Press';
 import { z } from 'zod';
-import { NEW_LOGIN_ABROAD, UNKNOWN_DEVICE, loginWhen, type Me } from '@mygronext/shared';
+import {
+  NEW_LOGIN_ABROAD,
+  NEW_LOGIN_TOAST_MS,
+  UNKNOWN_DEVICE,
+  loginWhen,
+  newLoginAlertOpen,
+  type Me,
+} from '@mygronext/shared';
 import { ApiError, apiDelete, apiPost } from '../api/client';
 import { fontFamily, r, t } from '../theme';
 import { pressedFx } from '../ui/ds';
@@ -102,7 +110,12 @@ export function NewLoginBannerView({
   );
 }
 
-/** "New login on <label>." until the partner answers it (or another device does). */
+/**
+ * Ruling 555 (owner 11-12-2026): "New login on <label>." is a notice shown once for about 8 s
+ * (top on iOS, bottom on Android), with both actions; then it goes away by itself and the server
+ * marks it seen (POST /me/devices/:id/seen). Touching it pauses the timer. The device stays in
+ * You > Devices.
+ */
 export function NewLoginBanner({
   device,
   reload,
@@ -110,10 +123,23 @@ export function NewLoginBanner({
   device: NonNullable<Me['newDevice']>;
   reload: () => Promise<void>;
 }) {
+  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [gone, setGone] = useState<string | null>(null);
-  if (gone === device.id) return null;
+  const [touching, setTouching] = useState(false);
+  const hidden = gone === device.id || !newLoginAlertOpen(device.at);
+
+  useEffect(() => {
+    if (hidden || touching || busy || error !== '') return;
+    const timer = setTimeout(() => {
+      setGone(device.id);
+      void apiPost(`/me/devices/${device.id}/seen`, {}, z.unknown()).catch(() => undefined);
+    }, NEW_LOGIN_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [hidden, touching, busy, error, device.id]);
+
+  if (hidden) return null;
 
   const act = async (answer: 'out' | 'me') => {
     if (busy) return;
@@ -125,19 +151,28 @@ export function NewLoginBanner({
     setBusy(false);
   };
 
+  const place = Platform.OS === 'ios' ? { top: insets.top + 8 } : { bottom: insets.bottom + 72 };
   return (
-    <NewLoginBannerView
-      label={device.label}
-      at={device.at}
-      busy={busy}
-      error={error}
-      onOut={() => void act('out')}
-      onMe={() => void act('me')}
-    />
+    <View
+      style={[b.toast, place]}
+      onTouchStart={() => setTouching(true)}
+      onTouchEnd={() => setTouching(false)}
+      onTouchCancel={() => setTouching(false)}
+    >
+      <NewLoginBannerView
+        label={device.label}
+        at={device.at}
+        busy={busy}
+        error={error}
+        onOut={() => void act('out')}
+        onMe={() => void act('me')}
+      />
+    </View>
   );
 }
 
 const b = StyleSheet.create({
+  toast: { position: 'absolute', left: 0, right: 0, zIndex: 50, elevation: 8 },
   banner: {
     gap: 10,
     marginHorizontal: 6,

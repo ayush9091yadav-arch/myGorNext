@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { NEW_LOGIN_ALERT_HOURS } from '@mygronext/shared';
 import { Infra } from '../infra.js';
 import type { Queryable } from './identity.repo.js';
 
@@ -128,7 +129,7 @@ export class TrustedDeviceRepo {
 
   /**
    * The "New login on <device>" banner (security design §2A step 7): the newest of the
-   * person's other devices enrolled after the current one, in the last 72 h, not yet
+   * person's other devices enrolled after the current one, in the last NEW_LOGIN_ALERT_HOURS (24 h, owner 11-12-2026), not yet
    * acknowledged. The newer device itself is never told about an older one.
    */
   async newestUnacknowledged(
@@ -139,13 +140,13 @@ export class TrustedDeviceRepo {
       `SELECT d.id, d.label, d.created_at
          FROM auth.trusted_device d
         WHERE d.person_id = $1 AND d.id <> $2
-          AND d.acknowledged_at IS NULL
-          AND d.created_at > now() - interval '72 hours'
+          AND d.acknowledged_at IS NULL AND d.banner_seen_at IS NULL
+          AND d.created_at > now() - make_interval(hours => $3)
           AND d.created_at > (SELECT c.created_at FROM auth.trusted_device c
                                WHERE c.id = $2 AND c.person_id = $1)
         ORDER BY d.created_at DESC
         LIMIT 1`,
-      [personId, currentDeviceId],
+      [personId, currentDeviceId, NEW_LOGIN_ALERT_HOURS],
     );
     const row = r.rows[0];
     return row === undefined ? null : { id: row.id, label: row.label, createdAt: row.created_at };
@@ -168,6 +169,21 @@ export class TrustedDeviceRepo {
   async acknowledge(personId: string, id: string, currentDeviceId: string): Promise<boolean> {
     const r = await this.db().query(
       `UPDATE auth.trusted_device d SET acknowledged_at = coalesce(d.acknowledged_at, now())
+        WHERE d.person_id = $1 AND d.id = $2 AND d.id <> $3
+          AND d.created_at > (SELECT c.created_at FROM auth.trusted_device c
+                               WHERE c.id = $3 AND c.person_id = $1)`,
+      [personId, id, currentDeviceId],
+    );
+    return r.rowCount === 1;
+  }
+
+  /**
+   * Ruling 555: the notice was shown (about 8 s) and went away by itself. Stamps banner_seen_at once,
+   * under the same rule as `acknowledge`. The device stays in the list; acknowledged_at is untouched.
+   */
+  async markSeen(personId: string, id: string, currentDeviceId: string): Promise<boolean> {
+    const r = await this.db().query(
+      `UPDATE auth.trusted_device d SET banner_seen_at = coalesce(d.banner_seen_at, now())
         WHERE d.person_id = $1 AND d.id = $2 AND d.id <> $3
           AND d.created_at > (SELECT c.created_at FROM auth.trusted_device c
                                WHERE c.id = $3 AND c.person_id = $1)`,

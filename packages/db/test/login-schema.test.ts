@@ -365,6 +365,7 @@ describe('grants on the new tables', () => {
         'auth.person.privacy_accepted_at',
         'auth.person.privacy_version',
         'auth.trusted_device.acknowledged_at',
+        'auth.trusted_device.banner_seen_at',
         'auth.trusted_device.last_used_at',
       ].sort(),
     );

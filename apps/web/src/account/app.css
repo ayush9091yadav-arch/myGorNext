@@ -2031,7 +2031,13 @@ h2[tabindex='-1']:focus {
 
 /* new-login banner (owner 11-12-2026: the plain white card, ink words, red outline to log out) */
 .new-login {
-  margin: 8px var(--gut);
+  position: fixed;
+  left: var(--gut);
+  right: var(--gut);
+  bottom: calc(72px + var(--sa-bot));
+  z-index: 61;
+  box-shadow: var(--shadow-pop);
+  margin: 0;
   padding: 12px 14px;
   border: 1px solid var(--line-300);
   border-radius: var(--r-card);
@@ -2433,10 +2439,16 @@ h2[tabindex='-1']:focus {
     margin: 0 auto;
     padding: 20px var(--gut) 48px;
   }
-  .app-alert .msg,
-  .new-login {
+  .app-alert .msg {
     margin-left: 0;
     margin-right: 0;
+  }
+  .new-login {
+    left: 50%;
+    right: auto;
+    bottom: 32px;
+    width: min(480px, calc(100vw - 32px));
+    transform: translateX(-50%);
   }
   .app .page {
     gap: 16px;
