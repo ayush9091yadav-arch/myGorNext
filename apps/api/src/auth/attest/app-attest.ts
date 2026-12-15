@@ -4,7 +4,7 @@ import {
   verify as verifySignature,
   X509Certificate,
 } from 'node:crypto';
-import { type Cbor, type CborMap, decodeCbor, decodeCborFirst } from './cbor.js';
+import { type Cbor, type CborMap, decodeCbor } from './cbor.js';
 import { appAttestNonce, certificateExtension } from './der.js';
 
 /**
@@ -18,6 +18,9 @@ export type AppAttestEnv = 'production' | 'development';
 /** Why a proof was refused: a short fixed word for the log, never request data. */
 export type AppAttestFailure =
   | 'malformed'
+  | 'malformed_cbor'
+  | 'malformed_shape'
+  | 'malformed_authdata'
   | 'format'
   | 'chain'
   | 'nonce'
@@ -121,19 +124,19 @@ export function verifyAttestation(i: AttestationInput): AttestationResult {
   let receipt: Buffer | null = null;
   try {
     const obj = decodeCbor(i.attestation);
-    if (!isMap(obj)) return bad('malformed');
+    if (!isMap(obj)) return bad('malformed_shape');
     if (obj.get('fmt') !== 'apple-appattest') return bad('format');
     const stmt = obj.get('attStmt');
     const chain = isMap(stmt) ? stmt.get('x5c') : undefined;
     const ad = obj.get('authData');
     if (!Array.isArray(chain) || !chain.every((c) => Buffer.isBuffer(c)) || !Buffer.isBuffer(ad))
-      return bad('malformed');
+      return bad('malformed_shape');
     x5c = chain;
     authData = ad;
     const r = isMap(stmt) ? stmt.get('receipt') : undefined;
     if (Buffer.isBuffer(r)) receipt = r;
   } catch {
-    return bad('malformed');
+    return bad('malformed_cbor');
   }
   // 1. the certificate chain, up to the pinned Apple root
   const leaf = chainOk(x5c, new X509Certificate(i.rootPem), i.now);
@@ -150,7 +153,7 @@ export function verifyAttestation(i: AttestationInput): AttestationResult {
   const point = uncompressedPoint(leaf);
   if (point === null || !sha256(point).equals(i.keyId)) return bad('key_id');
   // authData: rpIdHash(32) flags(1) signCount(4) aaguid(16) credIdLen(2) credId COSE-key
-  if (authData.length < 55) return bad('malformed');
+  if (authData.length < 55) return bad('malformed_authdata');
   // 5. the app: SHA-256 of "<Team ID>.<bundle id>"
   if (!authData.subarray(0, 32).equals(sha256(Buffer.from(i.appId, 'utf8')))) return bad('app_id');
   // 6. a new key has signed nothing yet
@@ -167,12 +170,10 @@ export function verifyAttestation(i: AttestationInput): AttestationResult {
   const idLen = authData.readUInt16BE(53);
   if (55 + idLen > authData.length || !authData.subarray(55, 55 + idLen).equals(i.keyId))
     return bad('credential_id');
-  try {
-    // what follows must be one well-formed CBOR item (the COSE key), and nothing after it
-    if (decodeCborFirst(authData, 55 + idLen).end !== authData.length) return bad('malformed');
-  } catch {
-    return bad('malformed');
-  }
+  // What follows the credential id (the COSE copy of the key, and on newer iOS possibly more) is
+  // not read: the key comes from the leaf certificate, and the whole of authData is already bound
+  // by the nonce Apple signed in step 2, so a stricter parse here adds no security. Ruling 533,
+  // 15-12-2026: the strict "one CBOR item, nothing after it" rule refused a real iPhone.
   return {
     ok: true,
     publicKey: leaf.publicKey.export({ type: 'spki', format: 'der' }),

@@ -4890,3 +4890,9 @@ Security note: the device stays listed under You > Devices, where it can always 
 - The product page (app and web) no longer shows "Price since dd-mm-yyyy" under the price. The API still sends `price.from`; only the line is gone. Amends decision 102 and the "Price since" wording of 1-12.
 - Web, computer layout: the owner found the 11-12 redesign's buy box ("− n +" stepper, Add to cart, Ships from / Sold by, call line, price in the middle column) not looking good. The buy box is back to the 28-11 layout (Ruling 424): the price block at its top (with the scheme line), Ships from / Sold by, the "Quantity: 1-9 / 10+" drop-down with Add to cart, the call line. The Wish List stays the heart in the top bar (not repeated in the box). The phone layout of the app is unchanged.
 - Web cart (owner 14-12: "this also do like amazon"): the 11-12 cart redesign is undone on the web; it is back to the 27-11 Amazon Shopping Cart (the "Price" heading, brand · model, the unit price "each incl. GST", the "Brand offer" tag, Delete | Save for later | See more like this | Share, the subtotal under the lines, "Proceed to order", the phone Proceed bar only once the total card has scrolled away). This amends Ruling 551 for the web only; the app's cart is unchanged.
+
+## Ruling 560 (owner 15-12-2026): iPhone attestation reads only what it checks
+
+- With app check switched on (iPhone, `enforce`), the owner's iPhone on App Store 1.1.0 was refused with `malformed` and fell back to the Cloudflare check.
+- The verifier no longer requires the end of Apple's `authData` to be exactly one CBOR item (the COSE key) with nothing after it. The key comes from Apple's leaf certificate and the whole of `authData` is bound by the nonce Apple signs, so that rule added no security.
+- A refused object now says which part could not be read (`malformed_cbor`, `malformed_shape`, `malformed_authdata`) in `attest.result`.

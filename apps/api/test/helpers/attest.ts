@@ -141,6 +141,8 @@ export interface AttestOptions {
   /** Deliberate faults, one per check of the verifier. */
   signCount?: number;
   credentialId?: Buffer;
+  /** Bytes after the COSE key (newer iOS may add data there). */
+  afterKey?: Buffer;
   nonce?: Buffer;
   fmt?: string;
   x5c?: (leaf: Buffer) => Buffer[];
@@ -195,6 +197,7 @@ export class TestAppleDevice {
       idLen,
       credentialId,
       cose,
+      o.afterKey ?? Buffer.alloc(0),
     ]);
     const leaf = makeCertificate({
       subject: this.keyIdBytes.toString('hex'),

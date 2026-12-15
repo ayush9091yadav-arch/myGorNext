@@ -209,6 +209,23 @@ describe('Apple App Attest: generated cases, one per check', () => {
       reason: 'key_id',
     });
   });
+  it('accepts data after the key in authData (bound by the nonce; a real iPhone sent it 15-12)', () => {
+    const extensions = cbor({ x: 1 });
+    expect(run((d) => d.attest({ ...base, afterKey: extensions }))).toMatchObject({ ok: true });
+    expect(run((d) => d.attest({ ...base, afterKey: Buffer.from([0xff, 0x00]) }))).toMatchObject({
+      ok: true,
+    });
+  });
+  it('names the malformed part', () => {
+    expect(run(() => Buffer.from('hello').toString('base64'))).toEqual({
+      ok: false,
+      reason: 'malformed_cbor',
+    });
+    expect(run(() => cbor([1, 2]).toString('base64'))).toEqual({
+      ok: false,
+      reason: 'malformed_shape',
+    });
+  });
   it('refuses garbage without throwing', () => {
     for (const junk of [
       Buffer.alloc(0),
