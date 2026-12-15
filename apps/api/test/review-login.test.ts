@@ -261,13 +261,15 @@ describe('on: the reviewer signs in from abroad with the fixed code', () => {
     expect(fails.rowCount).toBe(1);
   });
 
-  it('the rate limits still apply (a second code within 60 s)', async () => {
+  it('Ruling 561: 20 codes back to back are accepted, the 21st in a day is rate limited', async () => {
     await gate();
-    const first = await login.request(reviewer, { headers: US, turnstileToken: 'fake-fail' });
-    expect(first.statusCode).toBe(202);
-    const second = await login.request(reviewer, { headers: US, turnstileToken: 'fake-fail' });
-    expect(second.statusCode).toBe(429);
-    expect(errorOf(second).code).toBe('rate_limited');
+    for (let i = 0; i < 20; i++) {
+      const r = await login.request(reviewer, { headers: US, turnstileToken: 'fake-fail' });
+      expect(r.statusCode).toBe(202);
+    }
+    const over = await login.request(reviewer, { headers: US, turnstileToken: 'fake-fail' });
+    expect(over.statusCode).toBe(429);
+    expect(errorOf(over).code).toBe('rate_limited');
   });
 
   it('every other number is unaffected: India, Turnstile and WhatsApp', async () => {
