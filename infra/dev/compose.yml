@@ -99,7 +99,7 @@ services:
   # MinIO's own images left Docker Hub; this is Chainguard's build, pinned by digest.
   minio:
     profiles: [pdf-store]
-    image: cgr.dev/chainguard/minio@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
+    image: cgr.dev/chainguard/minio@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
     restart: unless-stopped
     command: ['server', '/data', '--address', ':9000', '--console-address', ':9001']
     environment:
