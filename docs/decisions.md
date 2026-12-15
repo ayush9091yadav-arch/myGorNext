@@ -4896,3 +4896,10 @@ Security note: the device stays listed under You > Devices, where it can always 
 - With app check switched on (iPhone, `enforce`), the owner's iPhone on App Store 1.1.0 was refused with `malformed` and fell back to the Cloudflare check.
 - The verifier no longer requires the end of Apple's `authData` to be exactly one CBOR item (the COSE key) with nothing after it. The key comes from Apple's leaf certificate and the whole of `authData` is bound by the nonce Apple signs, so that rule added no security.
 - A refused object now says which part could not be read (`malformed_cbor`, `malformed_shape`, `malformed_authdata`) in `attest.result`.
+
+## Ruling 561 (owner 15-12-2026): the reviewer number is also the demo number, 20 phones
+
+- Owner: "i want it to have 20 phones in 1 min as this is to present and max 20 1 day for demo number only".
+- For the store reviewer's number only, and only while "Allow app store reviewer login" is on in Sales Connect with its date not passed: up to 20 new-device sign-ins in 24 hours, with no per-minute or per-15-minute limit. A new phone's code no longer cancels the codes of the other phones asking at the same time.
+- Unchanged for that number: the fixed code, no message sent, the number lock after wrong guesses, the global and network pauses, the per-IP wrong-guess limit, and the demo store only (`auth.review_login_open`). Every other number keeps 1 per 60 s, 3 per 15 min, 10 per 24 h.
+- Migration `105_review_login_burst.sql`.

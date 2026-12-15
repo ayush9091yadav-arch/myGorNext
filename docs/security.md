@@ -121,7 +121,7 @@ How a store stops WhatsApp alerts instead: the store raises an issue (Report a p
 
 | Limit                     | Value                                                                                                                                                            |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New device, one number    | 1 per 60 s, 3 per 15 min, 10 per 24 h                                                                                                                            |
+| New device, one number    | 1 per 60 s, 3 per 15 min, 10 per 24 h; the store reviewer / demo number while its switch is on: 20 per 24 h, no per-minute limit (Ruling 561)                    |
 | Trusted device            | its own quota: 10 per 24 h                                                                                                                                       |
 | One IP (new devices)      | 60 per hour, 300 per 24 h; no cap on how many different numbers (owner 12-12-2026; was 10, 30 and 10 numbers a day)                                              |
 | One network (new devices) | 200 per hour, 1000 per 24 h (owner 12-12-2026; was 30 and 100)                                                                                                   |

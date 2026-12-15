@@ -155,11 +155,34 @@ describe('auth.request_review_otp and auth.arm_review_challenge', () => {
     expect(fails.rowCount).toBe(1);
   });
 
-  it('keeps request_otp limits: a second code within 60 s is limited', async () => {
+  it('Ruling 561: 20 phones at once all sign in; the 21st in a day is limited', async () => {
     await gate();
     const m = await reviewer();
-    expect((await reviewRequest(m)).outcome).toBe('accepted');
-    expect((await reviewRequest(m)).outcome).toBe('limited');
+    const reqs = [];
+    for (let i = 0; i < 20; i++) reqs.push(await reviewRequest(m));
+    expect(reqs.map((r) => r.outcome)).toEqual(Array(20).fill('accepted'));
+    // no phone's code cancelled another's: every one verifies
+    for (const r of reqs) expect(await arm(m, r.binding)).toBe(true);
+    for (const r of reqs) expect((await otp.verify(m, r.binding, CODE)).outcome).toBe('ok');
+    const over = await reviewRequest(m);
+    expect(over.outcome).toBe('limited');
+    expect(over.retry_after_s).toBeGreaterThan(23 * 3600);
+  });
+
+  it('Ruling 561: the number lock still applies to the demo number', async () => {
+    await gate();
+    const m = await reviewer();
+    await seed.admin.query(
+      `INSERT INTO otp.number_lock (mobile, trusted, locked_until) VALUES ($1, false, now() + interval '1 hour')`,
+      [m],
+    );
+    expect((await reviewRequest(m)).outcome).toBe('locked');
+  });
+
+  it('every other number keeps request_otp limits: a second code within 60 s is limited', async () => {
+    const real = await reviewer([realFirm]);
+    expect((await otp.request(real)).outcome).toBe('accepted');
+    expect((await otp.request(real)).outcome).toBe('limited');
   });
 
   it('is closed (nothing logged, nothing armed) when the gate is shut', async () => {
