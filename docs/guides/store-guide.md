@@ -127,6 +127,8 @@ The product page shows photos, the key specs and the offers on that product.
 - The bar at the bottom, just above the tabs, has the quantity and **Add to cart** (or **Ask the price** when there is no price). After you add, "Added to cart · View cart" shows for a moment.
 - **Similar products** and **More from** the brand are at the end; they load together with the product, a grey placeholder showing for a moment until they arrive. **Report an issue with this product** is the small link at the very bottom.
 
+On the web on a computer, the box on the right of the product page has the price, Ships from / Sold by, **Quantity** (1 to 9, or **10+** to type more) with **Add to cart**, and the GroNext phone number.
+
 On the web, **Shop by brand** on Home shows every brand, A to Z. Tap a brand to open its store.
 
 A product list (search results, a category, a brand's store) shows the first 25 products. Tap **Show all** to see the rest: the app loads them for you, and the button goes away when everything is shown. On a very long list the rest loads as you scroll down. There is no "Showing 25 of 37" line.
@@ -145,7 +147,6 @@ HP's text never replaces GroNext's price, stock or warranty on the page. The war
 - **Price on request**: GroNext has no price set for this product. Tap **Ask the price** to call GroNext (if GroNext's
   number is not set yet, the page says "Ask your GroNext salesperson for the price"). You cannot add it to a cart, so no
   scheme line under it asks you to add more.
-- **Price since dd-mm-yyyy** is the day this price started.
 - **Prices are being updated**: GroNext's prices have not refreshed for over a day. Try again in a while.
 - A picture labelled "Similar product photo" is not this exact product.
 - Tap Share to make a card you can send to your customer.
@@ -181,6 +182,8 @@ weak line is counted once.
 Each product in the cart shows its photo, name, model and price incl. GST, then its units and two links: **Save for later** and **Delete**. Saved products are listed
 under the cart, one per row, with **Move to cart** and **Delete**. A saved product no longer offered, or on price
 request, shows why and offers **Delete** only. To share a product, open it and tap **Share** there.
+
+On the web on a computer the cart looks like Amazon's Shopping Cart: **Price** above the line totals, each line with its brand and model, the price of one unit, a **Brand offer** tag when an offer covers it, and the links **Delete**, **Save for later**, **See more like this** and **Share**. The subtotal is repeated under the lines, and the button beside them is **Proceed to order**.
 
 **Removed a product by mistake?** When you tap **Delete** (or the bin on the units), the product's place in the cart
 says "<product name> was removed from your cart." with **Undo**. Tap **Undo** and the product comes back with the same

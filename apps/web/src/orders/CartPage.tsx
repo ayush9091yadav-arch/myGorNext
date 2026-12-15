@@ -27,6 +27,7 @@ import { useBandHeight } from '../catalogue/useBandHeight';
 import { CATEGORY_GLYPH } from '../catalogue/CategoryGrid';
 import { ProductCarousel } from '../catalogue/Carousel';
 import { CardPrice, Photo, PriceFig, WordClamp } from '../catalogue/ProductCard';
+import { ShareButton } from '../catalogue/ShareButton';
 import {
   listHash,
   offerHash,
@@ -128,10 +129,13 @@ function useLineProduct(line: CartLine): Product | undefined {
   return q.state === 'ok' ? q.data : undefined;
 }
 
+const brandModel = (p: CartLine['product']) =>
+  [p.brand, modelText(p.model)].filter(Boolean).join(' · ');
+
 /**
- * One cart line (cart redesign, owner 11-12-2026, as Home's tile): the photo on white, the title
- * as a link, the model, the line total incl. GST, a live brand offer as a quiet line, the stepper
- * (a bin at 1) and the small links Save for later and Delete (Ruling 551).
+ * One cart line, Amazon's Shopping Cart row (owner 27-11-2026): a big photo, the title as a link,
+ * the brand and model, a live brand offer when one covers it, the stepper (a bin at 1) and the
+ * small links Delete | Save for later | See more like this | Share; the line total on the right.
  */
 function Line({ line, onError }: { line: CartLine; onError: (msg: string | null) => void }) {
   const firmId = useMe().firm.id;
@@ -171,19 +175,20 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
         {/* on a phone the line total sits right under the title */}
         {line.lineTotalInclGst !== null && (
           <p className="ct-price-in">
-            <PriceFig amount={line.lineTotalInclGst} /> <span className="ct-gst">incl. GST</span>
+            <PriceFig amount={line.lineTotalInclGst} />
           </p>
         )}
-        {/* cart redesign (owner 11-12-2026): the model under the name, as Home's tile */}
-        {modelText(p.model) && <p className="ct-sub">{modelText(p.model)}</p>}
-        {line.unitPriceInclGst !== null && line.units > 1 && (
-          <p className="ct-each">{rupees(line.unitPriceInclGst).replace(/\.00$/, '')} each</p>
+        {brandModel(p) && <p className="ct-sub">{brandModel(p)}</p>}
+        {line.unitPriceInclGst !== null && (
+          <p className="ct-each">
+            {rupees(line.unitPriceInclGst)} each <span className="ct-gst">incl. GST</span>
+          </p>
         )}
         {line.bundle && <p className="ct-with">Bundle {withText(line.bundle)}</p>}
         {offer && (
           <p className="ct-offer">
-            {/* owner 11-12-2026: no offer tag (no badge); the offer is a quiet line */}
-            Offer: <a href={offerHash(offer.id)}>{offer.headline || offer.title}</a>
+            <span className="ct-offer-tag">Brand offer</span>{' '}
+            <a href={offerHash(offer.id)}>{offer.headline || offer.title}</a>
           </p>
         )}
         {line.priceWas !== null && (
@@ -201,9 +206,16 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
             onDelete={del}
             deleteLabel={`Remove ${p.name} from cart`}
           />
-          {/* Ruling 551 (owner 09-12): Save for later and Delete only (no related-products link or
-              Share in the cart) */}
           <span className="ct-links">
+            <button
+              type="button"
+              className="link ct-act"
+              disabled={busy}
+              aria-label={`Delete ${p.name}`}
+              onClick={del}
+            >
+              Delete
+            </button>
             {/* Ruling 400: out of the cart, kept with its units under it. */}
             {listed && (
               <button
@@ -216,15 +228,16 @@ function Line({ line, onError }: { line: CartLine; onError: (msg: string | null)
                 Save for later
               </button>
             )}
-            <button
-              type="button"
-              className="link ct-act"
-              disabled={busy}
-              aria-label={`Delete ${p.name}`}
-              onClick={del}
-            >
-              Delete
-            </button>
+            {listed && detail && (
+              <a
+                className="ct-act"
+                href={listHash({ group: detail.group.slug })}
+                aria-label={`See more like ${p.name}`}
+              >
+                See more like this
+              </a>
+            )}
+            {listed && <ShareButton link product={detail ?? p} />}
           </span>
         </div>
       </div>
@@ -353,25 +366,24 @@ function CartTotal({ cart }: { cart: Cart }) {
         )}
         {cart.ready ? (
           <a className="btn primary ct-go" href="#checkout">
-            <span className="btn-label">Place order</span>
+            <span className="btn-label">Proceed to order</span>
           </a>
         ) : (
           <button type="button" className="btn primary ct-go" disabled>
-            <span className="btn-label">Place order</span>
+            <span className="btn-label">Proceed to order</span>
           </button>
         )}
       </aside>
       {/* owner 27-11: on a phone a slim Proceed bar stays once the card has scrolled away (CSS
         hides it on a computer; never shown where the card is in view) */}
-      {/* cart redesign (owner 11-12-2026): on a phone the bar is always there, over the tab bar */}
-      {cart.ready && (
+      {away.gone && cart.ready && (
         <div className="ct-bar">
           <span className="ct-bar-sum">
+            <span>Subtotal ({itemsText(cart.units)})</span>
             <PriceFig amount={cart.totalInclGst} />
-            <span>incl. GST · {itemsText(cart.units)}</span>
           </span>
           <a className="btn primary" href="#checkout">
-            <span className="btn-label">Place order</span>
+            <span className="btn-label">Proceed to order</span>
           </a>
         </div>
       )}
@@ -496,7 +508,7 @@ function EmptyCart() {
   return (
     <div className="mod ct-box ct-empty">
       <span className="ct-empty-art" aria-hidden="true">
-        <Icon name="cart" size={40} />
+        <Icon name="cart" size={56} />
       </span>
       <div>
         <h2 className="ct-empty-title">Your myGroNext Cart is empty</h2>
@@ -557,6 +569,9 @@ export function CartPage() {
               <h1 id="t-cart" className="ct-title" tabIndex={-1}>
                 Shopping Cart
               </h1>
+              <span className="ct-price-label" aria-hidden="true">
+                Price
+              </span>
             </div>
             <div aria-live="polite">
               {error && (
@@ -570,6 +585,10 @@ export function CartPage() {
                 <Line key={l.id} line={l} onError={setError} />
               ))}
             </ul>
+            <p className="ct-subtotal">
+              {subtotalLabel(cart.units)}{' '}
+              <PriceFig amount={cart.totalInclGst} className="ct-subtotal-fig" />
+            </p>
           </div>
           <CartTotal cart={cart} />
           <AlsoBought cart={cart} />

@@ -224,9 +224,8 @@ describe('review P1 39: the price with its taxable value and GST', () => {
     expect(total.textContent).toMatch(/^Subtotal \(2 items\): ₹75,800\.00incl\. GST/);
     await waitFor(() => expect(total.textContent).toContain('Taxable value₹64,237.29'));
     expect(total.textContent).toContain('GST (18%)₹11,562.71');
-    // cart redesign (owner 11-12-2026): "Place order" in the total card (a computer) and in the
-    // phone's fixed bar; CSS shows one per width
-    expect(main().getAllByRole('link', { name: 'Place order' })).toHaveLength(2);
+    // one Proceed to order only
+    expect(main().getAllByRole('link', { name: 'Proceed to order' })).toHaveLength(1);
   });
 
   it('cart: a line with no known rate keeps the total as one "incl. GST" figure', async () => {

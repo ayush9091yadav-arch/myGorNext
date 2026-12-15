@@ -522,7 +522,7 @@ describe('catalogue: product page', () => {
     expect(price).toHaveTextContent('₹54,990');
     expect(price).toHaveTextContent('incl. GST');
     expect(price).not.toHaveTextContent(/Indicative|invoice price/);
-    expect(price).toHaveTextContent('Price since 01-11-2026');
+    expect(price).not.toHaveTextContent('Price since');
 
     const specs = within(screen.getByRole('table', { name: 'All specifications' }));
     const row = (h: string) => specs.getByRole('rowheader', { name: h }).closest('tr');

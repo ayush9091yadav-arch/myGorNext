@@ -356,7 +356,6 @@ function PriceBlock({ p, priced }: { p: Product; priced: boolean }) {
           <span className="pp-gst">incl. GST</span>
         </p>
         {p.gstPct ? <p className="pp-taxable">{gstLine(p.price.amountInclGst, p.gstPct)}</p> : null}
-        {p.price.from && <p className="pp-from">Price since {formatDmy(p.price.from)}</p>}
         <ProductSchemes id={p.id} line />
         {bought && p.lastBought && p.lastBought.units !== null && (
           <p className="pp-bought">
@@ -776,7 +775,6 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           )}
           {/* Ruling 408: every badge that applies ("New" sits over the photo instead). */}
           <PageBadges p={{ ...p, isNew: false }} />
-          <PriceBlock p={p} priced={priced} />
           <ServiceLine warranty={p.warranty} />
           {glance.length > 0 && (
             <table className="pp-keys" aria-label="Key facts">
@@ -793,19 +791,22 @@ export function ProductPage({ id, from = null }: { id: string; from?: string | n
           <OfferStrip p={p} />
           <FamilyPicker p={p} />
         </div>
-        {/* Ruling 424 / owner 27-11: the buy box, held in view */}
+        {/* Ruling 424 / owner 27-11: the buy box, Amazon style (owner 14-12: back to the
+            28-11 layout: price, who sends it, quantity + Add to cart, call; the Wish List heart stays in the top bar) */}
         <div className="pp-buy" ref={buyBox}>
-          {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
-          <AddToCart
-            productId={p.id}
-            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
-          />
+          <PriceBlock p={p} priced={priced} />
           <dl className="pp-sold">
             <dt>Ships from</dt>
             <dd>GroNext</dd>
             <dt>Sold by</dt>
             <dd>GroNext, GST invoice</dd>
           </dl>
+          {/* Plan 13 (Ruling 263): only with a figure shown, for a role that may order. */}
+          <AddToCart
+            select
+            productId={p.id}
+            priced={priced && !p.priceWithheld && (p.price?.amountInclGst ?? null) !== null}
+          />
           <CallDesk />
         </div>
         <div className="pp-mid">

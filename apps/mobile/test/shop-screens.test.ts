@@ -186,7 +186,7 @@ describe('prices (decision 102, Ruling 114)', () => {
     expect(owner).toContain('Bundle price');
     expect(owner).toContain('₹54,99000 incl. GST');
     expect(owner).not.toContain('Indicative');
-    expect(owner).toContain('Price since 01-11-2026');
+    expect(owner).not.toContain('Price since');
     expect(owner).toContain('Sold as a bundle');
     expect(owner).toContain('2 × Mouse');
     const viewer = textOf(
