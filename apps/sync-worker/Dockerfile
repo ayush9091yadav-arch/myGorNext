@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Base images are pinned by digest (Ruling 162); bump tag and digest together.
 # Build context is the repo root:  docker build -f apps/sync-worker/Dockerfile -t mygronext-sync-worker .
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 # Node 25+ images no longer ship corepack; pnpm is the version package.json pins.
 RUN npm install -g pnpm@10.34.9
@@ -15,7 +15,7 @@ RUN pnpm --filter "@mygronext/sync-worker..." run build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store --mount=type=cache,id=pnpm-meta,target=/root/.cache/pnpm \
     pnpm --filter "@mygronext/sync-worker" deploy --prod --legacy --prefer-offline /out
 
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 ENV NODE_ENV=production
 ARG MYGRONEXT_TAG=dev
 LABEL org.opencontainers.image.title="mygronext-sync-worker" org.opencontainers.image.version="$MYGRONEXT_TAG"
