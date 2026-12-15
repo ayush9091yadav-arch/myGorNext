@@ -5,7 +5,7 @@
 #     --build-arg MYGRONEXT_TAG=<tag> -t mygronext-web:<tag> .
 # WEB_BUILD=check builds with Cloudflare's test key (local rehearsal only; never deploy it).
 # Base images are pinned by digest (Ruling 162); bump tag and digest together.
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
 # Node 25+ images no longer ship corepack; pnpm is the version package.json pins.
 RUN npm install -g pnpm@10.34.9
