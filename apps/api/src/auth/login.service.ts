@@ -29,7 +29,12 @@ import {
 } from './request-context.js';
 import { fixedWindowHit } from './session-rate.js';
 import { SessionStore } from './session.store.js';
-import { deviceTokenHash, TrustedDeviceRepo } from './trusted-device.repo.js';
+import {
+  deviceTokenHash,
+  MAX_TRUSTED_DEVICES,
+  REVIEW_MAX_TRUSTED_DEVICES,
+  TrustedDeviceRepo,
+} from './trusted-device.repo.js';
 import { TURNSTILE, type TurnstileVerifier } from './turnstile.js';
 import { AttestService } from './attest/attest.service.js';
 
@@ -509,6 +514,9 @@ export class LoginService {
           ticket.uaFamily,
           ticket.city,
           db,
+          // Ruling 562: the demo number is shared by up to 20 phones at a presentation; with the
+          // usual 3, every 4th phone signed the least recently used one out.
+          ticket.review === true ? REVIEW_MAX_TRUSTED_DEVICES : MAX_TRUSTED_DEVICES,
         );
         deviceId = d.id;
         newToken = d.token;

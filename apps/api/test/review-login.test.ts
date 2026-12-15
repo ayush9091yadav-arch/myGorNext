@@ -272,6 +272,45 @@ describe('on: the reviewer signs in from abroad with the fixed code', () => {
     expect(errorOf(over).code).toBe('rate_limited');
   });
 
+  it('Ruling 562: 5 phones on the demo number all stay signed in (others keep 3)', async () => {
+    await gate();
+    const countDevices = async () =>
+      (
+        await seed.admin.query(
+          'SELECT 1 FROM auth.trusted_device d JOIN auth.person p ON p.id = d.person_id WHERE p.mobile = $1',
+          [toE164(reviewer)],
+        )
+      ).rowCount ?? 0;
+    const before = await countDevices();
+    const cookies: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const req = await login.request(reviewer, { headers: US, turnstileToken: 'fake-fail' });
+      expect(req.statusCode).toBe(202);
+      const cookie = flowCookie(req);
+      const ver = await login.verify(reviewer, CODE, { cookie, headers: US });
+      expect(ver.statusCode).toBe(200);
+      const done =
+        ver.json<{ next: string }>().next === 'privacy'
+          ? await login.complete(
+              { acceptPrivacyVersion: PRIVACY_NOTICE.version },
+              { cookie, headers: US },
+            )
+          : ver;
+      cookies.push(`${SESSION_COOKIE}=${cookieOf(done, SESSION_COOKIE) ?? ''}`);
+    }
+    expect(await countDevices()).toBe(before + 5);
+    for (const c of cookies)
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: '/v1/me',
+            headers: { cookie: c, 'user-agent': CHROME_UA, ...US },
+          })
+        ).statusCode,
+      ).toBe(200);
+  });
+
   it('every other number is unaffected: India, Turnstile and WhatsApp', async () => {
     await gate();
     const other = await partner();

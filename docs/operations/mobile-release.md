@@ -179,7 +179,7 @@ Apple and Google reviewers are outside India and cannot get a WhatsApp code. For
 2. App Store Connect, App Review Information, Sign-In Information: the 10-digit number and the code, with a note that no message is sent to the demo number and the code is typed on the next screen.
 3. Play Console, App access: the same number and code and note.
 4. **Switch it off in Sales Connect as soon as the app is approved** (or let the date pass). Their sessions end at the next request. Each sign-in is audited as `login.review`.
-5. **Demo use** (Ruling 561): while the switch is on, the same number and code also serve presentations. Up to 20 new phones a day, all at once if needed (no per-minute limit, and one phone's code no longer cancels another's). Phones already signed in do not count. Everyone shares the demo store "Demo Partner".
+5. **Demo use** (Ruling 561): while the switch is on, the same number and code also serve presentations. Up to 20 new phones a day, all at once if needed (no per-minute limit, and one phone's code no longer cancels another's). Phones already signed in do not count, and up to 20 phones stay signed in together (Ruling 562; every other login keeps 3). Everyone shares the demo store "Demo Partner".
 
 Details: [App release notes, reviewer sign-in](../deploy/app-release.md#reviewer-sign-in-ruling-525).
 
