@@ -6,6 +6,8 @@ import type { Queryable } from './identity.repo.js';
 
 /** At most this many trusted devices per person; a new one drops the least recently used. */
 export const MAX_TRUSTED_DEVICES = 3;
+/** Ruling 562 (owner 15-12-2026): the store reviewer / demo number keeps up to 20 phones. */
+export const REVIEW_MAX_TRUSTED_DEVICES = 20;
 
 export interface TrustedDeviceRow {
   id: string;
@@ -60,7 +62,8 @@ export class TrustedDeviceRepo {
   }
 
   /**
-   * Adds a device and keeps at most 3: the least recently used ones beyond that are deleted
+   * Adds a device and keeps at most `max` (3; 20 for the demo number, Ruling 562): the least
+   * recently used ones beyond that are deleted
    * and returned, so the caller can end their sessions. Run it inside the caller's
    * transaction; the per-person advisory lock serialises two logins of the same person.
    */
@@ -70,6 +73,7 @@ export class TrustedDeviceRepo {
     uaFamily: string,
     city: string | null,
     tx: Queryable,
+    max: number = MAX_TRUSTED_DEVICES,
   ): Promise<{ id: string; token: string; evicted: string[] }> {
     await tx.query(`SELECT pg_advisory_xact_lock(hashtext('mygronext.device:' || $1))`, [personId]);
     const token = randomBytes(32).toString('base64url');
@@ -87,7 +91,7 @@ export class TrustedDeviceRepo {
                       ORDER BY d.last_used_at DESC, d.created_at DESC
                       OFFSET $3)
         RETURNING id`,
-      [personId, id, MAX_TRUSTED_DEVICES - 1],
+      [personId, id, max - 1],
     );
     return { id, token, evicted: del.rows.map((r) => r.id) };
   }

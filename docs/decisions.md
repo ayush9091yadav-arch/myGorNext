@@ -4903,3 +4903,9 @@ Security note: the device stays listed under You > Devices, where it can always 
 - For the store reviewer's number only, and only while "Allow app store reviewer login" is on in Sales Connect with its date not passed: up to 20 new-device sign-ins in 24 hours, with no per-minute or per-15-minute limit. A new phone's code no longer cancels the codes of the other phones asking at the same time.
 - Unchanged for that number: the fixed code, no message sent, the number lock after wrong guesses, the global and network pauses, the per-IP wrong-guess limit, and the demo store only (`auth.review_login_open`). Every other number keeps 1 per 60 s, 3 per 15 min, 10 per 24 h.
 - Migration `105_review_login_burst.sql`.
+
+## Ruling 562 (owner 15-12-2026): the demo number keeps 20 phones signed in
+
+- Owner: "Demo getting logged out", "Device is getting auto logged out".
+- Cause: every login keeps at most 3 trusted devices (Ruling 43); a 4th sign-in removes the least recently used device and ends its sessions. On the shared demo number each new phone signed an older one out.
+- A sign-in through the store reviewer / demo login (only while its Sales Connect switch is on) now keeps up to 20 trusted devices. Every other login keeps 3.
